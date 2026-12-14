@@ -1,11 +1,28 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using static Checks;
 using static SetupSteps;
 
 namespace ChopChopMeow;
 
 public partial class Game {
+    /// <summary>Cuts the fallen trunk of a small tree and waits for its single grounded Log.</summary>
+    private async Task<Thing> CutSmallFallenTrunk(int tree) {
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single(t => t.OfTree == tree);
+        await Until(() => view.PropOf(trunk.Id) is FallenTrunkProp { Shown: true, Body.Visible: true },
+            "the fallen trunk lying on the ground where the tree landed", 5);
+        var held = RightPress(trunk.Pos, .23f);
+        await Until(() => view.PlayerAnimation == ActorAction.CutGroundedWood, "the player reaching the side of the trunk and swinging the axe", 6);
+        var across = Vector2.FromAngle(trunk.Rotation).Orthogonal();
+        Require(Mathf.Abs((world.Player - trunk.Pos).Dot(across)) > .55f, "the player should work from beside the trunk, clear of the bark");
+        await Until(() => world.Find(trunk.Id) == null && world.ThingsOf(ThingKind.Log).Any(t => t.OfTree == tree),
+            "the axe cutting through the fallen trunk and leaving a Log", 7);
+        await ReleaseGather(held);
+        return world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == tree);
+    }
+
     /// <summary>Looks up the named choice on the resource list.</summary>
     private Button? ResourceChoice(string name) => resourceList.FindChild(name, true, false) as Button;
 

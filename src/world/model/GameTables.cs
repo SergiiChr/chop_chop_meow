@@ -176,7 +176,7 @@ public sealed partial class GameData {
         [Schematics.ForbiddenSteamDiscoveries] = new() { How = "Order it under Schematics at the Trading post" },
         [Schematics.SteamTechnologyBook] = new() { How = "Order it under Schematics at the Trading post" },
         [Schematics.MetalworkingBook] = new() { How = "Order it under Schematics at the Trading post" },
-        ["wood"] = new() { How = "Cut a felled Log with an axe, pick up sticks, or dig up stumps" },
+        ["wood"] = new() { How = "Cut a fallen trunk into Logs and split a grounded Log with an axe. You can also pick up sticks or dig up stumps" },
         ["acorn"] = new() { How = "Chop trees or gather leaves" },
         ["stone"] = new() { How = "Pick up or mine" },
         [Beach.Sand] = new() { How = "Dig at the beach with a shovel" },

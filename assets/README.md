@@ -72,6 +72,7 @@ Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
+- `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -288,7 +289,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   Each supply comes up through the middle of the building's base.
   `FarmSpray` draws a low crown at each head and loose drops that fall onto the tilled rows.
   The spray follows the Water / Splash effect in [Patch Pixel Effects](https://patch.gg/patch/pixel-effects).
-- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split logs with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
+- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split Wood with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
 
 ### Carried and dropped goods
 
@@ -352,12 +353,12 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 The hotbar prefers them over everything else.
 Rerun the command after changing a model.
 
-They cover every item, every building, the Boat, the workers' hard hat and the loose diary page the Diary's cells show.
+They cover every item, every building, the Boat, the fallen trunk, the Log, the workers' hard hat and the loose diary page the Diary's cells show.
 
 How they are framed:
 
-- Items show the part of a model that shows them in the world, such as a storage pile's logs.
-- Wood shows as a pair of logs and planks as three boards; wood parts as a handle, a grip and two pegs.
+- Items show the part of a model that shows them in the world, such as a storage pile's split Wood.
+- Wood shows as a short split wedge with bark and pale grain, Wood planks as three boards, and Wood parts as a handle, a grip and two pegs.
 - Goods that no world model shows have a model of their own in `ItemShape`, and show one of it.
 - The hard hat is the one workers wear, seen from nearly level so its rounded crown, low ridge and short peak show apart.
 - Berries show as a small heap of the bush's berries.

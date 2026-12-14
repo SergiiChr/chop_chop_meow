@@ -50,10 +50,10 @@ public static class PileModelChecks {
         try {
             thing.Inventory.Add("wood", 64);
             WorldModels.SyncPile(pile, thing, data);
-            Require(pile.Stock.Count > 0, "the visible storage pile should show its logs");
+            Require(pile.Stock.Count > 0, "the visible storage pile should show its split Wood");
 
             pile.ShowCompostBorder(true);
-            Require(pile.Stock.Count == 0, "a remembered switch to compost should not show the old logs inside its border");
+            Require(pile.Stock.Count == 0, "a remembered switch to compost should not show the old Wood inside its border");
         } finally { pile.Root.Free(); }
     }
 
@@ -65,15 +65,16 @@ public static class PileModelChecks {
             thing.Inventory.Add("wood", 14 * 64);
             WorldModels.SyncPile(first, thing, data);
             WorldModels.SyncPile(second, thing, data);
-            // Four pallets take 472 of 2,500 triangles, leaving room for 92 logs of 22 triangles each.
-            Require(first.Stock.Count == 92, $"a full pile of wood must heap as many logs as its triangles allow: {first.Stock.Count}");
-            var logs = first.Stock.Piece!;
-            Require(second.Stock.Piece!.GetInstanceId() == logs.GetInstanceId(), "piles must share cached heap geometry");
+            // At fourteen triangles per piece, split Wood reaches the heap's 120-piece ceiling before its triangle limit.
+            Require(first.Stock.Count == 120 && ModelSteps.Triangles(first.Root) <= 2500,
+                $"a full pile of Wood should show 120 split pieces within the triangle limit: {first.Stock.Count}");
+            var splitWood = first.Stock.Piece!;
+            Require(second.Stock.Piece!.GetInstanceId() == splitWood.GetInstanceId(), "piles must share cached heap geometry");
 
-            Require(ModelSteps.Piled(first, thing, "wood", data).GetInstanceId() == logs.GetInstanceId() && first.Stock.Count == 7,
+            Require(ModelSteps.Piled(first, thing, "wood", data).GetInstanceId() == splitWood.GetInstanceId() && first.Stock.Count == 9,
                 $"a pile with one of its fourteen stacks filled must show a fourteenth of its heap, rounded up: {first.Stock.Count}");
-            Require(second.Stock.Count == 92, "a refresh must leave another pile's remembered appearance alone");
-            Require(ModelSteps.Piled(first, thing, "stone", data).GetInstanceId() != logs.GetInstanceId(), "replacing wood with stone must change the model");
+            Require(second.Stock.Count == 120, "a refresh must leave another pile's remembered appearance alone");
+            Require(ModelSteps.Piled(first, thing, "stone", data).GetInstanceId() != splitWood.GetInstanceId(), "replacing wood with stone must change the model");
 
             var coal = ModelSteps.Piled(first, thing, "coal", data);
             var charcoal = ModelSteps.Piled(first, thing, "charcoal", data);
@@ -94,9 +95,9 @@ public static class PileModelChecks {
             try {
                 var fire = new Thing { Kind = ThingKind.Furnace, Burner = new Inventory() }; fire.Burner.Add("wood", 3);
                 WorldModels.SyncFuel(furnace, fire, data);
-                Require(furnace.Stock.Count == 3 && furnace.Stock.Piece == logs, "a furnace should show its stocked wood as storage pile logs, one for each");
+                Require(furnace.Stock.Count == 3 && furnace.Stock.Piece == splitWood, "a furnace should show the same split Wood as a storage pile, one piece for each");
                 packer.Stock.Fill("wood", .5f, data);
-                Require(packer.Stock.Count > 0 && packer.Stock.Piece == logs, "a packing station should heap its goods as a storage pile does");
+                Require(packer.Stock.Count > 0 && packer.Stock.Piece == splitWood, "a packing station should heap its goods as a storage pile does");
             } finally { furnace.Root.Free(); packer.Root.Free(); }
         } finally { first.Root.Free(); second.Root.Free(); }
     }

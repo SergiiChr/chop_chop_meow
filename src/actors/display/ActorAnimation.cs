@@ -12,7 +12,7 @@ public enum ActorAction {
     Mine,
     SteelChop,
     SteelMine,
-    CutLog,
+    CutGroundedWood,
     Gather,
     Carry,
     Pump,
@@ -145,7 +145,7 @@ public static class ActorAnimation {
         ActorAction.Walk or ActorAction.Carry => WalkCycle,
         ActorAction.Jog => Jogging.Cycle,
         ActorAction.Run => Sprinting.Cycle,
-        ActorAction.SteelChop or ActorAction.SteelMine or ActorAction.CutLog or ActorAction.SteelAxeSwing or ActorAction.SteelAxeSweep or ActorAction.NetSwing => .8f,
+        ActorAction.SteelChop or ActorAction.SteelMine or ActorAction.CutGroundedWood or ActorAction.SteelAxeSwing or ActorAction.SteelAxeSweep or ActorAction.NetSwing => .8f,
         ActorAction.Gather => 1.2f,
         ActorAction.Hammer => .6f,
         ActorAction.Attack => .875f,
@@ -233,7 +233,7 @@ public static class ActorAnimation {
 
     /// <summary>The tool an action shows in hand, or null for empty hands; the mortar is its pestle in the right hand and its bowl in the left.</summary>
     public static string? Tool(ActorAction action) => action switch {
-        ActorAction.Chop or ActorAction.SteelChop or ActorAction.CutLog or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep => "steel_axe",
+        ActorAction.Chop or ActorAction.SteelChop or ActorAction.CutGroundedWood or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep => "steel_axe",
         ActorAction.Mine or ActorAction.SteelMine => "steel_pick",
         ActorAction.Hammer => "hammer",
         ActorAction.CutStoneBricks => "steel_chisel",
@@ -977,7 +977,7 @@ public static class ActorAnimation {
     /// <summary>Where an action done in place stands its boots, or null for one that moves its legs itself.</summary>
     private static Footing? FeetOf(ActorAction action) => action switch {
         ActorAction.Chop or ActorAction.SteelChop or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep
-            or ActorAction.Mine or ActorAction.SteelMine or ActorAction.CutLog or ActorAction.Pump or ActorAction.PumpWater or ActorAction.Hammer or ActorAction.CutStoneBricks or ActorAction.Pack or ActorAction.Grind
+            or ActorAction.Mine or ActorAction.SteelMine or ActorAction.CutGroundedWood or ActorAction.Pump or ActorAction.PumpWater or ActorAction.Hammer or ActorAction.CutStoneBricks or ActorAction.Pack or ActorAction.Grind
             or ActorAction.Attack or ActorAction.Kindle or ActorAction.TorchSwing or ActorAction.Knock or ActorAction.Rake or ActorAction.NetSwing or ActorAction.TwistRope
             or ActorAction.Glassblow or ActorAction.PressLever => StanceFeet,
         ActorAction.Gather => SquatFeet,
@@ -1417,7 +1417,7 @@ public static class ActorAnimation {
     // a stump or bush.
     private static readonly Blow Felling = new(new[] { ThingKind.Tree },
         new ToolSwing(ChopKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
-    private static readonly Blow CuttingLog = new([ThingKind.Log],
+    private static readonly Blow CuttingGroundedWood = new([ThingKind.Log, ThingKind.FallenTrunk],
         new ToolSwing(MineKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
     private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine, ThingKind.Tunnel },
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
@@ -1431,7 +1431,7 @@ public static class ActorAnimation {
     private static Blow? BlowOf(ActorAction action) => action switch {
         ActorAction.Chop or ActorAction.SteelChop => Felling,
         ActorAction.Mine or ActorAction.SteelMine => Picking,
-        ActorAction.CutLog => CuttingLog,
+        ActorAction.CutGroundedWood => CuttingGroundedWood,
         ActorAction.Hammer => Hammering,
         ActorAction.CutStoneBricks => CuttingStoneBricks,
         ActorAction.Dig => Digging,
@@ -1607,7 +1607,7 @@ public static class ActorAnimation {
 
         return resourceKind switch {
             ThingKind.Tree => backpack["steel_axe"] > 0 ? ActorAction.SteelChop : ActorAction.Gather,
-            ThingKind.Log => backpack["steel_axe"] > 0 ? ActorAction.CutLog : ActorAction.Idle,
+            ThingKind.Log or ThingKind.FallenTrunk => backpack["steel_axe"] > 0 ? ActorAction.CutGroundedWood : ActorAction.Idle,
             ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter => backpack["steel_pick"] > 0 ? ActorAction.SteelMine : ActorAction.Gather,
             ThingKind.LeafSpot when backpack["rake"] > 0 => ActorAction.Rake,
             ThingKind.Berries or ThingKind.Water or ThingKind.WolfCorpse or ThingKind.LeafSpot or ThingKind.Nettle => ActorAction.Gather,
@@ -1657,7 +1657,7 @@ public static class ActorAnimation {
         if (!moving && worker.WorkState == WorkerWorkState.Gathering && (assignment?.IsResource == true || assignment?.Kind == ThingKind.Farm)) {
             return assignment.Kind switch {
                 ThingKind.Tree => ActorAction.Chop,
-                ThingKind.Log => ActorAction.CutLog,
+                ThingKind.Log or ThingKind.FallenTrunk => ActorAction.CutGroundedWood,
                 ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter => ActorAction.Mine,
                 ThingKind.Stump or ThingKind.Bush => ActorAction.Dig,
                 ThingKind.LeafSpot when worker.Tool == "rake" => ActorAction.Rake,
