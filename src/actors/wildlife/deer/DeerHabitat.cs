@@ -18,7 +18,9 @@ public sealed class DeerHabitat(World world) {
 
     // A visitor that turns back into the mountains can return as the same deer.
     private readonly ValleyDeer[] members = Enumerable.Range(0, Routes.Length).Select(route => new ValleyDeer {
-        Id = route + 1, Route = route, Antlers = route % 3 == 0,
+        Id = route + 1,
+        Route = route,
+        Antlers = route % 3 == 0,
     }).ToArray();
 
     internal void Reset() {

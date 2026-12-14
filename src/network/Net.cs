@@ -800,8 +800,7 @@ public partial class Net : Node {
                 var trail = WorldUpdates.Read<DeerHoofprints>(marks);
                 if (!trail.Valid || trail.Bush != key.Id) throw new JsonException("Invalid deer hoofprints.");
                 if (at >= 0) s.DeerHoofprints[at] = trail; else s.DeerHoofprints.Add(trail);
-            }
-            else if (key.Prefix == EntryKey.Crossings) {
+            } else if (key.Prefix == EntryKey.Crossings) {
                 if (!entries.TryGetValue(key, out var bytes)) { World.ReportedCrossings.Remove(key.Id); continue; }
                 var range = WorldUpdates.Read<CrossingRange>(bytes);
                 if (key.Id == 0 || !range.Valid) throw new JsonException("Invalid surface crossing.");
