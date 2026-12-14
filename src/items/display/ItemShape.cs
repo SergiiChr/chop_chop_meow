@@ -92,6 +92,7 @@ internal static class ItemShape {
         [Saltpeter.Item] = new(f => Copy(f, SaltpeterShape.Piece, Transform3D.Identity,
             Colors.White), SaltpeterShape.Material, .26f, Lay.Loose, .72f),
         [Schematics.SteamTechnologyBook] = new(f => Lighter(f, SchematicBookShape.Icon(steam: true), Basis.Identity), Plain, .24f),
+        [Schematics.ForbiddenSteamDiscoveries] = new(f => Lighter(f, SchematicBookShape.Icon(steam: true, forbidden: true), Basis.Identity), Plain, .24f),
         [Schematics.MetalworkingBook] = new(f => Copy(f, SchematicBookShape.ClosedBook, Transform3D.Identity, Colors.White), SchematicBookShape.Leather, .24f),
         ["coal"] = new(f => First(f, NatureShape.Lumps(0, 0), 20), NatureShape.CoalRock, .24f, Lay.Loose, .7f),
         [IndustrialCokeFurnace.Waste] = new(f => Copy(f, IndustrialCokeFurnaceProp.WasteMesh, Transform3D.Identity, Colors.White), IndustrialCokeFurnaceProp.Ash, .23f, Lay.Loose, .83f),
