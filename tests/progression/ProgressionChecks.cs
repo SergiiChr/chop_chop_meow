@@ -93,11 +93,12 @@ public static class ProgressionChecks {
         world.Tick(.01f, true);
         Require(world.Goals.Status(GoalId.Lantern) == GoalStatus.Hidden,
             "the cave lantern goal should stay hidden in surface progression");
-        Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden,
-            "Metalworking should wait for the mine's timber limit after the first automation.");
+        Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden &&
+            world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Hidden,
+            "Metalworking and Steel supports should wait for the mine's timber limit after the first automation.");
         // Goals that need a detour or a later stage have their own progression checks.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.Metalworking))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.Metalworking or GoalId.SteelSupports))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }
