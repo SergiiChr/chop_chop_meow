@@ -450,6 +450,8 @@ public sealed class SaveState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int NextDeerRoute { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextDeerVisit { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LastDeerFeedingNight { get; set; }
+    /// <summary>Consecutive nights without a deer meal, counted at dawn for today's patrols.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MissedDeerNights { get; set; }
     public List<RatBurrow> RatBurrows { get; set; } = new();
     public List<Owl> Owls { get; set; } = new();
     /// <summary>The day whose rats are out this night, or zero between nights.</summary>
@@ -467,8 +469,8 @@ public sealed class SaveState {
     public int DensOut { get; set; }
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> a blast has brought down: no wolf comes out of it again.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int DensDestroyed { get; set; }
-    /// <summary>Whole hours since dusk that have had their one more wolf tonight.</summary>
-    public int DenHours { get; set; }
+    /// <summary>The latest extra departure slot used today, or zero before any.</summary>
+    public int ExtraDepartureSlot { get; set; }
     /// <summary>Tonight's nettles have come up; cleared by day.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool NettlesUp { get; set; }
     /// <summary>Clusters of firebugs let out tonight, caught or not, back to none by day.</summary>
@@ -726,7 +728,7 @@ public sealed partial class World {
     public Footing Footing { get; }
     public WolfTurns WolfTurns { get; }
     public WolfFeeding WolfFeeding { get; }
-    /// <summary>Wolves coming out of their dens at dusk, patrolling, smelling players and going home before dawn.</summary>
+    /// <summary>Wolves leaving their dens to patrol and returning before dawn.</summary>
     public WolfPatrols WolfPatrols { get; }
     /// <summary>Wolves hunting a player: howling, closing in, leaping, biting and pinning.</summary>
     public WolfHunt WolfHunt { get; }
@@ -769,7 +771,7 @@ public sealed partial class World {
     internal float MoonPhaseAt(float time) => time / (Data.DaySeconds * Data.MoonCycleDays) % 1;
     /// <summary>Clock hour, with the day starting at 06:00.</summary>
     public float Hour => (DayPhase * 24 + 6) % 24;
-    /// <summary>From the first fading light until dawn; workers are off duty and wolves hunt.</summary>
+    /// <summary>From the first fading light until dawn; workers are off duty.</summary>
     public bool Dusk => DayPhase >= Data.DuskStarts;
     public bool Lunch => Hour >= Data.LunchHour && Hour < Data.LunchHour + 1;
     /// <summary>Not in Town, on medical leave, signed out or at lunch; one on the morning ferry in already counts.</summary>
@@ -3376,15 +3378,17 @@ public sealed partial class World {
     private void Step(float dt, bool sleeping) {
         using (ActAs(S.Players[0])) {
             int day = Day;
-            TickWorld(dt, sleeping);
+            TickWorld(dt, sleeping, day);
             Sleep.AfterTick(Day != day);
         }
     }
-    private void TickWorld(float dt, bool sleeping) {
+    private void TickWorld(float dt, bool sleeping, int previousDay) {
         bool wasDusk = Dusk, wasLunch = Lunch;
         everyone = true;
         float before = S.Time;
         S.AdvanceTime(dt);
+        bool patrolDawn = Day != previousDay;
+        if (patrolDawn) WolfPatrols.AtDawn();
         for (int i = S.LogSplits.Count - 1; i >= 0; i--)
             if (Time - S.LogSplits[i].At > LogSplit.FreshFor) S.LogSplits.RemoveAt(i);
         Workshops.BeginTick();
@@ -3491,9 +3495,9 @@ public sealed partial class World {
             }
         }
         // Wolves still hunt and check doors during sleep. A test tick that only skips ahead leaves them where they are.
-        if (!Dusk) { WolfPatrols.InsideForTheDay(); S.DensOut = 0; S.DenHours = 0; S.Howled = false; }
-        // By day only a den's guard that chased a player out of the caves is out, and it moves as a wolf at night does.
-        bool wolvesMove = (Dusk || WolfPatrols.AnyOut()) && (!sleeping || Sleep.Recovering);
+        bool patrolsOutside = Dusk || WolfPatrols.HasOpened;
+        if (!patrolsOutside) WolfPatrols.InsideForTheDay();
+        bool wolvesMove = (patrolsOutside || WolfPatrols.AnyOut()) && (!sleeping || Sleep.Recovering);
         if (wolvesMove) { WolfJumps.Begin(dt); WolfPatrols.TickDens(dt); }
         if (!sleeping || Sleep.Recovering) CaveDens.Tick(dt);
         Deer.Tick(dt);
@@ -3503,7 +3507,7 @@ public sealed partial class World {
                 if (!sleeping) Doorways.Tick(dt);
                 if (p.CaveFloor != null) {
                     // Valley wolves cannot reach a player in the caves.
-                } else if (!Dusk && !HuntedOutside(p)) {
+                } else if ((patrolDawn || !patrolsOutside) && !HuntedOutside(p)) {
                     if (!Dead) S.Mauled = false;
                 } else if (!sleeping || Sleep.Recovering && (p.SleepingAt != 0 || Doorways.Indoors(p))) {
                     float health = S.Health;
@@ -3786,8 +3790,9 @@ public sealed partial class World {
     /// every building has its boxes, and every station is marked with, makes and counts batches of only recipes it makes.
     /// </summary>
     private bool ValidSettlement(SaveState save) {
-        if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
-            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save, DayAt(save.Time))) return false;
+        int day = DayAt(save.Time);
+        if (!WolfPatrols.Valid(save, day) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
+            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save, day)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || !float.IsFinite(t.RainDousesAt) || t.RainDousesAt < 0 || t.Kind != ThingKind.Campfire && t.RainDousesAt != 0

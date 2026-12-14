@@ -975,8 +975,8 @@ Deer climb between their mountain refuges and the lower ledges over rock steps. 
 While wolves are plentiful, two deer make short visits.
 With fewer wolves in the valley, different deer can browse in the same area as they range farther from their mountain approaches.
 Each visit lasts longer and up to five deer can visit when there are fewer wolves.
-During patrols the count is the wolves out plus those due from dens that have yet to open.
-By day and when wolves head home, the count comes from the standing dens.
+During the patrol window the count is the wolves out plus those due from dens that have yet to open.
+Before the first departure is due and when wolves head home, the count comes from the standing dens.
 A deer looks for berries in reach of its part of the valley and walks up to the bush to browse.
 It takes up to three berries and leaves hoofprints there until noon of the next day.
 Browsed bushes fruit again on the usual berry regrowth schedule.
@@ -1259,8 +1259,10 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
 - **Dens.** `WolfPatrols.Dens` are five small caves at the foot of the ranges, drawn as a mine's outcrop and tunnel at half size.
   The outcrop is solid like a mine's (`WolfPatrols.InOutcrop`), and nothing may be built within `Den.Clearance` of a door, so the wolves always have a way out.
   Each den holds its wolves in `SaveState.DenWolves`: `WolfPatrols.PackPerDen` of its pack lying at its back, and its guard (`Wolf.Guard`), which stays at the den's end of its crawl. A new world fills them (`WolfPatrols.Stock`).
-  From `GameData.DuskStarts` (20:24), each den first raises one new wolf, its guard if that was killed, else one more of its pack up to `PackPerDen`, then lets out `WolvesPerDen` of its pack at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
-  After each further hour one den, picked at random among those with one of its pack inside and whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
+  Each standing den has one departure slot for its `WolvesPerDen` wolves, followed by eight slots that send one wolf each from randomly chosen standing dens. The slots are spaced evenly from `WolfPatrols.OpeningPhase` to the 05:00 retreat, when no more wolves come out.
+  A den's own departure waits until no player sees its door. At that departure it first raises one wolf, its guard if missing or one of its pack up to `PackPerDen` (`SaveState.DensOut`). An extra departure picks a standing, unwatched den with a pack wolf inside and records the latest slot used (`SaveState.ExtraDepartureSlot`).
+  At dawn the valley reviews the previous night. If `WolfPatrols.LastDeerFeedingNight` records that night, the opening is 23:00. Each consecutive missed night moves it fifteen in-game minutes earlier within the new dawn-to-dawn cycle, even into daylight.
+  Saves and world updates carry the number of missed nights reviewed at dawn and which departures have already happened. A meal during the current cycle changes the next opening at dawn.
   A wolf that comes home goes back into its den (`WolfPatrols.GoInside`), and by day every wolf still out is put in its own, or the nearest standing one once its own is down, except a guard still chasing a player it followed out of the caves.
 - **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it has 160 health, stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
 - **Patrol.** A wolf hunting nobody (`Wolf.Target` zero, `WolfMode.Patrol`) walks its `Wolf.Heading` at `PatrolPace` (half) of the trot it stalks at, a walk, and picks a new random heading it can take when the ground ahead is blocked or in campfire light.

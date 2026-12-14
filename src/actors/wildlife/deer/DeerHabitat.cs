@@ -124,7 +124,6 @@ public sealed class DeerHabitat(World world) {
     internal static bool ValidRoute(int route) => (uint)route < Routes.Length;
     internal static bool Valid(SaveState state, int day) =>
         state.ValleyDeer != null && state.DeerHoofprints != null && state.ValleyDeer.Count <= Routes.Length &&
-        state.LastDeerFeedingNight >= 0 && state.LastDeerFeedingNight <= day &&
         float.IsFinite(state.NextDeerVisit) && state.NextDeerVisit >= 0 && ValidRoute(state.NextDeerRoute) &&
         state.ValleyDeer.All(d => d != null && d.Valid && d.Arrived <= state.Time && d.MeatDepletedDay <= day) &&
         state.ValleyDeer.Select(d => d.Route).Distinct().Count() == state.ValleyDeer.Count &&
@@ -133,8 +132,8 @@ public sealed class DeerHabitat(World world) {
 
     private int WolfCount() {
         int standing = ((1 << WolfPatrols.Dens.Length) - 1) & ~world.S.DensDestroyed;
-        // In daylight and when the wolves head home, count the dens that will send wolves out again.
-        if (!world.Dusk || world.WolfPatrols.WolvesRetreat) return BitOperations.PopCount((uint)standing) * world.Data.WolvesPerDen;
+        // Before patrols and when the wolves head home, count the dens that will send wolves out again.
+        if (!world.WolfPatrols.HasOpened || world.WolfPatrols.WolvesRetreat) return BitOperations.PopCount((uint)standing) * world.Data.WolvesPerDen;
         int patrolling = 0;
         foreach (var wolf in world.Wolves)
             if (wolf.CaveFloor == null) patrolling++;

@@ -24,8 +24,7 @@ public static class WolfChecks {
         Test(CheckWolfThatBitesAPlayerToDeathEatsTheirFood, data);
         Test(CheckAWolfThatFindsAPlayerInSightGoesForThemWithoutAHowl, data);
         Test(CheckAWolfCatchesAStraightRun, data);
-        Test(CheckDensLetWolvesOutAtDusk, data);
-        Test(CheckARandomDenWithAWolfInsideLetsItOutEveryHour, data);
+        Test(CheckDensSpreadTheirPackWolvesAcrossThePatrolWindow, data);
         Test(CheckWolvesAreNoStrongerOnLaterNights, data);
         Test(CheckPatrollingWolfWalksAtHalfItsTrot, data);
         Test(CheckWolvesKeepToGroundAPlayerCanWalk, data);
@@ -249,39 +248,33 @@ public static class WolfChecks {
         }
     }
 
-    private static void CheckDensLetWolvesOutAtDusk(GameData data) {
-        var world = new World(data);
-        RunUntil(world, data.DuskStarts * data.DaySeconds - 1);
-        KeepDeerInMountains(world);
-        SafeTick(world, .9f);
-        Require(world.Wolves.Count == 0, "no wolf should come out before dusk");
-        SafeTick(world, 1);
-        Require(world.Wolves.Count == 1 && world.Wolves.All(w => w.Pos.DistanceTo(WolfPatrols.Dens[0].Door) < 4),
-                "the first den should let its one wolf out as soon as dusk starts, and the others in turn after it");
-        SafeTick(world, WolfPatrols.Dens.Length * WolfPatrols.DenGapSeconds);
-        Require(!world.Night && world.Wolves.Count == WolfPatrols.Dens.Length, "every den should have let its one wolf out well before night");
-        Require(world.Wolves.All(w => w.Target == 0 && w.Mode == WolfMode.Patrol), "wolves out of their dens should patrol until they smell someone");
-    }
-
-    private static void CheckARandomDenWithAWolfInsideLetsItOutEveryHour(GameData data) {
-        // Behind a locked cabin door the player is never reached, so every wolf let out stays out until the retreat.
+    private static void CheckDensSpreadTheirPackWolvesAcrossThePatrolWindow(GameData data) {
         var world = EmptyWorld(data);
-        StepInside(world, world.Add(ThingKind.Hut, world.Player + new Vector2(2, 0)));
-        world.Doorways.TurnKey();
-        RunUntilDusk(world);
+        world.Player = Terrain.Point(125, 0);
         KeepDeerInMountains(world);
-        SafeTick(world, data.HourSeconds - 1);
-        Require(world.Wolves.Count == WolfPatrols.Dens.Length, "only the wolves of dusk should be out through the first hour");
-        SafeTick(world, 2);
-        Require(world.Wolves.Count == WolfPatrols.Dens.Length + 1 && WolfPatrols.Dens.Any(den => world.Wolves[^1].Pos.DistanceTo(den.Door) < 4),
-                "one den should let one more wolf out an hour after dusk");
-        SafeTick(world, data.HourSeconds);
-        Require(world.Wolves.Count == WolfPatrols.Dens.Length + 2, "a den should let one more wolf out after each further hour");
-        // From dusk at 20:24 to the retreat at 05:00 eight whole hours pass, but each den has only its pack inside to let out.
-        SafeTick(world, data.WolfRetreatStarts * data.DaySeconds - world.Time - 1);
-        int inside = WolfPatrols.Dens.Length * (WolfPatrols.PackPerDen - data.WolvesPerDen);
-        Require(world.Wolves.Count == WolfPatrols.Dens.Length + inside && world.DenWolves.All(wolf => wolf.Guard),
-            $"a night should let out one wolf an hour until no den has one of its pack left inside, {inside}, not {world.Wolves.Count - WolfPatrols.Dens.Length}");
+        RunUntil(world, 17 * data.HourSeconds - 1);
+        SafeTick(world, .5f);
+        Require(world.Wolves.Count == 0, "on the first night the dens should stay quiet until 23:00");
+        SafeTick(world, 1);
+        Require(world.Wolves.Count == 1 && world.Wolves[0].Mode == WolfMode.Patrol && world.Wolves[0].Pos.DistanceTo(WolfPatrols.Dens[0].Door) < 4,
+            "the first wolf should leave its den to patrol at 23:00");
+
+        // These whole minutes fall just after each of the other twelve evenly spaced departures in the six-hour window.
+        int[] minutesAfterOpening = [28, 56, 84, 111, 139, 167, 194, 222, 250, 277, 305, 333];
+        for (int i = 0; i < minutesAfterOpening.Length; i++) {
+            RunUntil(world, (17 + minutesAfterOpening[i] / 60f) * data.HourSeconds);
+            SafeTick(world, .1f);
+            int expected = Math.Min(i + 2, 10);
+            Require(world.Wolves.Count == expected, $"{minutesAfterOpening[i]} minutes after opening, {expected} wolves should be out but {world.Wolves.Count} are");
+            if (i == 5) {
+                var reopened = EmptyWorld(data);
+                reopened.Deserialize(world.Serialize());
+                world = reopened;
+                SafeTick(world, .1f);
+                Require(world.Wolves.Count == 7, "opening a save during patrols should keep the existing wolves without repeating their departures");
+            }
+        }
+        Require(world.DenWolves.Count == 5 && world.DenWolves.All(wolf => wolf.Guard), "after all ten pack wolves have left, the five guards should still be inside");
     }
 
     private static void CheckWolvesAreNoStrongerOnLaterNights(GameData data) {
@@ -289,7 +282,7 @@ public static class WolfChecks {
             var world = EmptyWorld(data);
             world.Player = Terrain.Point(120, 0);
             RunUntil(world, (night - 1) * data.DaySeconds);
-            RunUntilDusk(world);
+            RunUntilPhase(world, world.WolfPatrols.OpeningPhase);
             SafeTick(world, .5f);
             var wolf = world.Wolves.Single();
             var from = wolf.Pos;
@@ -319,7 +312,7 @@ public static class WolfChecks {
 
     private static void CheckWolvesKeepToGroundAPlayerCanWalk(GameData data) {
         var world = new World(data);
-        RunUntil(world, data.DuskStarts * data.DaySeconds);
+        RunUntilPhase(world, world.WolfPatrols.OpeningPhase);
         for (float t = 0; t < 120; t += .1f) {
             SafeTick(world, .1f); SetNeeds(world, health: 100);
             Require(world.Wolves.All(w => world.CanStand(w.Pos)), $"wolves should only walk where a player can, at {t:0.0}s: {string.Join(", ", world.Wolves.Where(w => !world.CanStand(w.Pos)).Select(w => w.Pos))}");
