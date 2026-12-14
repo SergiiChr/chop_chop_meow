@@ -167,6 +167,8 @@ public sealed partial class World {
             case Verb.CastRod: FishingRod.CastAt(c.At, c.Item); break;
             case Verb.ReelRod: FishingRod.Reel(); break;
             case Verb.RestringRod: FishingRod.Restring(); break;
+            case Verb.SetFishNet: FishNets.Set(c.At); break;
+            case Verb.RetrieveFishNet: FishNets.Retrieve(c.Target); break;
             case Verb.LeavePier: Piers.Leave(); break;
             case Verb.Leave: Doorways.Leave(); break;
             case Verb.TurnKey: Doorways.TurnKey(); break;

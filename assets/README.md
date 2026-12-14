@@ -57,6 +57,7 @@ Models are assembled from code-built or baked Godot meshes.
   `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
 - `src/fishing/display/FishingRodShape.cs` and `src/fishing/display/FishingGoodsShape.cs` — the wooden rod with a steel reel, Raw fish, Worm, and the coils of Nettle fish line.
   `src/fishing/display/FishingRodView.cs` draws the rod from the player's grip and the bobber at the cast point, with the line between them.
+- `src/fishing/display/FishNetShape.cs` builds the folded Nettle fish net for the tool rack, pile and icon, and the float shown over a deployed net.
 - `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
 - `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a broken rock and fade away. A torn person is the game's own person model taken apart.
 - `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.

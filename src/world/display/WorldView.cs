@@ -81,6 +81,7 @@ public partial class WorldView : Node3D {
     internal bool ReviewPlayerHidden;
     public float? CameraPitch;
     private Camera3D camera = null!;
+    private FishNetView fishNets = null!;
     internal OverheadCameraTurn OverheadCamera { get; } = new();
 
     /// <summary>Turns the overhead camera without changing the first-person view.</summary>
@@ -382,6 +383,8 @@ public partial class WorldView : Node3D {
         shotguns = new ShotgunView(this, scene);
         ShotgunView.Warm(warmStage);
         FishingRodView.Warm(warmStage);
+        FishNetView.Warm(warmStage);
+        fishNets = new FishNetView(this);
         WoundView.Warm(warmStage);
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
@@ -703,6 +706,11 @@ public partial class WorldView : Node3D {
     public Vector2 ToWorld(Vector2 screen, float? height = null) {
         TryGroundPoint(screen, out var at, height);
         return at;
+    }
+
+    internal int PickFishNet(Vector2 screen) {
+        SyncCamera();
+        return fishNets.Pick(camera, screen);
     }
 
     /// <summary>The point on the water surface seen under the pointer, using the sea's current tide.</summary>
@@ -1098,6 +1106,7 @@ public partial class WorldView : Node3D {
         UpdateEffects(dt);
         UpdateMarkers();
         coast.Update(World.Beach, World.GravelPaths, terrainView);
+        fishNets.Update(World, Layer == Layer.Surface);
         if (Layer == Layer.Underground) {
             surfacePeople.Clear();
             AddFooting(playerRig);

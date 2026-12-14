@@ -624,6 +624,16 @@ public sealed class PlayerControl {
             world.Shotguns.Shoot(way, pitch, gun);
             return;
         }
+        if (Mode is ClickMode.Normal && view.PickFishNet(at) is int fishNet and > 0) {
+            Stop(); lifting = null;
+            world.FishNets.Retrieve(fishNet);
+            return;
+        }
+        if (Mode is ClickMode.Normal && hotbar.ActiveItem() == FishNets.Item && world.Backpack[FishNets.Item] > 0) {
+            Stop(); lifting = null;
+            if (view.TryFishingPoint(at, out var water)) world.FishNets.Set(water);
+            return;
+        }
         var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? view.Pick(at) : view.Pick(at);
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
