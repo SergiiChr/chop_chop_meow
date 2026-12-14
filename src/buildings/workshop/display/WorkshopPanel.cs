@@ -33,6 +33,7 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : ThingPag
                 if (blocked != null) AddChild(blocked);
                 live.Watch(() => world.SteamEngines.Blocked(thing), reason => {
                     work.Disabled = reason != null;
+                    work.TooltipText = reason ?? "";
                     if (blocked == null) return;
                     blocked.Text = reason ?? "";
                     blocked.Visible = reason != null;

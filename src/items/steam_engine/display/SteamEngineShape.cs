@@ -12,8 +12,8 @@ internal sealed class SteamEngineShape {
     private static readonly StandardMaterial3D bore = Metal("2b3130", .84f, .25f);
     private static readonly Vector3 along = new(90, 0, 0), across = new(0, 0, 90);
     private static readonly TorusMesh rim = new() { InnerRadius = .246f, OuterRadius = .32f, Rings = 12, RingSegments = 6 };
-    internal static readonly Vector3 CylinderAt = new(0, .34f, -.30f), FlywheelAt = new(.22f, .14f, .29f);
     private readonly Node3D bed, cylinder, flywheel, fittings;
+    private int shown = 4;
 
     internal Node3D Root { get; }
 
@@ -28,10 +28,10 @@ internal sealed class SteamEngineShape {
         Box(bed, new(.24f, .28f, .23f), new(0, .30f, .29f), frame);
         cylinder = BuildCylinder();
         Root.AddChild(cylinder);
-        cylinder.Position = CylinderAt;
+        cylinder.Position = SteamEngines.CylinderAt;
         flywheel = BuildFlywheel();
         Root.AddChild(flywheel);
-        flywheel.Position = FlywheelAt;
+        flywheel.Position = SteamEngines.FlywheelAt;
         fittings = Pivot(Root, Vector3.Zero);
         Cylinder(fittings, .029f, .029f, .43f, new(0, .51f, .18f), machined, along, 6);
         Box(fittings, new(.08f, .06f, .24f), new(.078f, .51f, .26f), machined);
@@ -41,6 +41,8 @@ internal sealed class SteamEngineShape {
     }
 
     internal void ShowCompletedSteps(int steps) {
+        if (steps == shown) return;
+        shown = steps;
         Root.Visible = steps >= 0;
         bed.Visible = steps >= 1;
         cylinder.Visible = steps >= 2;

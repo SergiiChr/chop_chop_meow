@@ -52,6 +52,9 @@ public static class ProgressionChecks {
                     grew |= (mold.HeavyPart == null ? have : heavyCastings).Add(item);
                     grew |= have.Add(IndustrialCokeFurnace.Waste);
                 }
+            if (built.Contains(ThingKind.Workshop) && have.Contains(Schematics.SteamTechnologyBook)
+                && data.WorkshopProjects[SteamEngines.Item].Steps.All(step => step.Materials.Keys.All(have.Contains)))
+                grew |= have.Add(SteamEngines.Item);
             if (built.Contains(ThingKind.Pile) && have.Any(data.IsFood)) grew |= have.Add("fertilizer");
             // Seeds are bought with berry money to start the first plot.
             if (built.Contains(ThingKind.Farm) && data.Farm.Sow.Keys.All(id => have.Contains(id) || data.Market.Buys.ContainsKey(id))) foreach (var item in data.Farm.Yield.Keys) grew |= have.Add(item);

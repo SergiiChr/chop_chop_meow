@@ -13,8 +13,8 @@ public sealed partial class GameData {
     internal Dictionary<string, WorkshopProject> WorkshopProjects { get; } = new(StringComparer.Ordinal) {
         [SteamEngines.Item] = new("Steam engine", [
             new("Assemble the base", 4, new() { ["steel_sheet"] = 2 }, "steel_sheet", new(0, .11f, 0)),
-            new("Fit the Steam cylinder", 5, new() { [SteamEngines.Cylinder] = 1 }, SteamEngines.Cylinder, SteamEngineShape.CylinderAt),
-            new("Fit the Steam flywheel", 5, new() { [SteamEngines.Flywheel] = 1 }, SteamEngines.Flywheel, SteamEngineShape.FlywheelAt),
+            new("Fit the Steam cylinder", 5, new() { [SteamEngines.Cylinder] = 1 }, SteamEngines.Cylinder, SteamEngines.CylinderAt),
+            new("Fit the Steam flywheel", 5, new() { [SteamEngines.Flywheel] = 1 }, SteamEngines.Flywheel, SteamEngines.FlywheelAt),
             new("Connect the Steel fittings", 4, new() { ["steel_parts"] = 2 }, "steel_parts", new(-.20f, .43f, .12f))
         ])
     };

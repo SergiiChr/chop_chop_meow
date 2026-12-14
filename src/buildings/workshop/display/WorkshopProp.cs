@@ -22,7 +22,7 @@ internal sealed class WorkshopProp : Prop {
     private string? componentItem;
 
     internal readonly Node3D AssemblyMount;
-    internal readonly SteamEngineShape SteamEngine;
+    private readonly SteamEngineShape steamEngine;
     private static readonly Aabb floorPick = new(new Vector3(-WorkshopSite.HalfWidth, -.1f, -WorkshopSite.HalfLength),
         new Vector3(2 * WorkshopSite.HalfWidth, .16f, 2 * WorkshopSite.HalfLength));
     private static readonly Aabb roofPick = new(new Vector3(-3.67f, 2.28f, -4.33f), new Vector3(1.38f, .44f, 8.61f));
@@ -78,8 +78,8 @@ internal sealed class WorkshopProp : Prop {
         }
         component = Piece(Vector3.Zero);
         AssemblyMount = Pivot(Body, Vector3.Zero);
-        SteamEngine = new SteamEngineShape(AssemblyMount);
-        SteamEngine.ShowCompletedSteps(-1);
+        steamEngine = new SteamEngineShape(AssemblyMount);
+        steamEngine.ShowCompletedSteps(-1);
     }
 
     private void Pad(Rect2 rectangle, float bottom, float top, Material material) {
@@ -124,7 +124,7 @@ internal sealed class WorkshopProp : Prop {
         var work = live ? thing.WorkshopWork : null;
         var project = work == null ? null : workshops.Project(thing);
         int engineSteps = work?.Project == SteamEngines.Item ? work.Step : -1;
-        SteamEngine.ShowCompletedSteps(engineSteps);
+        steamEngine.ShowCompletedSteps(engineSteps);
         if (work == null || project == null) { ShowPiece(component, null, ref componentItem); AssemblyMount.Visible = false; return; }
         AssemblyMount.Visible = true;
         var at = Workshops.AssemblyOffset(work, project);

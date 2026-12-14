@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 internal sealed class SteamEngines(World world) {
     internal const string Item = "steam_engine", Cylinder = "steam_cylinder", Flywheel = "steam_flywheel";
     internal const float StandReach = .32f;
+    internal static readonly Vector3 CylinderAt = new(0, .34f, -.30f), FlywheelAt = new(.22f, .14f, .29f);
     private readonly Dictionary<int, PlayerWork> players = new();
     private readonly HashSet<int> worked = new();
     private readonly record struct PlayerWork(PlayerState Player, int Step, bool Started = false);
@@ -71,8 +72,7 @@ internal sealed class SteamEngines(World world) {
         worker.Status = "Going to the Workshop bay";
         if (!world.Walk(worker, Stand(workshop), dt, StandReach / 2, exact: true)) return true;
         worker.Status = "Assembling a Steam engine";
-        if (Advance(workshop, dt * worker.WorkRate)) worker.WorkState = WorkerWorkState.AssemblingSteamEngine;
-        return true;
+        return Advance(workshop, dt * worker.WorkRate);
     }
 
     private bool Advance(Thing workshop, float seconds) {
