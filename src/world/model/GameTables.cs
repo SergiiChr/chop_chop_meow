@@ -49,6 +49,7 @@ public sealed partial class GameData {
         ["stone_brick"] = new() { Name = "Stone brick", Color = "99988d" },
         [Beach.Sand] = new() { Name = "Sand", Color = "d1b17c" },
         [Saltpeter.Item] = new() { Name = "Saltpeter", Color = "ded9c8" },
+        [SulfurDeposit.Item] = new() { Name = "Sulfur", Color = SulfurDeposit.Color },
         [Explosives.Powder] = new() { Name = "Black powder", Color = "2b2a2c" },
         [Explosives.Item] = new() { Name = "Explosive charge", Color = "c9a24a", Description = "Put it down, light the fuse with a torch and run." },
         ["steel_pipe"] = new() { Name = "Steel pipe", Color = "9cabb3" },
@@ -149,6 +150,7 @@ public sealed partial class GameData {
         [Beach.Sand] = new() { How = "Dig at the beach with a shovel" },
         [Lanterns.FirebugLantern] = new() { MapName = "Firebug lantern", How = "Put firebugs inside the lantern for a lasting source of light.", ShowHowOnCard = false, From = new() { Lanterns.Item }, Also = new() { Firebugs.Item } },
         [Saltpeter.Item] = new() { How = "Mine pale deposits in the caves with a pickaxe" },
+        [SulfurDeposit.Item] = new() { How = "Gather exposed Sulfur by hand" },
         ["coal"] = new() { How = "Mine or pick up" },
         ["iron_ore"] = new() { How = "Mine" },
         ["tin_ore"] = new() { How = "Mine" },
@@ -175,7 +177,7 @@ public sealed partial class GameData {
     };
     public List<MapRowDef> MapRows { get; } = new() {
         new() { Title = "Wood", Roots = new() { "wood", "acorn" } },
-        new() { Title = "Big rocks and small rocks", Roots = new() { "stone", Beach.Sand } },
+        new() { Title = "Big rocks and small rocks", Roots = new() { "stone", Beach.Sand, SulfurDeposit.Item } },
         new() { Title = "Blasting", Roots = new() { Saltpeter.Item } },
         new() { Title = "Metals", Roots = new() { "iron_ore", "coal", "tin_ore" } },
         new() { Title = "Food", Roots = new() { "berries", "raw_meat", "wheat_seeds" } },

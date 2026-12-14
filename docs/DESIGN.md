@@ -455,6 +455,8 @@ Rendering and sound:
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
 | `src/world/environments/mountain_stairs/MountainStairs.cs`, `src/world/environments/mountain_stairs/model/MountainStairSegment.cs` | Mountain stairs placement, carving, construction and walking geometry |
 | `src/world/environments/mountain_stairs/display/MountainStairProp.cs`, `src/world/environments/mountain_stairs/display/MountainStairsPanel.cs` | Survey marker, treads, landing and the segment’s construction page |
+| `src/world/environments/volcano_crater/VolcanoCrater.cs`, `src/world/environments/volcano_crater/model/SulfurDeposit.cs` | Volcano crater terrain, walking surface and finite Sulfur deposits |
+| `src/world/environments/volcano_crater/display/SulfurDepositProp.cs` | Sulfur deposit crusts and the shared piece for the item icon and piles |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
 | `src/world/environments/scenery/display/EnvironmentPlacement.cs`, `src/world/environments/scenery/display/GroundDressing.cs` | Grass, ferns and flowers from the baked placement, cleared around buildings and paths |
 | `src/paths/display/GravelPathView.cs` | Laid gravel paths as the ground draws them: the map of how far each spot is from the gravel's edge |
@@ -2082,6 +2084,16 @@ In between, the site accepts `MountainStairMaterials` from the player’s backpa
 `MountainStairProp` builds a masonry support that follows the ground and a guard rail on the downhill side.
 The placement preview and the marked site show that same model as a translucent overlay, including any turn from the preceding tread.
 The survey, trimming progress and direction of the turn save and travel with the segment.
+
+### Volcano crater
+
+The volcano crater and the approach below it are within the starting Valley claim.
+Three Mountain stairs segments from the western rock face meet a low opening in the crater rim.
+`VolcanoCrater` uses the same contour for the dry floor and the terrain, with the opening level with the third landing.
+The steep rim bounds the walkable floor. Players and loaded workers use the same stairs and floor in both directions.
+From inside the crater, the overhead camera cuts away the foreground rock that hides the floor while keeping its shadows.
+Two exposed Sulfur deposits hold 12 Sulfur each. Players gather them by hand, and the exposed rock remains after the yellow crusts are spent.
+The host owns the remaining stock and saves it with the other resources.
 
 ### Gravel paths
 

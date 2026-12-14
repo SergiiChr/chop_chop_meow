@@ -47,6 +47,8 @@ internal static class ValleyGround {
     }
 
     internal static float StairCutHeight(Vector2 at, float original, List<MountainStairSegment> cuts) {
+        // The crater floor already meets the last tread. Keep its terrain and shadow heights together.
+        if (VolcanoCrater.FloorAt(at).HasValue) return original;
         float rock = original;
         foreach (var segment in cuts)
             if (segment.Base.DistanceSquaredTo(at) < MountainStairSegment.CutReach * MountainStairSegment.CutReach)

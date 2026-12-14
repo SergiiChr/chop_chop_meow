@@ -1,0 +1,60 @@
+using System;
+using Godot;
+
+namespace ChopChopMeow;
+
+/// <summary>The rock above the valley's west face, with an opening in its crater rim at the top of the stairs.</summary>
+internal sealed class VolcanoCrater : IWalkingSurface {
+    internal static readonly Vector2 Center = new(55.5f, 157.5f), StairFoot = new(78, 142);
+    internal static readonly Vector2 TowardValley = Terrain.Sideways;
+    internal const float CenterHeight = 6.12f;
+    private const float EntranceHeight = 6.6f, RimStretch = .86f, HeightReach = 24;
+    private static readonly Vector2[] deposits = [new(54, 155), new(57, 160)];
+
+    internal static void PlaceDeposits(World world) {
+        foreach (var at in deposits) world.Add(ThingKind.SulfurDeposit, at, SulfurDeposit.Stock);
+    }
+
+    /// <summary>Leaves a clear apron where the first Mountain stairs plan meets the rock.</summary>
+    internal static bool StairApproach(Vector2 at) => at.DistanceSquaredTo(StairFoot + Vector2.Right) < 3.5f * 3.5f;
+
+    private static Vector2 Offset(Vector2 at) {
+        var offset = at - Center;
+        return new Vector2(offset.Dot(TowardValley), offset.Dot(TowardValley.Orthogonal()));
+    }
+
+    private static float Floor(Vector2 offset) {
+        float shape = .16f * MathF.Sin(offset.X * .6f + offset.Y * .4f) + .08f * MathF.Sin(offset.Y * 1.3f - offset.X * .26f);
+        return Mathf.Lerp(CenterHeight + shape, EntranceHeight, Mathf.SmoothStep(2.2f, 5.3f, offset.X));
+    }
+
+    /// <summary>The tread-height notch and the dry interior are walkable. The steep, fractured rim is solid rock.</summary>
+    internal static float? FloorAt(Vector2 at) {
+        var offset = Offset(at);
+        if (offset.LengthSquared() <= 5.25f * 5.25f || offset.X is >= 0 and <= 7 && MathF.Abs(offset.Y) <= 1.55f)
+            return Floor(offset);
+        return null;
+    }
+
+    float? IWalkingSurface.HeightAt(Vector2 at, out bool nearby) {
+        var floor = FloorAt(at);
+        nearby = floor.HasValue;
+        return floor;
+    }
+
+    /// <summary>Fits an uneven rim and a saddle into the old range, tapering back into the undisturbed mountains.</summary>
+    internal static float Shape(Vector2 at, float mountain) {
+        var offset = Offset(at);
+        var oval = offset with { Y = offset.Y * RimStretch };
+        if (oval.LengthSquared() >= HeightReach * HeightReach || offset.X >= 18) return mountain;
+        float radius = oval.Length(), angle = oval.Angle();
+        float fractures = MathF.Sin(5 * angle + .3f) * .62f + MathF.Sin(9 * angle + 1.3f) * .38f;
+        float broken = radius + fractures * Mathf.SmoothStep(5.3f, 9, radius);
+        float rim = Mathf.SmoothStep(6.2f, 10, broken) * (1 - Mathf.SmoothStep(10, 17, broken));
+        float rock = Floor(offset) + rim * (16 + 3.8f * MathF.Sin(angle - .8f) + 2.1f * fractures);
+        float saddle = Mathf.SmoothStep(3.8f, 5.3f, offset.X) * (1 - Mathf.SmoothStep(2.5f, 5.3f, MathF.Abs(offset.Y)));
+        rock = Mathf.Lerp(rock, EntranceHeight, saddle);
+        float shoulder = (1 - Mathf.SmoothStep(14, HeightReach, radius)) * (1 - Mathf.SmoothStep(10, 18, offset.X));
+        return Mathf.Lerp(mountain, rock, shoulder);
+    }
+}
