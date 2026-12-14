@@ -10,6 +10,7 @@ internal sealed class DeerDefense(World world) {
     internal const float KickSeconds = .92f, KickContact = .52f, ChargeWarning = .85f, ChargeSeconds = .62f,
         RecoverSeconds = .44f, FallSeconds = .65f;
     private const float Notice = 4.6f, HerdReach = 9, FleeSeconds = 2.1f, FleePace = 8.6f, ChargePace = 7.6f;
+    private const float FleeClearance = 9;
     private const float KickFrom = .88f, KickReach = .89f, ChargeReach = 1.40f, BodyClearance = .36f,
         DefenseHeight = 1.05f, KickDamage = 22, ChargeDamage = 36;
 
@@ -29,7 +30,8 @@ internal sealed class DeerDefense(World world) {
         if (deer.Activity == DeerActivity.Downed) return;
         float before = deer.Health;
         deer.Health = Math.Max(0, before - damage);
-        world.ReportCombatImpact(CombatantKind.Deer, deer.Id, deer.Pos, DeerBody.ChestHeight, null, from, before, deer.Health);
+        float chest = ValleyGround.CliffHeight(deer.Pos) - world.WalkingHeight(deer.Pos) + DeerBody.ChestHeight;
+        world.ReportCombatImpact(CombatantKind.Deer, deer.Id, deer.Pos, chest, null, from, before, deer.Health);
         if (deer.Health <= 0) {
             Start(deer, DeerActivity.Downed, FallSeconds);
             world.Say("The deer falls.");
@@ -66,7 +68,7 @@ internal sealed class DeerDefense(World world) {
                 if (now >= deer.Until) Start(deer, DeerActivity.Fleeing, FleeSeconds);
                 return true;
             case DeerActivity.Fleeing:
-                var pursuer = Nearest(deer, HerdReach);
+                var pursuer = Nearest(deer, FleeClearance);
                 if (pursuer != null)
                     facing = world.BodyOf(pursuer).DirectionTo(deer.Pos);
                 else if (now >= deer.Until) {
@@ -117,7 +119,7 @@ internal sealed class DeerDefense(World world) {
             if (!Exposed(player)) continue;
             var at = world.BodyOf(player);
             float distance = at.DistanceSquaredTo(deer.Pos);
-            if (distance >= closest || !SameHeight(deer, at)) continue;
+            if (distance >= closest || !SameHeight(deer, player)) continue;
             (nearest, closest) = (player, distance);
         }
         return nearest;
@@ -154,14 +156,14 @@ internal sealed class DeerDefense(World world) {
             float distance = offset.LengthSquared();
             float forward = offset.Dot(facing);
             if (distance >= nearest || forward < 0 || forward > reach || Math.Abs(offset.Cross(facing)) > width ||
-                !SameHeight(deer, at) || !world.Deer.Open(at, mountain: false)) continue;
+                !SameHeight(deer, player) || !world.Deer.Open(at, mountain: false)) continue;
             (first, nearest) = (player, distance);
         }
         return first;
     }
 
-    private bool SameHeight(ValleyDeer deer, Vector2 at) {
-        float rise = world.WalkingHeight(at) - world.WalkingHeight(deer.Pos);
+    private bool SameHeight(ValleyDeer deer, PlayerState player) {
+        float rise = world.Footing.Of(player) - ValleyGround.CliffHeight(deer.Pos);
         return rise >= -DefenseHeight && rise <= BodyClearance;
     }
 }

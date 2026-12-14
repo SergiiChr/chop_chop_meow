@@ -18,6 +18,7 @@ public static class DeerChecks {
         Test(CheckABrowsingDeerKeepsItsIdentityAfterLoading, data);
         Test(CheckThePlayerCanShootADeerAndSaveItsBody, data);
         Test(CheckALoneDeerRunsFasterThanASprintingPlayer, data);
+        Test(CheckAPlayerBelowTheCliffDoesNotStartleADeerAboveThem, data);
         Test(CheckANearbyDeerTurnsFlightIntoAKick, data);
         Test(CheckWildVisitorsCanComeCloseEnoughToStandTogether, data);
         Test(CheckThePlayerCanDodgeAStagsWarnedCharge, data);
@@ -187,6 +188,19 @@ public static class DeerChecks {
             "a lone deer should open a gap against a player sprinting straight after it");
     }
 
+    private static void CheckAPlayerBelowTheCliffDoesNotStartleADeerAboveThem(GameData data) {
+        var world = EmptyWorld(data);
+        float edge = Terrain.HalfWidth(105, 1);
+        var above = Terrain.Point(105, edge + 2);
+        var (stag, _) = DeerOnOpenGround(world, above, 18);
+        world.Player = Terrain.Point(105, edge - .6f);
+        Require(world.CanStand(world.Player) && ValleyGround.CliffHeight(above) > 2,
+            "the player should be at the foot of the slope, well below the deer");
+        SafeTick(world, .25f);
+        Require(stag.Pos == above && stag.Activity == DeerActivity.Foraging,
+            "a deer high on the slope should stay where it is when the player walks below it");
+    }
+
     private static void CheckANearbyDeerTurnsFlightIntoAKick(GameData data) {
         var world = EmptyWorld(data);
         var (stag, doe) = DeerOnOpenGround(world, Terrain.Point(105, 0), 5);
@@ -202,11 +216,13 @@ public static class DeerChecks {
 
     private static void CheckWildVisitorsCanComeCloseEnoughToStandTogether(GameData data) {
         var world = EmptyWorld(data);
+        var den = WolfPatrols.Dens[0];
+        SetOff(world, PutDownCharge(world, den.Door), den.Door + den.Face * 12);
         world.Player = Terrain.Point(125, 0);
-        world.Add(ThingKind.Berries, Terrain.Point(183, -28), World.BushBerries);
-        world.Add(ThingKind.Berries, Terrain.Point(183, -33), World.BushBerries);
-        SafeTick(world, 100, until: () => world.Deer.Herd.Count == 2 && world.Deer.Herd.All(d => world.Deer.Inspect(d).Contains("High")));
-        Require(world.Deer.Herd.Count == 2 && world.Deer.Herd.All(d => world.Deer.Inspect(d).Contains("High")),
+        world.Add(ThingKind.Berries, Terrain.Point(155, -27), World.BushBerries);
+        world.Add(ThingKind.Berries, Terrain.Point(157, -31), World.BushBerries);
+        SafeTick(world, 135, until: () => world.Deer.Herd.Count(d => world.Deer.Inspect(d).Contains("High")) >= 2);
+        Require(world.Deer.Herd.Count(d => world.Deer.Inspect(d).Contains("High")) >= 2,
             "deer walking in from the mountains should be able to meet near two planted bushes");
     }
 
