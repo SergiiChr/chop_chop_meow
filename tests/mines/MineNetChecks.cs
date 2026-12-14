@@ -105,7 +105,7 @@ public partial class Game {
         await Until(() => world.Find(mine!.Id) is { MineRubble: > 0, MineSafety: MineSafety.WorkSafely } collapsed
             && new MinePassage(collapsed).Contains(world.Player) && sounds.Heard(MineCaveIns.Sound, heard),
             "the guest seeing the collapsed face, hearing it and being moved out of the rubble", 8);
-        await ReleaseGather(point);
+        RightRelease(point);
         var after = new MinePassage(world.Find(mine!.Id)!);
         Require(after.OpenLength == 2.5f && !world.CanStand(before.At(4)), "the guest must see the same closed floor as the server");
         panel.Select(world.Find(mine.Id)!);
@@ -114,7 +114,7 @@ public partial class Game {
         await CloseWithEsc();
         point = RightPress(after.Face, .52f);
         await Until(() => MinePassage.Length(world.Find(mine.Id)!) > after.OpenLength, "the guest shoveling the rubble through real input", 8);
-        await ReleaseGather(point);
+        RightRelease(point);
         Signal("mine-cave-in-seen");
         await Until(() => world.ThingsOf(ThingKind.Mine).Count == 0, "the guest returning to the clearing", 5);
     }
