@@ -115,17 +115,17 @@ public sealed class Construction(World world) {
                 return "Leave room around resources and buildings.";
         if (kind == ThingKind.Hut) {
             var door = p + Doorways.DoorOffset.Rotated(rotation);
-            if (!DryOpen(door) || world.S.Things.Any(t => t.TakesGround && !World.BuiltOver(t.Kind) && !t.IsResource && t.Pos.DistanceTo(door) < World.Footprint(t.Kind) + ApproachRoom))
+            if (!DryOpen(door) || world.S.Things.Any(t => t.TakesGround && !World.BuiltOver(t.Kind) && !t.IsResource && NearApproach(t.Kind, t.Pos, t.Rotation, door)))
                 return "Leave open ground in front of the door.";
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
         foreach (var hut in world.S.Things.Of(ThingKind.Hut)) {
-            if (Doorways.DoorPoint(hut).DistanceTo(p) < World.Footprint(kind) + ApproachRoom) return "Leave the cabin's door clear.";
-            if (hut.ToWorld(BarrelHaul.LadderApproach).DistanceTo(p) < World.Footprint(kind) + ApproachRoom) return "Leave the cabin's ladder clear.";
+            if (NearApproach(kind, p, rotation, Doorways.DoorPoint(hut))) return "Leave the cabin's door clear.";
+            if (NearApproach(kind, p, rotation, hut.ToWorld(BarrelHaul.LadderApproach))) return "Leave the cabin's ladder clear.";
         }
         foreach (var pump in world.ThingsOf(ThingKind.Pump))
-            if (pump.ToWorld(World.BellowsStand).DistanceTo(p) < World.Footprint(kind) + ApproachRoom) return "Leave the pump handle clear.";
+            if (NearApproach(kind, p, rotation, pump.ToWorld(World.BellowsStand))) return "Leave the pump handle clear.";
         if (digging) return null;
         if (!portable) return Unaffordable(kind);
         if (item == null || (world.MarkedSource ?? world.S.Backpack)[item] > 0) return null;
@@ -148,6 +148,11 @@ public sealed class Construction(World world) {
     /// How far past their own footprint buildings keep away from a door, ladder or station work spot.
     /// </summary>
     private const float ApproachRoom = .45f;
+
+    private static bool NearApproach(ThingKind kind, Vector2 at, float rotation, Vector2 approach) =>
+        at.DistanceTo(approach) < World.Footprint(kind) + ApproachRoom || kind == ThingKind.Reinforced
+            && (at + World.BellowsFootprintOffset.Rotated(rotation)).DistanceTo(approach) < World.BellowsFootprintRadius + ApproachRoom;
+
     private static bool TooClose(Thing t, ThingKind kind, Vector2 at, float rotation) {
         if (t.Kind == ThingKind.Tree && TrunkOverlaps(at - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage))) return true;
         float margin = World.Footprint(kind) + (t.IsResource ? ResourceRoom : World.Footprint(t.Kind) + .45f);

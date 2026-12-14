@@ -19,6 +19,7 @@ public static class BuildingChecks {
         Test(CheckTurnedFurnaceBlocksItsBellowsAndLeavesBothWorkSpotsOpen, data);
         Test(CheckPlayerCanWalkOutOfBellowsAfterLoading, data);
         Test(CheckBuildingsLeaveRoomForTheFurnaceBellowsAndWorkSpots, data);
+        Test(CheckFurnaceBellowsLeaveAnExistingPumpHandleClear, data);
     }
 
     private static void CheckDismantlingABuildingReturnsItsCostAndContents(GameData data) {
@@ -127,5 +128,17 @@ public static class BuildingChecks {
         Require(world.Construction.PlacementBlock(ThingKind.Anvil, bellowsApproach) != null, "a new anvil must leave room at the bellows work spot");
         Require(world.Construction.PlacementBlock(ThingKind.Anvil, glassApproach) != null, "a new anvil must leave room at the glass blower's work spot");
         Require(world.Construction.PlacementBlock(ThingKind.Anvil, center + new Vector2(0, 2)) == null, "a new anvil should still fit next to the furnace's side");
+    }
+
+    private static void CheckFurnaceBellowsLeaveAnExistingPumpHandleClear(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 18);
+        Give(world, data.Buildings[ThingKind.Reinforced].Cost);
+        var center = new Vector2(22, 20);
+        world.Add(ThingKind.Pump, center - new Vector2(0, 3.4f), rotation: Mathf.Pi);
+        Require(world.Construction.PlacementBlock(ThingKind.Reinforced, center) == "Leave the pump handle clear.",
+            "the furnace must keep its bellows off the existing pump's work spot");
+        Require(world.Construction.PlacementBlock(ThingKind.Reinforced, center, rotation: Mathf.Pi) == null,
+            "the furnace should fit when its bellows face away from the pump handle");
     }
 }
