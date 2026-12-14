@@ -12,7 +12,7 @@ public partial class Game {
     private async Task HostSeesTheGuestOrderASoloCarry(PlayerState guest) {
         var home = guest.Pos;
         RemoveThings(Hosted, t => t.IsResource && t.Pos.DistanceSquaredTo(SoloCarryAt) < 64);
-        var actor = AutomatonHeavyCarrySteps.StockedAutomaton(Hosted, SoloCarryAt + Vector2.Down * 2.4f);
+        var actor = AutomatonHeavyCarrySteps.StockedAutomaton(Hosted, SoloCarryAt + Vector2.Up * 2.4f);
         var beam = Hosted.Add(ThingKind.SteelBeam, SoloCarryAt, 1);
         Warp(guest, actor.Pos + Vector2.Right * 2);
         Signal("automaton-carry-ready", $"{actor.Id} {beam.Id}");
