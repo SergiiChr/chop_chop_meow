@@ -27,7 +27,12 @@ public sealed class FishSchools(World world) {
     public FishingWater? WaterAt(Vector2 at) {
         if (!at.IsFinite() || BadlandsTerrain.Contains(at) || world.WalkingSurfaces.HeightAt(at, out _) != null) return null;
         if (Terrain.InLake(at)) return FishingWater.Lake;
-        return world.Beach.Covers(at) ? FishingWater.Sea : null;
+        if (!world.Beach.Covers(at)) return null;
+        // A headland can rise through the coastal waterline.
+        float across = Terrain.Across(at);
+        if (Terrain.Along(at) < Terrain.Coast(across) + MountainShape.HeadlandLength &&
+            MountainShape.Surface(at) > Beach.LevelAtTide(world.Beach.Tide) + Terrain.FloorDepth(at)) return null;
+        return FishingWater.Sea;
     }
 
     /// <summary>The school containing this point in the given water, if any.</summary>
@@ -51,17 +56,16 @@ public sealed class FishSchools(World world) {
                 || world.Find(world.S.Actor.BoatId)?.Boat is not { LaunchLeft: <= 0 }) return null;
             return new(water, FishingAccess.Rowboat, SchoolAt(water, at));
         }
-        if (world.Occupied || !world.CanStand(origin)) return null;
+        if (world.Occupied || BadlandsTerrain.Contains(origin) || !world.CanStand(origin)) return null;
 
         FishingAccess access;
         if (world.Piers.Walkable(origin)) {
             if (water != FishingWater.Sea) return null;
             access = FishingAccess.Pier;
         } else if (water == FishingWater.Lake) {
-            if (!Terrain.InLake(origin, reach)) return null;
             access = FishingAccess.LakeBank;
         } else {
-            if (Terrain.InLake(origin) || BadlandsTerrain.Contains(origin)) return null;
+            if (Terrain.InLake(origin)) return null;
             access = FishingAccess.SeaShore;
         }
 

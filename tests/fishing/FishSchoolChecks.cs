@@ -10,6 +10,7 @@ internal static class FishSchoolChecks {
         Test(CheckSeaShoreAndPierTargetOpenWater, data);
         Test(CheckSeatedRidersCanTargetSeaSchools, data);
         Test(CheckCoastalTargetFollowsTheTide, data);
+        Test(CheckRockAboveTheSeaIsDry, data);
         Test(CheckSavedGameKeepsTheSameSchools, data);
     }
 
@@ -52,6 +53,8 @@ internal static class FishSchoolChecks {
         world.Player = pier.ToWorld(new Vector2(1, 10.95f));
         var guest = world.Arrive("guest", 2);
         guest.Pos = world.Player;
+        Require(world.FishSchools.Target(cast, 6) is { Access: FishingAccess.Pier },
+            "the same cast should be reachable while the player is still on the Pier");
         Require(world.Boats.Board(boat) && world.As(guest, () => world.Boats.Board(boat)), "both players should begin boarding");
         Require(world.FishSchools.Target(cast, 6) == null, "a player crossing the gunwale should have no fishing access");
         world.Tick(Boats.StepSeconds + .01f);
@@ -78,6 +81,16 @@ internal static class FishSchoolChecks {
         HoldTide(world, 1);
         Require(world.FishSchools.Target(sand, 4) is { Access: FishingAccess.SeaShore, School: null },
             "the same reachable spot should be open sea water once the high tide covers it");
+    }
+
+    private static void CheckRockAboveTheSeaIsDry(GameData data) {
+        var world = EmptyWorld(data);
+        const float across = 80;
+        float coast = Terrain.Coast(across);
+        Require(world.FishSchools.WaterAt(Terrain.Point(coast + 3, across)) == null,
+            "the exposed rock on a coastal headland should be dry");
+        Require(world.FishSchools.WaterAt(Terrain.Point(coast + 20, across)) == FishingWater.Sea,
+            "open water beyond the headland should be sea");
     }
 
     private static void CheckSavedGameKeepsTheSameSchools(GameData data) {
