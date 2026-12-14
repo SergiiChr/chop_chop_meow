@@ -18,7 +18,7 @@ public static class SaltpeterChecks {
         Test(CheckTheNextDepositsSurviveSaving, data);
         Test(CheckRenewalDoesNotReturnToAMinedWallAfterLoading, data);
         Test(CheckANewDepositAvoidsAPlayerAtItsWall, data);
-        Test(CheckSleepingThroughDawnReplacesABlastedDeposit, data);
+        Test(CheckSleepingThroughDawnClearsABlastedDeposit, data);
     }
 
     private static void CheckDepositsOfManySizesLieSpreadThroughThePassages(GameData data) {
@@ -142,7 +142,7 @@ public static class SaltpeterChecks {
             Require(added.All(deposit => DifferentWall(first, deposit)), "a mined wall must remain bare when the search returns to it");
             if (added.Length == 0) return;
         }
-        Require(false, "the supply of unused walls should run out within a hundred nights at the full colony");
+        Require(false, "the check must reach a dawn that examines every renewal site");
     }
 
     private static void CheckANewDepositAvoidsAPlayerAtItsWall(GameData data) {
@@ -156,7 +156,7 @@ public static class SaltpeterChecks {
             "dawn should add the full four deposits while skipping the wall a player is standing at");
     }
 
-    private static void CheckSleepingThroughDawnReplacesABlastedDeposit(GameData data) {
+    private static void CheckSleepingThroughDawnClearsABlastedDeposit(GameData data) {
         var world = new World(data);
         var initial = Active(world);
         var deposit = initial.First(deposit => {

@@ -745,7 +745,7 @@ public partial class Net : Node {
         foreach (var (key, value) in entries) if (!Shown(key, value)) differing.Add(key);
         foreach (var key in applied.Keys) if (!entries.ContainsKey(key)) differing.Add(key);
         var stateKey = new EntryKey(EntryKey.State, 0);
-        if (Changed(entries, stateKey) is byte[] state && !SetInPlace(s, stateKey, state)) CopyExcept(s, WorldUpdates.ReadState(state), WorldUpdates.Shared);
+        if (Changed(entries, stateKey) is byte[] state && !SetInPlace(s, stateKey, state)) CopyExcept(s, WorldUpdates.ReadState(state), WorldUpdates.OutsideStateEntry);
         if (Changed(entries, new EntryKey(EntryKey.Clock, 0)) is byte[] clock) WorldUpdates.ReadClock(s, clock);
         Sync(s.Things, EntryKey.Thing, static t => t.Id, entries, false, null, null);
         Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null, null);

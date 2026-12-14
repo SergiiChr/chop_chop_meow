@@ -45,6 +45,6 @@ internal static class SaltpeterSteps {
         PutInCave(world, Front(deposit));
         if (world.Backpack["steel_pick"] == 0) Give(world, "steel_pick");
         for (int hit = 0; hit <= Saltpeter.Most && deposit.Remaining > 0; hit++) world.Gather(deposit, world.Data.GatherSeconds);
-        Require(deposit.Remaining == 0, "the player must mine the deposit out before testing its replacement");
+        Require(deposit.Remaining == 0, "the player must mine the deposit out before the next dawn");
     }
 }
