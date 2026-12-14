@@ -49,12 +49,12 @@ public partial class Game {
         await Click("join_sawing_station");
         await Until(() => view.PlayerAnimation == ActorAction.SawAtStation && station.Sawing.Cutting,
             "the guest seeing their own joint-saw stroke", 15);
-        await Until(() => BothSawyersHoldTheJointSaw(station), "both people reaching the shared moving grips", 4);
+        await Until(() => BothOperatorsHoldTheJointSaw(station), "both people reaching the shared moving grips", 4);
         var drop = station.ToWorld(SawingStation.OutputOffset);
         var planks = await Until(() => world.ThingsOf(ThingKind.LoosePlanks).FirstOrDefault(x => x.Pos == drop),
             x => x != null && x.Remaining == 20, "the guest seeing one stack of twenty Wood planks", 6);
         int original = world.Backpack["planks"];
-        await RightClick(planks!.Pos + Vector2.Up * .8f, .13f);
+        await RightClickAt(await SpotOn(planks!));
         await Until(() => world.Backpack["planks"] == original + 20, "the guest picking up the boards", 8);
         Signal("sawing-station-collected");
     }

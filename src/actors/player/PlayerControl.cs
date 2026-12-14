@@ -106,7 +106,8 @@ public sealed class PlayerControl {
         Stop();
         panel.Close();
         Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
-        kit.Notify(load.Kind == ThingKind.Log ? "Choose open ground or a Sawing station for the Log." : "Choose where to set the load down.");
+        bool hasSawingStation = load.Kind == ThingKind.Log && world.ThingsOf(ThingKind.SawingStation).Count > 0;
+        kit.Notify(hasSawingStation ? "Choose open ground or a Sawing station for the Log." : "Choose where to set the load down.");
     }
 
     internal void JoinSawingStation(Thing station) {
