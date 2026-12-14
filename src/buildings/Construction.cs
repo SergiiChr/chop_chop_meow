@@ -263,3 +263,167 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Tunnel) return "The tunnel is part of the cliff.";
         if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
         if (t.CokeOvenLoading != null) return "Wait until the hatch is clear.";
+        if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
+        foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
+        foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";
+        foreach (var order in world.S.Orders) if (order.Signpost == t.Id) return "A cart is out from this trading post. Wait for it to come back.";
+        return null;
+    }
+    /// <summary>
+    /// Takes a building down: its cost, anything delivered to build it and everything it holds go to the backpack,
+    /// and what does not fit waits in a recovery box where it stood.
+    /// </summary>
+    public bool Dismantle(Thing t) {
+        if (t.Kind == ThingKind.Hole) {
+            if (!world.Reaches(t)) { world.Say("Walk closer first."); return false; }
+            if (world.Busy() || world.Forwarded(Verb.Dismantle, t.Id)) return true;
+            return world.S.Things.Remove(t);
+        }
+        if (!world.Data.Buildings.TryGetValue(t.Kind, out var def)) return false;
+        if (!world.Reaches(t)) { world.Say("Walk closer first."); return false; }
+        if (DismantleBlock(t) is string refused) { world.Say(refused); return false; }
+        if (world.Busy() || world.Forwarded(Verb.Dismantle, t.Id)) return true;
+        if (world.HeldByOthers(t)) return false;
+        // Liquid fills the backpack's vessels, and the rest is spilled.
+        string spilled = "";
+        foreach (var box in World.Boxes(t)) if (box != null) spilled += world.PourOut(box);
+        if (t.Kind == ThingKind.StrawBed) world.Sleep.WakeIn(t, "Someone took down your straw bed.");
+        if (t.Kind == ThingKind.StrawBed && !StrawBed.Salvage(world, t)) {
+            RemoveBuilding(t); world.Say("The straw bed is down. Nothing could be salvaged."); return true;
+        }
+        var back = new Dictionary<string, int>(def.Cost);
+        if (t.Kind == ThingKind.Mine && t.MineStage >= MineStage.Supplied) foreach (var (item, amount) in world.Data.Mine.Materials) back[item] = back.GetValueOrDefault(item) + amount;
+        if (t.Kind == ThingKind.Pier && t.PierStage >= PierStage.Supplied) foreach (var (item, amount) in world.Data.PierMaterials) back[item] = amount;
+        RemoveBuilding(t);
+        Inventory? rest = null;
+        GiveBack(back, t.Pos, ref rest);
+        foreach (var box in World.Boxes(t)) if (box != null) GiveBack(box, t.Pos, ref rest);
+        world.Say((rest == null ? $"The {world.Lower(def.Name)} is down. Everything is back in your backpack." : $"The {world.Lower(def.Name)} is down. What did not fit in your backpack is in a box where it stood.") + spilled);
+        return true;
+    }
+
+    /// <summary>Destroys buildings reached by a growing trunk and leaves their stored items in recovery boxes.</summary>
+    internal void CrushInTrunk(Vector2 centre, float radius) {
+        foreach (var kind in world.Data.Buildings.Keys) {
+            var buildings = world.ThingsOf(kind);
+            for (int i = buildings.Count - 1; i >= 0; i--) {
+                var building = buildings[i];
+                if (TrunkOverlaps(building.Pos - centre, kind, radius)) Crush(building);
+            }
+        }
+    }
+
+    private static bool TrunkOverlaps(Vector2 offset, ThingKind kind, float radius) {
+        float footprint = World.Footprint(kind);
+        if (IsZone(kind)) offset = (offset.Abs() - Vector2.One * footprint).Max(Vector2.Zero);
+        else radius += footprint;
+        return offset.LengthSquared() < radius * radius;
+    }
+
+    private void Crush(Thing t) {
+        if (t.Kind == ThingKind.Hut) world.Doorways.Evacuate(t);
+        world.Sleep.WakeIn(t, "Your sleeping place was crushed.");
+        Inventory? recovery = null;
+        foreach (var box in World.Boxes(t)) {
+            if (box == null) continue;
+            world.ReleaseIn(box);
+            foreach (string item in box.Items.Keys.ToArray())
+                if (world.Data.VesselFor(item) == null) Recover(ref recovery, t.Pos, box, item);
+        }
+        RemoveBuilding(t);
+        world.Say($"A growing tree crushed the {world.Lower(world.Data.Name(t.Kind))}.");
+    }
+
+    /// <summary>A blast destroys a building or a container with everything it holds, and a cart that is out from it. Nothing comes back.</summary>
+    internal void Blast(Thing t) {
+        if (t.Kind == ThingKind.Hut) world.Doorways.Evacuate(t);
+        world.Sleep.WakeIn(t, "Your sleeping place was blown up.");
+        foreach (var box in World.Boxes(t)) if (box != null) world.ReleaseIn(box);
+        world.S.Orders.RemoveAll(order => order.Signpost == t.Id);
+        world.S.Things.Remove(t);
+        if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
+    }
+
+    private void RemoveBuilding(Thing t) {
+        world.S.Things.Remove(t);
+        world.Play("take_down_building", t.Pos);
+        if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
+    }
+    /// <summary>
+    /// What the remove selector points at: a visible pipe in the underground view, or a building or gravel path on
+    /// the surface.
+    /// </summary>
+    public Removal RemovalAt(Thing? picked, Vector2 at, Layer layer = Layer.Surface) {
+        if (layer == Layer.Underground) {
+            var pipe = Terrain.TileAt(at);
+            return world.Sees(pipe) && world.SteelPipes.Laid(pipe) ? Removal.OfPipe(pipe) : Removal.None;
+        }
+        if (picked is { } building && (building.Kind == ThingKind.Hole || world.Data.Buildings.ContainsKey(building.Kind))) return Removal.Of(building);
+        return world.GravelPaths.TileUnder(at) is Vector2I tile ? Removal.Of(tile) : Removal.None;
+    }
+    /// <summary>Whether what the remove selector points at is within the acting player's reach.</summary>
+    public bool InReach(Removal removal) {
+        if (removal.Pipe is Vector2I pipe) return PipeRemovalBlock(pipe) == null;
+        if (world.Find(removal.Building) is Thing building) return world.Reaches(building);
+        return removal.Tile is Vector2I tile && world.GravelPaths.TakeUpBlock(tile) == null;
+    }
+    /// <summary>Takes down the building, gravel path or steel pipe the remove selector points at.</summary>
+    public bool Remove(Removal removal) {
+        if (removal.Pipe is Vector2I pipe) return TakeUpPipe(pipe);
+        if (world.Find(removal.Building) is Thing building) return Dismantle(building);
+        return removal.Tile is Vector2I tile && world.GravelPaths.TakeUp(tile);
+    }
+
+    private string? PipeRemovalBlock(Vector2I tile) {
+        if (!world.SteelPipes.Laid(tile)) return "No steel pipe here.";
+        return world.Reaches(tile) ? null : "Walk closer first.";
+    }
+
+    /// <summary>Takes up a steel pipe in reach and returns its materials to the player or a recovery box.</summary>
+    internal bool TakeUpPipe(Vector2I tile) {
+        if (PipeRemovalBlock(tile) is string refused) { world.Say(refused); return false; }
+        if (!world.Data.Buildings.TryGetValue(ThingKind.SteelPiping, out var plan)) return false;
+        if (world.Busy() || world.Forwarded(Verb.TakeUpPipe, at: tile)) return true;
+        world.SteelPipes.Remove(tile);
+        world.Play("take_down_building", tile);
+        if (!GiveBack(plan.Cost, tile)) world.Say("The steel pipe did not fit in your backpack. It is in a box where it lay.");
+        return true;
+    }
+    /// <summary>
+    /// Puts items into the acting player's backpack and what does not fit into a recovery box at <paramref name="at"/>;
+    /// true when all of it fitted.
+    /// </summary>
+    internal bool GiveBack(Dictionary<string, int> items, Vector2 at) {
+        Inventory? rest = null;
+        GiveBack(items, at, ref rest);
+        return rest == null;
+    }
+
+    private void GiveBack(Dictionary<string, int> items, Vector2 at, ref Inventory? rest) {
+        foreach (var (item, amount) in items) {
+            int left = amount - world.S.Backpack.Add(item, amount);
+            if (left > 0) RecoveryRoom(ref rest, at, item, left).Add(item, left);
+        }
+    }
+
+    /// <summary>Moves everything a box holds into the backpack and what does not fit into the recovery box, each firebug keeping its life.</summary>
+    private void GiveBack(Inventory box, Vector2 at, ref Inventory? rest) {
+        foreach (string item in box.Items.Keys.ToArray()) {
+            box.TransferTo(world.S.Backpack, item, box[item]);
+            Recover(ref rest, at, box, item);
+        }
+    }
+
+    /// <summary>Moves what a box still holds of an item into the recovery box, each firebug keeping its life.</summary>
+    private void Recover(ref Inventory? rest, Vector2 at, Inventory box, string item) {
+        int count = box[item];
+        if (count > 0) box.TransferTo(RecoveryRoom(ref rest, at, item, count), item, count);
+    }
+
+    private Inventory RecoveryRoom(ref Inventory? box, Vector2 at, string item, int count) {
+        if (box == null) { box = world.RecoveryBox(at).Inventory; box.Slots = 0; }
+        int stack = box.StackOf(item);
+        box.Slots += (count + stack - 1) / stack;
+        return box;
+    }
+}

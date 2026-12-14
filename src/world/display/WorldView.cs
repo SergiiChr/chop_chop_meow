@@ -1383,3 +1383,2034 @@ public partial class WorldView : Node3D {
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker) && !cokeOvens.Falling(worker.Id);
             entry.Rig.Headlamp?.Light(!World.Ferries.Hides(worker) && (TunnelView.Contains(World, worker.Pos) || World.Mines.PassageAt(worker.Pos) != null));
+            if (!atRubble) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
+                or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment,
+                entry.Rig, CombatantKind.Worker, worker.Id);
+        }
+        foreach (var (rig, actor, pump, reaction) in pumpOperators) {
+            float pressed = pumping[pump.Id];
+            var origin = To3(pump.Pos);
+            var turn = new Basis(Vector3.Up, -pump.Rotation);
+            rig.HoldPumpHandle(origin + turn * WaterPumpShape.GripAt(pressed, true),
+                origin + turn * WaterPumpShape.GripAt(pressed, false), Mathf.SmoothStep(0, .1f, actor.Time), reaction);
+        }
+        // Removing while walking a dictionary is allowed, so no copy of its keys is needed.
+        foreach (var (id, entry) in crew) {
+            if (HasWorker(id)) continue;
+            entry.Rig.Root.QueueFree(); crew.Remove(id); hopping.Remove(id);
+        }
+    }
+
+    private static bool HugsBarrel(ActorAction action, Inventory backpack) =>
+        action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt && Barrel.In(backpack) != null;
+
+    /// <summary>
+    /// Whether a player shows the tool they have selected: standing or moving about, once their arms have come down from an
+    /// action that put it away, such as knocking on a door.
+    /// </summary>
+    private static bool Carries(ActorState state) =>
+        state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt
+        && (state.Blend >= 1 || state.From is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt || ActorAnimation.Tool(state.From) != null);
+
+    /// <summary>
+    /// A worked station near an idle player with a batch in progress and nobody from the crew working it.
+    /// A player holding on to a gather target is busy with that, even with a pose that shows no gathering.
+    /// A station whose recipe waits for a tool that is neither slotted nor carried by the player is not worked.
+    /// </summary>
+    private Thing? StationToHammer(PlayerState p) {
+        if (p.GatherTarget != 0) return null;
+        using var acting = World.ActAs(p);
+        foreach (var kind in World.WorkedKinds)
+            foreach (var t in World.ThingsOf(kind)) if (World.Worked(t) && (WeaponService.Active(t) || t.Processing && Tooled(t)) && World.AtStation(t) && !World.CrewHammers(t)) return t;
+        return null;
+    }
+
+    /// <summary>
+    /// The hammer a player swinging <paramref name="tool"/> works a station with tool slots with: the faster of the one
+    /// slotted there and the one they carry; null for another tool, away from such a station, or with no hammer at hand.
+    /// </summary>
+    private string? StationHammer(string? tool, Thing? station, PlayerState p) {
+        if (tool != "hammer" || station?.Tools == null) return null;
+        using var acting = World.ActAs(p);
+        // A recipe made with a hammer names the hammers that will do; any other work at the station is shown with whichever hammer is there.
+        return World.Data.Recipes.TryGetValue(station.Recipe, out var r) && r.Tool == "hammer" ? World.ToolInUse(station, r) : World.ToolInUse(station, "hammer", 0);
+    }
+
+    /// <summary>Whether a player swinging <paramref name="tool"/> at a station swings the hammer slotted there.</summary>
+    private bool SwingsSlottedHammer(string? tool, Thing? station, PlayerState p) {
+        if (tool != "hammer" || station?.Tools == null) return false;
+        using var acting = World.ActAs(p);
+        return World.Data.Recipes.TryGetValue(station.Recipe, out var r) && r.Tool == "hammer" ? World.WorksWithSlotted(station, r) : World.WorksWithSlotted(station, "hammer");
+    }
+
+    /// <summary>Whether the acting player has the tool a station's recipe needs: slotted, carried or none.</summary>
+    private bool Tooled(Thing t) => t.Tools == null || !World.Data.Recipes.TryGetValue(t.Recipe, out var r) || World.HasToolFor(t, r);
+
+    /// <summary>How high a flame leaps at <paramref name="phase"/>, from 0 to 1 and back twice a turn, smoothly at both ends.</summary>
+    private static float Rising(float phase) => MathF.Sin(phase) * MathF.Sin(phase);
+
+    /// <summary>Shows the strikes while the torch is being lit, including while walking bent over.</summary>
+    private static bool ShowsKindling(PlayerState who, bool moving) =>
+        who.TorchKindling > 0 && !who.Sprinting && (!moving || Caves.StanceOf(who) == CaveStance.Bent);
+
+    /// <summary>How far toward knee-deep the water a player on foot stands in is; none underground, aboard a boat or inside a building.</summary>
+    private float WadingAt(PlayerState who) =>
+        who.CaveFloor != null || who.BoatId != 0 || who.PierShed != 0 || who.Sheltered != 0 ? 0 : Wading.Share(World.WaterDepth(who.Pos));
+
+    private static float? KindlingTime(ActorAction action, PlayerState who) =>
+        action == ActorAction.Kindle ? Math.Max(0, World.KindleSeconds - who.TorchKindling) : null;
+
+    private static bool FootLanded(ActorState actor, CaveGait gait) => actor.Action switch {
+        ActorAction.Kindle => gait.FootLanded,
+        ActorAction.Walk or ActorAction.Jog or ActorAction.Run => actor.Struck(.25f) || actor.Struck(.75f),
+        _ => false,
+    };
+
+    /// <summary>The flame of a torch in hand, fanned by a swing, and the sparks of each strike while it is being lit.</summary>
+    private void Torch(ActorRig rig, ActorState state, PlayerState who, Vector2? at) {
+        rig.LightTorch(who.TorchLit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, who.TorchFlare, night);
+        // Each strike of steel on flint throws a few sparks from the torch head.
+        if (state.Action != ActorAction.Kindle || !(state.Struck(.1875f) || state.Struck(.4375f)
+            || state.Struck(.6875f) || state.Struck(.9375f))) return;
+        if (rig.Root.Visible && rig.TorchShown && who.CaveFloor.HasValue == belowShown)
+            Burst(rig.Flame.GlobalPosition, Sparks, 7, 2.2f, .3f, 6, .022f, floor: who.CaveFloor.HasValue ? state.Ground : 0);
+        Sounds?.Play("flint_strike", at);
+    }
+
+    /// <summary>The sparks each strike of steel on flint throws onto the fuse of the charge a player squats by.</summary>
+    private void FuseSparks(ActorState state, Vector2 charge, Vector2? heardAt) {
+        if (state.Action != ActorAction.KindleFuse || !(state.Struck(.1875f) || state.Struck(.4375f) || state.Struck(.6875f) || state.Struck(.9375f))) return;
+        var foot = ThingAt(charge) is Thing thing ? RestsAt(thing) : StandsAt(charge);
+        Burst(foot + Vector3.Up * (ChargeShape.Height + ChargeShape.FuseLength), Sparks, 7, 2.2f, .3f, 6, .022f);
+        Sounds?.Play("flint_strike", heardAt);
+    }
+
+    /// <summary>
+    /// The other players, posed from what their machines report:
+    /// walking, the resource they work on, the station they stand at, the tool in hand and their swings.
+    /// </summary>
+    private void UpdateOthers(float dt) {
+        var me = World.Me;
+        foreach (var p in World.Players) {
+            if (p == me) continue;
+            if (!others.TryGetValue(p.Id, out var other) || other.Shirt != ShirtOf(p)) {
+                other?.Rig.Root.QueueFree();
+                other = others[p.Id] = new Avatar(MakePlayerRig(ShirtOf(p), false), ShirtOf(p));
+                other.State.Position = p.Pos;
+            }
+            var state = other.State;
+            var report = World.ReportedCrossings.GetValueOrDefault(p.Id);
+            bool moving = state.Surface.LandingMovement is bool landing
+                ? (report.Valid ? report.MovingOn : landing)
+                : p.Pos.DistanceSquaredTo(state.Position) > .000001f;
+            var target = World.Find(p.GatherTarget) ?? GroundHoles.AnimationTarget(p);
+            bool gathering = target != null && p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f;
+            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target));
+            var subject = gathering ? target : null;
+            var facing = GatherFacing(subject, p.Pos);
+            if (other.PulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(other.Pulse))) {
+                action = other.Pulse; facing = other.PulseTarget;
+                subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(facing);
+            } else if (ShowsKindling(p, moving)) {
+                action = ActorAction.Kindle; facing = p.Pos; subject = null;
+            }
+            Thing? worked = action == ActorAction.Idle ? StationToHammer(p) : null;
+            if (worked != null) { action = ActorAnimation.StationAction(worked, World.Data); facing = worked.Pos; subject = worked; }
+            action = ActorAnimation.InStep(action, p.Step, p.Sprinting);
+            if (blowing.TryGetValue(p.Id, out var glass)) { action = ActorAction.Glassblow; facing = glass.Pos; subject = glass; }
+            if (!moving && PourPoint(p) is Vector2 pour) { action = ActorAction.PourWater; facing = pour; subject = null; }
+            if (p.Mauled) {
+                subject = null;
+                bool fallsBack = FallsBack(p.Id);
+                action = p.RespawnIn > 0 ? ActorAction.Devoured : other.DownedFor < ActorAnimation.FallBackSeconds ? ActorAction.FallBack : ActorAction.Mauled;
+                facing = p.DownedToward != Vector2.Zero ? p.Pos + p.DownedToward
+                    : fallsBack ? p.Pos - World.Doorways.OutOfDoorAt(p.DoorCabin) : PinningWolf(p.Id)?.Pos ?? p.Pos + Vector2.Down;
+                other.DownedFor += dt;
+            } else other.DownedFor = 0;
+            if (p.PierShed != 0 || p.BoatId != 0) {
+                action = World.Piers.WalkingOut(p) ? ActorAction.Walk : ActorAction.Idle;
+                subject = null;
+            }
+            var at = p.Pos;
+            var door = doorways.AtDoor(p, state);
+            if (door is DoorShown shown) {
+                at = shown.At; facing = shown.Facing; action = shown.Action; subject = null;
+                if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
+            }
+            action = WorkPose(action, subject);
+            state.Wade(WadingAt(p), dt);
+            action = ActorAnimation.InWater(action, state.Wading);
+            bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
+            if (steered) {
+                if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
+                facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
+            }
+            bool aims = AimsShotgun(p, action, state, door != null);
+            if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
+            bool stopped = HitStopped(p.Pos);
+            state.Update(at, action, facing, stopped ? 0 : dt, aims || (door?.Backing ?? steered),
+                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p));
+            state.Mark = Mark(subject, state, action);
+            other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
+            string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
+            PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
+            if (state.Action == ActorAction.PourWater) ShowPour(other.Rig, state, p);
+            if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
+            // A player in the caves is seen only from the caves, and one outside only from outside.
+            bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
+            other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && sameSide;
+            if (FootLanded(state, other.Gait)) Sounds?.Play(Footsteps.Sound(World, p.Pos), p.Pos);
+            Torch(other.Rig, state, p, p.Pos);
+            FuseSparks(state, other.PulseTarget, p.Pos);
+            Work(state, subject, other.Rig, CombatantKind.Player, p.Id);
+            Groan(p, p.Pos);
+        }
+        foreach (var (id, other) in others)
+            if (!HasPlayer(id)) { other.Rig.Root.QueueFree(); others.Remove(id); shotguns.Forget(id); }
+    }
+
+    private bool HasWorker(int id) {
+        foreach (var w in World.Workers) if (w.Id == id) return true;
+        return false;
+    }
+
+    private bool HasPlayer(int id) {
+        foreach (var p in World.Players) if (p.Id == id) return true;
+        return false;
+    }
+
+    /// <summary>Where a pouring player's bucket pours: the plot or sapling they water, or their spot on open ground; null while they do not pour.</summary>
+    private Vector2? PourPoint(PlayerState p) => p.PourAttempt == 0 ? null : World.Find(p.PourTarget)?.Pos ?? BucketPouring.Position(p);
+
+    /// <summary>Share of the worker's pouring motion at which the bucket is fully tipped, where a player's held pour stays until it ends.</summary>
+    private const float PourHold = .52f;
+
+    /// <summary>A player pouring out their bucket in the worker's pouring motion, tipping it onto the ground just ahead toward where it pours.</summary>
+    private void ShowPour(ActorRig rig, ActorState state, PlayerState who) {
+        if (PourPoint(who) is not Vector2 to || !Bucket.Is(who.Selected)) return;
+        var toward = to - state.Position;
+        var ahead = toward.LengthSquared() > .01f ? toward.Normalized() : ActorAnimation.Forward(state.Yaw);
+        var point = To3(state.Position + ahead * Math.Min(toward.Length(), .55f)) + Vector3.Up * .03f;
+        float progress = Math.Min(state.Time / BarrelHaul.PourSeconds, PourHold);
+        var unit = who.Backpack.Object(who.Selected);
+        WorkerWaterView.Show(rig, state.Position, point, WorkerWaterAction.Pour, roof: false, progress,
+            Vessels.LookOf(World.Data, who.Selected, unit), Vessels.LitersIn(unit) > 0, ground: true, jam: Vessels.LiquidIn(unit) == BerryJam.Liquid);
+        PlaceSpecialPose(rig, state);
+    }
+
+    /// <summary>The shared pump event keeps its network action, while the water pump has its own pose.</summary>
+    private static ActorAction WorkPose(ActorAction action, Thing? subject) =>
+        action == ActorAction.Pump && subject?.Kind == ThingKind.Pump ? ActorAction.PumpWater : action;
+
+    private Thing? ThingAt(Vector2 at) {
+        foreach (var t in World.Things) if (t.Pos == at) return t;
+        return null;
+    }
+
+    /// <summary>A player's arms follow the wolves holding them and ease free as the player stands or falls.</summary>
+    private void PosePlayer(ActorRig rig, ActorState state, PlayerState who, ref (float PullL, float PullR) pull,
+        float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt) {
+        string? equipped = Lanterns.InHand(who);
+        bool holdLantern = false;
+        ShotgunView.Hold? gun = null;
+        float ground = who.CaveFloor ?? 0;
+        // The figure takes the floor's small steps smoothly, and a change of level, as through the cave's mouth, at once.
+        state.Ground = Math.Abs(ground - state.Ground) > CaveMap.StepHeight / 2 ? ground : Mathf.Lerp(state.Ground, ground, 1 - MathF.Exp(-16 * dt));
+        gait.Step(state.Position, state.Yaw, Caves.StanceOf(who), dt);
+        bool sleeping = sleep.Show(rig, state, who, World.Find(who.SleepingAt), dt);
+        // Underground the figure stands on the cave floor rather than on the valley's ground and what is built on it.
+        bool walking = !sleeping && downed == 0 && who.BoatId == 0 && who.PierShed == 0 && door == null && who.CaveFloor == null;
+        if (!walking || worldReplaced) state.Surface = default;
+        float? windupYaw = null;
+        if (state == player) {
+            localWindup.RememberYaw(null);
+            if (!sleeping && downed == 0 && door == null && gait.Crawl < .5f && Swings.IsSwing(state.Action))
+                windupYaw = localWindup.Heading(state.Yaw);
+        }
+        if (!sleeping) {
+            var standing = downed > 0 ? state.Pose : StandingPose(rig, state, walking ? World : null, dt,
+                keepFacing: FirstPerson && state == player, underground: who.CaveFloor.HasValue,
+                motion: who == World.Me ? who.SurfaceCrossing : null, report: World.ReportedCrossings.GetValueOrDefault(who.Id), drawnYaw: windupYaw);
+            var pose = tugs.PulledArms(standing, who, ref pull, dt);
+            bool torch = who.Torch > 0 && !who.TorchStowed && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
+            if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id),
+                To3(state.Position, who.CaveFloor ?? World.WalkingHeight(state.Position)));
+            else {
+                string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
+                bool barrel = HugsBarrel(state.Action, who.Backpack);
+                holdLantern = !state.Surface.StowsProps && state.Surface.HandStepBraceLeft != true && equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null
+                    && door == null && pull.PullL <= 0 && (Carries(state) || UsesTool(state.Action, who, tool));
+                if (holdLantern && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run)
+                    pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
+                // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
+                float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
+                if (gait.Low) pose = gait.Pose(pose, state, tool, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
+                bool freeHands = tool == null && !torch && !holdLantern && !barrel && vessel == null && !gait.Low
+                    && pull.PullL <= 0 && pull.PullR <= 0 && door == null;
+                if (state.Action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run || ActorAnimation.IsStep(state.Action))
+                    pose = pose with { Lean = pose.Lean + state.SurgeLean };
+                if (state.Action != ActorAction.PumpWater)
+                    pose = combatReactions.At(CombatantKind.Player, who.Id, Elapsed).Apply(pose, state.Yaw, freeHands);
+                var windup = state == player && door == null && !barrel && vessel == null && gait.Crawl < .5f && !state.Surface.Crossing
+                    ? localWindup.Shown(gait.Low) : default;
+                // A shotgun takes both hands, at the shoulder while aiming and across the body in a sprint, or the right
+                // hand alone while the left holds a torch.
+                float aimYaw = ActorAnimation.Yaw(Vector2.FromAngle(who.Aim), state.Yaw);
+                if (state.Action is ActorAction.Aim or ActorAction.Run && ShotgunView.InHands(who, state.Action) && !gait.Low && door == null
+                    && !barrel && vessel == null && !state.Surface.Crossing && pull.PullL <= 0 && pull.PullR <= 0) {
+                    gun = shotguns.HoldOf(who.Id, rig);
+                    float reloading = !Shotguns.Reloading(who) ? gun.Reload.Set(0, World.Time) : Clocked(gun.Reload, who.ReloadTime, World.Remote, dt);
+                    pose = shotguns.Pose(gun, rig, pose, who, state, rig.Root.Rotation.Y, aimYaw, dt, reloading, torch);
+                    holdLantern = false;
+                }
+                ShowStanding(rig, state, pose, gait.Crawl > .5f ? null : tool, torch, door, dt, barrel, vessel,
+                    leftHeld: holdLantern || pull.PullL > 0, rightHeld: pull.PullR > 0, gait: gait.Low ? gait : null, windup: windup);
+                if (gun != null) {
+                    shotguns.Place(gun, rig, who, state, World, aimYaw, rig.Root.Rotation.Y);
+                    if (gun.Gait.Landed) Sounds?.Play(Footsteps.Sound(World, state.Position), who == World.Me ? null : state.Position);
+                }
+                if (windup.Active && !ReviewPlayerHidden) localWindup.RememberYaw(rig.Root.Rotation.Y);
+                gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt), CaveDenView.Punch(who.CaveHunt));
+            }
+        }
+        // A wolf that has a player in its jaws drags them along the floor, alive or dead.
+        if (CaveDenView.Dragged(who.CaveHunt)) CaveDenView.Drag(rig, who.CaveHunt!, To3(state.Position, state.Ground), who.TorchLit);
+        rig.Lanterns?.Sync(World, who, equipped, holdLantern, ActorRig.TorchLightEnergy(night), state);
+        if (downed == 0) PlaceSpecialPose(rig, state);
+        if (gun == null) shotguns.Hide(who.Id);
+    }
+
+    private bool UsesTool(ActorAction action, PlayerState who, string? tool) {
+        if (tool != null || action is ActorAction.Pump or ActorAction.PumpWater or ActorAction.Glassblow) return true;
+        return action == ActorAction.Craft && HandRecipe(who) is { Tool: not "" };
+    }
+
+    /// <summary>The hand recipe a player is making, else the first they have waiting, or null.</summary>
+    private RecipeDef? HandRecipe(PlayerState who) {
+        string? recipe = who.Making != "" ? who.Making : who.Crafting.Count > 0 ? who.Crafting[0].Recipe : null;
+        return recipe != null && World.Data.Recipes.TryGetValue(recipe, out var r) ? r : null;
+    }
+
+    private static void Pose(ActorRig rig, ActorState state, string? tool, bool torch = false, DoorShown? door = null,
+        float dt = 0, bool barrel = false, string? vessel = null, bool filled = false, World? surface = null,
+        CrossingMotion? motion = null, CrossingRange report = default, CombatReactions.Reaction reaction = default) =>
+        ShowStanding(rig, state, reaction.Apply(StandingPose(rig, state, surface, dt, motion: motion, report: report),
+            state.Yaw, tool == null && !barrel && vessel == null && state.Action is ActorAction.Idle or ActorAction.Walk),
+            tool, torch, door, dt, barrel, vessel, filled);
+
+    /// <summary>Places the upright rig so the pose can aim at the actor's mark in its own frame.</summary>
+    private static Pose StandingPose(ActorRig rig, ActorState state, World? surface, float dt, bool keepFacing = false,
+        bool underground = false, CrossingMotion? motion = null, CrossingRange report = default, float? drawnYaw = null) {
+        var pose = state.Pose;
+        float yaw = drawnYaw ?? state.Yaw;
+        if (underground) rig.Root.Position = To3(state.Position, state.Ground);
+        else if (surface == null) rig.Root.Position = StandsAt(state.Position, state.Ground);
+        else {
+            pose = state.Surface.Stand(surface, pose, state.Position, yaw, dt, keepFacing, motion, report);
+            rig.Root.Position = To3(state.Position + state.Surface.Offset, state.Surface.Height);
+        }
+        // The body leans about its feet into a turn, and the head looks ahead of it.
+        rig.Root.Rotation = new Vector3(0, surface == null ? yaw : state.Surface.Yaw,
+            state.Surface.Crossing ? 0 : state.Turning.Bank);
+        state.MarkInRig = state.Mark is Vector3 mark ? rig.Root.Transform.AffineInverse() * mark : null;
+        return pose;
+    }
+
+    /// <summary>Draws the actor in its standing pose, settling its feet onto the steps while at a cabin door.</summary>
+    private static void ShowStanding(ActorRig rig, ActorState state, Pose pose, string? tool, bool torch,
+        DoorShown? door, float dt, bool barrel, string? vessel, bool filled = false,
+        bool leftHeld = false, bool rightHeld = false, CaveGait? gait = null, LocalCombatWindup.Drawing windup = default) {
+        Vector3? jamb = null;
+        if (door is DoorShown at) {
+            (pose, jamb) = DoorwayView.StandAt(pose, state, at, state.OnSteps ? dt : StairSteps.Settle);
+            rig.Root.Position += Vector3.Up * state.Lift;
+            state.OnSteps = true;
+        } else { state.Lift = 0; state.LiftSpeed = 0; state.OnSteps = false; }
+        // A barrel needs both arms, so no crossing that stows or braces is ever made while carrying one.
+        if (state.Surface.StowsProps) { tool = vessel = null; torch = false; } else if (state.Surface.UsesOneHand) {
+            bool? braceLeft = state.Surface.HandStepBraceLeft;
+            if (braceLeft == null) {
+                // Keep the bottle upright in the right hand. Otherwise keep a burning torch in the left when possible.
+                bool keepTorch = torch && vessel == null;
+                braceLeft = state.Surface.ChooseBraceHand(!leftHeld && !keepTorch,
+                    !rightHeld && (leftHeld || keepTorch || (tool == null && vessel == null)))
+                    ?? state.Surface.ChooseBraceHand(!leftHeld, !rightHeld);
+            }
+            if (braceLeft == true) torch = false;
+            else if (braceLeft == false) tool = vessel = null;
+        }
+        if (tool != null && Carries(state)) pose = state.Surface.CarryTool(pose);
+        // Between actions the torch arm stays raised with the forearm level, which is the angle the flame is built for.
+        if (gait == null && torch && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run) pose = pose with { RaiseL = 30, OutL = 4, ElbowL = 60 };
+        if (!barrel)
+            pose = state.Surface.Brace(pose, rig.Root.Transform, leftFree: !leftHeld && !torch, rightFree: !rightHeld && tool == null && vessel == null);
+        WeaponSwing.Frame? windupGrip = null;
+        if (windup.Active) {
+            pose = windup.Apply(pose, rig.Root.Rotation.Y, leftHeld || torch && !windup.Torch, rightHeld, out windupGrip);
+            if (!windup.Accepted && !rightHeld && windup.Axe != null) tool = windup.Axe;
+        }
+        state.HipHeight = pose.HipHeight;
+        if (!state.Surface.Crossing && WeaponSwing.Of(state.Action) is WeaponSwing weapon && (windup.Accepted || windupGrip == null)) {
+            if (!windup.Active && gait == null && weapon.CarriesUpright && state.Blend < 1) pose = weapon.FollowGrip(pose, state.Time);
+            rig.Show(pose, null, false, lit: torch);
+            // A two-handed shaft tips with the bent shoulders so its second grip stays under the other fist.
+            rig.ShowWeapon(weapon, state.Time, gait?.WeaponTilt, weapon == windup.Weapon ? windupGrip : null, windup.Weight);
+        } else if (!windup.Accepted && windupGrip is WeaponSwing.Frame previewGrip && windup.Weapon is WeaponSwing preview) {
+            rig.Show(pose, null, false, lit: torch);
+            rig.ShowWeapon(preview, 0, gait?.WeaponTilt, previewGrip, windup.Weight);
+        } else if (barrel) rig.HugBarrel(pose, torch);
+        else if (vessel != null) WorkerWaterView.Carry(rig, pose, vessel, filled, torch);
+        else if (tool != null && Carries(state) && WeaponSwing.ForItem(tool) is { CarriesUpright: true } ready) {
+            rig.Show(gait == null ? ready.FollowGrip(pose, 0) : pose, null, false, lit: torch);
+            rig.ShowWeapon(ready, 0, gait?.WeaponTilt);
+        } else rig.Show(pose, tool, state.Action == ActorAction.Carry && !state.Surface.StowsProps, state.Action == ActorAction.Perch, torch);
+        if (gait?.RightGrip is Basis aim) rig.AimRightGrip(aim);
+        state.Surface.PlaceBoots(rig);
+        if (state.From == ActorAction.PumpWater && state.Action == ActorAction.Idle && state.Blend < 1 && !barrel && vessel == null)
+            rig.ReleasePumpHandle(1 - Ease(state.Blend));
+        if (jamb is Vector3 frame) DoorwayView.HandOnFrame(rig, pose, frame, door!.Value.Grip, tool, torch);
+        if (state.Turning.Look != 0) rig.Head.Rotation += new Vector3(0, state.Turning.Look, 0);
+    }
+
+    /// <summary>The sound of hands closing on a gathered thing: plants rustle and a carcass tears, while stone and water make none.</summary>
+    private static string? GrabSound(ThingKind kind) => kind switch {
+        ThingKind.Tree or ThingKind.Berries or ThingKind.LeafSpot or ThingKind.Farm => "rustle",
+        ThingKind.WolfCorpse => "butcher_carcass",
+        _ => null
+    };
+
+    /// <summary>
+    /// A player stung by what they pick groans for as long as it stings, at their own spot or, for another player, at
+    /// <paramref name="at"/>.
+    /// A world held still by a menu keeps the last tick's sting, but stings nobody, so nobody groans.
+    /// </summary>
+    private void Groan(PlayerState player, Vector2? at) {
+        if (!Paused && player.Stung) Sounds?.Hold("sting_groan", player.Id, at);
+    }
+
+    /// <summary>Whether the supplied building is ready for hammer work.</summary>
+    private static bool Fitting(Thing? target) =>
+        target is { Kind: ThingKind.Mine, MineStage: MineStage.Supplied } or { Kind: ThingKind.Pier, PierStage: PierStage.Supplied };
+
+    /// <summary>Actors face into a leaf spot even when it extends under them.</summary>
+    private Vector2 GatherFacing(Thing? subject, Vector2 from) => subject switch {
+        null => from,
+        { Kind: ThingKind.LeafSpot } => subject.Pos,
+        { Kind: ThingKind.Pier } => PierSite.ConstructionTarget(subject),
+        { Kind: ThingKind.Mine } => Mines.Facing(subject, from),
+        _ => World.GatherAt(subject, from)
+    };
+
+    /// <summary>Where the rake, shovel or other tool aims during work.</summary>
+    private Vector3? Mark(Thing? subject, ActorState state, ActorAction action) {
+        state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.Mine, MineStage: MineStage.Open };
+        if (subject == null) return null;
+        if (action == ActorAction.Rake) return To3(subject.Pos);
+        if (subject.Kind == ThingKind.Mine) {
+            var passage = new MinePassage(subject);
+            if (action is ActorAction.Mine or ActorAction.SteelMine) return To3(passage.StrikeFrom(state.Position), .95f);
+            if (action == ActorAction.Hammer) return To3(passage.At(-.05f, passage.Across(state.Position) < 0 ? -.83f : .83f), 1.2f);
+        }
+        if (action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel) return TunnelProject.LiningStrike(state.Position);
+        if (subject.Kind == ThingKind.Tunnel && action is ActorAction.Mine or ActorAction.SteelMine) {
+            if (tunnelView.PickStrike(state.Position) is Vector3 contact) return contact;
+            const float height = .95f;
+            float side = Math.Clamp(TunnelTerrain.Across(state.Position), -.78f, .78f);
+            return To3(TunnelTerrain.At(World.Tunnel.OpenLength + TunnelShape.FaceDepth(side, height), side), height);
+        }
+        if (subject is { Kind: ThingKind.Hole, Id: 0 } && action == ActorAction.Dig)
+            return To3(subject.Pos, SandIsland.Dry(subject.Pos) ? SandIsland.Height(subject.Pos) : 0);
+        if (!props.TryGetValue(subject.Id, out var prop)) return null;
+        if (action == ActorAction.CutStoneBricks && prop is BenchProp bench) {
+            var stone = bench.StoneBrickBlank;
+            if (cuttingStoneBricks.Add(subject.Id) && !stone.Visible) {
+                var near = bench.Body.ToLocal(To3(state.Position));
+                stone.Position = new Vector3(Math.Clamp(near.X * .5f, -.35f, .35f), stone.Position.Y,
+                    Math.Clamp(near.Z * .5f, -.18f, .18f));
+            }
+            return bench.StoneBrickCut(BrickworkProgress(subject));
+        }
+        return strikes.At(subject, state.Position, action, prop);
+    }
+
+    private float BrickworkProgress(Thing bench) => bench.Progress / World.Data.Recipes["stone_brick"].Seconds;
+
+    /// <summary>Where in a grinding loop the pestle comes down and its sound plays.</summary>
+    private const float GrindStrike = .03f;
+
+    /// <summary>Feeds an actor's work into the object it works on: bellows travel, impact shakes, chips and sparks.</summary>
+    private void Work(ActorState actor, Thing? subject, ActorRig rig, CombatantKind kind = default, int id = 0) {
+        var action = actor.Action;
+        // Grinding from the backpack works on no station: only its sound plays, where the grinder stands.
+        if (subject == null) {
+            if (action == ActorAction.Grind && actor.Struck(GrindStrike)) Sounds?.Play("grind_mortar", AnimationReview ? null : actor.Position);
+            return;
+        }
+        if (action == ActorAction.PumpWater) {
+            pumping[subject.Id] = Math.Max(pumping.GetValueOrDefault(subject.Id), ActorAnimation.WaterPumpPress(actor.Time));
+            pumpOperators.Add((rig, actor, subject, combatReactions.At(kind, id, Elapsed)));
+        } else if (action == ActorAction.Pump) {
+            pumping[subject.Id] = Math.Max(pumping.GetValueOrDefault(subject.Id), Math.Clamp((ActorAnimation.PoseAt(action, actor.Time, false).Lean - 16) / 16, 0, 1));
+            if (GlassBlowing.IsRecipe(subject)) glassBellows[subject.Id] = (rig, actor, combatReactions.At(kind, id, Elapsed));
+        }
+        if (action == ActorAction.PressLever) leverPressers[subject.Id] = (rig, actor, combatReactions.At(kind, id, Elapsed));
+        if (action == ActorAction.Grind) grinding.Add(subject.Id);
+        // Hands close on what they gather twice a loop, and a rake rustles the leaves as it starts its pull.
+        // Packing digs into the heap, grinding plays once a loop and a dig throws its soil aside once.
+        string? handSound = action switch {
+            ActorAction.Gather when actor.Struck(.22f) || actor.Struck(.72f) => GrabSound(subject.Kind),
+            ActorAction.Pack when actor.Struck(.04f) => "rustle",
+            ActorAction.Grind when actor.Struck(GrindStrike) => "grind_mortar",
+            ActorAction.Dig when actor.Struck(ActorAnimation.DigToss) => "dig_toss",
+            ActorAction.Rake when actor.Struck(RakeStroke.Contact) => "rake_leaves",
+            _ => null
+        };
+        if (handSound != null) Sounds?.Play(handSound, AnimationReview ? null : subject.Pos);
+        // The soil a dig throws aside flies off the blade.
+        if (handSound == "dig_toss" && World.Sees(actor.Position)) Burst(rig.Root.Transform * rig.ShovelTip, Soil, 5, 1.6f, .5f, 9, .06f);
+        float impact = ActorAnimation.StrikeShare(action) ?? action switch {
+            ActorAction.Pump => .35f,
+            ActorAction.PumpWater => ActorAnimation.WaterPumpBottom,
+            ActorAction.Gather => .1f,
+            _ => -1
+        };
+        if (impact < 0 || !actor.Struck(impact)) return;
+        props.TryGetValue(subject.Id, out var prop);
+        if (prop == null && subject is not { Kind: ThingKind.Hole, Id: 0 } and not { Kind: ThingKind.Tunnel }) return;
+        var impactAt = subject.Kind == ThingKind.Tunnel && actor.Mark is Vector3 hit
+            ? new Vector2(hit.X, hit.Z) : World.GatherAt(subject, actor.Position);
+        // What is out of sight is drawn as it was last seen, so nothing there shakes or throws chips.
+        bool inSight = World.Sees(subject.Kind is ThingKind.Tunnel or ThingKind.Mine ? impactAt : subject.Pos);
+        if (inSight && prop != null && action != ActorAction.CutStoneBricks && subject.Kind is not (ThingKind.Tunnel or ThingKind.Mine)) prop.Shake = 1;
+        // A recipe with a sound of its own is heard in place of its station's.
+        string? sound = action is ActorAction.Mine or ActorAction.SteelMine || action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel ? "mine_ore"
+            : action == ActorAction.Dig ? "dig_earth"
+            : action is ActorAction.Pump or ActorAction.PumpWater ? "bellows_pump"
+            : World.Data.Recipes.GetValueOrDefault(subject.Making)?.Sound is { Length: > 0 } made ? made
+            : subject.Kind is ThingKind.Anvil or ThingKind.WeaponStation ? "anvil_work"
+            : subject.Kind is ThingKind.Bench or ThingKind.Mine or ThingKind.Pier ? "bench_work"
+            : subject.Kind == ThingKind.Tree && action != ActorAction.Gather ? "chop_tree"
+            : null;
+        if (sound != null) Sounds?.Play(sound, subject.Kind is ThingKind.Tunnel or ThingKind.Mine ? impactAt : subject.Pos);
+        if (!inSight) return;
+        var toward = (actor.Position - impactAt).Normalized();
+        var side = To3(impactAt + toward * .35f);
+        // Chips and soil fly from where the blow lands, or from the side of what is worked toward the worker where no blow is aimed.
+        Vector3 Hit(float height) => actor.Mark is Vector3 mark ? mark + Vector3.Up * (height < .2f ? height : 0) : side + Vector3.Up * height;
+        switch (subject.Kind) {
+            case ThingKind.Tunnel when action == ActorAction.Hammer:
+                Burst(Hit(1), Stone("99988d", .94f), 3, 1.2f, .45f, 9, .025f);
+                break;
+            case ThingKind.Bench when action == ActorAction.CutStoneBricks && prop is BenchProp bench:
+                Burst(Hit(1), Stone("99988d", .94f), 4, 1.5f, .6f, 9, .034f - .005f * bench.StoneBrickStage);
+                break;
+            case ThingKind.Tree when prop is TreeProp tree:
+                Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
+                Burst(To3(subject.Pos, 3.6f * TreePlanting.BaseScale(subject.Id) * tree.GrowthScale), Mat("5d8a3c"), 3, .6f, 1.8f, 1.2f, .09f);
+                break;
+            case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter or ThingKind.Mine or ThingKind.Tunnel:
+                Burst(Hit(.5f), Mat(RockColor(subject.Kind)), 6, 2.4f, .5f, 9, .07f);
+                Burst(Hit(.4f), GatherDust, 3, .5f, .9f, -.3f, .16f, 1.5f);
+                if (action == ActorAction.SteelMine) Burst(Hit(.5f), Sparks, 5, 3.2f, .3f, 4, .025f);
+                break;
+            case ThingKind.Stump or ThingKind.Bush or ThingKind.Hole:
+                // The blade goes in at the foot of it and throws up soil, and a bush sheds leaves as it is rocked.
+                Burst(Hit(.08f), Soil, 6, 2, .5f, 9, .06f);
+                Burst(Hit(.1f), GatherDust, 2, .4f, .8f, -.3f, .14f, 1.5f);
+                if (subject.Kind == ThingKind.Bush) Burst(To3(subject.Pos, .5f), Mat("5d8a3c"), 3, 1.2f, .7f, 5, .06f);
+                break;
+            case ThingKind.WolfCorpse: Burst(side + Vector3.Up * .3f, Mat("7a1414", .6f), 5, 1.4f, .45f, 8, .04f); break;
+            case ThingKind.Berries: Burst(To3(subject.Pos, .7f), Mat("5d8a3c"), 3, 1.2f, .7f, 5, .06f); break;
+            case ThingKind.Water: Burst(side + Vector3.Up * .05f, Splash, 6, 1.6f, .45f, 7, .045f); break;
+            case ThingKind.Anvil when prop is AnvilProp anvil: Burst(anvil.Body.ToGlobal(anvil.Vent), Sparks, 10, 3, .35f, 5, .025f); break;
+            case ThingKind.Reinforced when prop != null:
+                if (subject.Heat > 10) Burst(prop.Body.ToGlobal(new Vector3(0, .9f, .5f)), Embers, 6, 1.4f, .6f, -1, .03f);
+                break;
+        }
+    }
+
+    /// <summary>The way a felled tree goes over: as its stump has it, or for a tree that left no stump, the way its model faces.</summary>
+    private float FellToward(TreeProp tree) {
+        foreach (var stump in World.ThingsOf(ThingKind.Stump)) if (stump.OfTree == tree.Id) return stump.FellToward;
+        return -Mathf.DegToRad(tree.Body.RotationDegrees.Y) + MathF.PI / 2;
+    }
+    /// <summary>How fast a shake from a blow dies away, its share a second.</summary>
+    private const float ShakeFades = 2.5f;
+    /// <summary>A tree's turn as it shakes from a blow, a share <paramref name="shake"/> of the full shake.</summary>
+    private Basis TreeShake(float shake) => Basis.FromEuler(new Vector3(Mathf.DegToRad(shake * MathF.Sin(Elapsed * 34) * 3), 0, Mathf.DegToRad(shake * 2 * MathF.Cos(Elapsed * 29))));
+    /// <summary>Seconds a felled tree lies where it landed before it starts to fade, and seconds its trunk and crown then take to fade away over the stump.</summary>
+    private const float TreeLiesSeconds = .1f, TreeFadeSeconds = .5f;
+    /// <summary>How small a rock or deposit has grown as it is mined down to its last piece, and the seconds it then takes to crumble away.</summary>
+    private const float MinedSize = .55f, CrumbleSeconds = .2f;
+    /// <summary>How tall a tree stands (<see cref="TreePlanting.Tallness"/>) before it tears at length as it goes over rather than cracks.</summary>
+    private const float TearsFrom = .7f;
+    /// <summary>How much lower and slower a tree's sounds play the taller it stands.</summary>
+    private static float TreePitch(float tall) => 1.1f - .2f * tall;
+    private readonly HashSet<int> seen = new();
+    private readonly List<Thing> known = new();
+    private readonly List<int> gone = new();
+    // Models of things that left the world in front of the player, shown until they have played their way out.
+    private readonly List<int> departed = new();
+    private readonly List<Prop> leaving = new();
+    private SaveState? builtFor;
+    // How many things the world held, and the newest of them, when models were last cleared away: a tree swapped for its stump changes only the second.
+    private int thingsCounted = -1, newestThing, groundedCounted = -1, newestGrounded;
+    private static readonly Vector2 Nowhere = new(-1e6f, -1e6f);
+    // Where the player stood when things were last drawn.
+    private Vector2 sawFrom = Nowhere;
+    /// <summary>Seconds a thing going out of sight is moved on by, enough to finish whatever it was doing: a tree falling, a chip flying, a door swinging.</summary>
+    private const float SettleSeconds = 10;
+    /// <summary>
+    /// Whether a spot was in the player's sight when things were last drawn, so that a thing which has no model yet appeared there in front of them.
+    /// One that appeared out of sight, or is first seen as the player walks up, shows as it now is without flying in or landing in dust.
+    /// </summary>
+    private bool Watched(Vector2 at) => at.DistanceTo(sawFrom) <= World.Data.SightRadius;
+    /// <summary>Dark enough for cabin windows to be lit, which is all that night changes in a thing drawn as last seen.</summary>
+    private bool Dark => night > .45f;
+
+    private bool InTunnelPassage(Vector2 at) {
+        float along = TunnelTerrain.Along(at);
+        return along >= 0 && along <= TunnelTerrain.Length
+            && (!tunnelShown || along >= tunnelView.VisibleFloor.X && along <= tunnelView.VisibleFloor.Y)
+            && TunnelTerrain.OnBed(at, World.Tunnel.HalfWidthAt(at));
+    }
+
+    private bool InTunnelView(Vector2 at) => World.Sees(at) && InTunnelPassage(at);
+
+    private bool DrawsAt(Vector2 at) => tunnelShown ? InTunnelView(at) : SurfaceFirstPerson || World.Sees(at);
+    /// <summary>Whether this window's player sees a thing now: in the valley from the valley, in the caves from its level of them.</summary>
+    private bool InSight(Thing t) => t.CaveFloor != null ? World.Caves.Sees(t) : World.Sees(t.Pos);
+    private bool DrawsWorker(Worker w) => tunnelShown
+        ? World.Sees(w) && InTunnelPassage(w.Pos)
+        : SurfaceFirstPerson ? !World.Ferries.Hides(w) : World.Sees(w);
+
+    private void CollectDrawnThings(List<Thing> into, bool everything) {
+        if (!everything) { World.CollectKnown(into); return; }
+        into.Clear();
+        var me = World.Me;
+        bool above = SurfaceFirstPerson && !belowShown;
+        foreach (var thing in World.Things)
+            if ((!above || thing.CaveFloor == null) && Diary.ShowsTo(me, thing)) into.Add(thing);
+    }
+
+    private void SyncThings(float dt) {
+        // Every model is built while a world loads, hidden until the player first sees it, so exploring builds nothing mid-game.
+        // Another world, loaded or started, starts from fresh models: the old ones carry the state of things with the same ids.
+        if (builtFor != World.S) {
+            builtFor = World.S;
+            thingsCounted = groundedCounted = -1;
+            // Nothing in a world just loaded appeared in front of the player.
+            sawFrom = Nowhere;
+            foreach (var (_, old) in props) old.Root.QueueFree();
+            props.Clear();
+            foreach (var old in leaving) old.Root.QueueFree();
+            leaving.Clear();
+            foreach (var t in World.Things) Show(PropFor(t), false);
+        }
+        seen.Clear();
+        bool firstPerson = SurfaceFirstPerson;
+        bool everything = firstPerson || filming || EnvironmentReview && EnvironmentCenter.HasValue;
+        CollectDrawnThings(known, everything);
+        bool dark = Dark;
+        foreach (var t in known) {
+            if (tunnelShown && (t.CaveFloor != null || !InTunnelView(t.Pos))) continue;
+            if (!ShowsMineDeposit(t)) continue;
+            seen.Add(t.Id);
+            var prop = PropFor(t);
+            if (RecoveryBoxObscuresFall(t)) { Show(prop, false); continue; }
+            // Most of an explored valley is out of sight, drawn as it was last seen.
+            // That only changes when it is seen again, by this player or another, or when night falls or lifts,
+            // so such a thing is settled once and then left alone: only what is in sight is drawn every frame.
+            bool live = everything || InSight(t);
+            // The look records details remembered in fog and whether a cabin's windows light up at night.
+            float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
+                : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.PierStage, t.FarmStage,
+                t.Compost, t.Kind == ThingKind.Hut && dark, live);
+            if (!live && prop.Seen && prop.Look == look) continue;
+            Show(prop, true);
+            if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
+            // A change plays out only where the player was already watching, not on a thing first seen or seen again this frame.
+            bool watched = live && prop.Seen && prop.Look.Live;
+            // Preview distant shapes and positions without replacing the small details the overhead view remembers.
+            bool closeDetails = live && (!firstPerson || World.Sees(t.Pos));
+            Animate(prop, t, live ? dt : SettleSeconds, closeDetails, watched && closeDetails);
+            prop.Look = look;
+        }
+        sawFrom = World.Player;
+        departed.Clear();
+        foreach (var (id, prop) in props) {
+            if (seen.Contains(id) || !prop.Shown) continue;
+            if (World.Find(id) != null) { Show(prop, false); continue; }
+            // What was in sight a moment ago and has left the world may show how it went; anything else is cleared away below.
+            if (prop.Look.Live && Departs(prop)) departed.Add(id); else Show(prop, false);
+        }
+        foreach (int id in departed) { leaving.Add(props[id]); props.Remove(id); }
+        for (int i = leaving.Count - 1; i >= 0; i--) {
+            if (Depart(leaving[i], dt)) continue;
+            leaving[i].Root.QueueFree(); leaving.RemoveAt(i);
+        }
+        // Things come and go rarely, so the models of those that left are looked for only when the count or the newest thing changes.
+        int newest = World.Things.Count > 0 ? World.Things[World.Things.Count - 1].Id : 0;
+        if (thingsCounted != World.Things.Count || newestThing != newest) {
+            (thingsCounted, newestThing) = (World.Things.Count, newest);
+            // A firebug or a diary page marks nothing on the ground, so the dressing is drawn again only when something else has come or gone.
+            int last = World.Things.Count - 1;
+            while (last >= 0 && !World.Things[last].TakesGround) last--;
+            int grounded = 0;
+            foreach (var t in World.Things) if (t.TakesGround) grounded++;
+            int newestOnGround = last >= 0 ? World.Things[last].Id : 0;
+            if (groundedCounted != grounded || newestGrounded != newestOnGround) {
+                (groundedCounted, newestGrounded) = (grounded, newestOnGround);
+                RefreshDressing();
+            }
+            gone.Clear();
+            foreach (var (id, _) in props) if (!seen.Contains(id) && World.Find(id) == null) gone.Add(id);
+            foreach (int id in gone) { props[id].Root.QueueFree(); props.Remove(id); }
+        }
+        FadeCanopies(dt);
+    }
+
+    private static void Show(Prop prop, bool shown) {
+        if (prop.Shown == shown) return;
+        prop.Shown = shown; prop.Root.Visible = shown;
+    }
+
+    /// <summary>The model drawn for a thing, built when it has none or its kind changed.</summary>
+    private Prop PropFor(Thing t) {
+        if (props.TryGetValue(t.Id, out var prop) && prop.Kind == t.Kind) return prop;
+        // A building or crate put down in front of the player lands with a puff of dust; a kind changing in place, such as a dug mine, does not.
+        bool appeared = Watched(t.Pos);
+        if (prop == null && appeared && (t.Kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge || World.Data.Buildings.ContainsKey(t.Kind))) Plop(t.Pos, World.Footprint(t.Kind));
+        if (prop != null) prop.Root.QueueFree();
+        prop = WorldModels.Build(t);
+        // What lies in the caves stays in view when the valley is hidden.
+        if (t.CaveFloor != null || t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse || InTunnelPassage(t.Pos))
+            CaveMouthLight.Receive(prop.Root);
+        (t.CaveFloor != null ? caves : scene).AddChild(prop.Root);
+        props[t.Id] = prop;
+        prop.Root.Position = RestsAt(t);
+        if (prop is HumanCorpseProp body && t.HumanCorpse is { VisibleAfter: 0 } corpse) {
+            body.LandAt(World.CombatCorpses.Landing(t, corpse.FallYaw));
+            if (corpseStarts.Remove(CorpseActor(corpse), out var start)) body.StartFrom(start.Pose, prop.Root.Position);
+        }
+        // A fresh carcass keeps the heading of the wolf model it replaces.
+        // It also waits for the killing blow to land, and is thrown back from where the wolf stood.
+        if (prop is CarcassProp carcass && Dying(t.Pos) is { } dying) {
+            prop.Body.Rotation = new Vector3(0, dying.Yaw, 0);
+            carcass.From = dying.Root.Position - prop.Root.Position; carcass.HitIn = SwingLands(dying.Last).In;
+            carcass.Wolf.FallFrom(dying);
+        }
+        if (prop is CarcassProp shot && t.Wound != Wound.None) {
+            shot.Wolf.ShowWound(t.Wound);
+            if (t.Wound.TakesLimb()) {
+                // The leg flies on the way the shot threw the wolf, or lies to a side its id picks when nobody saw it fall.
+                var back = new Vector2(shot.From.X, shot.From.Z);
+                var away = back.LengthSquared() > .0001f ? -back.Normalized() : Vector2.FromAngle(Thing.Variation(t.Id, 36) * Mathf.Tau);
+                shot.Severed = new SeveredLimb(prop.Root, WoundView.WolfLeg(), shot.From + Vector3.Up * .45f, away, t.Id);
+                shot.Severed.Show(appeared ? 0 : WoundView.FlightSeconds);
+            }
+        }
+        // A chip that appears in front of the player was knocked off the rock beside it, and flies from there.
+        // Casings that appear in front of the player have just dropped out of a shotgun's opened barrels.
+        if (prop is CasingsProp dropped && appeared && BreechOver(t) is Vector3 breech) dropped.Eject(dropped.Count, breech);
+        if (prop is LooseProp chip && appeared) {
+            if (ShotgunParts.Is(t.Kind)) {
+                chip.From = To3(-ShotgunParts.Scatter(t.Id), Shotguns.MuzzleHeight);
+                chip.Flight = 0;
+            } else if (ChippedFrom(t) is Thing rock) {
+                chip.From = To3(rock.Pos) - prop.Root.Position + Vector3.Up * .7f;
+                chip.Flight = 0;
+            }
+        }
+        // A page that appears in front of its player has just come off the tree beside it, and flutters down from its crown.
+        if (prop is PageProp page && t.Kind == ThingKind.FallenPage && appeared) { page.Fall = 0; Sounds?.Play("paper_fall", t.Pos); }
+        return prop;
+    }
+
+    private static (CombatantKind Kind, int Id) CorpseActor(HumanCorpse corpse) =>
+        (corpse.Kind == HumanCorpseKind.Player ? CombatantKind.Player : CombatantKind.Worker, corpse.ActorId);
+
+    private bool HumanInCamera(ActorRig rig) =>
+        rig.Root.IsVisibleInTree() &&
+        (camera.IsPositionInFrustum(rig.EyePosition) ||
+            camera.IsPositionInFrustum(rig.Root.ToGlobal(Vector3.Up * PersonHit[0].Top * .5f)) ||
+            camera.IsPositionInFrustum(rig.Root.GlobalPosition));
+
+    /// <summary>Keeps a visible actor's last drawn pose at a fatal hit, before its live rig is removed.</summary>
+    private void RememberCorpseStart(CombatantKind kind, int id, Vector2 at) {
+        if (id == 0 || corpseStarts.ContainsKey((kind, id))) return;
+        var rig = kind switch { CombatantKind.Player => RigOf(id), CombatantKind.Worker => crew.GetValueOrDefault(id).Rig, _ => null };
+        if (rig == null || !HumanInCamera(rig)) return;
+        var shown = rig.Root.GlobalTransform;
+        // A stale rig from before a warp is not the body that just took the blow.
+        if (new Vector2(shown.Origin.X, shown.Origin.Z).DistanceSquaredTo(at) > .64f) return;
+        corpseStarts[(kind, id)] = (new(rig.ShownPose, new Transform3D(shown.Basis.Orthonormalized(), shown.Origin)), Elapsed);
+    }
+
+    /// <summary>Takes the same pose when a network snapshot reaches the window before its hit event.</summary>
+    private void RememberCorpseStarts() {
+        foreach (var (id, stored) in corpseStarts)
+            if (Elapsed - stored.At > HumanCorpseProp.FallSeconds) corpseStarts.Remove(id);
+        if (worldReplaced) return;
+        foreach (var thing in World.ThingsOf(ThingKind.HumanCorpse)) {
+            if (thing.HumanCorpse is not { VisibleAfter: 0 } corpse ||
+                World.Time - corpse.DiedAt > HumanCorpseProp.RecoveryBoxSeconds || props.ContainsKey(thing.Id)) continue;
+            var (kind, id) = CorpseActor(corpse);
+            RememberCorpseStart(kind, id, thing.Pos);
+        }
+    }
+
+    /// <summary>The linked surface bag appears once the new body has cleared its landing.</summary>
+    private bool RecoveryBoxObscuresFall(Thing thing) =>
+        thing.HumanCorpseId != 0 && thing.CaveFloor == null && Watched(thing.Pos) &&
+        World.Find(thing.HumanCorpseId)?.HumanCorpse is { VisibleAfter: 0 } corpse &&
+        World.Time - corpse.DiedAt < HumanCorpseProp.RecoveryBoxSeconds;
+
+    /// <summary>Whether a model whose thing has left the world plays its way out: a felled tree, and a stump or bush that was dug out rather than built over.</summary>
+    private bool Departs(Prop prop) => prop is TreeProp || prop is DugProp && !BuiltOver(prop.Look.Pos);
+
+    /// <summary>Whether a thing is a rock or ore deposit, mined down piece by piece until it breaks apart.</summary>
+    internal static bool Mined(ThingKind kind) => kind is ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter;
+
+    /// <summary>The colour of a rock's chips, by the stone or ore it is.</summary>
+    private static string RockColor(ThingKind kind) =>
+        kind switch { ThingKind.Iron => "a35a2e", ThingKind.Tin => "b9bbb4", ThingKind.Coal => "26282b", ThingKind.Saltpeter => "ded9c8", _ => "9a9d99" };
+
+    /// <summary>Whether a building, yard, crate or gravel path tile now lies over a spot, having cleared away the stump or bush that was there.</summary>
+    private bool BuiltOver(Vector2 at) {
+        if (World.GravelPaths.Laid(Terrain.TileAt(at))) return true;
+        foreach (var kind in World.Structures)
+            foreach (var t in World.ThingsOf(kind)) if (World.Clears(t, at)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Moves on a model whose thing has left the world, and tells whether it still has more to show.
+    /// A felled tree topples, raises dust where its crown lands and fades away over the stump it left.
+    /// A dug out stump or bush is thrown up out of a spray of soil, tumbling over, and shrinks away as it comes down.
+    /// </summary>
+    private bool Depart(Prop prop, float dt) {
+        switch (prop) {
+            case TreeProp tree:
+                // The wood gives as the tree starts to go: the tearing of a tall tree lasts about as long as its fall.
+                if (tree.Falling == null) {
+                    tree.MangroveRoots?.Hide(); // The rooted stump takes over at the cut.
+                    tree.Falling = WorldModels.Topple(tree, FellToward(tree));
+                    Sounds?.Play(tree.Tall >= TearsFrom ? "tree_bend" : "tree_crack", prop.Look.Pos, pitch: TreePitch(tree.Tall));
+                }
+                var fall = tree.Falling;
+                if (fall.Advance(dt)) {
+                    tree.Lying = 0;
+                    Burst(tree.Sway.GlobalTransform * new Vector3(0, 3.5f, 0) + Vector3.Up * .3f, FallDust, 8, 1.2f, 1.1f, -.2f, .3f, 1.5f);
+                    Sounds?.Play("tree_crash", prop.Look.Pos, pitch: TreePitch(tree.Tall));
+                } else if (tree.Lying >= 0) tree.Lying += dt;
+                // The last blow's shake carries on as it goes over.
+                prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
+                tree.Sway.Transform = fall.Turn * tree.Swayed(TreeShake(prop.Shake));
+                SetFade(tree.SwayParts, Math.Clamp((tree.Lying - TreeLiesSeconds) / TreeFadeSeconds, 0, 1));
+                return tree.Lying < TreeLiesSeconds + TreeFadeSeconds;
+            case DugProp dug:
+                if (dug.Out < 0) {
+                    dug.Out = 0; dug.Launch = prop.Body.Transform;
+                    var foot = prop.Root.Position + dug.Seat;
+                    Burst(foot + Vector3.Up * .1f, Soil, 10, 2.4f, .6f, 9, .07f);
+                    Burst(foot + Vector3.Up * .15f, GatherDust, 4, .6f, .9f, -.3f, .2f, 1.5f);
+                    if (prop.Kind == ThingKind.Bush) Burst(foot + Vector3.Up * .5f, Mat("5d8a3c"), 6, 1.6f, .8f, 5, .06f);
+                }
+                dug.Out = Math.Min(Thrown.DugOutSeconds, dug.Out + dt);
+                // Thrown up from the lean digging left it at.
+                prop.Body.Transform = Thrown.DugOut(dug.Launch, dug.Middle, dug.Out);
+                return dug.Out < Thrown.DugOutSeconds;
+            default: return false;
+        }
+    }
+
+    /// <summary>The opened breech of the shotgun whose reload threw these casings out: that of the reloading player nearest them.</summary>
+    private Vector3? BreechOver(Thing casings) {
+        Vector3? breech = null; float nearest = 4;
+        foreach (var p in World.Players) {
+            float off = p.Pos.DistanceSquaredTo(casings.Pos);
+            if (off < nearest && shotguns.Breech(p.Id) is Vector3 at) { breech = at; nearest = off; }
+        }
+        return breech;
+    }
+
+    /// <summary>What a newly appeared loose piece came off, or null when no source is close enough.</summary>
+    private Thing? ChippedFrom(Thing chip) {
+        Thing? rock = null; float nearest = (GatherRules.ChipReach + .5f) * (GatherRules.ChipReach + .5f);
+        foreach (var t in World.Things) {
+            bool source = GatherRules.Of(t.Kind)?.Chip == chip.Kind || chip.Kind == ThingKind.Acorn && t.Kind == ThingKind.Stump && t.OfTree != 0;
+            if (source && t.Pos.DistanceSquaredTo(chip.Pos) <= nearest) { rock = t; nearest = t.Pos.DistanceSquaredTo(chip.Pos); }
+        }
+        return rock;
+    }
+
+    /// <summary>
+    /// Moves a thing's model on by <paramref name="dt"/> and shows the state of <paramref name="t"/>.
+    /// A thing that is not <paramref name="live"/> is out of sight: it is drawn as remembered, with nothing that only shows while someone watches.
+    /// A change plays out only when the player <paramref name="watched"/> the thing before it; otherwise the thing shows as it now is.
+    /// </summary>
+    private void Animate(Prop prop, Thing t, float dt, bool live, bool watched) {
+        bool first = !prop.Seen, shaking = prop.Shake > 0;
+        prop.Plumbing?.Show(t.ShowsPlumbing);
+        // Most things in sight stand still: one that is neither shaking nor holding more or less than when last drawn needs no writing to.
+        bool still = !first && !shaking && prop.Look.Remaining == t.Remaining;
+        prop.Seen = true;
+        prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
+        float wobble = prop.Shake * MathF.Sin(Elapsed * 34);
+        float flicker = MathF.Sin(Elapsed * 13 + t.Id) * .5f + MathF.Sin(Elapsed * 7.3f + t.Id * 3) * .5f;
+        switch (prop) {
+            case CaveBlockageProp blockage:
+                blockage.Pose(t, dt, watched, World.Time);
+                break;
+            case PierProp pier:
+                PosePier(pier, t, dt, live);
+                break;
+            case BoatProp boat:
+                PoseBoat(boat, t, dt);
+                break;
+            case LanternProp lantern:
+                lantern.Model.Sync(live ? Lanterns.BugCount(t.Lantern) : 0, ActorRig.TorchLightEnergy(night));
+                break;
+            case TunnelMarkerProp marker when t.Kind == ThingKind.TunnelSpot:
+                marker.ShowCharge(t.Remaining == 1);
+                break;
+            case ChargeProp charge:
+                charge.Show(t, World.Time);
+                break;
+            case TreeProp tree:
+                bool grew = tree.Stage != t.TreeStage;
+                if (grew) WorldModels.ShowTreeStage(tree, t.TreeStage);
+                if (first || shaking || grew)
+                    tree.Sway.Transform = tree.Swayed(TreeShake(prop.Shake));
+                break;
+            case FirebugProp bug:
+                FirebugShape.Fly(bug, t.Id, World.Firebugs.At(t), Elapsed, dt);
+                break;
+            case DugProp dug:
+                float worked = Clocked(dug.Worked, t.Progress, live, dt);
+                if (still && worked == dug.Drawn) break;
+                dug.Drawn = worked;
+                // Digging works it loose: it leans further over with the work done, and rocks as each push of the shovel lands.
+                float loose = Ease(Math.Clamp(worked / GatherRules.DigSeconds, 0, 1));
+                prop.Body.RotationDegrees = new Vector3(loose * 16 + wobble * 5, dug.Yaw, wobble * 3);
+                prop.Body.Position = dug.Seat + new Vector3(wobble * .02f, loose * .07f, 0);
+                break;
+            case CaveFindProp find:
+                // Its page lies there until this player has taken it.
+                if (find.Page != null) find.Page.Visible = Diary.Left(World.Me, t.Kind == ThingKind.CaveAshes ? DiaryFind.Ashes : DiaryFind.Droppings);
+                break;
+            case PageProp page when t.Kind == ThingKind.FloatingPage:
+                prop.Root.Position = To3(World.Diary.At(t));
+                PageShape.Float(page, t.Id, Elapsed);
+                break;
+            case PageProp page when page.Fall < PageShape.FallSeconds:
+                PageShape.Fly(page, t.Id, dt);
+                break;
+            case CasingsProp casings when casings.Count != t.Remaining:
+                // More casings on a heap have just been thrown out of a shotgun opened beside it.
+                int more = t.Remaining - casings.Count;
+                casings.Show(t.Remaining);
+                if (more > 0 && BreechOver(t) is Vector3 opened) casings.Eject(more, opened);
+                break;
+            case CasingsProp casings when casings.Flying:
+                casings.Fly(dt);
+                break;
+            case LooseProp chip when chip.Flight < WorldModels.ChipFlight + WorldModels.ChipSettle:
+                // An arc under gravity from the rock, spinning steadily round its middle, then a short skid to a stop where it lies.
+                chip.Flight += dt;
+                float way = Thrown.ChipWay(chip.Flight, WorldModels.ChipFlight, WorldModels.ChipSettle);
+                var spin = Movement.About(new Basis(Vector3.Up, MathF.Tau * WorldModels.ChipTurns * way), chip.Middle);
+                var along = new Vector3(chip.From.X, 0, chip.From.Z) * (1 - way)
+                    + Vector3.Up * Thrown.ChipHeight(chip.Flight, WorldModels.ChipFlight, chip.From.Y);
+                prop.Body.Transform = spin.Translated(along) * new Transform3D(chip.Rest, Vector3.Zero);
+                break;
+            case Prop rock when Mined(rock.Kind):
+                // Its last piece mined while watched, the rock breaks into chips with a puff of dust and crumbles away.
+                if (t.Remaining <= 0 && watched && prop.Look.Remaining > 0) {
+                    rock.Crumbled = 0;
+                    var middle = rock.Body.GlobalTransform * WorldModels.Bounds(rock.Body).GetCenter();
+                    Burst(middle, Mat(RockColor(rock.Kind)), 14, 2.6f, .6f, 9, .08f);
+                    Burst(middle + Vector3.Down * .1f, GatherDust, 7, .8f, 1.2f, -.3f, .3f, 1.6f);
+                }
+                if (rock.Crumbled >= 0 && rock.Crumbled < CrumbleSeconds) {
+                    rock.Crumbled += dt;
+                    rock.Body.Scale = Vector3.One * MinedSize * (1 - Mathf.SmoothStep(0, CrumbleSeconds, rock.Crumbled));
+                    rock.Body.Visible = rock.Crumbled < CrumbleSeconds;
+                    break;
+                }
+                if (still) break;
+                if (t.Remaining > 0) rock.Crumbled = -1;
+                rock.Body.Visible = t.Remaining > 0;
+                rock.Body.Scale = Vector3.One * (t.Kind == ThingKind.Saltpeter ? Saltpeter.Size(t.Remaining)
+                    : (MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1)) * (t.MineDepositOf != 0 ? .7f : 1));
+                rock.Body.Position = new Vector3(wobble * .03f, 0, 0);
+                break;
+            case Prop when t.IsLoose || t.Kind is ThingKind.LeafSpot:
+                if (still && prop.Look.Progress == t.TreeStage) break;
+                prop.Body.Visible = t.Remaining > 0;
+                float fullness = MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1);
+                float width = fullness;
+                if (t.Kind == ThingKind.LeafSpot) {
+                    width *= TreePlanting.GrowthScale(t.TreeStage);
+                    prop.Hits[0] = WorldModels.LeafSpotHit(t.TreeStage);
+                }
+                prop.Body.Scale = new Vector3(width, fullness, width);
+                prop.Body.Position = new Vector3(wobble * .03f, 0, 0);
+                break;
+            case HumanCorpseProp body when !body.Settled && t.HumanCorpse is { } corpse:
+                float age = Math.Max(0, World.Time - corpse.DiedAt);
+                float shown = Clocked(body.Age, age, live, dt);
+                if (first && !Watched(t.Pos) && age >= corpse.VisibleAfter) shown = Math.Max(shown, HumanCorpseProp.FallSeconds);
+                body.ShowAge(shown, corpse.VisibleAfter);
+                break;
+            case CarcassProp carcass:
+                // Thrown, the carcass covers the knockback while it is in the air and stays where it lands.
+                float since = Clocked(carcass.Dead, t.Progress, live, dt) - carcass.HitIn, dying = Math.Clamp(since / WolfModel.FallSeconds, 0, 1), thrown = Math.Min(1, dying / WolfModel.ThrowShare);
+                // The killing blow thuds as it lands, heard only where the player saw the wolf fall.
+                if (!carcass.Landed && since >= 0) { carcass.Landed = true; if (watched) Sounds?.Play("wolf_hit", t.Pos); }
+                carcass.Body.Position = carcass.From * (1 - thrown);
+                carcass.Wolf.Fall(dying);
+                if (watched || carcass.Landed) carcass.Severed?.Show(Math.Max(0, since));
+                // Butchering flattens the carcass while the blood pool spreads out from under it.
+                carcass.Wolf.Root.Scale = new Vector3(1, .6f + .4f * WorldModels.Fullness(t), 1);
+                carcass.Wolf.Root.Position = new Vector3(wobble * .03f, 0, 0);
+                carcass.Pool.Scale = Vector3.One * (.2f + .8f * Ease(dying)) * (1.25f - .25f * WorldModels.Fullness(t));
+                break;
+            case BushProp bush:
+                if (still) break;
+                int berryStage = WorldModels.BerryStage(t);
+                bush.Fruit.Visible = berryStage > 0;
+                if (berryStage > 0) bush.Fruit.Mesh = bush.Stages[berryStage - 1];
+                prop.Body.Scale = new Vector3(1 + wobble * .04f, 1 - wobble * .03f, 1 + wobble * .04f);
+                break;
+            case BeehiveCokeOvenProp oven:
+                float coking = oven.Burning(live && t.Processing, dt);
+                ShowGlow(oven.Glow, coking);
+                oven.Light.LightEnergy = coking * (1.5f + flicker * .2f) * (.45f + night);
+                Smoke(oven, coking > 0, dt, FurnaceSmoke);
+                ActorRig? loader = live && t.CokeOvenLoading is { } load
+                    ? load.Worker ? crew.GetValueOrDefault(load.OperatorId).Rig
+                        : load.OperatorId == World.Me.Id ? playerRig : others.GetValueOrDefault(load.OperatorId)?.Rig
+                    : null;
+                if (loader?.Root.Visible == true && t.CokeOvenLoading is { } loading) cokeOvens.Load(t, oven, loader, loading.Progress);
+                else if (oven.Pan.Visible) oven.Pan.Hide();
+                break;
+            case FurnaceProp furnace:
+                if (live) WorldModels.SyncFuel(furnace, t, World.Data);
+                float smelting = furnace.Burning(t.Processing, dt);
+                ShowGlow(furnace.Glow, smelting);
+                furnace.Light.LightEnergy = smelting * (1.1f + flicker * .25f) * (.5f + night);
+                Smoke(furnace, smelting > 0, dt, FurnaceSmoke);
+                break;
+            case StoveProp stove:
+                // The fire only burns for recipes that take fuel; the mortar's work and kneading dough are cold.
+                float cooking = stove.Burning(t.Processing && World.Data.Recipes.TryGetValue(t.Recipe, out var cooked) && cooked.Burns, dt);
+                ShowGlow(stove.Glow, cooking);
+                stove.Light.LightEnergy = cooking * (.9f + flicker * .25f) * (.5f + night);
+                if (stove.Mortar != null && live) stove.Mortar.Visible = t.Tools != null && World.BenchTool(t, "mortar") != null && !grinding.Contains(t.Id);
+                Smoke(stove, cooking > 0, dt, FurnaceSmoke);
+                break;
+            case WaterPumpProp pump:
+                pump.ShowStroke(pumping.TryGetValue(t.Id, out float stroke) ? stroke : null, dt);
+                if (live) pump.Pump.SetPressure(t.Pressure / 100);
+                break;
+            case ForgeProp forge:
+                ShowBlowing(forge, t, live, dt);
+                float heat = Clocked(forge.Heat, t.Heat, live, dt) / 100;
+                float forging = forge.Burning(t.Processing, dt);
+                // Hot coals glow on their own, as the fire over them dies down.
+                ShowGlow(forge.Glow, Math.Max(forging, Math.Clamp(heat / HotCoals, 0, 1)));
+                forge.Light.LightEnergy = (heat * 1.5f + forging * .4f) * (1 + flicker * .15f) * (.5f + night);
+                forge.Needle.RotationDegrees = new Vector3(0, 0, Mathf.Lerp(forge.Needle.RotationDegrees.Z, WorldModels.Gauge(heat), 1 - MathF.Exp(-6 * dt)));
+                // Let go, the board rises back as the body that pressed it blends out of pumping.
+                if (pumping.TryGetValue(t.Id, out float pressed)) (forge.Press, forge.Released) = (pressed, 0);
+                else forge.Released += dt;
+                float lift = 18 * (1 - forge.Press * (1 - Mathf.SmoothStep(0, 1, forge.Released / ActorAnimation.BlendSeconds)));
+                forge.Lever.RotationDegrees = new Vector3(0, 0, lift);
+                if (live && glassBellows.TryGetValue(t.Id, out var bellows)) {
+                    var (rig, actor, reaction) = bellows;
+                    float weight = Mathf.SmoothStep(0, .12f, actor.Time);
+                    var pose = ActorAnimation.GlassBellows(actor.Pose, 1 - lift / 18, weight);
+                    var handle = forge.Lever.GlobalTransform;
+                    var spread = Vector3.Back * ForgeShape.BellowsGrip;
+                    rig.Show(pose, null, false);
+                    rig.HoldPumpHandle(handle * (ForgeShape.BellowsHandle + spread),
+                        handle * (ForgeShape.BellowsHandle - spread), weight, reaction);
+                }
+                for (int i = 0; i < forge.Pleats.Length; i++) forge.Pleats[i].RotationDegrees = new Vector3(0, 0, lift * (i + 1) / (forge.Pleats.Length + 1));
+                Smoke(forge, forging > 0 || heat > .3f, dt, ForgeSmoke);
+                break;
+            case CampfireProp campfire:
+                bool burning = t.Burn > 0;
+                // Out of fuel, the flames sink and shrink as the fire dies down.
+                float flames = campfire.Burning(burning, dt);
+                campfire.Fire.Visible = flames > 0;
+                campfire.Fire.Scale = new Vector3(1 + flicker * .08f, .85f + Rising(Elapsed * 9 + t.Id) * .3f, 1 - flicker * .08f) * flames;
+                campfire.Fire.RotationDegrees = new Vector3(0, Elapsed * 40, 0);
+                campfire.Light.LightEnergy = flames * (1.2f + flicker * .3f) * (.35f + night * 1.4f);
+                if (burning && dt > 0 && Jitter() < dt * 3) Burst(RestsAt(t) + Vector3.Up * .55f, Cinders, 1, .5f, 1.1f, -1.4f, .025f);
+                Smoke(campfire, flames > 0, dt, CampfireSmoke);
+                break;
+            case AnvilProp anvil:
+                if (live) anvil.Hammer.Show(swung.Contains(t.Id) ? null : World.BenchTool(t, "hammer"));
+                break;
+            case WeaponStationProp station:
+                if (!live) break;
+                station.Chisel.Show(World.BenchTool(t, "chisel"));
+                station.Hammer.Show(swung.Contains(t.Id) ? null : World.BenchTool(t, "hammer"));
+                if (leverPressers.TryGetValue(t.Id, out var presser)) {
+                    // The press turns to whoever works it. Its lever comes down as a shell starts, is held, and comes up as the shell is done.
+                    var (rig, actor, reaction) = presser;
+                    float share = Clocked(station.Pressing, t.Progress, live, dt) / Shotguns.PressSeconds;
+                    float weight = Mathf.SmoothStep(0, .15f, actor.Time);
+                    station.Face(actor.Position);
+                    station.Press(ActorAnimation.LeverPressed(share) * weight, t.Processing);
+                    rig.Show(ActorAnimation.LeverPress(actor.Pose, station.Pressed, weight), null, false);
+                    rig.HoldPumpHandle(station.BelowKnob, station.KnobAt, weight, reaction);
+                } else if (station.Pressed > 0) station.Press(Mathf.MoveToward(station.Pressed, 0, dt * 3));
+                break;
+            case BenchProp bench:
+                // Slotted tools lie on the bench top, but for a hammer in someone's hands.
+                if (!live) break;
+                bool cutting = cuttingStoneBricks.Contains(t.Id);
+                bench.StoneBrickBlank.Visible = cutting || t.Making == "stone_brick";
+                if (!cutting && bench.StoneBrickBlank.Visible) bench.StoneBrickCut(BrickworkProgress(t));
+                bench.Chisel.Show(cutting && World.BenchTool(t, "chisel") == "steel_chisel" ? null : World.BenchTool(t, "chisel"));
+                bench.Hammer.Show(swung.Contains(t.Id) ? null : World.BenchTool(t, "hammer"));
+                bench.Mortar.Visible = World.BenchTool(t, "mortar") != null && !grinding.Contains(t.Id);
+                prop.Body.Position = new Vector3(wobble * .02f, 0, 0);
+                break;
+            case PileProp pile:
+                // The border can be remembered, but the inventory must not be read again from outside sight.
+                if (live) WorldModels.SyncPile(pile, t, World.Data);
+                else pile.ShowCompostBorder(SurfaceFirstPerson ? World.Remembered(t.Id)?.Compost == true : t.Compost);
+                break;
+            case FarmProp farm:
+                farm.Plumbing!.Water(live && t.PlumbingInstalled && t.ReceivingWater, Elapsed);
+                if (!live) break;
+                int look = World.Farms.CropLook(t);
+                farm.Soil.Show(World.Farms.WaterLevel(t), look > 0);
+                farm.Crops[0].Visible = look > 0;
+                for (int i = 1; i < farm.Crops.Length; i++) farm.Crops[i].Visible = look == i + 1;
+                break;
+            case PackerProp packer:
+                // Remembered stations carry no inventory, so they keep the crates they had when last seen.
+                if (!live) break;
+                for (int i = 0; i < packer.Crates.Length; i++) packer.Crates[i].Visible = i < t.Inventory["crate"];
+                packer.Packing.Visible = t.Processing;
+                // The heap grows toward a full one at a crate's worth.
+                packer.Stock.Fill(t.Packs, t.Packs == "" ? 0 : t.Inventory[t.Packs] / (float)World.Data.CrateCapacity, World.Data);
+                break;
+            case RackProp rack:
+                if (!live) break;
+                // Each peg shows the tool in its slot.
+                var layout = t.Inventory.Layout;
+                for (int slot = 0; slot < rack.Pegs.Length; slot++) {
+                    string held = slot < layout.Count ? layout[slot].Item : "";
+                    string kind = World.ToolKind(held);
+                    foreach (var (tool, hook) in rack.Pegs[slot]) hook.Visible = tool == kind;
+                    if (kind == Water.BottleTool) {
+                        // A bottle filled or drunk keeps its key, so the gauge follows its look.
+                        string shows = Vessels.LookOf(World.Data, held, layout[slot].Units?[0]);
+                        if (shows == rack.BottleLooks[slot]) continue;
+                        BottleShape.SetGauge(rack.Pegs[slot][kind].GetChild<Node3D>(0), shows);
+                        rack.BottleLooks[slot] = shows;
+                    }
+                }
+                break;
+            case BoxProp box:
+                // Remembered boxes carry no inventory, so the lid stays as it was last seen.
+                if (!live) break;
+                int count = t.Inventory.Count;
+                if (watched && count != box.LastCount) box.Puff = .9f;
+                box.LastCount = count;
+                box.Puff = Math.Max(0, box.Puff - dt);
+                bool open = box.Puff > 0 || t.Id == Selection.Thing && PanelOpen && World.Reaches(t);
+                if (dt > 0 && open && box.Open == 0) { Sounds?.Play("open_chest", t.Pos); box.ShutCue = null; }
+                // The lid's sound is heard as it shuts, so it starts as far ahead as its loudest moment is into it.
+                if (dt > 0 && !open && box.Open == 1) box.ShutCue = Sounds?.Next("close_chest");
+                box.Open = Mathf.MoveToward(box.Open, open ? 1 : 0, dt / LidSeconds);
+                if (box.ShutCue is Sounds.Cue shut && box.Open * LidSeconds <= Sounds.Lead(shut)) { Sounds?.Play(shut, t.Pos); box.ShutCue = null; }
+                box.Lid.RotationDegrees = new Vector3(-80 * Ease(box.Open), 0, 0);
+                if (box.Marker != null) {
+                    box.Marker.Position = new Vector3(0, 1.2f + .08f * MathF.Sin(Elapsed * 2.5f), 0);
+                    box.Marker.Rotation = new Vector3(0, Elapsed * 1.5f, 0);
+                }
+                // A crate being lifted rises and rocks before it goes into the backpack; let go, it drops back under gravity.
+                if (t.Kind == ThingKind.Crate) {
+                    float lifted = t.Id == Lifting ? Ease(LiftProgress) * CrateLift : 0;
+                    if (lifted >= box.Raised) (box.Raised, box.Dropping) = (lifted, 0);
+                    else { box.Dropping += Movement.Gravity * dt; box.Raised = Math.Max(lifted, box.Raised - box.Dropping * dt); }
+                    float rocking = box.Raised / CrateLift;
+                    prop.Body.Position = new Vector3(0, box.Raised, 0);
+                    prop.Body.RotationDegrees = new Vector3(rocking * 9 * MathF.Sin(Elapsed * 18), 0, rocking * 6 * MathF.Cos(Elapsed * 15));
+                }
+                break;
+            case BarrelProp barrel:
+                if (live) {
+                    barrel.SetBungOpen(openBungs.GetValueOrDefault(t.Id));
+                    float barrelLift = t.Id == Lifting ? Ease(LiftProgress) : 0;
+                    prop.Body.Position = Vector3.Up * (.22f * barrelLift);
+                    prop.Body.RotationDegrees = new Vector3(-8 * barrelLift, 0, 3 * MathF.Sin(Elapsed * 12) * barrelLift);
+                }
+                break;
+            case HutProp hut:
+                if (live) hut.RoofBarrel.Visible = Barrel.In(t.Inventory) != null;
+                // The door stands open while someone steps in or out, and shuts behind them: swung shut after a walk, slammed after a run.
+                // A wolf forcing the door holds it as far open as its body has pushed it.
+                if (live && World.DoorCheck.AtDoor(t.Id) is { DoorCheck: <= DoorCheckStage.Launching } caller) DoorwayView.PushDoor(hut, DoorCheckView.DoorDegrees(DoorCheckClock(caller)));
+                else {
+                    var through = live ? doorways.Passing(t.Id) : null;
+                    if (through != null) hut.Slam = through.DoorRush;
+                    if (dt > 0 && through is { DoorRush: false } && hut.Open == 0) Sounds?.Play("hut_door_normal", t.Pos);
+                    // A runner's slam is picked as they start through, also when they follow straight after someone else.
+                    if (dt > 0 && through is { DoorRush: true } && hut.Through != through.Id) hut.SlamCue = Sounds?.Next("hut_door_escaping");
+                    if (dt > 0) hut.Through = through?.Id;
+                    bool slams = through == null && hut.Slam;
+                    DoorwayView.SwingDoor(hut, through != null, dt, slams ? DoorwayView.SlamSeconds : Doorways.ShutSeconds, slams);
+                    // The slam is heard as the door hits its frame, so its sound starts that far ahead: for a sound that builds up longer than the slam, while the runner is still in the doorway.
+                    float untilShut = through != null ? Doorways.DoorSeconds(through) - through.DoorTime + DoorwayView.SlamSeconds : hut.Open * DoorwayView.SlamSeconds;
+                    if (dt > 0 && hut.SlamCue is Sounds.Cue slam && hut.Slam && untilShut <= Sounds.Lead(slam)) { Sounds?.Play(slam, t.Pos); hut.SlamCue = null; }
+                }
+                bool lit = Dark;
+                if (lit != hut.Lit) {
+                    hut.Lit = lit;
+                    hut.Window.MaterialOverride = lit ? NightGlass : DayGlass;
+                    hut.Light.LightEnergy = lit ? .9f : 0;
+                }
+                break;
+            case MineProp mine:
+                float stageShare = t.MineStage == MineStage.Supplied
+                    ? Math.Clamp(Clocked(mine.Built, t.Progress, live, dt) / World.Mines.StageSeconds, 0, 1) : 0;
+                bool finished = t.MineStage == MineStage.Open;
+                bool cut = t.Id == mineCutaway;
+                var passage = new MinePassage(t);
+                bool inside = live && passage.Contains(World.Player);
+                mine.Passage.Update(passage.OpenLength, cut, inside);
+                mine.Outline.Visible = !finished && !cut;
+                mine.Supplies.Visible = t.MineStage == MineStage.Supplied;
+                mine.Frame.Visible = finished || stageShare > 0;
+                mine.Frame.Scale = new Vector3(1, finished ? 1 : Math.Max(.05f, stageShare), 1);
+                mine.Fire.Visible = finished && live;
+                mine.Light.LightEnergy = mine.Fire.Visible ? (.6f + flicker * .15f) * (.3f + night * 1.3f) : 0;
+                break;
+            case SignpostProp sign:
+                bool waiting = live && OrderAt(t.Id);
+                sign.Open = Mathf.MoveToward(sign.Open, waiting ? 1 : 0, dt * 3);
+                sign.Flag.RotationDegrees = new Vector3(-90 * (1 - Ease(sign.Open)), 0, 0);
+                break;
+        }
+    }
+
+    internal static float Ease(float t) => t * t * (3 - 2 * t);
+
+    /// <summary>Finds the pose of the blower the simulation chose, or shows a melt with nobody at the pipe.</summary>
+    private void ShowBlowing(ForgeProp forge, Thing thing, bool live, float dt) {
+        int blower = thing.GlassBlower;
+        if (!live) { forge.Blowing.Hide(); return; }
+        if (blower < 0 && crew.TryGetValue(-blower, out var worker))
+            forge.Blowing.Show(thing, worker.Rig, worker.State, World.Time, dt);
+        else if (blower == World.Me.Id)
+            forge.Blowing.Show(thing, playerRig, player, World.Time, dt);
+        else if (blower > 0 && others.TryGetValue(blower, out var guest))
+            forge.Blowing.Show(thing, guest.Rig, guest.State, World.Time, dt);
+        else forge.Blowing.Unattended(thing, World.Time, dt);
+    }
+
+    /// <summary>A count the server keeps as a motion shows it: run on by the window's clock in sight, as it is out of sight.</summary>
+    private float Clocked(LocalClock clock, float count, bool live, float dt) => live ? clock.Follow(count, World.Time, dt) : clock.Set(count, World.Time);
+
+    /// <summary>Metres a crate rises as it is lifted.</summary>
+    private const float CrateLift = .35f;
+    /// <summary>Seconds a chest's or crate's lid takes to open or shut.</summary>
+    private const float LidSeconds = .25f;
+
+    /// <summary>A station's glowing fire, shown as brightly as it burns, from 0 out to 1 fully, fading as it dies down.</summary>
+    private static void ShowGlow(MeshInstance3D glow, float burning) {
+        glow.Visible = burning > 0;
+        glow.Transparency = 1 - burning;
+    }
+
+    /// <summary>The forge's heat, from 0 to 1, at which its coals glow fully on their own.</summary>
+    private const float HotCoals = .05f;
+
+    // Lookups that would otherwise capture the thing in a lambda, which allocates on every call for every thing drawn.
+    private WolfModel? Dying(Vector2 at) {
+        foreach (var (wolf, model) in wolves) if (!World.Wolves.Contains(wolf) && model.Last.DistanceTo(at) < 2) return model;
+        return null;
+    }
+    /// <summary>Whether a player is pinned by a wolf beside them, which tugged them back out of a doorway, so they fall back rather than turn to it.</summary>
+    private bool FallsBack(int player) => PinningWolf(player) is { LungeFrom: var lungeFrom } && lungeFrom != Vector2.Zero;
+    private Wolf? PinningWolf(int player) {
+        foreach (var w in World.Wolves) if (w.Pinning && w.Target == player) return w;
+        return null;
+    }
+    private Vector2 Hunted(Wolf wolf) {
+        foreach (var p in World.Players) if (p.Id == wolf.Target) return p.Pos;
+        return World.Player;
+    }
+    private bool HuntedTorchLit(Wolf wolf) {
+        foreach (var p in World.Players) if (p.Id == wolf.Target) return p.TorchLit;
+        return false;
+    }
+    /// <summary>When the blade reaches <paramref name="at"/> and where the nearest swinger stands.</summary>
+    private (float In, Vector2 From) SwingLands(Vector2 at) {
+        var from = World.Player;
+        var (action, aim, remaining) = (pulseAction, pulseTarget, pulseRemaining);
+        float best = remaining > 0 ? from.DistanceSquaredTo(at) : float.MaxValue;
+        foreach (var (_, other) in others) {
+            if (other.PulseRemaining <= 0) continue;
+            float distance = other.State.Position.DistanceSquaredTo(at);
+            if (distance >= best) continue;
+            best = distance; from = other.State.Position;
+            (action, aim, remaining) = (other.Pulse, other.PulseTarget, other.PulseRemaining);
+        }
+        float lands = remaining > 0
+            ? ActorAnimation.UntilContact(action, remaining, aim, at - from, WolfBodies.WolfHalfWidth) : 0;
+        return (lands, from);
+    }
+    private bool OrderAt(int signpost) {
+        foreach (var o in World.Orders) if (o.Signpost == signpost) return true;
+        return false;
+    }
+
+    // Campfire, furnace and reinforced furnace smoke: the coal forge's plume is darker, denser and wider.
+    private readonly record struct SmokeStyle(float Every, Color Color, float Size, float Grow);
+    private static readonly SmokeStyle CampfireSmoke = new(.5f, new Color(.62f, .62f, .6f, .38f), .14f, 2.2f);
+    private static readonly SmokeStyle FurnaceSmoke = new(.3f, new Color(.58f, .58f, .56f, .42f), .14f, 2.4f);
+    private static readonly SmokeStyle ForgeSmoke = new(.16f, new Color(.36f, .36f, .36f, .55f), .2f, 2.8f);
+
+    private void Smoke(HearthProp prop, bool active, float dt, SmokeStyle smoke) {
+        // Seen from the ground by the film's camera, the puffs are flat discs.
+        if (!active || dt <= 0 || filming) return;
+        prop.Smoke -= dt;
+        if (prop.Smoke > 0) return;
+        prop.Smoke = smoke.Every;
+        Burst(prop.Body.ToGlobal(prop.Vent), Flat(smoke.Color), 1, .25f, 2.4f, -.45f, smoke.Size, smoke.Grow);
+    }
+
+    private readonly List<Thing> structures = new();
+    /// <summary>Trees in front of the player, a worker or a structure turn see-through instead of hiding them.</summary>
+    private void FadeCanopies(float dt) {
+        // The film's camera stands among the trees, where nothing needs seeing through.
+        if (filming || FirstPerson) return;
+        var screen = GetViewport().GetVisibleRect();
+        var bounds = screen.Grow(300);
+        float ppu = screen.Size.Y / camera.Size;
+        ReadScreenAxes();
+        structures.Clear();
+        foreach (var kind in World.Structures)
+            foreach (var o in World.ThingsOf(kind))
+                if (bounds.HasPoint(OnScreen(o.Pos)) && seen.Contains(o.Id)) structures.Add(o);
+        foreach (var t in World.ThingsOf(ThingKind.Tree)) {
+            if (t.Remaining <= 0 || !bounds.HasPoint(OnScreen(t.Pos)) || !seen.Contains(t.Id) || props.GetValueOrDefault(t.Id) is not TreeProp tree) continue;
+            float fade = Mathf.MoveToward(tree.Fade, CoversSomething(t, ppu) ? .68f : 0, dt * 3);
+            if (Math.Abs(fade - tree.Fade) < .001f) continue;
+            tree.Fade = fade; SetFade(tree.SwayParts, fade);
+        }
+    }
+
+    private bool CoversSomething(Thing tree, float ppu) {
+        if (!World.Dead && TreeCoversPerson(tree, World.Player, ppu)) return true;
+        foreach (var w in World.Workers) if (World.Sees(w) && TreeCoversPerson(tree, w.Pos, ppu)) return true;
+        foreach (var p in World.Players) if (p != World.Me && p.RespawnIn <= 0 && World.Sees(p.Pos) && TreeCoversPerson(tree, p.Pos, ppu)) return true;
+        foreach (var o in structures) if (Covers(tree, o, ppu)) return true;
+        return false;
+    }
+
+    private readonly List<(Vector2 At, float In)> counterHits = new(4);
+
+    /// <summary>
+    /// Shows a first-hit reaction at the local swing's contact, even if the wolf's wince update was lost.
+    /// </summary>
+    internal void WolfCounterHit(Vector2 at) => counterHits.Add((at, SwingLands(at).In));
+
+    private void UpdateCounterHits(float dt) {
+        for (int i = counterHits.Count - 1; i >= 0; i--) {
+            var (at, left) = counterHits[i];
+            if (left > dt) { counterHits[i] = (at, left - dt); continue; }
+            counterHits.RemoveAt(i);
+            if (DrawsAt(at)) FurAndEmbers(To3(at, .6f));
+            Sounds?.Play("wolf_hit", at);
+        }
+    }
+
+    /// <summary>The walkable height under a wolf's paw, made once and shared by every wolf's model.</summary>
+    private Func<Vector2, float>? walkingGround;
+
+    /// <summary>
+    /// Where a wolf is drawn on the ground, which can be away from its place in the world while it turns round where it
+    /// stands or hops back from a blow; null before it is drawn.
+    /// </summary>
+    internal Vector2? DrawnAt(Wolf wolf) => wolves.TryGetValue(wolf, out var model) ? new Vector2(model.Root.Position.X, model.Root.Position.Z) : null;
+
+    private void SyncWolves(float dt) {
+        foreach (var wolf in World.Wolves) {
+            if (!wolves.TryGetValue(wolf, out var model)) {
+                model = new WolfModel { Last = wolf.Pos, Yaw = ActorAnimation.Yaw(Hunted(wolf) - wolf.Pos, 0), Ground = walkingGround ??= p => World.WalkingHeight(p) };
+                scene.AddChild(model.Root); wolves[wolf] = model;
+            }
+            // A wolf at a blow that has just landed holds its pose, and stays drawn where the game has it, which holds it too.
+            if (HitStopped(wolf.Pos)) {
+                model.Root.Position = new Vector3(wolf.Pos.X, model.Root.Position.Y, wolf.Pos.Y);
+                model.Last = wolf.Pos;
+                continue;
+            }
+            var hunted = Hunted(wolf);
+            var moved = wolf.Pos - model.Last;
+            model.Last = wolf.Pos;
+            if (wolf.DoorCheck is >= DoorCheckStage.Scratching and <= DoorCheckStage.Launching && World.Find(wolf.DoorCheckCabin) is Thing) {
+                DoorCheckView.Show(wolf, model, Elapsed + wolf.Id % 7, dt, DrawsAt(wolf.Pos));
+                continue;
+            }
+            if (wolf.Tugging && tugs.ShowTugging(wolf, model, Elapsed, dt)) continue;
+            if (wolf.Side != 0 && tugs.ShowHolding(wolf, model, RigOf(wolf.Target), Elapsed, dt)) continue;
+            model.Steps = null;
+            if (wolf.Jump is { RunUp: WolfRunUp.None } jump) { ShowWolfJump(model, jump, dt); continue; }
+            model.JumpClock = 0;
+            if (WolfCounter.Active(wolf)) { ShowWolfCounter(wolf, model, hunted, moved, dt); continue; }
+            model.CounterStage = WolfCounterStage.None; model.CounterHitIn = 0;
+            if (wolf.Pinning && wolf.LungeFrom != Vector2.Zero && tugs.ShowLunging(wolf, model, Elapsed, dt)) continue;
+            // A blow lands and the wolf recoils: the game hops it back while it is in the air, at an even pace, so its paws never slide.
+            if (wolf.Stagger > model.Stagger) {
+                model.Recoiling = WolfModel.RecoilSeconds; moved = Vector2.Zero;
+                FurAndEmbers(To3(wolf.Pos, .6f)); Sounds?.Play("wolf_hit", wolf.Pos);
+            } else model.Recoiling = Math.Max(0, model.Recoiling - dt);
+            model.Stagger = wolf.Stagger;
+            bool fire = wolf.Target != 0 && World.FireDeters(wolf, hunted);
+            bool follows = wolf.Following || fire;
+            // A circling wolf turns its head to its player now and then.
+            bool glances = (wolf.Follow == FollowStage.Circling || fire) && wolf.Flee <= 0 && (Elapsed + wolf.Id * WolfModel.GlanceApart) % WolfModel.GlanceEvery < WolfModel.GlanceSeconds;
+            float glance = glances ? Math.Clamp(Mathf.AngleDifference(model.Yaw, ActorAnimation.Yaw(hunted - wolf.Pos, model.Yaw)), -WolfModel.MaxGlance, WolfModel.MaxGlance) : 0;
+            model.Glance = Mathf.MoveToward(model.Glance, glance, dt * WolfModel.GlanceRate);
+            bool landed = WolfSnap.Landed(wolf, model.WasAttacking) || wolf.Recover > model.Recover;
+            if (landed) {
+                model.LandedFor = 0;
+                Sounds?.Play(Footsteps.Sound(World, wolf.Pos), wolf.Pos, pitch: .78f);
+                if (World.Sees(wolf.Pos)) Burst(To3(wolf.Pos, .08f), FallDust, 3, .4f, .8f, -.25f, .14f, 1.4f);
+            } else model.LandedFor += dt;
+            model.WasAttacking = WolfSnap.Active(wolf);
+            model.Recover = wolf.Recover;
+            bool skidding = wolf.Skid > 0;
+            bool committed = landed || WolfSnap.Active(wolf) || wolf.Recover > 0 || wolf.Pinning || skidding;
+            bool struck = model.Recoiling > 0, fast = WolfTurns.Fast(wolf), threatening = wolf.Threaten > 0;
+            // The body faces the way the game has turned it, eased between updates as its place is; the head turns ahead of
+            // it toward the way the wolf means to go, and it leans into the turn.
+            float faced = model.Yaw, facingYaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Facing), model.Yaw);
+            bool braking = false;
+            // On its way to a cabin's door it looks the way it walks: its heading stays the one it patrols on after, and
+            // where it stands still a moment its head stays as it is.
+            float headYaw = wolf.DoorCheck != DoorCheckStage.Coming ? ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw)
+                : moved.Length() > dt * WolfTurns.MovesFrom ? ActorAnimation.Yaw(moved.Normalized(), model.Yaw) : model.Yaw + model.Turning.Look;
+            if (committed || threatening || struck) {
+                model.Yaw = committed || threatening ? facingYaw : Mathf.LerpAngle(model.Yaw, facingYaw, 1 - MathF.Exp(-dt * Net.GlideRate));
+                model.Turning.Hold(model.Yaw); model.Root.Rotation = new Vector3(0, model.Yaw, 0);
+                if (!struck) model.Glance = 0;
+            } else braking = model.Face(Mathf.LerpAngle(model.Yaw, facingYaw, 1 - MathF.Exp(-dt * Net.GlideRate)),
+                headYaw, moved, dt, fast, wolf.Jump?.RunUp == WolfRunUp.BackingUp);
+            float turned = Mathf.AngleDifference(faced, model.Yaw);
+            // Turning where it stands, it comes round about its hips, or its middle on its way to a door: the game swings its
+            // middle round them or leaves it be, which is no stride.
+            var swung = (ActorAnimation.Forward(model.Yaw) - ActorAnimation.Forward(faced)) * WolfTurns.HipsBehind;
+            bool pivots = !fast && !committed && !struck && Math.Min((moved - swung).Length(), moved.Length()) <= dt * WolfTurns.MovesFrom;
+            // Moves are judged by their pace, not by how far one frame took the wolf, so it moves alike at any frame rate.
+            bool running = !pivots && moved.Length() > dt * WolfTurns.MovesFrom && !wolf.Feeding && !struck;
+            bool backing = running && wolf.Target != 0 && World.WolfTurns.Backs(wolf, moved, hunted, dt);
+            float walked = moved.Length();
+            // Reversing at a gallop, its body still faces the old way for a moment: it brakes rather than running backward.
+            braking &= running && !backing;
+            // A howling wolf has turned already and keeps its paws planted.
+            bool stepsRound = pivots && wolf.Howl <= 0 && Math.Abs(turned) > WolfModel.StepsRoundFrom * dt;
+            model.Root.Visible = DrawsAt(wolf.Pos);
+            bool wary = follows || HuntedTorchLit(wolf);
+            bool striding = WolfSnap.Winding(wolf);
+            float flight = WolfSnap.FlightOf(wolf), left = WolfSnap.Remaining(wolf);
+            float drive = striding ? 0 : 1 - left / flight;
+            float rise = 0;
+            if (!wolf.Pinning) model.Pinned = 0;
+            if (model.Recoiling > 0) model.Recoil(1 - model.Recoiling / WolfModel.RecoilSeconds, dt, threatening);
+            else if (threatening && !wolf.Feeding) model.Threaten(Elapsed + wolf.Id % 7, dt);
+            else if (wolf.Leap > 0 && !striding) {
+                model.Leap(drive, dt, jawsUp: Knockdown.Throat(Vector3.Zero, Vector2.Up, 0).Y);
+                rise = Movement.Rise(drive * flight, flight);
+            } else if (wolf.Feeding) {
+                if (wolf.Pinning) {
+                    if (model.Pinned == 0) model.Toward = -Vector2.FromAngle(wolf.Heading);
+                    model.Pinned += dt;
+                    PinAt(model, hunted, FeedingSpots.PawsOnChest(model, RigOf(wolf.Target)), Elapsed + wolf.Id % 7, dt);
+                } else model.Feed(Elapsed + wolf.Id % 7, dt, false);
+            } else if (wolf.Recover > 0 && !landed) {
+                // A miss: one bound on past where it bit, then it staggers where it stands.
+                float bound = 1 - (wolf.Recover - WolfSnap.MissStagger) / WolfSnap.MissBound;
+                model.Miss(bound, 1 - wolf.Recover / WolfSnap.MissStagger, Elapsed + wolf.Id % 7, dt);
+                if (WolfSnap.Bounding(wolf)) rise = Movement.Rise(bound * WolfSnap.MissBound, WolfSnap.MissBound);
+            } else if (skidding && !landed) {
+                model.Brake(moved.Length(), dt);
+            } else if (WolfSnap.InAir(wolf) || landed) {
+                float settle = wolf.Recover > 0 ? model.LandedFor / WolfModel.SettleSeconds : 0;
+                model.Snap(1, drive, settle, dt);
+            } else if (stepsRound) model.Move(Math.Abs(turned) * WolfModel.TurnStep, dt, false, wary);
+            else if (wolf.Howl > 0) model.Howl(1 - wolf.Howl / wolf.HowlLength, dt);
+            else if (braking) model.Brake(moved.Length(), dt);
+            // A wolf that picked its bite from where it stood gathers on its hind legs; one on the run takes a last stride.
+            else if (striding && !running) model.Snap(1 - (left - flight) / WolfSnap.Windup, 0, 0, dt);
+            else if (running) model.Move(backing ? -walked : walked, dt, striding || (wolf.Jump?.RunUp == WolfRunUp.Running || wolf.Aggressive || wolf.Galloping
+                || wolf.Follow == FollowStage.Routed) && !backing, wary, striding);
+            else if (wolf.Follow == FollowStage.Braced) model.Brace(Elapsed + wolf.Id % 7, dt);
+            else model.Stand(Elapsed + wolf.Id % 7, dt, wary);
+            var stands = wolf.Pos;
+            var place = To3(stands, World.WalkingHeight(stands) + rise);
+            if (!wolf.Pinning) model.Toward = Vector2.Zero;
+            model.Root.Position = place;
+            // Only a wolf in sight has its paws set on the ground; one coming into sight stands where its pose has it.
+            if (model.Root.Visible) model.Plant();
+        }
+        foreach (var (wolf, model) in wolves)
+            if (!World.Wolves.Contains(wolf)) { model.Root.QueueFree(); wolves.Remove(wolf); }
+    }
+
+    /// <summary>
+    /// Shows a wolf jumping a ledge on its own clock, kept within a tenth of a second of the world's so it moves smoothly
+    /// between updates.
+    /// </summary>
+    private void ShowWolfJump(WolfModel model, WolfJump jump, float dt) {
+        float seconds = jump.Timing.Seconds;
+        model.JumpClock = Math.Abs(model.JumpClock - jump.Time) > .1f ? jump.Time : Math.Min(seconds, model.JumpClock + dt);
+        float t = model.JumpClock / seconds;
+        var at = jump.At(t);
+        model.Recoiling = 0;
+        model.Root.Visible = DrawsAt(at);
+        model.Root.Position = To3(at, jump.HeightAt(t));
+        model.Yaw = ActorAnimation.Yaw(jump.Forward, model.Yaw);
+        model.Turning.Hold(model.Yaw); model.Glance = 0;
+        model.Root.Rotation = new Vector3(0, model.Yaw, 0);
+        WolfJumpPoses.Show(model, jump, t, dt);
+    }
+
+    /// <summary>Shows the two hops and puts the dust at the paws that touch or slide.</summary>
+    private void ShowWolfCounter(Wolf wolf, WolfModel model, Vector2 hunted, Vector2 moved, float dt) {
+        var (stage, progress) = WolfCounter.Pose(wolf);
+        if (model.CounterStage == WolfCounterStage.None && stage == WolfCounterStage.Wince)
+            model.CounterHitIn = SwingLands(wolf.Pos).In;
+        bool changed = model.CounterStage != stage;
+        int previousDust = (int)(model.CounterProgress * 4);
+        model.CounterStage = stage; model.CounterProgress = progress;
+        model.Recoiling = model.Recover = 0; model.WasAttacking = false; model.Stagger = wolf.Stagger;
+        model.Root.Visible = DrawsAt(wolf.Pos);
+        model.Root.Position = To3(wolf.Pos, World.WalkingHeight(wolf.Pos) + WolfCounter.Height(wolf));
+        model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Heading), model.Yaw);
+        model.Turning.Hold(model.Yaw); model.Glance = 0;
+        model.Root.Rotation = new Vector3(0, model.Yaw, 0);
+
+        // A snapshot can reach a guest before the blow in the swing they are drawing lands.
+        model.CounterHitIn = Math.Max(0, model.CounterHitIn - dt);
+        if (model.CounterHitIn > 0 && stage == WolfCounterStage.Wince) {
+            model.Stand(Elapsed + wolf.Id % 7, dt, true);
+            if (model.Root.Visible) model.Plant();
+            return;
+        }
+        if (stage == WolfCounterStage.Run) model.Move(moved.Length(), dt, true, false);
+        else if (stage == WolfCounterStage.Face) model.Threaten(Elapsed + wolf.Id % 7, dt);
+        else WolfCounterPoses.Show(model, wolf, hunted, stage, progress, dt);
+        if (!model.Root.Visible) return;
+        model.Plant();
+        if (changed && stage is WolfCounterStage.Slide or WolfCounterStage.Pivot)
+            Sounds?.Play(Footsteps.Sound(World, wolf.Pos), wolf.Pos, pitch: .76f);
+        if (stage == WolfCounterStage.Slide && (changed || (int)(progress * 4) > previousDust))
+            CounterDust(model, 0, 1);
+        else if (stage == WolfCounterStage.Pivot) {
+            if (changed) CounterDust(model, 0, 1);
+            else if (progress > .36f && (int)(progress * 4) > previousDust) CounterDust(model, 2, 3);
+        }
+    }
+
+    private void CounterDust(WolfModel model, int left, int right) {
+        Burst((model.Root.Transform * model.SolePoint(left, 4)) with { Y = .05f }, FallDust, 2, .65f, .65f, -.25f,
+            .095f, 1.4f);
+        Burst((model.Root.Transform * model.SolePoint(right, 4)) with { Y = .05f }, FallDust, 2, .65f, .65f, -.25f,
+            .095f, 1.4f);
+    }
+
+    /// <summary>Seconds into its door check at a cabin a wolf is drawn at, or as the world has it for one not drawn at the door yet.</summary>
+    private float DoorCheckClock(Wolf wolf) => wolves.TryGetValue(wolf, out var model) && model.Motion == WolfMotion.Door ? model.DoorCheckClock : DoorCheckPath.Clock(wolf.DoorCheck, wolf.DoorCheckTime);
+
+    /// <summary>Seconds a player left inside a cabin goes on seeing the one a wolf takes out of it.</summary>
+    private const float TakenOutSeconds = .9f;
+
+    /// <summary>
+    /// Shows the player inside a cabin what a wolf forcing its door looks like from in there: the wolves at the door, and
+    /// for a moment the player the wolf takes out.
+    /// </summary>
+    private void SyncInsideDoorPOV() {
+        InsideDoorPOV.Clear();
+        if (World.Sheltered != 0 && World.DoorCheck.AtDoor(World.Sheltered) is { DoorCheck: >= DoorCheckStage.Prying } caller && props.TryGetValue(World.Sheltered, out var prop) && prop is HutProp hut) {
+            var taken = caller.DoorCheck == DoorCheckStage.TakingOut ? World.PlayerById(caller.Target) : null;
+            if (caller.DoorCheck != DoorCheckStage.TakingOut || taken is { Door: Doorway.Tugged, DoorTime: < TakenOutSeconds }) {
+                InsideDoorPOV.Show(hut);
+                if (wolves.TryGetValue(caller, out var lead)) InsideDoorPOV.Add(lead);
+                foreach (var wolf in World.Wolves)
+                    if (wolf != caller && (wolf.DoorCheckCabin == World.Sheltered || taken != null && wolf.Target == taken.Id) && wolves.TryGetValue(wolf, out var model)) InsideDoorPOV.Add(model);
+                if (taken != null && RigOf(taken.Id) is ActorRig rig) InsideDoorPOV.Add(rig, ShirtOf(taken));
+            }
+        }
+        InsideDoorPOV.Finish();
+    }
+
+    /// <summary>
+    /// Poses a wolf pinning the player it hunts, <see cref="WolfModel.Pinned"/> seconds after its jaws reached their throat: reared
+    /// up to hold it as they go down, then leaning to keep its jaws on it where they lie, with its forepaws at <paramref name="chest"/>.
+    /// </summary>
+    private static void PinAt(WolfModel model, Vector2 hunted, (Vector3 Left, Vector3 Right)? chest, float time, float dt) {
+        var throat = Knockdown.Throat(model.StandsAt(hunted), model.Toward, model.Pinned);
+        bool lying = model.Pinned > ActorAnimation.FallBackSeconds;
+        model.Feed(time, dt, true, model.Pinned / ActorAnimation.FallBackSeconds, chest: chest, jawsUp: lying ? null : throat.Y - model.StandsAt(new Vector2(model.Root.Position.X, model.Root.Position.Z)).Y, jaws: lying ? model.Root.Transform.AffineInverse() * throat : null);
+    }
+
+    /// <summary>The wolf a downed player pushes at: the one knocking them down or pinning them, as drawn, or null.</summary>
+    private WolfModel? HoldingOff(int player) {
+        foreach (var w in World.Wolves)
+            if (w.Target == player && w.Pinning && wolves.TryGetValue(w, out var model)) return model;
+        return null;
+    }
+
+    /// <summary>The model a wolf is drawn with, or null for one not drawn yet.</summary>
+    internal WolfModel? ModelOf(Wolf wolf) => wolves.GetValueOrDefault(wolf);
+    /// <summary>The rig of a player as drawn, or null.</summary>
+    internal ActorRig? RigOf(int id) => id == World.Me.Id ? playerRig : others.TryGetValue(id, out var other) ? other.Rig : null;
+    /// <summary>How a player is drawn, or null for one not drawn yet.</summary>
+    private ActorState? StateOf(int id) => id == World.Me.Id ? player : others.TryGetValue(id, out var other) ? other.State : null;
+
+    /// <summary>Tufts of fur knocked loose by a hit, and embers off a burning torch.</summary>
+    private void FurAndEmbers(Vector3 at) {
+        Burst(at, Mat("6f746c"), 5, 1.8f, .5f, 6, .045f);
+        if (World.TorchFlare > 0) Burst(at, Embers, 9, 2.8f, .35f, 3, .03f);
+    }
+
+    private readonly Dictionary<Node, float> fades = new();
+    /// <summary>Rounds a fade to tenths and records it for the node, returning false when the node already shows that step.</summary>
+    private bool FadeStep(Node node, float transparency, out float step) {
+        step = MathF.Round(transparency * 10) / 10;
+        if (fades.GetValueOrDefault(node) == step) return false;
+        fades[node] = step; return true;
+    }
+
+    /// <summary>Fades a model through its gathered parts, which walks no nodes.</summary>
+    private void Fade((MeshInstance3D Mesh, Material Material)[] parts, Node node, float transparency) {
+        if (FadeStep(node, transparency, out float step)) SetFade(parts, step);
+    }
+
+    /// <summary>Water thrown up where someone lands in it, with the sound of it.</summary>
+    private void SplashAt(Vector2 at) {
+        Burst(StandsAt(at) with { Y = CoastView.LevelAtTide(World.Beach.Tide) + .05f }, Splash, 9, 2.2f, .5f, 7, .05f);
+        Sounds?.Play("footsteps_water", at);
+    }
+
+    private void SyncCarts(float dt) {
+        // Carts whose trip ended go back to the pool first, so an order starting the same frame finds one.
+        foreach (var (order, cart) in carts)
+            if (!World.Orders.Contains(order)) { cart.Root.Visible = false; carts.Remove(order); idleCarts.Push(cart); }
+        foreach (var order in World.Orders) {
+            if (!carts.TryGetValue(order, out var cart)) {
+                // An order beyond Town's carts, such as an edited save's, gets a new one.
+                cart = idleCarts.Count > 0 ? idleCarts.Pop() : NewCart();
+                cart.Distance = 0; cart.Last = order.Pos; cart.Wading = 0;
+                cart.Yaw = ActorAnimation.Yaw(Terrain.Seaward, 0);
+                carts[order] = cart;
+            }
+            var deck = ferries.Stand(World, order, out _);
+            var step = order.Pos - cart.Last;
+            float moved = order.Passage == Passage.Aboard ? 0 : step.Length();
+            cart.Last = order.Pos;
+            // The courier pulls the cart the way it moves; aboard, it stands along the deck, turned round in Town for the way home.
+            if (order.Passage == Passage.Aboard && World.Ferries.Find(order.Ferry) is FerryState ridden) {
+                var bow = World.Ferries.PoseOf(ridden).Bow;
+                cart.Yaw = ActorAnimation.Yaw(order.Back ? bow : -bow, 0);
+            } else if (moved > .0005f) cart.Yaw = Mathf.LerpAngle(cart.Yaw, ActorAnimation.Yaw(step, cart.Yaw), 1 - MathF.Exp(-10 * dt));
+            cart.Distance += moved;
+            cart.Root.Position = deck ?? To3(order.Pos, World.WalkingHeight(order.Pos));
+            cart.Root.Rotation = new Vector3(0, cart.Yaw, 0);
+            cart.Root.Visible = DrawsAt(order.Pos) && !World.Ferries.Hides(order);
+            cart.Roll(cart.Distance);
+            // The courier walks with arms trailing back to the cart handle, and wades where the water is deep.
+            cart.Wading = Mathf.MoveToward(cart.Wading, deck == null ? Wading.Share(World.WaterDepth(order.Pos)) : 0, dt * 2.5f);
+            var walk = moved > .0005f ? ActorAnimation.PoseAt(ActorAction.Walk, ActorAnimation.Advance(ActorAction.Walk, 0, cart.Distance), true)
+                : ActorAnimation.PoseAt(ActorAction.Idle, 0, false);
+            var stride = ActorAnimation.Waded(walk, ActorAction.Carry, cart.Wading) with { RaiseL = -22, RaiseR = -22, OutL = 12, OutR = 12, ElbowL = 8, ElbowR = 8, Lean = 10 };
+            cart.Courier.Show(stride, null, false);
+            // A sale leaves with its crates and returns with the payment; a purchase leaves with the payment and returns with the goods.
+            cart.Load(order.Buying == order.Back ? order.Crates : 0, order.Buying && order.Back, order.Buying != order.Back);
+        }
+    }
+
+    private WorldModels.CartModel NewCart() {
+        var cart = new WorldModels.CartModel();
+        cart.Root.Visible = false; scene.AddChild(cart.Root);
+        return cart;
+    }
+
+    private void UpdateMarkers() {
+        if (EnvironmentReview || HideMarkers) {
+            playerRing.Visible = placeTile.Visible = tunnelOutline.Visible = false;
+            return;
+        }
+        playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown && !tunnelShown && World.Me.BoatId == 0 && World.Me.PierShed == 0;
+        playerRing.Position = To3(World.Player + player.Surface.Offset, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
+        bool showTunnel = Placing == ThingKind.Tunnel && Layer == Layer.Surface && !belowShown && World.Tunnel.Stage == TunnelStage.Unmarked;
+        if (tunnelOutline.Visible != showTunnel) tunnelOutline.Visible = showTunnel;
+        if (showTunnel) {
+            var tint = World.Construction.PlacementBlock(ThingKind.Tunnel, TunnelProject.Marker) == null
+                ? TunnelOutlineValid : TunnelOutlineBlocked;
+            if (tunnelOutline.MaterialOverride != tint) tunnelOutline.MaterialOverride = tint;
+        }
+        float floor = belowShown ? World.Caves.Floor : 0;
+        removalMark.Update(World, Removal);
+        var ground = DiggingAt.GetValueOrDefault();
+        var kind = Placing.GetValueOrDefault();
+        bool digging = kind == ThingKind.Hole;
+        bool canPoint = Placing != null && Layer == Layer.Surface
+            && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath, tunnelPlan: kind == ThingKind.Tunnel));
+        var at = canPoint ? World.Construction.Snap(kind, ground.Round()) : Vector2.Zero;
+        bool sand = canPoint && digging && Beach.IsSand(at);
+        placeTile.Visible = canPoint && (!digging || sand);
+        var shown = !canPoint || sand ? null : kind == ThingKind.Mine ? mineGhosts[Cliff.Nearest(at).Ore] : ghosts[kind];
+        if (shown != ghost) {
+            if (ghost != null) ghost.Root.Visible = false;
+            if (shown != null) shown.Root.Visible = true;
+            ghost = shown;
+        }
+        if (!canPoint) return;
+        float rotation = kind == ThingKind.Pier ? PierSite.RotationAt(at) : PlacingRotation;
+        var checkedAt = kind == ThingKind.Pier ? ground.Round() : at;
+        bool valid = digging ? World.Holes.Block(at) == null : World.Construction.PlacementBlock(kind, checkedAt, rotation: rotation) == null;
+        var surface = kind == ThingKind.GravelPath && sandIsland.Visible
+            ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
+        if (placeTile.Visible) {
+            placeTile.Transform = surface.Translated(Vector3.Up * (sand && SandIsland.Dry(at) ? SandIsland.Height(at) + .04f : sand ? .023f : .02f));
+            if (sand) placeTile.Scale = new Vector3(1 / PlacementSize, 1, 1 / PlacementSize);
+            placeTile.MaterialOverride = valid ? GhostValid : GhostBlocked;
+        }
+        if (shown == null) return;
+        if (shown.Tint != valid) { SetOverride(shown.Root, valid ? GhostValid : GhostBlocked); shown.Tint = valid; }
+        shown.Root.Transform = kind == ThingKind.Mine ? surface : surface.RotatedLocal(Vector3.Up, -rotation);
+        if (kind == ThingKind.Mine) shown.Body.Rotation = MineModel.Yaw(Cliff.Nearest(at).Face);
+    }
+
+    /// <summary>Builds a hidden, faded ghost of every building and placeable item, so picking one in build mode compiles nothing mid-game.</summary>
+    private void BuildGhosts() {
+        Prop Ghost(ThingKind kind, Vector2 at) {
+            var built = kind == ThingKind.Hole ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
+            if (kind == ThingKind.Hole) TreePlantingShape.Outline(built.Body);
+            if (built is MineProp mine) mine.Passage.Visible = mine.Supplies.Visible = mine.Fire.Visible = false;
+            SetFade(built.Root, .35f);
+            NoShadows(built.Root);
+            built.Root.Visible = false;
+            marks.AddChild(built.Root);
+            return built;
+        }
+        foreach (var kind in World.Data.Buildings.Keys) if (kind != ThingKind.Mine) ghosts[kind] = Ghost(kind, Vector2.Zero);
+        ghosts[ThingKind.Crate] = Ghost(ThingKind.Crate, Vector2.Zero);
+        ghosts[ThingKind.Barrel] = Ghost(ThingKind.Barrel, Vector2.Zero);
+        ghosts[ThingKind.Lantern] = Ghost(ThingKind.Lantern, Vector2.Zero);
+        ghosts[ThingKind.ExplosiveCharge] = Ghost(ThingKind.ExplosiveCharge, Vector2.Zero);
+        ghosts[ThingKind.Hole] = Ghost(ThingKind.Hole, Vector2.Zero);
+        foreach (var ore in Cliff.Ores) mineGhosts[ore] = Ghost(ThingKind.Mine, Cliff.Of(ore).MineSpot);
+    }
+
+    /// <summary>What the remove selector has turned red: the building or gravel path tile it points at, while that is in reach.</summary>
+    public Removal RemovalShown => removalMark.Shown;
+    /// <summary>The visible placement preview's model, while a plan or container is being placed.</summary>
+    internal Node3D? PlacementGhost => ghost?.Root;
+    /// <summary>The sand square highlighted by the selected shovel.</summary>
+    internal Vector2I? SandTarget => placeTile.Visible && Placing == ThingKind.Hole && ghost == null
+        ? Terrain.TileAt(new Vector2(placeTile.Position.X, placeTile.Position.Z)) : null;
+
+    // Strong sun against weak ambient light keeps shaded sides and shadows dark enough to show shapes.
+    private const float DaySun = 1, DayAmbientEnergy = .22f;
+    private static readonly Color NoonLight = new("ffeccc"), LowSunLight = new("ffb070"), MoonLight = new("8296d6");
+    private static readonly Color DayAmbient = new("c7d3dc"), LowSunAmbient = new("d9c3ad"), NightAmbient = new("33447a");
+    private static readonly Color DayGround = new("879c69"), NightGround = new("1b2733");
+    /// <summary>The noon light's heading across the ground, from the upper left and slightly behind so shadows fall to the right.</summary>
+    private static readonly Vector2 NoonHeading = new Vector2(1, -.45f).Normalized();
+    /// <summary>Full moonlight is faint, so night stays dark with barely a shadow.</summary>
+    private const float MoonEnergy = .05f;
+    /// <summary>Night's ambient light without a moon: dark enough that fires and torches matter.</summary>
+    private const float NewMoonAmbient = .1f;
+
+    /// <summary>The sky light last written.</summary>
+    private Color skyAmbient;
+
+    /// <summary>The world's time of day as the sun and light show it; a sleep that skips the night jumps it.</summary>
+    private readonly LocalClock dayClock = new(1);
+    /// <summary>
+    /// A review scene's own time on the world's clock to light the world for, so wolves, which are out only from dusk, can be
+    /// looked at in daylight.
+    /// </summary>
+    public float? LitAt;
+
+    /// <summary>Lights the world for <paramref name="time"/> on the world's clock.</summary>
+    private void UpdateLighting(float time) {
+        // The sun rises at dawn and sets halfway through dusk, then the moon takes the same path until dawn.
+        // Each fades out near the horizon, so the hand-over at sunset moves no visible shadow.
+        float dayPhase = World.DayPhaseAt(time), dusk = World.Data.DuskStarts, sunset = World.Data.Sunset;
+        // Dusk deepens into full night soon after sunset and dawn fades out, so neither boundary jumps in brightness.
+        night = dayPhase >= dusk ? Mathf.SmoothStep(dusk, sunset + .02f, dayPhase) : dayPhase < .05f ? 1 - dayPhase / .05f : 0;
+        bool moon = World.MoonUpAt(time);
+        float arc = World.SkyArcAt(time);
+        float height = MathF.Sin(MathF.PI * arc);
+        // The light turns a little every frame; the engine redraws the sun's shadows every frame anyway.
+        float swing = Mathf.DegToRad(Mathf.Lerp(-75, 75, arc)), elevation = Mathf.DegToRad(Mathf.Lerp(18, moon ? 35 : 40, height));
+        var heading = NoonHeading.Rotated(swing);
+        var lightDirection = Basis.LookingAt(new Vector3(heading.X * MathF.Cos(elevation), -MathF.Sin(elevation), heading.Y * MathF.Cos(elevation)), Vector3.Up);
+        sun.Basis = lightDirection;
+        // The moon waxes and wanes over the month: a full moon lights the night sky, a new moon leaves only firelight to see by.
+        float moonlight = World.MoonlightAt(time);
+        sun.LightEnergy = (moon ? MoonEnergy * moonlight : Mathf.Lerp(DaySun, .08f, night)) * Mathf.SmoothStep(0, .25f, height);
+        // A low sun gives warm light at sunrise and sunset.
+        float low = moon ? 0 : 1 - Mathf.SmoothStep(.1f, .45f, height);
+        var lightColor = NoonLight.Lerp(LowSunLight, low).Lerp(MoonLight, night);
+        sun.LightColor = lightColor;
+        var ambient = DayAmbient.Lerp(LowSunAmbient, low * .6f).Lerp(NightAmbient, night);
+        // Sky light from above, and below it that light bounced off the grass; each write rebuilds the sky's light, so a steady sky gets none.
+        if (ambient != skyAmbient) {
+            skyAmbient = ambient;
+            var bounce = ambient * DayGround;
+            skylight.SkyTopColor = ambient; skylight.SkyHorizonColor = ambient;
+            skylight.GroundHorizonColor = bounce; skylight.GroundBottomColor = bounce;
+        }
+        if (previewSky != null && SurfaceFirstPerson)
+            previewSky.Update(lightDirection, ambient * DayGround, lightColor, night, low, height, moon, moonlight);
+        environment.AmbientLightEnergy = Mathf.Lerp(DayAmbientEnergy, Mathf.Lerp(NewMoonAmbient, .3f, moonlight), night);
+        environment.BackgroundColor = DayGround.Lerp(NightGround, night);
+        // The cave mouths supply their own daylight. Deeper passages have no ambient sky light.
+        if (belowShown || tunnelShown) {
+            night = 1;
+            environment.AmbientLightEnergy = belowShown && CaveReviewLight ? .55f : 0;
+            environment.BackgroundColor = Colors.Black;
+        }
+        tunnelLight.Update(World, tunnelShown, lightColor, tunnelView.VisibleFloor);
+    }
+
+    /// <summary>Hides the valley and its daylight from a player in the caves, and shows them the rock round them.</summary>
+    private void ShowCaves(float dt) {
+        bool below = World.Caves.Underground;
+        // A torch that burns the player hisses, and they groan.
+        float burned = World.Me.CaveBurnAge;
+        if (below && burned < burnAge - .35f) Sounds?.PlayCaveTorchBurn();
+        burnAge = burned;
+        // The view goes dark for a moment between the valley and the caves, and changes while it is dark.
+        bool changing = below != belowShown && !worldReplaced && shade.Color.A < 1;
+        shade.Color = new Color(0, 0, 0, Mathf.MoveToward(shade.Color.A, changing ? 1 : 0, dt / (changing ? ShadeIn : ShadeOut)));
+        shade.Visible = shade.Color.A > 0;
+        caves.Show(belowShown, To3(player.Position, player.Ground + 1), FirstPerson);
+        denView.Show(belowShown ? World.Me.CaveHunt : null, playerRig, To3(player.Position, player.Ground), dt);
+        // The camera follows the floor's rise and fall slowly, so its small steps do not shake the view.
+        float floor = World.Caves.Floor;
+        caveCameraFloor = belowShown && Math.Abs(floor - caveCameraFloor) < 1 ? Mathf.Lerp(caveCameraFloor, floor, 1 - MathF.Exp(-4 * dt)) : floor;
+        if (below == belowShown || changing) { SyncRegion(dt); return; }
+        belowShown = below;
+        scene.Visible = !below;
+        SetCoveredLighting();
+        SyncRegion(dt);
+    }
+
+    private void SetCoveredLighting() {
+        bool covered = belowShown || tunnelShown;
+        if (FirstPerson) SetFirstPersonBackground(!covered);
+        sun.Visible = !covered;
+        environment.AmbientLightSource = !covered ? Godot.Environment.AmbientSource.Sky
+            : belowShown && CaveReviewLight ? Godot.Environment.AmbientSource.Color : Godot.Environment.AmbientSource.Disabled;
+        environment.AmbientLightColor = Colors.White;
+        environment.ReflectedLightSource = covered ? Godot.Environment.ReflectionSource.Disabled : Godot.Environment.ReflectionSource.Sky;
+        // Eyes used to the dark make more of the same torchlight.
+        environment.TonemapExposure = covered ? CaveExposure : SurfaceExposure;
+    }
+
+    private void SyncMineEntrances(bool showValley) {
+        mineCutaway = 0;
+        MinePassage? opening = null;
+        foreach (var (cliff, entrance) in mineEntrances) {
+            Thing? site = null;
+            foreach (var mine in World.ThingsOf(ThingKind.Mine)) {
+                if (mine.Pos != cliff.MineSpot) continue;
+                site = mine;
+                break;
+            }
+            bool cut = false;
+            if (site != null && showValley && !FirstPerson) {
+                var passage = new MinePassage(site);
+                float depth = passage.Depth(World.Player);
+                cut = depth >= -5 && depth <= passage.OpenLength + 1 && Math.Abs(passage.Across(World.Player)) <= 4;
+                if (cut) { mineCutaway = site.Id; opening = passage; }
+            }
+            if (entrance.Plug.Visible != (site == null)) entrance.Plug.Visible = site == null;
+            if (entrance.Outcrop.Visible == cut) entrance.Outcrop.Visible = entrance.Wall.Visible = !cut;
+        }
+        terrainView.MineOpening(opening);
+    }
+
+    /// <summary>Shows the ground of the side the player is on.</summary>
+    private void SyncRegion(float dt) {
+        var project = World.Tunnel;
+        bool inTunnel = !belowShown && TunnelView.Inside(World);
+        if (tunnelShown != inTunnel) {
+            tunnelShown = inTunnel;
+            caves.Visible = !inTunnel;
+            SetCoveredLighting();
+        }
+        bool tunnelCut = inTunnel && !FirstPerson;
+        var cameraBack = camera.GlobalBasis.Z;
+        tunnelView.Update(World, World.Player, cameraBack, tunnelCut, belowShown);
+        terrainView.TunnelOpening(tunnelView.MountainOpening(project, false));
+        SyncMineEntrances(!inTunnel && !belowShown);
+        badlands.TunnelOpening(tunnelView.MountainOpening(project, true));
+        bool steppe = !belowShown && (inTunnel ? TunnelTerrain.Along(World.Player) > TunnelTerrain.Length * .5f : BadlandsTerrain.Contains(World.Player));
+        if (steppe != badlandsShown) {
+            badlandsShown = steppe;
+            if (!steppe) badlands.Watch(default, default, false);
+        }
+        badlands.Visible = steppe && !inTunnel;
+        valleyGround.Visible = !steppe && !inTunnel;
+        if (steppe && !inTunnel) {
+            badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, !inTunnel);
+            badlandsWildlife.Update(World, dt, FirstPerson);
+        }
+        bool farInView = belowShown && MouthLightInView(BadlandsTerrain.Mouth, BadlandsTerrain.Inward);
+        bool blockedInView = belowShown && MouthLightInView(ValleyCaves.Ground(ValleyCaves.FarSide), ValleyCaves.FarSideBack);
+        bool entranceInView = belowShown && MouthLightInView(ValleyCaves.Entrance, ValleyCaves.Inward);
+        float entranceReach = CaveView.EntranceLightViewReach;
+        bool nearEntrance = !inTunnel && (!belowShown || entranceInView) && World.Player.DistanceSquaredTo(ValleyCaves.Entrance) < entranceReach * entranceReach;
+        bool daylight = false;
+        if (farInView || blockedInView || nearEntrance) {
+            int remaining = 0;
+            float age = CaveBlockage.CollapseSeconds;
+            if (farInView || blockedInView)
+                foreach (var stone in World.ThingsOf(ThingKind.Stone))
+                    if (CaveBlockage.Is(stone)) { remaining = stone.Remaining; age = World.Time - stone.Progress; break; }
+            daylight = caves.Daylight(belowShown, World.Player, CaveDaylight.Sunlight(World.DayPhase, World.Data.Sunset),
+                sun.LightColor, remaining, age, farInView, blockedInView);
+        } else if (caveDaylightShown) caves.Daylight(false, World.Player, 0, default, CaveDaylight.OpeningThreshold, 0, false);
+        caveDaylightShown = daylight;
+        bool fog = Warming || entranceInView && caves.EntranceDaylight;
+        if (fog != caveFogShown) {
+            caveFogShown = fog;
+            environment.VolumetricFogEnabled = fog;
+        }
+    }
+
+    /// <summary>Whether any of a mouth's lit passage remains on screen, including a margin at the viewport edge.</summary>
+    private bool MouthLightInView(Vector2 mouth, Vector2 inward) {
+        if (World.Player.DistanceSquaredTo(mouth) > CaveView.EntranceLightViewReach * CaveView.EntranceLightViewReach) return false;
+        var side = inward.Orthogonal();
+        Vector2 low = Vector2.Inf, high = -Vector2.Inf;
+        for (int i = 0; i < 8; i++) {
+            var ground = mouth + inward * ((i & 1) == 0 ? -2 : 12) + side * ((i & 2) == 0 ? -3 : 3);
+            var screen = camera.UnprojectPosition(To3(ground, (i & 4) == 0 ? 0 : 3));
+            low = low.Min(screen); high = high.Max(screen);
+        }
+        return new Rect2(low, high - low).Intersects(GetViewport().GetVisibleRect().Grow(80));
+    }
+
+    // ---------- 2D overlay: names, progress and forge heat ----------
+
+    private readonly StyleBoxFlat tagBox = new() { BgColor = new Color(.12f, .18f, .15f, .86f), CornerRadiusTopLeft = 5, CornerRadiusTopRight = 5, CornerRadiusBottomLeft = 5, CornerRadiusBottomRight = 5 };
+    private void Tag(Vector2 at, string text) {
+        var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, 14);
+        overlay.DrawStyleBox(tagBox, new Rect2(at - new Vector2(size.X / 2 + 6, 18), size + new Vector2(12, 6)));
+        overlay.DrawString(font, at - new Vector2(size.X / 2, 0), text, HorizontalAlignment.Left, -1, 14, TagText);
+    }
+
+    private bool BehindCamera(Vector2 at, float height = 0) => FirstPerson && camera.IsPositionBehind(To3(at, height));
+
+    private void PaintMapReview() {
+        ReadScreenAxes();
+        caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ);
+        Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.Campfire)) + new Vector2(-91, 35), "X3 · Campfire room");
+        Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.Diary)) + new Vector2(-34, -12), "X2 · Skeleton and diary");
+        Tag(OnScreen(ValleyCaves.Ground(ValleyCaves.FarSide)) + new Vector2(62, 10), "Blocked far-side exit");
+        for (int i = 0; i < WolfPatrols.Dens.Length; i++)
+            Tag(OnScreen(WolfPatrols.Dens[i].Mouth) + new Vector2(0, -16), $"Den {i + 1}");
+        Tag(OnScreen(ValleyCaves.Entrance) + new Vector2(25, -16), "X1 · Cave entrance");
+        Tag(OnScreen(Terrain.Spawn) + new Vector2(0, -16), "Starting clearing");
+    }
+
+    private void PaintOverlay() {
+        if (EnvironmentReview) { if (MapReview) PaintMapReview(); return; }
+        if (FirstPerson && MouseLook) {
+            var center = GetViewport().GetVisibleRect().GetCenter();
+            overlay.DrawCircle(center, 4, new Color(.12f, .18f, .15f, .9f), antialiased: true);
+            overlay.DrawCircle(center, 2, TagText, antialiased: true);
+        }
+        if (Layer == Layer.Underground) {
+            caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ);
+            // Outline each inlet tile even before the buildings are fitted out.
+            foreach (var tileCenter in pipeLayer.InletTiles) {
+                var center = OnScreen(tileCenter, PipeGround.FloorY);
+                float top = pipeLayer.RiserTop(tileCenter) ?? PipeGround.FloorY;
+                if (top < 0)
+                    overlay.DrawDashedLine(OnScreen(tileCenter), OnScreen(tileCenter, top), new Color("75b5ffb0"), 1.5f, 4, true);
+                var a = (screenX + screenZ) * .42f;
+                var b = (screenX - screenZ) * .42f;
+                var inlet = new Color("78b6ff");
+                overlay.DrawLine(center + a, center + b, inlet, 1.5f, true);
+                overlay.DrawLine(center + b, center - a, inlet, 1.5f, true);
+                overlay.DrawLine(center - a, center - b, inlet, 1.5f, true);
+                overlay.DrawLine(center - b, center + a, inlet, 1.5f, true);
+            }
+            if (PointedPipe is Vector2I tile) Tag(Screen(tile, PipeGround.FloorY + .28f), "Steel pipe");
+            return;
+        }
+        if (World == null) return;
+        if (AnimationReview) { PaintReview(); return; }
+        foreach (var kind in World.StationKinds)
+            foreach (var t in World.ThingsOf(kind)) {
+                if (!t.Processing || !InSight(t) || BehindCamera(t.Pos, t.CaveFloor ?? 0) || !World.Data.Recipes.TryGetValue(t.Recipe, out var r)) continue;
+                var p = Screen(t.Pos, t.CaveFloor ?? 0);
+                overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56, 5)), BarTrack);
+                overlay.DrawRect(new Rect2(p + new Vector2(-28, 10), new Vector2(56 * Math.Min(1, t.Progress / r.Seconds), 5)), BarFill);
+            }
+        // Forge heat under each reinforced furnace, with ticks marking what the selected recipe needs.
+        foreach (var t in World.ThingsOf(ThingKind.Reinforced)) {
+            if (!InSight(t) || BehindCamera(t.Pos, t.CaveFloor ?? 0)) continue;
+            var p = Screen(t.Pos, t.CaveFloor ?? 0) + new Vector2(-28, 18);
+            bool glass = GlassBlowing.IsRecipe(t);
+            float min = glass ? GlassBlowing.MinHeat : World.SteelHeat;
+            var fill = t.Heat < min ? HeatLow : glass && t.Heat > GlassBlowing.MaxHeat ? HeatHigh : HeatReady;
+            overlay.DrawRect(new Rect2(p, new Vector2(56, 5)), BarTrack);
+            overlay.DrawRect(new Rect2(p, new Vector2(56 * Math.Clamp(t.Heat / 100, 0, 1), 5)), fill);
+            HeatMark(p, min);
+            if (glass) HeatMark(p, GlassBlowing.MaxHeat);
+        }
+
+        void HeatMark(Vector2 start, float limit) {
+            float mark = 56 * limit / 100;
+            overlay.DrawLine(start + new Vector2(mark, -2), start + new Vector2(mark, 7), HeatTick, 2);
+        }
+        if (Placing != null) return;
+        // Only the hovered object is named; the side panel already names the selection.
+        var hovered = World.Find(Hover);
+        if (hovered != null) {
+            float top = 0;
+            foreach (var hit in HitsOf(hovered)) top = Math.Max(top, hit.Top);
+            var at = hovered.Kind == ThingKind.Water ? Terrain.WaterPoint(ToWorld(Mouse))
+                : hovered is { Kind: ThingKind.Pier, PierStage: PierStage.Open } ? PierSite.ToWorld(hovered, PierSite.Shed)
+                : World.Diary.At(hovered);
+            if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
+            string title = hovered.Kind == ThingKind.Pile && InSight(hovered) ? World.PileTitle(hovered) : WorldModels.Label(World.Data, hovered);
+            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), title);
+        }
+        foreach (var w in World.Workers) {
+            if (!World.Sees(w) || w.Id != HoverWorker && w.Id != Selection.Worker) continue;
+            var feet = WorkerFeet(w);
+            var at = new Vector2(feet.X, feet.Z);
+            if (!BehindCamera(at, feet.Y + 2.05f)) Tag(Screen(at, feet.Y + 2.05f), w.Name);
+        }
+    }
+}
+
+/// <summary>Draws the 2D overlay by overriding <c>_Draw</c>: a C# handler on the Draw signal allocates on every emission.</summary>
+public partial class Overlay : Node2D {
+    public Action Paint = () => { };
+    public override void _Draw() => Paint();
+}
