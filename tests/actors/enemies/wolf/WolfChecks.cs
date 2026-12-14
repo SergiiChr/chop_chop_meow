@@ -252,6 +252,7 @@ public static class WolfChecks {
     private static void CheckDensLetWolvesOutAtDusk(GameData data) {
         var world = new World(data);
         RunUntil(world, data.DuskStarts * data.DaySeconds - 1);
+        KeepDeerInMountains(world);
         SafeTick(world, .9f);
         Require(world.Wolves.Count == 0, "no wolf should come out before dusk");
         SafeTick(world, 1);
@@ -268,6 +269,7 @@ public static class WolfChecks {
         StepInside(world, world.Add(ThingKind.Hut, world.Player + new Vector2(2, 0)));
         world.Doorways.TurnKey();
         RunUntilDusk(world);
+        KeepDeerInMountains(world);
         SafeTick(world, data.HourSeconds - 1);
         Require(world.Wolves.Count == WolfPatrols.Dens.Length, "only the wolves of dusk should be out through the first hour");
         SafeTick(world, 2);

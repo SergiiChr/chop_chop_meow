@@ -206,6 +206,12 @@ internal static class SetupSteps {
     /// <summary>Keeps every den shut tonight, at dusk and through every hour after, so a check meets only the wolves it places.</summary>
     public static void ShutDens(World world) { world.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1; world.S.DenHours = 24; }
 
+    /// <summary>Keeps deer off the valley floor for a den timing check so a fed wolf cannot go home before the count.</summary>
+    public static void KeepDeerInMountains(World world) {
+        world.S.ValleyDeer.Clear();
+        world.S.NextDeerVisit = world.Time + world.Data.DaySeconds;
+    }
+
     /// <summary>Takes wolves away, which the game does only at dawn or on a respawn.</summary>
     public static void RemoveWolves(World world, Predicate<Wolf> match) => world.S.Wolves.RemoveAll(match);
 

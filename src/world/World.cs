@@ -429,6 +429,7 @@ public sealed class SaveState {
     public List<DeerHoofprints> DeerHoofprints { get; set; } = new(24);
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int NextDeerRoute { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextDeerVisit { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LastDeerFeedingNight { get; set; }
     public List<RatBurrow> RatBurrows { get; set; } = new();
     public List<Owl> Owls { get; set; } = new();
     /// <summary>The day whose rats are out this night, or zero between nights.</summary>
@@ -558,7 +559,7 @@ public sealed partial class World {
         sunShade = new SunShade(this);
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
-        WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
+        WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); WolfDeer = new WolfDeer(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
         CombatCorpses = new CombatCorpses(this); Footing = new Footing(this);
         Caves = new Caves(this); Deaths = new Deaths(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Bats = new BatColonies(this);
@@ -614,6 +615,7 @@ public sealed partial class World {
     internal CombatCorpses CombatCorpses { get; }
     /// <summary>Wolves eating the bodies left by combat.</summary>
     internal WolfMeals WolfMeals { get; }
+    internal WolfDeer WolfDeer { get; }
     public Farms Farms { get; }
     public Weather Weather { get; }
     public GroundHoles Holes { get; }
@@ -3677,7 +3679,7 @@ public sealed partial class World {
     /// </summary>
     private bool ValidSettlement(SaveState save) {
         if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
-            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save)) return false;
+            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save, (int)(save.Time / Data.DaySeconds) + 1)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || !float.IsFinite(t.RainDousesAt) || t.RainDousesAt < 0 || t.Kind != ThingKind.Campfire && t.RainDousesAt != 0
@@ -3767,7 +3769,7 @@ public sealed partial class World {
         if (loaded.Owls == null || loaded.Owls.Any(owl => owl == null || !owl.Valid() || owl.Id >= loaded.NextId || owl.TargetBurrow >= loaded.NextId)
             || loaded.Owls.Select(owl => owl.Id).Distinct().Count() != loaded.Owls.Count)
             throw new InvalidOperationException("This save holds an invalid owl flight.");
-        if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
+        if (loaded.Wolves.Any(w => w == null || !Enum.IsDefined(w.Mode) || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfDeer.Valid(w) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.DenWolves == null || loaded.DenWolves.Any(w => w == null || w.CaveFloor == null || w.DenHunt != null)
             || loaded.Wolves.Concat(loaded.DenWolves).Any(w => (uint)w.Den >= (uint)WolfPatrols.Dens.Length || w.CaveFloor is float floor && !float.IsFinite(floor)

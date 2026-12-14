@@ -371,7 +371,7 @@ UI and input:
 | `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, raid a farm plot, charge or react to a shot |
 | `src/actors/bats/BatColonies.cs`, `src/actors/bats/model/BatHabitats.cs` | Bat habitats and colony sizes, shared between the cave roosts |
 | `src/actors/bats/model/BatFlightPath.cs`, `src/actors/bats/display/BatView.cs`, `src/actors/bats/display/BatModel.cs` | Bats hanging from the rock, flying through the caves and foraging outside |
-| `src/actors/wildlife/deer/DeerHabitat.cs`, `src/actors/wildlife/deer/model/ValleyDeer.cs`, `src/actors/wildlife/deer/model/DeerHoofprints.cs` | Valley deer visiting and feeding, each deer's saved identity and movement, and hoofprints at the bush |
+| `src/actors/wildlife/deer/DeerHabitat.cs`, `src/actors/wildlife/deer/model/ValleyDeer.cs`, `src/actors/wildlife/deer/model/DeerHoofprints.cs` | Valley deer visits, saved identity and movement, carcass meat and hoofprints at browsed bushes |
 | `src/actors/wildlife/deer/display/ValleyDeerView.cs`, `src/actors/wildlife/deer/display/ValleyDeerModel.cs`, `src/actors/wildlife/deer/display/ValleyDeerShape.cs` | The valley deer and hoofprints, and the red deer model and its gait |
 | `src/actors/wildlife/deer/DeerDefense.cs`, `src/actors/wildlife/deer/model/DeerBody.cs`, `src/actors/wildlife/deer/display/DeerPose.cs` | Valley deer fleeing, kicking, charging and falling, the parts a weapon or pointer can meet, and the poses for each stage |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
@@ -418,6 +418,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: picking its landing ahead of its prey, leaping there and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
 | `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
+| `src/actors/enemies/wolf/WolfDeer.cs` | Wolves pursuing and biting valley deer, claiming and defending deer carcasses, and recording the latest valley night they ate deer meat |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
 | `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings: when a swing lands, the path of its blade, flame or fist, and whom it touches |
 | `src/actors/combat/Footing.cs` | How high each actor's feet are, where blows, shots and bites meet it, and how high a wolf's jaws reach |
@@ -964,6 +965,8 @@ Both attacks use the usual combat and recovery rules. A player who survives the 
 In first person, inspection and melee targeting use the nearest hit when a deer and a worker line up. In the overhead view, the worker keeps priority.
 A fatal hit keeps the deer and its ID in `DeerHabitat.Herd` with zero health and `DeerActivity.Downed`, so the body survives save and load and appears in every window.
 The body cannot fight, browse or add to a nearby deer's Aggression. Its former route stays occupied while the body remains.
+Players can recover raw meat within reach of an unguarded carcass. The server checks the carcass and backpack together and deducts the amount it gives the player.
+A fully eaten or butchered carcass stays inspectable until dawn, then another deer can use its route.
 
 ### Player loop
 
@@ -1222,6 +1225,11 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   A wolf that comes home goes back into its den (`WolfPatrols.GoInside`), and by day every wolf still out is put in its own, or the nearest standing one once its own is down, except a guard still chasing a player it followed out of the caves.
 - **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it has 160 health, stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
 - **Patrol.** A wolf hunting nobody (`Wolf.Target` zero, `WolfMode.Patrol`) walks its `Wolf.Heading` at `PatrolPace` (half) of the trot it stalks at, a walk, and picks a new random heading it can take when the ground ahead is blocked or in campfire light.
+- **Deer.** When a patrolling or called wolf finds no player, occupied cabin or human body, it can go after a deer in sight or a carcass within smell. A deer flees a wolf that closes in and can lose it on steep terrain. A wolf bites the same deer the player can hunt, through `DeerHabitat.Strike`.
+  A wolf can claim a fallen deer regardless of who killed it. Wolves take separate places along the body, stop eating to fight an intruding player, and return when the player retreats.
+  Shared feeding takes meat from each carcass at the same rate however many wolves eat there. A whole deer takes one in-game hour of feeding. Wolves eating at the end go home for the night.
+  `WolfPatrols.LastDeerFeedingNight` is the `World.Day` of the latest dawn-to-dawn cycle in which a wolf began taking meat from a deer, or zero before any such meal.
+  It updates on the first feeding of each cycle. Pursuing, claiming and player recovery leave the value alone. Save and world updates carry that same result.
 - **Smell and howl.** A patrolling or called wolf within `SmellRadius` of a player out in the open takes them as its target.
   One that finds them beyond `WolfSightRange` first turns to them where it stands (`Wolf.HowlIn`): `WolfPatrols.HowlTurnSeconds` for half a turn from the way it was walking, and the square root of its share of that for a smaller turn, which is how long the view's slow turn takes.
   Then it howls (`WolfPatrols.Howl`), standing still, for as long as the howl recording plays (`LoneHowlSeconds` or `PackHowlSeconds`, `Wolf.Howl` counting down `Wolf.HowlLength`); one that finds them within sight goes for them at once.

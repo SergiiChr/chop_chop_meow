@@ -8,6 +8,7 @@ public static class SimulationChecks {
         VolcanoCraterChecks.Run(data);
         PlayerTemperatureChecks.Run(data);
         MountainStairsChecks.Run(data);
+        WolfDeerChecks.Run(data);
         DeerChecks.Run(data);
         RatChecks.Run(data);
         OwlChecks.Run(data);

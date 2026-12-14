@@ -1803,7 +1803,8 @@ The hoofprints last through the following morning.
 Select a deer in the world to see its **Aggression** and the reason for it. A lone deer usually bounds away and can outrun you on open ground.
 With another deer nearby, it can stand its ground. Watch for the forelegs coming up before a kick. A stag warns you by lowering its antlers toward you and stamping one forehoof before it charges straight ahead.
 If a charge hits you at 50 health or below, the stag impales you, lifts you and shakes you off its antlers. Once your body settles on the ground, a recovery box with your belongings appears beside it.
-A weapon can wound or bring down a valley deer. A deer that falls remains on the ground.
+A weapon can wound or bring down a valley deer. Inspect a downed deer to see whether it has meat left and whether wolves are guarding it.
+Use the right mouse button on a downed, unguarded deer from within reach to recover its remaining raw meat.
 
 ## Wolves and night
 
@@ -2119,6 +2120,11 @@ From the moment the wolf pries until it has you, a window in the left third of t
 A player left inside goes on seeing the other one dragged out for a moment before the window closes.
 
 ### Wolf kills
+
+Patrolling wolves also chase valley deer. A deer can escape onto slopes a wolf cannot climb.
+Wolves eat deer they kill and deer the player brings down. They stop eating and attack a player who comes close to their carcass, then return to it once the player retreats.
+Wolves leave progressively less meat for the player to recover as they feed. When they finish, the wolves that were feeding go home and the carcass has no meat left.
+An empty deer carcass clears at dawn, freeing its mountain route for another visitor.
 
 At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.

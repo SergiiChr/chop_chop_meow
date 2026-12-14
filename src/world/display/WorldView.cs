@@ -1111,7 +1111,10 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>Overhead clicks prefer workers. From eye level the closest animal, worker or scenery takes the click.</summary>
-    internal (Worker? Worker, ValleyDeer? Deer) PickWorkerOrDeer(Vector2 screen, float thingDistance, bool livingOnly = false) {
+    internal (Worker? Worker, ValleyDeer? Deer) PickWorkerOrDeer(Vector2 screen, float thingDistance, bool livingOnly = false) =>
+        PickWorkerOrDeer(screen, ref thingDistance, livingOnly);
+
+    internal (Worker? Worker, ValleyDeer? Deer) PickWorkerOrDeer(Vector2 screen, ref float thingDistance, bool livingOnly = false) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen);
         var direction = camera.ProjectRayNormal(screen);
@@ -1121,7 +1124,9 @@ public partial class WorldView : Node3D {
         if (!firstPerson && worker != null) return (worker, null);
         if (!firstPerson) nearest = thingDistance;
         var deer = PickDeer(origin, direction, ref nearest, livingOnly);
-        return deer == null ? (worker, null) : (null, deer);
+        if (deer == null) return (worker, null);
+        thingDistance = nearest;
+        return (null, deer);
     }
 
     private Worker? PickWorker(Vector3 origin, Vector3 direction, ref float nearest) {
@@ -1140,10 +1145,10 @@ public partial class WorldView : Node3D {
     private const float PointerOnWolf = .06f;
 
     /// <summary>The wolf whose drawn body the pointer is over (<see cref="WolfBodies.GapTo"/>), the nearest to the camera when it is over several.</summary>
-    public Wolf? PickWolf(Vector2 screen) {
+    public Wolf? PickWolf(Vector2 screen, float nearest = float.MaxValue) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
-        Wolf? best = null; float nearest = float.MaxValue;
+        Wolf? best = null;
         foreach (var wolf in World.Wolves) {
             if (!Shotguns.Level(World.Me.CaveFloor, wolf.CaveFloor) || wolf.CaveFloor == null && !World.Sees(wolf.Pos)) continue;
             float ground = World.Footing.Of(wolf);
