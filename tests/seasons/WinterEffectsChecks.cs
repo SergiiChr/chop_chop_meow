@@ -56,7 +56,7 @@ public static class WinterEffectsChecks {
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, world.Player + new Vector2(3, 0)));
         var assigned = AddWorker(world, bush.Pos);
         var queued = AddWorker(world, chest.Pos);
-        Give(world, Inventory.Coins, 25);
+        Give(world, Inventory.Coins, 40);
         world.SetDuty(assigned, bush, JobKind.Gather, true);
 
         SkipClock(world, 90 * data.DaySeconds - world.Time - 1);
@@ -82,8 +82,11 @@ public static class WinterEffectsChecks {
         Require(loaded.Season == Season.Spring && loaded.Backpack["berries"] == 4 && loaded.ResourceStock(loadedBush) == 20,
             "the spring bush should again give a normal gather to the player");
         Work(loaded, data.GatherSeconds * 20, () => loaded.Find(chest.Id)!.Inventory["berries"] > 0);
-        Require(World.HasDuty(loaded.Workers.Single(w => w.Id == queued.Id), bush.Id, JobKind.Gather)
-            && loaded.Find(chest.Id)!.Inventory["berries"] > 0, "the winter orders should start finding and delivering spring berries automatically");
+        var springGatherer = loaded.Workers.Single(w => w.Id == queued.Id);
+        Require(World.HasDuty(springGatherer, bush.Id, JobKind.Gather),
+            $"the queued order should discover the spring bush. The worker says {springGatherer.Status}, with {loadedBush.Remaining} berries still on the bush");
+        Require(loaded.Find(chest.Id)!.Inventory["berries"] > 0,
+            $"the worker should deliver spring berries. The crew says {springGatherer.Status} and {loaded.Workers.Single(w => w.Id == assigned.Id).Status}");
     }
 
     private static void CheckWinterSavesKeepDamageAndCleanupWork(GameData data) {
