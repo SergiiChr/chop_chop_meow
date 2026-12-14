@@ -23,7 +23,8 @@ public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte Boar = (byte)'a';
     public const byte Temperature = (byte)'z';
     public const byte LogSplits = (byte)'n';
-    public const byte Owl = (byte)'l', Surveys = (byte)'Q';
+    public const byte Owl = (byte)'l';
+    public const byte Surveys = (byte)'S';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>

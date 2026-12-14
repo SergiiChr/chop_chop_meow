@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using ChopChopMeow;
 using Godot;
@@ -44,10 +43,11 @@ internal static class GeologicalSurveyChecks {
 
     private static void CheckAReportPublishesTheMinesInItsZoneAndSurvivesReload(GameData data) {
         var world = EmptyWorld(data);
-        Vector2 point = GeologicalSurveyReview.Site.MineSpot;
+        var iron = GeologicalSurveyReview.InlandIronCliff;
+        Vector2 point = iron.MineSpot;
         int fee = GeologicalSurveyReview.SamplePrice;
         int zone = SurveyZone.At(point)!.Value.Id;
-        world.Player = point + GeologicalSurveyReview.Site.Face * 5;
+        world.Player = point + iron.Face * 5;
         world.Look();
         Give(world, Inventory.Coins, fee);
         Require(world.GeologicalSurveys.Order(world.Player, fee), "the player must be able to pay for the Valley zone");
@@ -61,8 +61,8 @@ internal static class GeologicalSurveyChecks {
         var report = resumed.GeologicalSurveys.Report(zone);
         Require(report.Length == 3 && report.All(site => site.Position.X < 107.5f && site.Position.Y < 107.5f),
             "Zone 1 must contain the three inland mine entrances");
-        var northern = report.Single(site => site.Position.IsEqualApprox(point)).Yield;
-        Require(northern.Count == 2 && northern["iron_ore"] == 804 && northern["coal"] == 268,
+        var reserve = report.Single(site => site.Position.IsEqualApprox(point)).Reserve;
+        Require(reserve.Count == 2 && reserve["iron_ore"] == 804 && reserve["coal"] == 268,
             "the saved report must give the inland iron mine's measured reserves of iron ore and coal");
         Require(resumed.GeologicalSurveys.Report(SurveyZone.At(Cliff.Of(ThingKind.Iron).MineSpot)!.Value.Id).Length == 0,
             "a published report must leave other zones hidden");
