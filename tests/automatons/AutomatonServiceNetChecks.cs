@@ -17,7 +17,7 @@ public partial class Game {
         var stand = Workshops.Stand(workshop, Automatons.Project);
         Warp(guest, stand);
         Signal("automaton-service-ready", $"{workshop.Id} {actor.Id}");
-        await Until(() => actor.Automaton?.RestingPoint?.Destination == new Vector2(26, 35),
+        await Until(() => actor.Automaton?.RestingPoint?.Position == new Vector2(26, 35),
             "the host applying the guest’s resting point", 14);
         await Until(() => actor.Automaton?.Service is { Parking: AutomatonParking.Parked }, "the host parking the Automaton in the bay", 18);
         Require(actor.Pos == workshop.Pos && Hosted.AutomatonService.At(workshop) == actor, "The host should reserve the Workshop for the same parked Automaton.");
@@ -37,7 +37,7 @@ public partial class Game {
             "the guest seeing the Automaton and its condition", 10))!;
         var point = new Vector2(26, 35);
         world.Automatons.SetRestingPoint(actor, point);
-        await Until(() => actor.Automaton?.RestingPoint?.Destination == point, "the resting point returning to the guest", 12);
+        await Until(() => actor.Automaton?.RestingPoint?.Position == point, "the resting point returning to the guest", 12);
         world.AutomatonService.Order(actor, workshop);
         await Until(() => actor.Automaton?.Service is { Parking: AutomatonParking.Parked, Progress: 0 } && actor.Pos.DistanceTo(workshop.Pos) < .01f,
             "the guest seeing the same Automaton parked in the Workshop bay", 18);

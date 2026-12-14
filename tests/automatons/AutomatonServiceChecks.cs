@@ -43,7 +43,7 @@ internal static class AutomatonServiceChecks {
         string stocked = world.Serialize();
         Require(world.Automatons.RunActivity(actor, 60) > 59, "Both supplies should power the next job.");
         world.Deserialize(stocked);
-        Require(world.Find(actor.Id) is { Automaton: { RestingPoint: { } point } state } restored && point.Destination == rest
+        Require(world.Find(actor.Id) is { Automaton: { RestingPoint: { } point } state } restored && point.Position == rest
             && state.Supplies.Count == 5 && world.Automatons.Condition(restored) == 1
             && World.HasDuty(world.Workers[1], restored.Id, JobKind.MaintainAutomaton),
             "A load should restore the resting point, stock, condition and assigned maintainer.");
@@ -124,6 +124,8 @@ internal static class AutomatonServiceChecks {
         ParkForService(world, actor, workshop);
         world.Workshops.StartOrder(workshop, Automatons.Project);
         Require(workshop.WorkshopWork == null, "A service order should keep another assembly out of its bay.");
+        Require(world.Automatons.Travel(actor, workshop.ToWorld(WorkshopSite.Checkout), 1) == AutomatonTravel.Blocked
+            && world.Automatons.RunActivity(actor, 1) == 0, "A job cannot move or power the Automaton while it is parked for service.");
         var normal = AddWorker(world, new Vector2(26, 31), WorkerTier.Faster);
         world.SetDuty(normal, workshop, JobKind.ServiceAutomaton, true);
         Require(!World.HasDuty(normal, workshop.Id, JobKind.ServiceAutomaton), "A Faster worker should be refused service work.");

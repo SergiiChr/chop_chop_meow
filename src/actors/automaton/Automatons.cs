@@ -25,7 +25,7 @@ internal sealed class Automatons(World world) {
     internal double Condition(Thing actor) => 1 - (actor.Automaton?.ActiveSeconds ?? 0) / ServiceInterval;
 
     internal static bool AtRest(Thing actor) => actor.Automaton is { Move: null, Service: null, RestingPoint: { } point }
-        && point.Destination.DistanceSquaredTo(actor.Pos) <= RestReach * RestReach;
+        && point.Position.DistanceSquaredTo(actor.Pos) <= RestReach * RestReach;
 
     internal void SetRestingPoint(Thing actor, Vector2 at) {
         if (actor.Automaton is not { } state || world.Find(actor.Id) != actor || !MapPoint(at)
@@ -65,7 +65,7 @@ internal sealed class Automatons(World world) {
 
     /// <summary>Moves along a straight leg and reports whether it is moving, arrived or blocked.</summary>
     internal AutomatonTravel Travel(Thing actor, Vector2 at, float dt) {
-        if (world.Remote || actor.Automaton == null || world.Find(actor.Id) != actor || !at.IsFinite()) return AutomatonTravel.Blocked;
+        if (world.Remote || actor.Automaton is null or { Service.Parking: AutomatonParking.Parked } || world.Find(actor.Id) != actor || !at.IsFinite()) return AutomatonTravel.Blocked;
         const float arrival = .005f;
         var heading = at - actor.Pos;
         if (heading.LengthSquared() <= arrival * arrival) return AutomatonTravel.Arrived;
@@ -113,7 +113,7 @@ internal sealed class Automatons(World world) {
             && state.Supplies[SteamEngineSlot.Coal] + state.Supplies[Water.Liquid] == state.Supplies.Count
             && state.ActiveSeconds >= 0 && state.ActiveSeconds <= ServiceInterval
             && (state.Move is not { } move || MapPoint(move.Destination) && InOrderRange(thing.Pos, move.Destination))
-            && (state.RestingPoint is not { } rest || MapPoint(rest.Destination))
+            && (state.RestingPoint is not { } rest || MapPoint(rest.Position))
             && (state.Service is not { } order || state.Move == null && state.ActiveSeconds > 0 && order.Workshop > 0
                 && Enum.IsDefined(order.Parking) && order.Progress is >= 0 and < 1 && (order.Parking == AutomatonParking.Parked || order.Progress == 0))
         : thing.Automaton == null;

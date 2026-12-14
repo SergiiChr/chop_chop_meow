@@ -33,7 +33,7 @@ internal sealed partial class AutomatonPanel(PageTools tools, Thing actor) : Thi
         var move = Action("Move", "move_automaton", () => panel.Player.ChooseAutomatonDestination(thing));
         var rest = Action("Set resting point", "set_automaton_resting_point", () => panel.Player.ChooseAutomatonDestination(thing, restingPoint: true));
         var go = Action("Go to resting point", "go_to_automaton_resting_point", () => {
-            if (thing.Automaton?.RestingPoint is { } point) world.Automatons.OrderMove(thing, point.Destination);
+            if (thing.Automaton?.RestingPoint is { } point) world.Automatons.OrderMove(thing, point.Position);
         });
         var service = Action("Service at Workshop", "park_automaton_for_service", () => panel.Player.ChooseAutomatonWorkshop(thing));
         live.Watch(() => {
