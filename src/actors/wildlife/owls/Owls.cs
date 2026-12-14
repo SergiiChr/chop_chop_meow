@@ -28,9 +28,13 @@ public sealed class Owls(World world) {
         foreach (var home in world.RatBurrows.Burrows) {
             if (home.Rat is not { AboveGround: true } prey || Occupied(home.Id, prey.Pos) || LaunchTree(prey.Pos) is not Thing tree) continue;
             world.S.Owls.Add(new Owl {
-                Id = world.S.NextId++, TargetBurrow = home.Id, X = tree.Pos.X, Y = tree.Pos.Y,
+                Id = world.S.NextId++,
+                TargetBurrow = home.Id,
+                X = tree.Pos.X,
+                Y = tree.Pos.Y,
                 Height = Ground(tree.Pos) + 5 * TreePlanting.BaseScale(tree.Id) * TreePlanting.GrowthScale(tree.TreeStage),
-                Heading = (prey.Pos - tree.Pos).Angle(), Pitch = .38f
+                Heading = (prey.Pos - tree.Pos).Angle(),
+                Pitch = .38f
             });
         }
     }
