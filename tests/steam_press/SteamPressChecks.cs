@@ -116,8 +116,12 @@ internal static class SteamPressChecks {
         const string recipe = "test_press_fitting";
         var data = GameData.Create();
         data.Recipes.Add(recipe, new RecipeDef {
-            Name = "Test press fitting", Group = RecipeGroup.Materials, Station = ThingKind.SteamPress,
-            Inputs = new() { ["steel_sheet"] = 1 }, Output = "steel_parts", Seconds = 5
+            Name = "Test press fitting",
+            Group = RecipeGroup.Materials,
+            Station = ThingKind.SteamPress,
+            Inputs = new() { ["steel_sheet"] = 1 },
+            Output = "steel_parts",
+            Seconds = 5
         });
         var world = EmptyWorld(data);
         var press = world.Add(ThingKind.SteamPress, new Vector2(26, 26));

@@ -7,6 +7,7 @@ using static PlayerSteps;
 using static ProgressionSteps;
 using static SetupSteps;
 using static SteamEngineSteps;
+using static SteamPressSteps;
 using static WorldSteps;
 
 internal static class SteamEngineChecks {
@@ -59,9 +60,12 @@ internal static class SteamEngineChecks {
         var stock = world.Add(ThingKind.Chest, world.Player + Vector2.Right);
         Require(world.Transfer(world.Backpack, stock.Inventory, SteamEngines.Item, 1) == 1,
             "The finished engine should move from the backpack like other components.");
-        var slot = new SteamEngineSlot();
-        Require(slot.Install(stock.Inventory) && slot.Installed && stock.Inventory[SteamEngines.Item] == 0,
-            "The engine collected at the exit should fit a machine's engine slot.");
+        Require(world.Transfer(stock.Inventory, world.Backpack, SteamEngines.Item, 1) == 1,
+            "The player should be able to retrieve the engine they built.");
+        var press = BuildSteamPress(world, new Vector2(33, 26));
+        FitSteamEngine(world, press);
+        SupplySteamPress(world, press, coal: 1, water: 1);
+        TimeAnOccupiedBatch(world, press, "steel_parts", "steel_bar", 1);
     }
 
     private static void CheckOnlyASkilledWorkerCanFinishAPausedEngine(GameData data) {
