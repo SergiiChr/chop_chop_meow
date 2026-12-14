@@ -297,7 +297,7 @@ public static class WorldModels {
         foreach (var kind in Kinds.All) {
             if (kind == ThingKind.Mine) continue;
             // Natural things and farm plots look different by id; buildings, crates and backpacks look the same.
-            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage ? 1
+            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage or ThingKind.SteamEngine ? 1
                 : kind == ThingKind.Tree ? TreeLooks : kind == ThingKind.FallenTrunk ? 2 : new Thing { Kind = kind }.IsResource || kind == ThingKind.Farm ? NatureShape.Variants : 1;
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind, Remaining = kind == ThingKind.FallenTrunk && id == 1 ? World.TreeWood : 0 });
@@ -471,6 +471,7 @@ public static class WorldModels {
         ThingKind.Bench => new[] { new Hit(.6f, 0, .95f) },
         ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
         ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
+        ThingKind.SteamEngine => [new Hit(.67f, 0, .92f)],
         ThingKind.LooseSteelPipe => [new Hit(.45f, 0, .2f)],
         ThingKind.LoosePlanks => [new Hit(.68f, 0, .26f)],
         _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],
@@ -558,6 +559,7 @@ public static class WorldModels {
             case ThingKind.SawingStation: prop = new SawingStationProp(); break;
             case ThingKind.WeaponStation: prop = new WeaponStationProp(); break;
             case ThingKind.SpentCasing: { var casings = new CasingsProp(t.Id); casings.Show(Math.Max(1, t.Remaining)); prop = casings; break; }
+            case ThingKind.SteamEngine: prop = new Prop(); _ = new SteamEngineShape(prop.Body); break;
             case var kind when ShotgunParts.Is(kind):
                 prop = new LooseProp();
                 var part = PileShape.HeapOf(World.ResourceItem(kind), "");
@@ -653,6 +655,9 @@ public static class WorldModels {
             case "log": return Build(new Thing { Kind = ThingKind.Log }).Root;
             case "leaves": return Build(new Thing { Kind = ThingKind.LeafSpot }).Root;
             case PageShape.Icon: return PageShape.Build().Root;
+            case SteamEngines.Cylinder: return SteamEngineShape.BuildCylinder();
+            case SteamEngines.Flywheel: return SteamEngineShape.BuildFlywheel();
+            case SteamEngines.Item: return new SteamEngineShape().Root;
             case Schematics.MetalworkingBook: return MetalworkingBookShape.Icon();
             case "crate": return Build(new Thing { Kind = ThingKind.Crate }).Root;
             case "boat": return Build(new Thing { Kind = ThingKind.Boat }).Root;

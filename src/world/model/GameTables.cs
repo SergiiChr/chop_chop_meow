@@ -8,6 +8,8 @@ public sealed partial class GameData {
     internal const string SteelBarColor = "7fb4d6";
     internal Dictionary<string, CastingPattern> Castings { get; } = new() {
         [IndustrialCokeFurnace.Beam] = new(SteelBars: 6, HeavyPart: ThingKind.SteelBeam),
+        [SteamEngines.Cylinder] = new(SteelBars: 2),
+        [SteamEngines.Flywheel] = new(SteelBars: 2),
     };
     public IReadOnlyDictionary<WorkerTier, HireOffer> HireOffers { get; } = new Dictionary<WorkerTier, HireOffer> {
         [WorkerTier.Base] = new(60, 18),
@@ -83,6 +85,9 @@ public sealed partial class GameData {
         ["steel_bar"] = new() { Name = "Steel bar", Color = SteelBarColor },
         ["steel_parts"] = new() { Name = "Steel parts", Color = "b5d8e4" },
         ["steel_sheet"] = new() { Name = "Steel sheet", Color = "9cc4dc" },
+        [SteamEngines.Cylinder] = new() { Name = "Steam cylinder", Color = "839996", Description = "A cast cylinder for a Steam engine." },
+        [SteamEngines.Flywheel] = new() { Name = "Steam flywheel", Color = "889995", Description = "A cast flywheel for a Steam engine." },
+        [SteamEngines.Item] = new() { Name = "Steam engine", Color = "668f87", Description = "A compact engine that runs on Coal and water." },
         ["wood_hammer"] = new() { Name = "Wooden mallet", Color = "b98552", Tool = "hammer" },
         ["steel_hammer"] = new() { Name = "Steel hammer", Color = "e7c978", Tool = "hammer", Speed = 1.8f, Tier = 2 },
         ["steel_axe"] = new() { Name = "Steel axe", Color = "e7c978", Tool = "axe", Speed = 1.8f, Tier = 2 },
@@ -177,6 +182,9 @@ public sealed partial class GameData {
         [Inventory.Coins] = new() { How = "Sell goods for money" },
         [IndustrialCokeFurnace.Beam] = new() { MapName = "Steel beam", How = "Six Steel bars fill the beam mold at an Industrial coke furnace. Each Coke burns for a minute. Two carriers lift the beam.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
         [IndustrialCokeFurnace.Waste] = new() { How = "Collect cooled Steel waste after a spill at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
+        [SteamEngines.Cylinder] = new() { How = "Cast at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
+        [SteamEngines.Flywheel] = new() { How = "Cast at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
+        [SteamEngines.Item] = new() { How = "Read the Steam technology book and assemble at a Workshop.", From = new() { SteamEngines.Cylinder, SteamEngines.Flywheel }, Also = new() { "steel_parts", "steel_sheet" } },
         [Schematics.MetalworkingBook] = new() { How = "Order it under Schematics at the Trading post" },
         ["wood"] = new() { CardHow = "Split Logs", How = "Cut a fallen trunk into Logs and split a grounded Log with an axe. You can also pick up sticks or dig up stumps" },
         ["planks"] = new() { CardHow = "Saw a Log", How = "Saw a grounded Log with a handheld saw", Also = new() { HandheldSaw.Item } },

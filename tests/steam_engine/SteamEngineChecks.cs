@@ -1,0 +1,123 @@
+using System.Text.Json;
+using ChopChopMeow;
+using Godot;
+using static Checks;
+using static IndustrialCokeFurnaceSteps;
+using static PlayerSteps;
+using static SetupSteps;
+using static SteamEngineSteps;
+using static WorldSteps;
+
+internal static class SteamEngineChecks {
+    internal static void Run(GameData data) {
+        Test(CheckTheWorkshopRequiresTheSteamTechnologyReadMilestone, data);
+        Test(CheckTheFirstEngineUsesGatheredMaterialsAndManualTools, data);
+        Test(CheckOnlyASkilledWorkerCanFinishAPausedEngine, data);
+        Test(CheckTheInstalledEngineRunsForOnlyAsLongAsBothSuppliesLast);
+        Test(CheckTheEngineModelsFitTheirTriangleCeiling);
+    }
+
+    private static void CheckTheWorkshopRequiresTheSteamTechnologyReadMilestone(GameData data) {
+        var world = EmptyWorld(data);
+        var workshop = WorkshopSteps.BuildWorkshop(world);
+        world.Player = world.SteamEngines.Stand(workshop);
+        world.SteamEngines.Toggle(workshop);
+        Require(workshop.WorkshopWork == null, "The Workshop should wait for the settlement to read the Steam technology book.");
+        LearnSteamTechnology(world);
+        StartAssembly(world, workshop);
+    }
+
+    private static void CheckTheFirstEngineUsesGatheredMaterialsAndManualTools(GameData data) {
+        var world = EmptyWorld(data);
+        var workshop = WorkshopSteps.BuildWorkshop(world);
+        LearnSteamTechnology(world);
+        MakeSteelFromGatheredOre(world);
+        MakePartsAtAnvil(world);
+        MakeCokeFromGatheredCoal(world);
+        var furnace = Furnace(world, CastingOutcome.Sound, cleanNext: true, site: new Vector2(22, 17));
+        CastEnginePart(world, furnace, SteamEngines.Cylinder);
+        CastEnginePart(world, furnace, SteamEngines.Flywheel);
+        StartAssembly(world, workshop);
+        DeliverEngineParts(world, workshop);
+        FinishAssembly(world, workshop);
+        var engines = world.ThingsOf(ThingKind.SteamEngine);
+        Require(engines.Count == 1 && engines[0].Pos == workshop.ToWorld(WorkshopSite.Checkout) && workshop.Inventory.Count == 0,
+            "The four steps and checkout should spend the real components and leave one finished engine outside.");
+        world.Deserialize(world.Serialize());
+        PickUp(world, world.ThingsOf(ThingKind.SteamEngine)[0]);
+        var stock = world.Add(ThingKind.Chest, world.Player + Vector2.Right);
+        Require(world.Transfer(world.Backpack, stock.Inventory, SteamEngines.Item, 1) == 1,
+            "The finished engine should move from the backpack like other components.");
+        var slot = new SteamEngineSlot();
+        Require(slot.Install(stock.Inventory) && slot.Installed && stock.Inventory[SteamEngines.Item] == 0,
+            "The engine collected at the exit should fit a machine's engine slot.");
+    }
+
+    private static void CheckOnlyASkilledWorkerCanFinishAPausedEngine(GameData data) {
+        var world = EmptyWorld(data);
+        var workshop = WorkshopSteps.BuildWorkshop(world);
+        LearnSteamTechnology(world);
+        StartAssembly(world, workshop);
+        WorkshopSteps.Deliver(world, workshop, "steel_sheet", 2);
+        var ordinary = AddWorker(world, workshop.Pos + Vector2.Right, WorkerTier.Base);
+        var faster = AddWorker(world, workshop.Pos + Vector2.Right * 2, WorkerTier.Motivated);
+        world.SetDuty(ordinary, workshop, JobKind.AssembleSteamEngine, true);
+        world.Assign(faster, workshop);
+        Require(!World.HasDuty(ordinary, workshop.Id, JobKind.AssembleSteamEngine)
+            && !World.HasDuty(faster, workshop.Id, JobKind.AssembleSteamEngine)
+            && World.HasDuty(faster, workshop.Id, JobKind.Haul), "Only hauling is appropriate for ordinary Workshop workers.");
+        world.SteamEngines.Toggle(workshop);
+        SafeTick(world, 1);
+        world.SteamEngines.Toggle(workshop);
+        float progress = workshop.WorkshopWork!.Progress;
+        SafeTick(world, .4f);
+        Require(progress > 0 && workshop.WorkshopWork.Progress == progress && workshop.Inventory["steel_sheet"] == 0,
+            "Pausing work should stop the base after spending the sheets once.");
+        world.Deserialize(world.Serialize());
+        workshop = world.Find(workshop.Id)!;
+        Require(workshop.WorkshopWork?.Progress == progress, "Reloading should restore the fitted progress.");
+        var skilled = AddWorker(world, world.SteamEngines.Stand(workshop), WorkerTier.Skilled);
+        world.SetDuty(skilled, workshop, JobKind.AssembleSteamEngine, true);
+        SafeTick(world, 12, until: () => workshop.WorkshopWork?.Step == 1);
+        Require(World.HasDuty(skilled, workshop.Id, JobKind.AssembleSteamEngine) && workshop.WorkshopWork is { Step: 1, Progress: 0 }
+            && world.ThingsOf(ThingKind.SteamEngine).Count == 0, "The Skilled worker should finish the saved base and wait for the cast cylinder.");
+        WorkshopSteps.Deliver(world, workshop, SteamEngines.Cylinder, 1);
+        WorkshopSteps.Deliver(world, workshop, SteamEngines.Flywheel, 1);
+        WorkshopSteps.Deliver(world, workshop, "steel_parts", 2);
+        SafeTick(world, 26, until: () => world.ThingsOf(ThingKind.SteamEngine).Count > 0);
+        Require(workshop.WorkshopWork == null && world.ThingsOf(ThingKind.SteamEngine).Count == 1,
+            "The Skilled worker should finish the order and release one engine once the remaining parts come in.");
+    }
+
+    private static void CheckTheInstalledEngineRunsForOnlyAsLongAsBothSuppliesLast() {
+        var items = new Inventory();
+        var slot = new SteamEngineSlot();
+        items.Add(SteamEngines.Item, 2);
+        items.Add("coal", 1);
+        items.Add(BeehiveCokeOven.Coke, 1);
+        Require(slot.Install(items) && !slot.Install(items) && items[SteamEngines.Item] == 1, "One engine fills one slot.");
+        Require(slot.Run(items, 5, .25f, .5f) == 0 && items["coal"] == 1, "Dry operation should spend no Coal.");
+        items.Add(Water.Liquid, 1);
+        Require(slot.Run(items, 1, .25f, .5f) == 1 && slot.CoalLeft == .75 && slot.WaterLeft == .5,
+            "A second of powered work should leave the unused portions of both charges.");
+        slot = JsonSerializer.Deserialize<SteamEngineSlot>(JsonSerializer.Serialize(slot, GameData.Json), GameData.Json)!;
+        Require(slot.Valid() && slot.Run(items, 5, .25f, .5f) == 1 && slot.CoalLeft == .5 && slot.Run(items, 1, .25f, .5f) == 0,
+            "The reloaded engine should run for its last second of water and then stop with Coal left.");
+        items.Add(Water.Liquid, 2);
+        Require(slot.Run(items, 5, .25f, .5f) == 2 && slot.Run(items, 1, .25f, .5f) == 0
+            && slot.WaterLeft == 0 && items[Water.Liquid] == 1 && items[BeehiveCokeOven.Coke] == 1,
+            "Adding water should restart the engine until it runs out of Coal. Coke cannot keep it going.");
+        var full = new Inventory { Slots = 1 };
+        full.Add("stone", 1);
+        Require(!slot.Remove(full) && slot.Installed, "A full backpack should leave the engine fitted.");
+        Require(slot.Remove(items) && !slot.Installed && items[SteamEngines.Item] == 2 && slot.Run(items, 1, .25f, .5f) == 0,
+            "Removing the engine should return the item and stop power.");
+    }
+
+    private static void CheckTheEngineModelsFitTheirTriangleCeiling() {
+        var prop = new SteamEngineShape();
+        try {
+            Require(ModelSteps.Triangles(prop.Root) <= 1000, "The Steam engine should fit the carried item triangle ceiling.");
+        } finally { prop.Root.Free(); }
+    }
+}

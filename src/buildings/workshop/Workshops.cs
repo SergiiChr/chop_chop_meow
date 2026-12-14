@@ -38,6 +38,10 @@ internal sealed class Workshops(World world) {
         work.Builder = 0;
     }
 
+    internal void Stop(Thing workshop, PlayerState player) {
+        if (workshop.WorkshopWork is { } work && work.Builder == player.Id) LetGo(work);
+    }
+
     /// <summary>Free a stopped builder's hands. Loading a save also releases the old peer id.</summary>
     internal void BeginTick() {
         foreach (var workshop in world.ThingsOf(ThingKind.Workshop)) {

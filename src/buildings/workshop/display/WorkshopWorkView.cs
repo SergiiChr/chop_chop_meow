@@ -82,6 +82,8 @@ internal static class WorkshopWorkView {
     private static Vector3 StrikePoint(string? component) => component switch {
         "steel_parts" => new(-.08f, .093f, -.19f),
         "steel_sheet" => new(-.08f, .032f, -.12f),
+        SteamEngines.Cylinder => new(0, .34f, -.104f),
+        SteamEngines.Flywheel => new(0, .58f, -.045f),
         _ => new(0, .09f, -.075f)
     };
 

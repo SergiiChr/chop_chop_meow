@@ -251,6 +251,7 @@ Simulation and data:
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
 | `src/buildings/workshop/model/WorkshopRoute.cs`, `src/buildings/workshop/display/WorkshopWorkView.cs` | Builder's path, grips, hammer blows and push through the exit |
 | `src/buildings/workshop/display/WorkshopShape.cs`, `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/items/steam_engine/` | Steam engine assembly, part models and Coal and water supply to installed engines |
 | `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
@@ -3063,7 +3064,9 @@ Keep parts with a persistent identity in the product's own slots. The receiving 
 For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
 A refused handoff leaves the assembly available to retry.
 
-The mine cart, car, Steam engine and Automaton use their own project definitions and models. For the first Steam engine, the Industrial coke furnace casts the cylinders and flywheels, and existing manual metalworking supplies the Steel parts and Steel sheets. The Steam press comes after the first engine.
+The Steam engine project fits the base, cylinder, flywheel and fittings before checkout. The manual Anvil makes the Steel parts and Steel sheets, and the Industrial coke furnace casts the Steam cylinder and Steam flywheel. Both small castings use the current refill, pour, cooling and mold lever cycle and enter the furnace inventory after tipping.
+The player or a Skilled worker assembles the engine after the settlement reads the Steam technology book. The shared assembly page shows the whole build and the receiving shelf. The progression task connects the book's reveal.
+The final engine is a pickup at the end of the apron. A machine with a `SteamEngineSlot` installs or removes the engine from an inventory. It supplies Coal and water when it calls `SteamEngineSlot.Run` on the host. The returned powered time ends when either supply runs out. The slot retains fractional Coal and water charges across ticks and saves.
 The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
 
 ### Sea net fishing

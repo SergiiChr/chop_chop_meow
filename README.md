@@ -1998,6 +1998,14 @@ A hauler assigned to a Workshop brings the components the current assembly step 
 Every project needs a builder in the bay. You can see the player or worker take parts from the shelf, fit them to the frame and push the finished assembly outside.
 If the builder stops, the project waits at the same stage with the materials already spent.
 
+### Steam engine
+
+Once the settlement has read the **Steam technology book**, the Workshop shows the Steam engine recipe.
+The manual Anvil makes two Steel parts and two Steel sheets for it. Select the Steam cylinder and Steam flywheel molds at the Industrial coke furnace. Each needs two Steel bars. Pour and tip each mold to collect its casting.
+Put the four kinds of parts on the Workshop receiving shelf. Start the order from the recipe card or **Build Steam engine**. The player or a Skilled worker fits the parts and pushes the engine outside for pickup.
+Pausing preserves the current stage and its spent materials. Base and Motivated workers can haul its materials.
+A compatible machine fits the engine in a slot and uses Coal and water while it runs.
+
 ## Pier
 
 Mark a Pier for free from the building plans at an open stretch of sea shore.

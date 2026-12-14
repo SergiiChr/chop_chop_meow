@@ -16,6 +16,8 @@ internal sealed class CastingMotion {
     private const float SettleSeconds = .4f;
 
     internal void Show(IndustrialCokeFurnaceProp prop, Thing furnace, int full, float dt, bool watched) {
+        var mold = PatternId(furnace);
+        prop.ShowMold(mold);
         var phase = furnace.Casting?.Phase;
         bool interrupted = watched && (lastPhase == CastingPhase.Refilling && phase is not (CastingPhase.Refilling or CastingPhase.Dropping)
             || lastPhase == CastingPhase.Pouring && phase != lastPhase && progress <= OpenTap);
@@ -50,7 +52,7 @@ internal sealed class CastingMotion {
         float heat = tipping ? 0 : 1 - Mathf.SmoothStep(spill ? .91f : .75f, 1, pour);
         // The two halves separate as the steel cools. The entire top flange stays full through the overflow.
         float split = broken ? 1 : Outcome(stop) == CastingOutcome.Defective ? Mathf.SmoothStep(.7f, .997f, pour) : 0;
-        float height = Cast(prop, spread, fraction, heat, split, tip);
+        float height = Cast(prop, spread, fraction, heat, split, tip, mold == Beam ? 1 : .36f);
         float bars = Remaining(furnace, full);
         if (returning) bars += CastingReturnView.RestingPieces(prop, furnace, Level(bars));
         Pot(prop, furnace, bars, Landed, dt, watched);
@@ -202,7 +204,7 @@ internal sealed class CastingMotion {
         return new Transform3D(new Basis(Vector3.Right, angle * (1 - flat)), new Vector3(0, height, at));
     }
 
-    private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip) {
+    private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip, float width) {
         var support = Tip(prop, tip);
         prop.FilledMold.Visible = split == 0 && spread > 0;
         prop.Defective.Visible = split > 0;
@@ -224,8 +226,8 @@ internal sealed class CastingMotion {
                 int side = 2 * i - 1;
                 var piece = prop.Halves[i];
                 piece.Visible = true;
-                piece.Scale = new Vector3(fraction * Mathf.Lerp(1.14f, 1, split), scale, 1);
-                piece.Position = new Vector3(side * .80f * fraction, y, 0);
+                piece.Scale = new Vector3(width * fraction * Mathf.Lerp(1.14f, 1, split), scale, 1);
+                piece.Position = new Vector3(side * .80f * width * fraction, y, 0);
                 piece.Rotation = new(0, side * .022f * split, side * .023f * split);
             }
         }

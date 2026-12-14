@@ -3,6 +3,8 @@ namespace ChopChopMeow;
 /// <summary>Town orders bring books that a player can read to teach the whole settlement their plans.</summary>
 internal sealed class Schematics(World world) {
     internal const string MetalworkingBook = "metalworking_book";
+    internal const string SteamTechnologyBook = "steam_technology_book";
+    internal const string SteamTechnologyRead = "read:" + SteamTechnologyBook;
     internal const string TimberLimitMilestone = "mine_timber_limit";
 
     /// <summary>Called by the mine that opens the steel-support goal at the timber limit.</summary>

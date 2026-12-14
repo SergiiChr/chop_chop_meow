@@ -14,6 +14,7 @@ internal sealed class WorkshopProp : Prop {
     private readonly MeshInstance3D component;
     private readonly string?[] shelfItems = new string?[Workshops.ShelfSlots];
     private string? componentItem;
+    private SteamEngineShape? steamEngine;
 
     internal readonly Node3D AssemblyMount;
     private static readonly Aabb floorPick = new(new Vector3(-WorkshopSite.HalfWidth, -.1f, -WorkshopSite.HalfLength),
@@ -73,6 +74,10 @@ internal sealed class WorkshopProp : Prop {
             ShowPiece(shelf[i], live && i < slots.Count && slots[i].Item != "" ? Item.KindOf(slots[i].Item) : null, ref shelfItems[i]);
         var work = live ? thing.WorkshopWork : null;
         var project = work == null ? null : workshops.Project(thing);
+        if (work?.Project == SteamEngines.Item) {
+            steamEngine ??= new SteamEngineShape(AssemblyMount);
+            steamEngine.ShowCompletedSteps(work.Step);
+        } else steamEngine?.ShowCompletedSteps(-1);
         if (work == null || project == null) { ShowPiece(component, null, ref componentItem); AssemblyMount.Visible = false; return; }
         AssemblyMount.Visible = true;
         AssemblyMount.Position = WorkshopWorkView.Mount(work, project);

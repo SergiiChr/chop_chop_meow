@@ -241,6 +241,7 @@ public sealed partial class World {
             case Verb.Pump: Pump(t); break;
             case Verb.LoadCokeOven: CokeOven.Load(t); break;
             case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
+            case Verb.AssembleSteamEngine: SteamEngines.Toggle(t); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
