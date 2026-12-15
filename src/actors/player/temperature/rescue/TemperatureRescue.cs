@@ -10,6 +10,7 @@ public sealed class TemperatureRescue(World world) {
     private const float LiftReach = 1.25f, Pace = 1.6f, IntentTimeout = .25f;
     private const int SearchRings = 16, RingDirections = 16;
     private readonly List<WorkerRescue> workers = new(4);
+    private readonly List<(float DistanceSquared, Thing Cabin)> cabins = [];
     private readonly WalkSearch routes = new(world);
 
     private sealed class WorkerRescue(Worker carrier, PlayerState patient) {
@@ -120,7 +121,7 @@ public sealed class TemperatureRescue(World world) {
         }
         foreach (var patient in world.Players) {
             if (!CanBeLifted(patient) || patient.RescueCarrier != 0 || patient.TemperatureReading.Recovering ||
-                patient.MedicalRetry > world.Time || Assigned(patient)) continue;
+                patient.RescueRetry > world.Time || Assigned(patient)) continue;
             if (NearestWorker(patient.Pos) is not Worker carrier) continue;
             carrier.Route.Clear();
             carrier.RouteRetry = 0;
@@ -141,7 +142,7 @@ public sealed class TemperatureRescue(World world) {
         float distance = float.PositiveInfinity;
         Worker? nearest = null;
         foreach (var worker in world.Workers) {
-            if (!WorkerAvailable(worker) || worker.SurfaceCrossing.Crossing != null || IsRescuing(worker) || worker.MedicalRetry > world.Time) continue;
+            if (!WorkerAvailable(worker) || worker.SurfaceCrossing.Crossing != null || IsRescuing(worker) || worker.RescueRetry > world.Time) continue;
             float apart = worker.Pos.DistanceSquaredTo(at);
             if (apart >= distance) continue;
             (nearest, distance) = (worker, apart);
@@ -197,13 +198,18 @@ public sealed class TemperatureRescue(World world) {
     private bool FindSafety(WorkerRescue rescue) {
         var at = rescue.Carrier.Pos;
         var patient = rescue.Patient;
-        var cabin = patient.TemperatureCollapse == TemperatureCollapseCause.Cold ? NearestCabin(at, patient) : null;
-        float cabinDistance = cabin == null ? float.PositiveInfinity : at.DistanceTo(Doorways.DoorPoint(cabin));
+        cabins.Clear();
+        if (patient.TemperatureCollapse == TemperatureCollapseCause.Cold) {
+            foreach (var cabin in world.ThingsOf(ThingKind.Hut))
+                if (CanUseCabin(cabin, patient)) cabins.Add((at.DistanceSquaredTo(Doorways.DoorPoint(cabin)), cabin));
+            cabins.Sort(static (a, b) => a.DistanceSquared.CompareTo(b.DistanceSquared));
+        }
         rescue.Waypoint = 0;
+        int nextCabin = 0;
         for (int radius = 1; radius <= SearchRings; radius++) {
-            if (cabin != null && cabinDistance <= radius) {
+            while (nextCabin < cabins.Count && cabins[nextCabin].DistanceSquared <= radius * radius) {
+                var cabin = cabins[nextCabin++].Cabin;
                 if (Plan(rescue, Doorways.DoorPoint(cabin), cabin.Id)) return true;
-                cabin = null;
             }
             for (int direction = 0; direction < RingDirections; direction++) {
                 var point = at + Vector2.FromAngle(direction * Mathf.Tau / RingDirections) * radius;
@@ -211,19 +217,11 @@ public sealed class TemperatureRescue(World world) {
                 if (Plan(rescue, point, 0)) return true;
             }
         }
-        return cabin != null && Plan(rescue, Doorways.DoorPoint(cabin), cabin.Id);
-    }
-
-    private Thing? NearestCabin(Vector2 at, PlayerState patient) {
-        Thing? nearest = null;
-        float distance = float.PositiveInfinity;
-        foreach (var cabin in world.ThingsOf(ThingKind.Hut)) {
-            if (!CanUseCabin(cabin, patient)) continue;
-            float apart = at.DistanceSquaredTo(Doorways.DoorPoint(cabin));
-            if (apart >= distance) continue;
-            (nearest, distance) = (cabin, apart);
+        for (; nextCabin < cabins.Count; nextCabin++) {
+            var cabin = cabins[nextCabin].Cabin;
+            if (Plan(rescue, Doorways.DoorPoint(cabin), cabin.Id)) return true;
         }
-        return nearest;
+        return false;
     }
 
     private bool CanUseCabin(Thing cabin, PlayerState patient) =>
@@ -263,8 +261,8 @@ public sealed class TemperatureRescue(World world) {
         var rescue = workers[index];
         workers.RemoveAt(index);
         if (rescue.Patient.RescueCarrier == -rescue.Carrier.Id) End(rescue.Patient);
-        rescue.Patient.MedicalRetry = world.Time + 1;
-        rescue.Carrier.MedicalRetry = world.Time + 3;
+        rescue.Patient.RescueRetry = world.Time + 1;
+        rescue.Carrier.RescueRetry = world.Time + 3;
         rescue.Carrier.Route.Clear();
         rescue.Carrier.RouteRetry = 0;
         rescue.Carrier.ReadAgain = 0;
