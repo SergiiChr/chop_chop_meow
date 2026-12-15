@@ -14,9 +14,12 @@ public partial class Game {
         var bush = PlantABerryBush(Hosted, hole);
         Signal("planted-bush", bush.Id.ToString());
         await Signaled("guest-saw-growing-bush");
+        SkipClock(Hosted, 2 * Hosted.Data.DaySeconds);
+        Hosted.Tick(0);
+        await Signaled("guest-saw-hidden-first-fruit");
         SkipClock(Hosted, 120 * Hosted.Data.DaySeconds - Hosted.Time - Hosted.Data.HourSeconds);
         RunUntilDawn(Hosted);
-        await Signaled("guest-saw-first-fruit");
+        await Signaled("guest-saw-spring-berries");
         RemoveThings(Hosted, t => t == bush);
     }
 
@@ -25,8 +28,11 @@ public partial class Game {
         await Until(() => world.Season == Season.Winter && world.Find(id) is { FirstBerryFruitAt: > 0 } growing
             && world.ResourceStock(growing) == 0, "the guest seeing the growing bush during winter", 8);
         Signal("guest-saw-growing-bush");
+        await Until(() => world.Season == Season.Winter && world.Find(id) is { FirstBerryFruitAt: 0, Remaining: 24 } hidden
+            && world.ResourceStock(hidden) == 0, "the guest seeing the bush mature with its winter fruit hidden", 8);
+        Signal("guest-saw-hidden-first-fruit");
         await Until(() => world.Season == Season.Spring && world.Find(id) is { FirstBerryFruitAt: 0 } mature
-            && world.ResourceStock(mature) == 24, "the guest seeing first fruit on the same bush in spring", 8);
-        Signal("guest-saw-first-fruit");
+            && world.ResourceStock(mature) == 24, "the guest seeing the berries become available in spring", 8);
+        Signal("guest-saw-spring-berries");
     }
 }
