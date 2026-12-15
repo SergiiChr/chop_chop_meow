@@ -1128,7 +1128,7 @@ public sealed partial class World {
         if (t.Kind == ThingKind.Water && !worker && Water.FindBottle(S.Backpack) == null && Vessels.Count(S.Backpack, Water.Empty, Water.Liquid, Water.Capacity) > 0 && !Water.HasBucketRoom(S.Backpack)) return "Your bottles are filled.";
         if (t.Kind == ThingKind.Mine) return Mines.WorkBlock(t);
         if (t.Kind == ThingKind.Tunnel) return t.TunnelStage != TunnelStage.UtilityTunnel ? "The utility tunnel is already dug."
-            : BestTool(Mines.DiggingTool) == null ? "A pickaxe is required to dig the utility tunnel." : null;
+            : BestTool(Mines.DiggingTool) == null ? "Bring a pickaxe to dig the utility tunnel by hand." : null;
         if (t.Kind == ThingKind.Pier) return Piers.ConstructionBlock(t);
         if (t.Kind == ThingKind.Farm) return t.FarmStage switch { FarmStage.Ripe => null, FarmStage.Growing => "The wheat is not ripe yet.", _ => "Nothing grows here yet. Sow the plot with wheat seeds and fertilizer." };
         if (worker && TreePlanting.IsYoung(t)) return "Woodcutters wait for adult trees.";

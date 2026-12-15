@@ -63,8 +63,8 @@ internal sealed class Automatons(World world) {
                 clear = InOrderRange(apron, at) && ClearLeg(actor, actor.Pos, apron, heading) && ClearLeg(actor, apron, at);
             }
         } else if (AutomatonUtilityTunnel.MoveLeg(world.Tunnel, actor.Pos, at) is { } leg) {
-            clear = ClearLeg(actor, actor.Pos, leg.End, AutomatonUtilityTunnel.Heading)
-                && (!leg.Exits || InOrderRange(leg.End, at) && ClearLeg(actor, leg.End, at));
+            clear = InOrderRange(actor.Pos, leg.End) && (!leg.Exits || InOrderRange(leg.End, at))
+                && ClearLeg(actor, actor.Pos, leg.End, AutomatonUtilityTunnel.Heading) && (!leg.Exits || ClearLeg(actor, leg.End, at));
             if (!leg.Exits) at = leg.End;
         } else clear = ClearLeg(actor, actor.Pos, at);
         if (!clear) { world.Say("The Automaton needs a clear path over dry ground."); return; }

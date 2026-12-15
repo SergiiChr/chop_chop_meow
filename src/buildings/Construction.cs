@@ -287,7 +287,7 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }
         if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Deliver the materials to fit its frame."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
         if (kind == ThingKind.Tunnel) {
-            world.Say("Tunnel marked. Digging the utility tunnel requires a pickaxe.");
+            world.Say("Tunnel marked. Start digging at the valley entrance.");
             world.Made?.Invoke(world.S.Actor.Id, t.Id);
         }
         if (kind == ThingKind.Pier) { world.Say("Marked the Pier site. Deliver planks and stone bricks, or assign a hauler."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }

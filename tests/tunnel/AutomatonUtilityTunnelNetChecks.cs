@@ -33,8 +33,9 @@ public partial class Game {
         var face = view.Screen(world.Tunnel.DigFace, .95f);
         Require(Uncovered(face) && view.PickTunnelFace(face) == site, "The guest must be able to select the rock face.");
         await Click(face);
-        await Until(() => site.Progress > before + 1 && actor.Automaton?.Excavation?.Stage == ExcavationStage.Working,
-            "the guest seeing the machine working and the shared tunnel advancing", 20);
+        await Until(() => site.Progress > before + 1 && actor.Automaton is { Excavation.Stage: ExcavationStage.Working } state
+            && state.ActiveSeconds > 1 && state.Supplies[Water.Liquid] == 0,
+            "the guest seeing the machine working, using water and advancing the shared tunnel", 20);
         Signal("utility-tunnel-work-seen");
         await Click("automaton_stop_excavation");
         await CloseWithEsc();

@@ -11,6 +11,7 @@ internal static class AutomatonUtilityTunnelChecks {
         Test(CheckBlockedTunnelTravelUsesNoPower, data);
         Test(CheckTheSavedAutomatonStopsWithoutWaterAndBacksOut, data);
         Test(CheckTheAutomatonBreaksThroughAndCanExitIntoTheBadlands, data);
+        Test(CheckAPickaxeCanBreakThroughWhileTheAutomatonApproaches, data);
     }
 
     private static void CheckAnAutomatonDigsTheSameUtilityTunnelFaster(GameData data) {
@@ -88,5 +89,20 @@ internal static class AutomatonUtilityTunnelChecks {
         SafeTick(loaded, 9, step: .05f, until: () => restored.Automaton!.Move == null);
         Require(restored.Pos.DistanceTo(badlands) < .02f && loaded.Tunnel.Site!.Progress == 0 && restored.Automaton!.Excavation == null,
             "After loading, the machine should leave through the opened mouth without working on the next stage.");
+    }
+
+    private static void CheckAPickaxeCanBreakThroughWhileTheAutomatonApproaches(GameData data) {
+        var (world, site, actor) = AtTunnelFace(data, TunnelTerrain.Length, actorDepth: TunnelTerrain.Length - 4, workRemaining: .5f);
+        world.AutomatonExcavation.Start(actor, site);
+        Require(actor.Automaton?.Excavation != null, "The machine should be on its way to the face.");
+        Give(world, "steel_pick");
+        world.Player = world.Tunnel.DigStand;
+        var messages = Told(world);
+        world.Gather(site, .5f);
+        Require(actor.Automaton!.Excavation == null && actor.Automaton.ActiveSeconds == 0
+            && world.Tunnel.Stage == TunnelStage.RigExplosives && world.ThingsOf(ThingKind.TunnelSpot).Count == world.Tunnel.SpotCount,
+            "A breakthrough by pickaxe should release the machine immediately and open the usual next stage.");
+        Require(messages.Count == 1 && messages[0].StartsWith("The utility tunnel breaks through.", StringComparison.Ordinal),
+            "The announcement should report the breakthrough once when the pickaxe completes the work.");
     }
 }

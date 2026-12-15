@@ -105,8 +105,8 @@ internal sealed class AutomatonExcavation(World world) {
 
     internal void UtilityTunnelFinished(Thing site) {
         foreach (var actor in world.ThingsOf(ThingKind.Automaton)) {
-            if (actor.Automaton?.Excavation?.Site != site.Id) continue;
-            Finish(actor, "The Automaton finished excavating the utility tunnel.");
+            if (actor.Automaton is not { Excavation: { } order } state || order.Site != site.Id) continue;
+            state.Excavation = null;
             return;
         }
     }

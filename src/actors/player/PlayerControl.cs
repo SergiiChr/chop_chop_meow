@@ -775,8 +775,7 @@ public sealed class PlayerControl {
             return;
         }
         if (Mode is ClickMode.AutomatonExcavation excavation) {
-            var site = view.PickMineFace(at) ?? view.PickTunnelFace(at);
-            if (site == null && view.Pick(at) is { Kind: ThingKind.Mine } mine) site = mine;
+            var site = view.PickMineFace(at) ?? (view.Pick(at) is { Kind: ThingKind.Mine } mine ? mine : view.PickTunnelFace(at));
             if (site == null) return;
             Mode = new ClickMode.Normal();
             if (world.Find(excavation.Actor) is Thing actor) {
