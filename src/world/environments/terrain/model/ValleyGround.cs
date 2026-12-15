@@ -8,7 +8,7 @@ internal static class ValleyGround {
     internal const int RegionSize = 256, First = -RegionSize, End = 2 * RegionSize;
     internal const float Highest = 52;
     internal const float HollowReach = 2.6f;
-    internal const int HollowSamples = 4;
+    internal static readonly int HollowSamples = Mathf.CeilToInt(HollowReach) + 1;
     private const float HollowHeight = .5f, HollowFloor = .05f, HollowRise = 7;
 
     private const int Span = End - First;
