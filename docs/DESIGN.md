@@ -223,6 +223,7 @@ Simulation and data:
 | `src/actors/wildlife/owls/display/OwlReview.cs` | Exported-game comparison of rat and food counts in a forest and a clearing with the same starting food |
 | `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
+| `src/world/environments/terrain/plants/berries/BerryPlanting.cs` | Berry planting, first fruit and mature harvests |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
 | `src/resources/wood/sawing_station/SawingStation.cs`, `src/resources/wood/sawing_station/model/SawingState.cs` | Log delivery, two operators on a joint saw, cut progress and loose Wood planks |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
@@ -1679,6 +1680,8 @@ Leaf spots show a second slot for acorns, and the lake shows a water droplet in 
 - A stump or a bush is dug up whole (`GatherShape.Dug`, `Thing.IsDug`): digging adds to `Thing.Progress` at the shovel's speed until `GatherRules.DigSeconds`, then `World.Unearth` moves all it holds to the digger and removes it with a `dig_up` sound. The player's backpack must have room for all of it (`World.GatherBlock`), and a worker's hands are sized for it.
 - Stumps and bushes never block building (`World.BuiltOver`): a new building, yard or crate clears away those on the ground it keeps clear of other resources (`World.ClearGround`).
 - A berry bush holds `World.BushBerries` at the start and each time it fruits again. Regrowth is due `BerryRegrowHours` after the first berry was picked, whether or not the bush was picked clean. A bush due to refill during winter regrows at the start of spring.
+- The berry planting fixture replaces a dug hole with a growing bush using 10 berries, 1 fertilizer and an initial watering. Its first fruit is due after two in-game days. When that falls in winter, the fixture follows the same spring rule as mature bushes.
+- `Thing.FirstBerryFruitAt` saves and sends the first-fruit time while the bush is growing. Mature bushes use the same `ThingKind.Berries` as wild bushes, so the player, Gather workers and deer harvest them through the usual paths.
 - Tin sits at the foot of a third cliff further inland. Like iron, it needs a pickaxe.
 - Tin ore smelts into tin bars at the stone furnace, the anvil hammers a tin bar into 2 tin sheets, and a tin sheet
   makes 4 cans at the bench.

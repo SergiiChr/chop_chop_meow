@@ -11,6 +11,7 @@ public static class SimulationChecks {
         PlayerTemperatureChecks.Run(data);
         TemperatureRescueChecks.Run(data);
         MountainStairsChecks.Run(data);
+        BerryPlantingChecks.Run(data);
         DeerChecks.Run(data);
         RatChecks.Run(data);
         OwlChecks.Run(data);
