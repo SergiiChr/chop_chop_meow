@@ -528,8 +528,10 @@ A cabin someone is in, or a trading post with a cart out, stays up until they co
 ### Player temperature
 
 In summer, direct sun warms you and shade lets you cool toward comfort. Shadows from trees, buildings and mountain slopes move with the sun, so the exposure can change while you stand still.
-Three uninterrupted in-game hours of peak summer sunlight take the gauge from comfort to the hot end.
-Winter exposure moves the gauge toward the cold end, and sheltered players move toward comfort.
+Three uninterrupted in-game hours of peak summer sun knock you unconscious. Weaker summer sun takes longer, and stepping into shade breaks the exposure.
+While unconscious you stay where you fell, and about one more in-game hour in direct sun kills you. Shade stops that time from running, including when a moving shadow reaches you.
+You wake when your temperature returns to the middle of the gauge. A cabin or nightfall can also give you a chance to cool.
+Winter exposure moves the gauge toward the cold end. A burning campfire in reach or the inside of a cabin warms you toward comfort.
 
 ### Food, water and time
 
@@ -1983,7 +1985,7 @@ No line saying the guest reached the address means nothing answered on that addr
 
 ### Players in the save
 
-The world's save keeps every player who has played in it (position, health, needs, backpack, hotbar and crafting queue), under a key each computer makes for itself the first time it plays.
+The world's save keeps every player who has played in it (position, health, needs, temperature collapse and exposure, backpack, hotbar and crafting queue), under a key each computer makes for itself the first time it plays.
 Only the player who started the game saves and loads it, and the autosave runs every 5 minutes on the server.
 A guest that comes back to the same world, even after the host loaded a save, finds its player as the save had it.
 

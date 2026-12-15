@@ -196,15 +196,19 @@ public sealed class Boats(World world) {
 
     public void Row(int thrust, int helm) {
         var p = world.S.Actor;
-        if (p.BoatStep != BoatStep.None || p.BoatSeat != 0 || thrust is < -1 or > 1 || helm is < -1 or > 1 || world.Find(p.BoatId)?.Boat is not BoatState state) return;
+        if (p.TemperatureCollapsed || p.BoatStep != BoatStep.None || p.BoatSeat != 0 || thrust is < -1 or > 1 || helm is < -1 or > 1 || world.Find(p.BoatId)?.Boat is not BoatState state) return;
         if (world.Forwarded(Verb.RowBoat, p.BoatId, other: helm, count: thrust)) return;
         state.Thrust = thrust; state.Helm = helm;
         if (helm != 0 || thrust != 0) { state.PierId = 0; state.Berth = 0; }
     }
 
+    internal void StopRowing(PlayerState p) {
+        if (p.BoatSeat == 0 && world.Find(p.BoatId)?.Boat is BoatState state) Stop(state);
+    }
+
     public bool Leave() {
         var p = world.S.Actor;
-        if (p.BoatStep != BoatStep.None || world.Find(p.BoatId) is not { Boat: not null } boat) return false;
+        if (p.TemperatureCollapsed || p.BoatStep != BoatStep.None || world.Find(p.BoatId) is not { Boat: not null } boat) return false;
         if (world.Forwarded(Verb.LeaveBoat)) return true;
         if (LandingPoint(boat) is not Vector2 landing) { world.Say("Row alongside a dock or a sandy shore to get out."); return false; }
         // A boat left where a ferry lands would keep it from coming in.

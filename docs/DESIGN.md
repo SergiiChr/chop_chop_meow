@@ -113,10 +113,13 @@ The window reads that season for the clock and landscape.
 The server updates each player's temperature from their own position, exposure and elapsed in-game time.
 The window draws the gauge from that player's update. A save keeps the players' readings with their other needs.
 The relative scale runs from −1 to 1 with 0 at comfort. `World.Temperature` gives the acting player's reading and `PlayerState.TemperatureReading` gives an individual player's reading.
-`PlayerTemperature` includes the level, sun exposure, temperature exposure and trend.
-Summer sunlight warms the player, fastest during the three hours centred on solar noon. Direct exposure for those three hours takes a comfortable player to the hot end.
-Winter outdoor exposure cools the player. When exposure is comfortable, body temperature moves back toward the centre of the gauge.
-The gauge endpoints are display limits.
+`PlayerTemperature` includes the level, sun exposure, temperature exposure, trend and cause of temperature collapse.
+`TemperatureCollapse` counts continuous summer sunlight at the temperature gauge's rate, fastest during the three hours centred on solar noon. Shade resets the count before collapse.
+Three hours at the peak rate knock the player unconscious. One further hour of direct sun after collapse kills them through the ordinary death and recovery flow.
+The post-collapse exposure clock pauses in shade, shelter or night. Body temperature moves toward the middle of the gauge in safety, where the player wakes.
+Winter outdoor exposure cools the player. Cold collapse uses the same recovery, with a burning campfire or cabin as the source of warmth. The cold onset and lethal durations are only set in test fixtures.
+The save and the player update carry the exposure times and cause of temperature collapse. Movement, world actions and prediction stop while the player is unconscious.
+`TemperatureCollapse.TryMove` lets a rescue move the same unconscious player onto walkable ground or into a cabin with room. Exposure is sampled again at the new position on the next tick.
 
 `SkyLight` gives the sun's direction to both the window and the server.
 `SunShade` casts toward the sun from the player's torso. The ray tests metre-spaced ground triangles and the shadow-casting parts of standing trees and buildings, including seasonal leaf cover.
@@ -155,6 +158,7 @@ Simulation and data:
 | `src/world/seasons/SeasonCalendar.cs` | The season and day within it, derived from the settlement day |
 | `src/world/seasons/SkyLight.cs` | The movement of the sun and moon, shared by the window and shade checks |
 | `src/actors/player/temperature/model/PlayerTemperature.cs`, `src/actors/player/temperature/model/SunShade.cs` | Per-player temperature, sun exposure and the direction temperature is moving |
+| `src/actors/player/temperature/model/TemperatureCollapse.cs` | Exposure clocks, temperature collapse, recovery and the position hook for rescue |
 | `src/actors/player/temperature/display/TemperatureGauge.cs` | The HUD marker for body temperature and the arrow for its trend |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |

@@ -1200,6 +1200,9 @@ public partial class WorldView : Node3D {
             target = World.Me.DownedToward != Vector2.Zero ? World.Player + World.Me.DownedToward
                 : fallsBack ? World.Player - World.Doorways.OutOfDoorAt(World.Me.DoorCabin) : mauledFrom; subject = null;
             downedFor += dt;
+        } else if (World.Me.TemperatureCollapsed && World.Me.BoatId == 0) {
+            action = ActorAction.FallBack; target = World.Player + ActorAnimation.Forward(player.Yaw); subject = null;
+            downedFor += dt;
         } else downedFor = 0;
         if (World.Me.PierShed != 0 || World.Me.BoatId != 0) {
             action = World.Piers.WalkingOut(World.Me) ? ActorAction.Walk : ActorAction.Idle;
@@ -1480,6 +1483,9 @@ public partial class WorldView : Node3D {
                 action = p.RespawnIn > 0 ? ActorAction.Devoured : other.DownedFor < ActorAnimation.FallBackSeconds ? ActorAction.FallBack : ActorAction.Mauled;
                 facing = p.DownedToward != Vector2.Zero ? p.Pos + p.DownedToward
                     : fallsBack ? p.Pos - World.Doorways.OutOfDoorAt(p.DoorCabin) : PinningWolf(p.Id)?.Pos ?? p.Pos + Vector2.Down;
+                other.DownedFor += dt;
+            } else if (p.TemperatureCollapsed && p.BoatId == 0) {
+                action = ActorAction.FallBack; facing = p.Pos + ActorAnimation.Forward(state.Yaw); subject = null;
                 other.DownedFor += dt;
             } else other.DownedFor = 0;
             if (p.PierShed != 0 || p.BoatId != 0) {

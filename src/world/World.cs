@@ -496,6 +496,7 @@ public sealed partial class World {
     public World(GameData data, bool generate = true) {
         Data = data;
         sunShade = new SunShade(this);
+        TemperatureCollapse = new TemperatureCollapse(this, sunShade);
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
@@ -655,8 +656,8 @@ public sealed partial class World {
     /// <summary>A worker in sight on the map; one mining underground is out of sight inside the hill, and so is one in Town or in a ferry's cabin.</summary>
     public bool Sees(Worker w) => !Ferries.Hides(w) && w.WorkState != WorkerWorkState.Underground && Sees(w.Pos);
     public bool Dead => S.RespawnIn > 0;
-    /// <summary>Dead or pinned by a wolf: the player cannot move or act.</summary>
-    public bool Downed => Dead || S.Mauled;
+    /// <summary>Dead, pinned by a wolf or unconscious from temperature: the player cannot move or act.</summary>
+    public bool Downed => Dead || S.Mauled || S.Actor.TemperatureCollapsed;
     /// <summary>Whether the acting player is taken up by something else, downed or at a cabin door, so they can do nothing else.</summary>
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
@@ -724,6 +725,7 @@ public sealed partial class World {
     internal BadlandsAnimal BadlandsAnimalAt(int index) => BadlandsWildlife.At(index, Time);
     public float Health => S.Health;
     public PlayerTemperature Temperature => S.Actor.TemperatureReading;
+    public TemperatureCollapse TemperatureCollapse { get; }
     internal void PrepareSunShade() => sunShade.Prepare();
     public float BonusHealth => S.Actor.BonusHealth;
     public float Hunger => S.Hunger;
@@ -1026,7 +1028,7 @@ public sealed partial class World {
     /// <summary>How many times faster than a recipe's own seconds work goes: a bench's speed, or 1 elsewhere and by hand, times the tool's.</summary>
     public float WorkRate(ThingKind? station, string? tool) => (station == ThingKind.Bench ? Data.BenchSpeed : 1) * Speed(tool);
     public bool CanSprint => Barrel.In(S.Backpack) == null && !Caves.Low;
-    private bool Sprinting => S.Actor.Sprinting && CanSprint;
+    private bool Sprinting => S.Actor.Sprinting && !Downed && CanSprint;
     internal float NeedsDrain => Sleep.SleepingAt == 0 && Sprinting ? Data.SprintDrain : 1;
     /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, faster on gravel and slower in water.</summary>
     public float PlayerSpeed => Caves.Underground ? DryPlayerSpeed : DryPlayerSpeed * WadingPace(Player);
@@ -1849,7 +1851,7 @@ public sealed partial class World {
 
     private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
 
-    private static float HitHeight(PlayerState player) => player.Mauled || player.SleepingAt != 0 ? .32f : Caves.StanceOf(player) switch {
+    private static float HitHeight(PlayerState player) => player.Mauled || player.TemperatureCollapsed || player.SleepingAt != 0 ? .32f : Caves.StanceOf(player) switch {
         CaveStance.Crawling => .32f,
         CaveStance.Bent => .78f,
         _ => 1.07f
@@ -1877,7 +1879,7 @@ public sealed partial class World {
             ReportCombatImpact(CombatantKind.Player, player.Id, contact, height, player.CaveFloor, from, health, S.Health);
     }
 
-    private enum DeathCause { Collapse, Blast, FriendlyFire }
+    private enum DeathCause { Collapse, Blast, FriendlyFire, Temperature }
 
     /// <summary>
     /// The acting player falls. What they carried waits in a recovery box where they fell, unless a blast tore them
@@ -1887,12 +1889,13 @@ public sealed partial class World {
 
     private void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
         bool blown = cause == DeathCause.Blast;
-        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
+        bool prone = S.Mauled || S.Actor.TemperatureCollapsed || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
         if (cause == DeathCause.FriendlyFire) S.Mauled = false;
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) Boats.FellOverboard(S.Actor);
         Piers.Release(S.Actor);
         S.Actor.SleepingAt = 0;
+        TemperatureCollapse.Clear(S.Actor);
         FoodEffects.Clear();
         Release();
         // A pinned player lies on their back the way they went over, facing the wolf that leapt, so the feet point back
@@ -3360,12 +3363,39 @@ public sealed partial class World {
             if (!Downed && S.Torch > 0) { S.TorchLit = true; Play("start_fire", Player); Say($"Torch lit: {S.Torch / Data.DaySeconds * 24:0.#} hours of light left."); }
         }
         Caves.Tick(dt);
-        if (!Dead) {
-            var light = SkyLight.At(DayPhase, Data.Sunset);
-            PlayerTemperature.Tick(S.Actor, Season, sunShade.At(S.Actor, light), light.Height, Data, dt);
+        if (!Dead && S.Health > 0) {
+            switch (TemperatureCollapse.Tick(S.Actor, dt)) {
+                case TemperatureCollapse.Change.Collapsed: FallFromTemperature(); break;
+                case TemperatureCollapse.Change.Recovered: Say("You regain consciousness."); break;
+                case TemperatureCollapse.Change.Died:
+                    S.Health = 0;
+                    Die(DeathCause.Temperature);
+                    break;
+            }
         }
         // Burning out uses the torch up; moving it out of the backpack puts it out, and it goes as a fresh one.
         if (S.TorchLit && (S.Torch -= dt) <= 0) { S.Torch = 0; PutOutTorch(); S.Backpack.Remove(TorchItem, 1); Say("Your torch burned out."); } else if (S.Torch > 0 && S.Backpack[TorchItem] == 0) { bool lit = S.TorchLit || S.TorchKindling > 0; S.Torch = 0; PutOutTorch(); if (lit) Say("Your torch went out as it left the backpack."); }
+    }
+
+    private void FallFromTemperature() {
+        var p = S.Actor;
+        var at = BodyOf(p);
+        p.Warp++;
+        p.Door = Doorway.None;
+        p.SteppingDown = 0;
+        p.SleepingAt = 0;
+        p.Sprinting = false;
+        p.Step = MoveStep.None;
+        p.SurfaceCrossing = default;
+        p.Swing = null;
+        p.TorchKindling = p.FuseKindling = 0;
+        ResetGather();
+        GroundHoles.Clear(p);
+        BucketPouring.Clear(p);
+        Piers.Release(p);
+        p.Pos = at;
+        Boats.StopRowing(p);
+        Release();
     }
     /// <summary>Explores the tiles in every player's sight and replaces the memory of everything there with its current state.</summary>
     public void Look() { foreach (var p in S.Players) using (ActAs(p)) LookAround(); }

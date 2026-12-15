@@ -130,7 +130,10 @@ public sealed partial class World {
     }
 
     /// <summary>Host: runs a guest's action as that guest. The action checks reach and costs as it does for the host.</summary>
-    public void Run(PlayerState p, Command c) => As(p, () => { if (c.Held || c.Spares) RunMarked(c); else Dispatch(c); });
+    public void Run(PlayerState p, Command c) {
+        if (p.TemperatureCollapsed && c.Verb is not (Verb.Release or Verb.CancelDig or Verb.CancelPour)) return;
+        As(p, () => { if (c.Held || c.Spares) RunMarked(c); else Dispatch(c); });
+    }
 
     private void Dispatch(Command c) {
         var t = Find(c.Target);

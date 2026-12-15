@@ -34,7 +34,7 @@ internal sealed class SunShade(World world) {
         bool inTunnel = along > 0 && along < TunnelTerrain.Length && world.Tunnel.Stands(at);
         if (player.Sheltered != 0 || player.CaveFloor != null || inTunnel) return SunExposure.Sheltered;
         if (light.Moon || light.Height <= 0) return SunExposure.Night;
-        float height = world.WalkingHeight(at) + (player.Mauled || player.SleepingAt != 0 ? ProneHeight : ChestHeight);
+        float height = world.WalkingHeight(at) + (player.Mauled || player.TemperatureCollapsed || player.SleepingAt != 0 ? ProneHeight : ChestHeight);
         if (player.BoatId != 0) {
             float seated = Beach.LevelAtTide(world.Beach.Tide) + SeatedChestHeight;
             height = player.BoatStep == BoatStep.None ? seated

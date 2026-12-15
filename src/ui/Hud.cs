@@ -109,10 +109,10 @@ public partial class ModeLabel : VBoxContainer {
     }
 }
 
-/// <summary>The respawn countdown, under "You collapsed" for a player no wolf pinned.</summary>
+/// <summary>Shows why the player is unconscious or how long they have left before respawning.</summary>
 public partial class DeathLabel : Label {
     private readonly World world;
-    private (bool Dead, bool Mauled, int Seconds) shown;
+    private (bool Dead, bool Mauled, int Seconds, TemperatureCollapseCause Collapse, bool Recovering) shown;
 
     public DeathLabel(World world) {
         this.world = world;
@@ -124,9 +124,14 @@ public partial class DeathLabel : Label {
     }
 
     public void Refresh() {
-        var now = (world.Dead, world.Mauled, Seconds: (int)MathF.Ceiling(world.RespawnIn));
+        var temperature = world.Temperature;
+        var now = (world.Dead, world.Mauled, Seconds: (int)MathF.Ceiling(world.RespawnIn), temperature.Collapse, temperature.Recovering);
         if (now == shown) return;
         shown = now;
-        Text = world.Dead ? $"{(world.Mauled ? "" : "You collapsed\n")}Respawning in {now.Seconds}s" : "";
+        Text = now.Dead ? $"{(now.Mauled ? "" : "You collapsed\n")}Respawning in {now.Seconds}s" : now.Collapse switch {
+            TemperatureCollapseCause.Heat => now.Recovering ? "Collapsed from heat\nCooling down" : "Collapsed from heat\nReach shade to recover",
+            TemperatureCollapseCause.Cold => now.Recovering ? "Collapsed from cold\nWarming up" : "Collapsed from cold\nWarmth from a fire or cabin can help",
+            _ => ""
+        };
     }
 }
