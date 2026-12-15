@@ -13,6 +13,7 @@ internal static class SawmillWeatherChecks {
         Test(CheckASecondTentFitsBeforeABuildAndPartialCoverStillLetsRainIn, data);
         Test(CheckASoakedSawmillDriesBeforeItBreaks, data);
         Test(CheckRainDamageWaitsForRepairAndTheCutCanStillKickBack, data);
+        Test(CheckWetnessTicksWithoutAllocating, data);
     }
 
     private static void CheckOneTentCoversBothVulnerableSawmillComponents(GameData data) {
@@ -121,5 +122,18 @@ internal static class SawmillWeatherChecks {
         var cutter = world.Workers.Single(w => w.Id == operatorWorker.Id);
         Require(restored.Inventory[Sawmill.Planks] == 20 && restored.Sawmill?.LogWood == 0 && cutter.Health == 70,
             $"The interrupted cut should kick back once and produce the normal output. Cut {restored.Sawmill?.Sawed:0.00}, output {restored.Inventory[Sawmill.Planks]}, worker health {cutter.Health} and status {cutter.Status} at {cutter.Pos}.");
+    }
+
+    private static void CheckWetnessTicksWithoutAllocating(GameData data) {
+        var world = EmptyWorld(data);
+        var mill = BuildMill(world);
+        Stock(world, mill, water: 2);
+        StartRain(world, Precipitation.Heavy, MorningHeavySeed);
+        AllocationChecks.Check("tick: Sawmill in heavy rain", () => { world.Tick(1 / 60f); Fed(world); }, warmup: 10, runs: 120);
+        double wetness = mill.Wetness;
+        Require(wetness > 0, "Wetness should increase during the measured rain ticks.");
+        SetWeather(world, DrySeed, world.Time);
+        AllocationChecks.Check("tick: Sawmill drying in clear weather", () => { world.Tick(1 / 60f); Fed(world); }, warmup: 10, runs: 60);
+        Require(mill.Wetness > 0 && mill.Wetness < wetness, "Wetness should decrease during the measured drying ticks.");
     }
 }

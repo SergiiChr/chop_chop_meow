@@ -20,7 +20,7 @@ public sealed class Weather(World world) {
     /// <summary>The rain that reaches this thing on its own floor.</summary>
     public Precipitation RainAt(Thing thing) => RainAt(thing.Pos, thing.CaveFloor);
 
-    /// <summary>The rain reaching any part of a component's footprint in the thing's own coordinates.</summary>
+    /// <summary>The rain reaching the corners or center of a component's footprint in the thing's own coordinates.</summary>
     internal Precipitation RainAt(Thing thing, Rect2 footprint) {
         var rain = Rain;
         return rain != Precipitation.None && IsExposed(thing, footprint) ? rain : Precipitation.None;

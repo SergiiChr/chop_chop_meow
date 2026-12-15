@@ -26,9 +26,9 @@ internal sealed partial class SawmillPanel(PageTools tools, Thing mill) : ThingP
 
         var status = Style.Wrapped("", 14, Style.Beige);
         status.Name = "sawmill_status";
-        live.Watch(() => (Sawmill.Status(thing), MachineryCondition.Broken(thing)), state => {
-            status.Text = state.Item1;
-            status.Visible = !state.Item2;
+        live.Watch(() => (Text: Sawmill.Status(thing), Broken: MachineryCondition.Broken(thing)), state => {
+            status.Text = state.Text;
+            status.Visible = !state.Broken;
         });
         AddChild(status);
         Condition();
@@ -63,10 +63,10 @@ internal sealed partial class SawmillPanel(PageTools tools, Thing mill) : ThingP
         AddChild(blade);
         var engine = Style.Text("", 14, Style.Beige);
         engine.Name = "sawmill_engine_cover";
-        live.Watch(() => (thing.Sawmill!.Engine.Installed, world.Weather.IsExposed(thing, SawmillSite.Drive)), state => {
+        live.Watch(() => (thing.Sawmill!.Engine.Installed, Exposed: world.Weather.IsExposed(thing, SawmillSite.Drive)), state => {
             engine.Visible = state.Installed;
-            engine.Text = state.Item2 ? "Steam engine exposed" : "Steam engine covered";
-            engine.AddThemeColorOverride("font_color", state.Item2 ? Style.Warn : Style.Beige);
+            engine.Text = state.Exposed ? "Steam engine exposed" : "Steam engine covered";
+            engine.AddThemeColorOverride("font_color", state.Exposed ? Style.Warn : Style.Beige);
         });
         AddChild(engine);
     }
