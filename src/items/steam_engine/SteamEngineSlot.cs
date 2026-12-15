@@ -35,14 +35,17 @@ internal sealed class SteamEngineSlot {
     /// The machine owns the supplies, calls this only while demanding power, and chooses its own rates per second.
     /// An intake covers any water the machine cannot draw from its reserve.
     /// </summary>
-    internal float Run(Inventory supplies, float seconds, float coalPerSecond, float waterPerSecond, bool waterFromIntake = false) {
-        if (!Installed || !Positive(seconds) || !Positive(coalPerSecond) || !Positive(waterPerSecond)) return 0;
+    internal float Run(Inventory supplies, float seconds, float coalPerSecond, float waterPerSecond, bool waterFromIntake = false) =>
+        (float)Run(supplies, (double)seconds, coalPerSecond, waterPerSecond, waterFromIntake);
+
+    internal double Run(Inventory supplies, double seconds, float coalPerSecond, float waterPerSecond, bool waterFromIntake = false) {
+        if (!Installed || !(seconds > 0 && double.IsFinite(seconds)) || !Positive(coalPerSecond) || !Positive(waterPerSecond)) return 0;
         double powered = Math.Min(seconds, (CoalLeft + supplies.Free(Coal)) / coalPerSecond);
         if (!waterFromIntake) powered = Math.Min(powered, (WaterLeft + supplies.Free(Water.Liquid)) / waterPerSecond);
         if (powered <= 0) return 0;
         CoalLeft = Spend(supplies, Coal, CoalLeft, powered * coalPerSecond);
         WaterLeft = Spend(supplies, Water.Liquid, WaterLeft, powered * waterPerSecond);
-        return (float)powered;
+        return powered;
     }
 
     internal bool Valid() => CoalLeft is >= 0 and <= 1 && WaterLeft is >= 0 and <= 1;

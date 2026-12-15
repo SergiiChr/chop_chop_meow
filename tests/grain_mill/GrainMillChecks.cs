@@ -12,7 +12,8 @@ internal static class GrainMillChecks {
         Test(CheckTheGrainMillMakesExistingFlour, data);
         Test(CheckTheGrainMillStopsForCoalAndWaterAndFinishesAfterReload, data);
         Test(CheckTheGrainMillCanRunAnotherLoadWhenFlourMakesRoom, data);
-        Test(CheckTheGrainMillLeavesTheNextLoadWaitingAfterSuppliesRunOut, data);
+        Test(() => CheckTheGrainMillLeavesTheNextLoadWaitingAfterSuppliesRunOut(data, .004f));
+        Test(() => CheckTheGrainMillLeavesTheNextLoadWaitingAfterSuppliesRunOut(data, .017f));
         Test(CheckTheGrainMillTicksWithoutAllocating, data);
         Test(CheckTheGrainMillFitsItsTriangleCeiling);
     }
@@ -99,16 +100,17 @@ internal static class GrainMillChecks {
             "Removing the fitted Steam engine should return it to the player.");
     }
 
-    private static void CheckTheGrainMillLeavesTheNextLoadWaitingAfterSuppliesRunOut(GameData data) {
+    private static void CheckTheGrainMillLeavesTheNextLoadWaitingAfterSuppliesRunOut(GameData data, float step) {
         var world = EmptyWorld(data);
         var mill = world.Add(ThingKind.GrainMill, world.Player + 2 * Vector2.Right);
         FitMillEngine(world, mill);
         LoadMill(world, mill, "wheat", 32);
         LoadMill(world, mill, "coal", 4);
         PourMillWater(world, mill, 8);
-        SafeTick(world, 33, step: .017f);
-        Require(mill.Inventory["flour"] == 16 && mill.Inventory["wheat"] == 16 && !mill.Processing,
-            "Exactly one batch's supplies should leave the next load waiting whole in the hopper.");
+        SafeTick(world, 33, step: step);
+        Require(mill.Inventory["flour"] == 16 && mill.Inventory["wheat"] == 16 && !mill.Processing
+            && mill.GrainMillEngine is { CoalLeft: < .000001, WaterLeft: < .000001 },
+            $"Exactly one batch's supplies should leave the next load waiting whole in the hopper at {step} seconds per tick.");
     }
 
     private static void CheckTheGrainMillTicksWithoutAllocating(GameData data) {
