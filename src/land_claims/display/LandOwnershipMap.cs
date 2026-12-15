@@ -9,9 +9,10 @@ public partial class LandOwnershipMap : Control {
     private static readonly StyleBoxFlat MapFrame = Style.Flat(Style.Line, 12, 4, new Color(Style.Rim, .55f), 2);
     private static readonly StyleBoxFlat KeyCard = Style.Flat(Style.Line, 12, 15, new Color(Style.Rim, .42f), 1);
     private readonly LandOwnershipChart chart;
-    private readonly Label claimName, owner, price, hint;
-    private readonly Button centerOnPlayer;
+    private readonly Label claimName, owner, price, hint, funds;
+    private readonly Button centerOnPlayer, buy;
     private readonly World world;
+    private (LandClaim? Claim, bool Owned, bool Selected, long Bank, int Coins)? shown;
 
     public LandOwnershipMap(UiKit kit) {
         world = kit.World;
@@ -41,7 +42,7 @@ public partial class LandOwnershipMap : Control {
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddThemeConstantOverride("separation", 18);
         column.AddChild(body);
-        chart = new LandOwnershipChart(world, ShowClaim);
+        chart = new LandOwnershipChart(world, RefreshDetails);
         var mapColumn = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         mapColumn.AddThemeConstantOverride("separation", 10);
         body.AddChild(mapColumn);
@@ -81,10 +82,13 @@ public partial class LandOwnershipMap : Control {
         owner = Style.Text("", 17, Style.Ink);
         price = Style.Text("", 19, Style.Ink, Style.Bold);
         hint = Style.Text("Point to explored land to see the claim. Select it to keep its details open.", 17, Style.Tan, wrap: true);
-        foreach (var row in new[] { claimName, owner, price, hint }) details.AddChild(row);
+        funds = Style.Text("", 17, Style.Ink, wrap: true);
+        foreach (var row in new[] { claimName, owner, price, hint, funds }) details.AddChild(row);
         owner.Name = "land_claim_owner";
         price.Name = "land_claim_price";
-        ShowClaim(null, false);
+        buy = MapButton(kit, "Buy claim", "buy_land_claim", BuyClaim);
+        details.AddChild(buy);
+        RefreshDetails();
 
         var key = Card(sidebar, KeyCard);
         key.AddChild(Style.Text("Map key", 20, Style.Rim, Style.Head));
@@ -108,15 +112,34 @@ public partial class LandOwnershipMap : Control {
     public void Refresh() {
         if (!Visible) return;
         chart.Refresh();
+        RefreshDetails();
         centerOnPlayer.Disabled = world.Caves.Underground;
     }
 
-    private void ShowClaim(LandClaim? claim, bool owned) {
+    private void BuyClaim() {
+        if (chart.Selection is { } selection && chart.Inspected == selection.Claim) world.LandClaims.Buy(selection.Claim.Id, selection.Point);
+    }
+
+    private void RefreshDetails() {
+        var claim = chart.Inspected;
+        bool owned = claim != null && world.LandClaims.Owns(claim);
+        bool selected = claim != null && chart.Selection?.Claim == claim;
+        bool buying = selected && !owned;
+        long bank = buying ? world.SpendableBankCoins : 0;
+        int coins = buying ? world.SpendableBackpackCoins : 0;
+        if (shown == (claim, owned, selected, bank, coins)) return;
+        shown = (claim, owned, selected, bank, coins);
         claimName.Visible = owner.Visible = price.Visible = claim != null;
-        hint.Visible = claim == null;
         claimName.Text = claim?.Name ?? "";
         owner.Text = claim == null ? "" : owned ? "Owner · Your land" : "Owner · State property";
         price.Text = claim == null ? "" : owned ? "Price · Already owned" : FormattableString.Invariant($"Price · {claim.Price:N0} coins");
+        hint.Visible = claim == null || !owned && !selected;
+        hint.Text = claim == null ? "Point to explored land to see the claim. Select it to keep its details open." : "Select this claim to buy it.";
+        funds.Visible = buy.Visible = buying;
+        if (!buying || claim == null) return;
+        funds.Text = FormattableString.Invariant($"Bank · {bank:N0} coins\nBackpack · {coins:N0} coins");
+        buy.Disabled = bank + coins < claim.Price;
+        buy.TooltipText = buy.Disabled ? "Not enough coins in the bank and your backpack." : "Pays from the bank first, then your backpack.";
     }
 
     private static Button MapButton(UiKit kit, string label, string name, Action action, string help = "") {
