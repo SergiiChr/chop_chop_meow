@@ -63,6 +63,7 @@ public partial class WorldView : Node3D {
     public bool HideMarkers { get; init; }
     public Vector2? EnvironmentCenter;
     public float EnvironmentCameraDistance = 60;
+    /// <summary>The time the view draws at: the game's own, which every motion drawn on a clock reads, or the intro film's.</summary>
     public float Elapsed;
     public bool PanelOpen;
     public Sounds? Sounds;
@@ -1054,7 +1055,10 @@ public partial class WorldView : Node3D {
         // The film moves everything by its own clock.
         if (World == null || filming) return;
         float dt = Paused ? 0 : Math.Min((float)delta, .1f);
-        Elapsed += dt;
+        // Everything drawn on a clock runs on the game's own time. A world that starts again earlier, such as one loaded,
+        // ends the hits and holds of the one before.
+        if (World.Time < Elapsed) { combatReactions.Clear(); hitStops.Clear(); }
+        Elapsed = World.Time;
         combatReactions.Expire(Elapsed);
         for (int i = hitStops.Count - 1; i >= 0; i--) if (Elapsed >= hitStops[i].Until) hitStops.RemoveAt(i);
         SyncCamera();
@@ -1143,7 +1147,7 @@ public partial class WorldView : Node3D {
             rower.BoatStep == BoatStep.Leaving && passenger?.BoatStep == BoatStep.None ? 1 :
             Mathf.SmoothStep(.72f, .99f, Boats.SeatShare(rower, time));
         bool occupied = rower != null || passenger != null;
-        model.Sync(boat, dt, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
+        model.Sync(boat, World.Time, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
         if (!occupied) return;
         foreach (var player in World.Players) {
             if (player.BoatId != boat.Id || RigOf(player.Id) is not ActorRig rig || !rig.Root.Visible) continue;

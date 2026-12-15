@@ -12,10 +12,10 @@ internal sealed class BoatProp : Prop {
     }
 
     /// <summary>Floats the hull where the game has it, at the server's own place and heading, so its crew sit where the game has them.</summary>
-    internal void Sync(Thing boat, float dt, float oarsOut, float seaLevel, bool still) {
+    internal void Sync(Thing boat, double time, float oarsOut, float seaLevel, bool still) {
         if (boat.Boat is not BoatState sailing) return;
         Root.Position = new Vector3(boat.X, 0, boat.Y);
         Root.Rotation = new Vector3(0, Mathf.Pi / 2 - sailing.Heading, 0);
-        Hull.Float(boat.Pos, sailing.Heading, sailing.Thrust, sailing.Helm, dt, oarsOut, seaLevel, still);
+        Hull.Float(boat.Pos, sailing.Heading, sailing.Thrust, sailing.Helm, time, oarsOut, seaLevel, still);
     }
 }

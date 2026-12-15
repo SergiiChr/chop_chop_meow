@@ -10,6 +10,8 @@ internal sealed partial class BoatModel : Node3D {
     private readonly Node3D fittings, keel;
     private readonly Node3D leftOar, rightOar;
     private float phase, leftStroke, rightStroke, leftSweep, rightSweep;
+    /// <summary>The game's time the oars were last moved at.</summary>
+    private double rowed;
 
     internal BoatModel() {
         keel = Pivot(this, Vector3.Zero);
@@ -56,9 +58,15 @@ internal sealed partial class BoatModel : Node3D {
         frames[rib].Show();
     }
 
-    /// <summary>Fits the hull to the water under its bow, stern and sides, then moves the oars in their locks.</summary>
-    internal void Float(Vector2 at, float heading, float thrust, float helm, float dt, float oarsOut, float seaLevel, bool still) {
+    /// <summary>
+    /// Fits the hull to the water under its bow, stern and sides, then moves the oars in their locks by the game's own
+    /// time, <paramref name="time"/> seconds into the game; a jump in it, such as a night slept through, is taken at once.
+    /// </summary>
+    internal void Float(Vector2 at, float heading, float thrust, float helm, double time, float oarsOut, float seaLevel, bool still) {
         Transform = FloatingPose(at, heading, seaLevel, still);
+        float dt = (float)(time - rowed);
+        if (dt is < 0 or > 1) dt = 0;
+        rowed = time;
         phase = (phase + dt * (.85f + .33f * Mathf.Max(Mathf.Abs(thrust), Mathf.Abs(helm)))) % 1;
         const float follow = 9;
         leftStroke = Mathf.MoveToward(leftStroke, oarsOut > 0 ? Mathf.Clamp(thrust - helm, -1, 1) : 0, dt * follow);
