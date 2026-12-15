@@ -149,7 +149,7 @@ public sealed partial class GameData {
         [ThingKind.Cannery] = new() { Name = "Canning station", Cost = new() { ["steel_bar"] = 2, ["planks"] = 8 }, Description = "Seals meat stew or jam into tin cans over a wood, coal or charcoal fire. Canned goods keep and sell for the most." },
         [ThingKind.Packer] = new() { Name = "Packing station", Cost = new() { ["planks"] = 8, ["wood"] = 4 }, Description = "Packs one chosen good into crates, one item at a time while someone works it. A full crate waits to be carried out." },
         [ThingKind.SteelPiping] = new() { Name = "Steel piping", Cost = new() { ["steel_pipe"] = 1 }, Description = "Lay a steel pipe underground to carry water between a pump and buildings with plumbing." },
-        [ThingKind.Pump] = new() { Name = "Water pump", Cost = new() { ["steel_bar"] = 4, ["stone"] = 10, ["wood_parts"] = 4 }, Description = "Place in shallow water. Work the handle or assign a worker to build pressure, up to 5 L/s." },
+        [ThingKind.Pump] = new() { Name = "Water pump", Cost = new() { ["steel_bar"] = 4, ["stone"] = 10, ["wood_parts"] = 4 }, Description = "Place in shallow water. Work the handle, assign a worker or fit a Steam engine to build pressure, up to 5 L/s." },
         [ThingKind.GravelPath] = new() { Name = "Gravel path", Cost = new() { ["gravel"] = 4 }, Description = FormattableString.Invariant($"One metre of path. Tiles join into paths and turns, and lie under buildings as well as beside them. You and your workers move {GravelSpeed} times faster on gravel.") },
         [ThingKind.Signpost] = new() { Name = "Trading post", Cost = new() { ["wood"] = 10, ["stone"] = 4 }, Description = "Trade by cart. Hire and manage neighboring townsfolk." },
     };
