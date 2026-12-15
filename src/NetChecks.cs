@@ -17,7 +17,7 @@ public partial class Game {
     /// <summary>The session's scenes in the order both sides play them: a feature adds its own here.</summary>
     private NetScene[] NetScenes => [
         HiringNetScene, MedicalLeaveNetScene, WorkerSafetyNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
-        BoatNetScene, PierNetScene, WorkshopNetScene, SteamEngineNetScene, SteamPressNetScene, GrainMillNetScene, SurfaceCrossingNetScene, GoalNetScene, AutomatonNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
+        BoatNetScene, PierNetScene, WorkshopNetScene, SteamEngineNetScene, SteamCarNetScene, SteamPressNetScene, GrainMillNetScene, SurfaceCrossingNetScene, GoalNetScene, AutomatonNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, WaterPumpNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HandheldSawNetScene, SawmillNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
         DiaryNetScene, TunnelNetScene, MineNetScene, MineCaveInNetScene, CokeOvenNetScene, CokeFurnaceNetScene, MineSteelSupportNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene,

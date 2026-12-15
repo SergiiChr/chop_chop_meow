@@ -8,7 +8,7 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : ThingPag
 
     protected override void Body() {
         RedrawOnChange(() => (thing.WorkshopWork?.Project, thing.WorkshopWork?.Step,
-            world.Workshops.Known(SteamEngines.Item), world.Automatons.Known));
+            world.Workshops.Known(SteamEngines.Item), world.Automatons.Known, world.Workshops.Known(SteamCarAssembly.Project)));
         if (world.Workshops.Project(thing) is { } project) {
             AddLabel(project.Name, 16);
             var step = world.Workshops.Step(thing);
@@ -23,7 +23,11 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : ThingPag
             string id = thing.WorkshopWork!.Project;
             if (world.Workshops.Known(id)) {
                 int index = thing.WorkshopWork.Step;
-                string label = step != null ? "Assemble" : id == Automatons.Project ? "Move Automaton out" : "Move engine out";
+                string label = step != null ? "Assemble" : id switch {
+                    Automatons.Project => "Move Automaton out",
+                    SteamCarAssembly.Project => "Move car out",
+                    _ => "Move engine out",
+                };
                 var work = kit.Button(label, () => panel.Player.OperateWorkshop(thing, id, index));
                 work.Name = "assemble_" + id;
                 AddChild(work);
@@ -45,6 +49,7 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : ThingPag
             AddLabel("The assembly bay is empty.", 14, Style.Beige);
             Order(SteamEngines.Item, "Build Steam engine");
             Order(Automatons.Project, "Build Automaton");
+            Order(SteamCarAssembly.Project, "Build Steam car");
         }
         AddLabel("Receiving shelf", 16);
         Well(StorageGrid(Workshops.ShelfSlots));

@@ -179,6 +179,7 @@ Simulation and data:
 | `src/actors/automaton/display/` | Automaton model, movement control and export review |
 | `src/buildings/grain_mill/` | Grain mill batches, fitted engine controls and the moving hopper and flywheel model |
 | `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
+| `src/vehicles/steam_car/` | Steam car assembly, driving, supply and cargo storage, and equipment models |
 | `src/buildings/sawmill/` | Sawmill Log delivery, operator work, Steam engine supplies, carriage, and outfeed |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
@@ -2656,6 +2657,24 @@ The station uses the ordinary batch start and finish methods, stock transfers an
 The host begins a batch only with a fitted engine, 16 free wheat, room for Flour, and both supplies. It reserves the wheat once and calls `SteamEngineSlot.Run` only to move the batch forward.
 The station keeps its powered seconds at the same precision as the engine's Coal and water charges and shows them on the usual progress bar. Saves and updates carry both the batch and the fitted engine. Refilling the missing supply starts the same batch again without an operator.
 The unmodified Cooking table or hand recipe stays the primary Flour recipe on the map. The Grain mill route points to the nearest built Grain mill once the plan is known.
+
+### Steam car
+
+`SteamCarAssembly` uses the Workshop's receiving shelf, ordered work steps and checkout.
+The player builds the frame and fits the equipment, then fits the Steam engine.
+The shelf spends its engine on the first fitting tick and the finished car arrives outside with the slot filled.
+Checkout waits for a clear apron and lane.
+
+`SteamCarState` holds the frame, engine slot, Coal bunker and water tank. The cargo bed is the car's five-slot inventory.
+The engine slot owns the unused portions of the last Coal and water charges, which stay with the car through a swap.
+The bunker and tank use the existing inventory transfer codes and filled vessels pour into the tank.
+The frame's own identity leaves a place for another frame without changing the car's identity or its equipment.
+
+`SteamCars` accepts throttle and steering from the driver and moves both the car and driver on the host.
+Each short move tests the ground, people and obstacles around the vehicle before spending the fuel that powers it.
+The car stores its position and heading with the frame, slot, supplies and cargo.
+A seated local player returns to the driver's seat on load with the throttle released. A player who leaves the game steps off.
+`SteamCarShape` draws the same parts in the Workshop and on the car, and rolls the wheels by the distance the car moves.
 
 ### Pier and dry dock
 

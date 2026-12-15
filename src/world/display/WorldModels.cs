@@ -269,6 +269,7 @@ public static class WorldModels {
                 if (prop is PierProp pier) pier.WarmConstruction();
                 if (prop is SteamPressProp steamPress) steamPress.Show(installed: true, loaded: true, running: false, 0, 0);
                 if (prop is SawmillProp mill) mill.Warm();
+                if (prop is SteamCarProp car) car.Shape.Stage(SteamCarAssembly.EngineFitted, true, SteamCars.CargoSlots, true);
                 if (prop is BenchProp bench) StoneBrickCutting.Warm(bench.Body);
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
@@ -277,7 +278,7 @@ public static class WorldModels {
                     casting.Pan.Show(); casting.Defective.Show(); casting.Glow.Show(); casting.Stream.Show();
                     casting.FilledMold.Show(); casting.ReturnFrame.Show(); casting.WasteOnGround.Show();
                 }
-                if (prop is GrainMillProp mill) mill.Warm();
+                if (prop is GrainMillProp grainMill) grainMill.Warm();
                 if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Show(); }
                 if (prop is FarmProp farm) {
                     farm.Crops[0].Visible = id != 0;
@@ -528,6 +529,7 @@ public static class WorldModels {
             case ThingKind.Sawmill: prop = new SawmillProp(); break;
             case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
+            case ThingKind.SteamCar: prop = new SteamCarProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");

@@ -79,6 +79,9 @@ public sealed class PlayerState {
     [JsonIgnore] public float DownedFor { get; set; }
     /// <summary>Id of the cabin the player is inside, or zero; inside, wolves back off and the player is hidden.</summary>
     public int Sheltered { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int SteamCarId { get; set; }
+    internal int CarThrottle { get; set; }
+    internal int CarSteering { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BoatId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BoatSeat { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float LastLandingX { get; set; }

@@ -219,7 +219,7 @@ public sealed partial class World {
         && (t.Kind == ThingKind.Hut && to == t.Inventory ? Barrels.FillsRoof(t, item, liquid) : TakesLiquid(t, to, v.Liquid)) ? v : null;
 
     private bool TakesLiquid(Thing t, Inventory to, string liquid) =>
-        to == t.SteamPress?.Supplies ? liquid == Water.Liquid
+        to == t.SteamPress?.Supplies || to == t.SteamCar?.WaterTank ? liquid == Water.Liquid
         : to != t.Inventory ? false
         : t.Kind == ThingKind.Barrel ? Barrels.CanHold(t, liquid)
         : t.Kind == ThingKind.Tunnel ? liquid == Water.Liquid && Tunnel.Need(t, liquid) > 0

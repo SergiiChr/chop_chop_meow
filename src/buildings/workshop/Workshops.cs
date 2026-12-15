@@ -49,7 +49,7 @@ internal sealed class Workshops(World world) {
             foreach (var item in world.ThingsOf(ThingKind.SteamEngine))
                 if (item.Pos.DistanceSquaredTo(exit) < .25f) return "Pick up the Steam engine at the exit";
         }
-        return ExitClear(workshop) ? null : "Clear the Workshop’s exit";
+        return ExitClear(workshop) && (project != SteamCarAssembly.Project || SteamCarAssembly.ExitUnoccupied(world, workshop)) ? null : "Clear the Workshop’s exit";
     }
 
     internal void ResetOperators() => players.Clear();
@@ -95,7 +95,11 @@ internal sealed class Workshops(World world) {
     }
 
     private void ReleaseOrder(Thing workshop, string project) =>
-        Release(workshop, at => project == Automatons.Project ? world.Automatons.Release(workshop, at) : ReleaseSteamEngine(workshop, at));
+        Release(workshop, at => project switch {
+            Automatons.Project => world.Automatons.Release(workshop, at),
+            SteamCarAssembly.Project => SteamCarAssembly.Release(world, workshop, at),
+            _ => ReleaseSteamEngine(workshop, at),
+        });
 
     private bool ReleaseSteamEngine(Thing workshop, Vector2 at) {
         world.Add(ThingKind.SteamEngine, at, 1, workshop.Rotation);

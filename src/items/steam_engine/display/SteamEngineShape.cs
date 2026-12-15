@@ -41,8 +41,6 @@ internal sealed class SteamEngineShape {
         Cylinder(fittings, .045f, .045f, .049f, new(-.18f, .88f, -.27f), copper, sides: 8);
     }
 
-    internal void TurnFlywheel(float angle) => wheel.Rotation = new(angle, 0, 0);
-
     internal void ShowCompletedSteps(int steps) {
         if (steps == shown) return;
         shown = steps;

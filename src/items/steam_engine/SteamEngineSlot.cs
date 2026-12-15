@@ -35,17 +35,27 @@ internal sealed class SteamEngineSlot {
     /// The machine owns the supplies, calls this only while demanding power, and chooses its own rates per second.
     /// </summary>
     internal float Run(Inventory supplies, float seconds, float coalPerSecond, float waterPerSecond) =>
-        (float)Run(supplies, (double)seconds, coalPerSecond, waterPerSecond);
+        (float)Run(supplies, supplies, seconds, coalPerSecond, waterPerSecond);
 
-    internal double Run(Inventory supplies, double seconds, float coalPerSecond, float waterPerSecond) {
-        if (!Installed || !(seconds > 0 && double.IsFinite(seconds)) || !Positive(coalPerSecond) || !Positive(waterPerSecond)) return 0;
-        double powered = Math.Min(seconds, Math.Min((CoalLeft + supplies.Free(Coal)) / coalPerSecond,
-            (WaterLeft + supplies.Free(Water.Liquid)) / waterPerSecond));
+    internal double Run(Inventory supplies, double seconds, float coalPerSecond, float waterPerSecond) =>
+        Run(supplies, supplies, seconds, coalPerSecond, waterPerSecond);
+
+    internal double Run(Inventory coal, Inventory water, double seconds, float coalPerSecond, float waterPerSecond) {
+        double powered = TimeAvailable(coal, water, seconds, coalPerSecond, waterPerSecond);
         if (powered <= 0) return 0;
-        CoalLeft = Spend(supplies, Coal, CoalLeft, powered * coalPerSecond);
-        WaterLeft = Spend(supplies, Water.Liquid, WaterLeft, powered * waterPerSecond);
+        CoalLeft = Spend(coal, Coal, CoalLeft, powered * coalPerSecond);
+        WaterLeft = Spend(water, Water.Liquid, WaterLeft, powered * waterPerSecond);
         return powered;
     }
+
+    /// <summary>How much of a move the supplies cover, without spending them before the route is checked.</summary>
+    internal float PoweredTime(Inventory coal, Inventory water, float seconds, float coalPerSecond, float waterPerSecond) =>
+        (float)TimeAvailable(coal, water, seconds, coalPerSecond, waterPerSecond);
+
+    private double TimeAvailable(Inventory coal, Inventory water, double seconds, float coalPerSecond, float waterPerSecond) =>
+        Installed && double.IsFinite(seconds) && seconds > 0 && Positive(coalPerSecond) && Positive(waterPerSecond)
+            ? Math.Min(seconds, Math.Min((CoalLeft + coal.Free(Coal)) / coalPerSecond, (WaterLeft + water.Free(Water.Liquid)) / waterPerSecond))
+            : 0;
 
     internal bool Valid() => CoalLeft is >= 0 and <= 1 && WaterLeft is >= 0 and <= 1;
 

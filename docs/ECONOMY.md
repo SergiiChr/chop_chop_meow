@@ -116,6 +116,11 @@ Steel pipe takes about 2.78 seconds under steam or 5.56 seconds at the manual An
 
 A Grain mill batch grinds 16 wheat into 16 Flour in 32 powered seconds on 4 Coal and 8 L of water. The mortar recipe takes 10 base seconds of attended work per Flour, or 160 seconds for the same 16 wheat.
 
+A Steam car frame takes six Steel parts and four Steel sheets. The wheels and equipment take four Steel parts and eight Wood planks.
+Fitting uses one Steam engine. Starting work times are 8, 8 and 6 seconds for the three steps, plus 3 seconds for checkout.
+Starting driving values are 5.5 m/s forward, 2.2 m/s in reverse and 1.15 radians per second of steering while moving.
+The bunker holds eight Coal and the tank holds 16 L. Twelve seconds of powered movement uses one Coal and 2 L.
+
 ## 3. Demand
 
 Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:

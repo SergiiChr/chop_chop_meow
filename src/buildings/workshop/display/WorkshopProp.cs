@@ -20,10 +20,12 @@ internal sealed class WorkshopProp : Prop {
     private readonly MeshInstance3D component;
     private readonly string?[] shelfItems = new string?[Workshops.ShelfSlots];
     private string? componentItem;
+    private float checkout;
 
     internal readonly Node3D AssemblyMount;
     private readonly SteamEngineShape steamEngine, carriedEngine;
     private readonly AutomatonShape automaton;
+    private (Node3D Mount, SteamCarShape Shape)? steamCar;
     private static readonly Aabb floorPick = new(new Vector3(-WorkshopSite.HalfWidth, -.1f, -WorkshopSite.HalfLength),
         new Vector3(2 * WorkshopSite.HalfWidth, .16f, 2 * WorkshopSite.HalfLength));
     private static readonly Aabb roofPick = new(new Vector3(-3.67f, 2.28f, -4.33f), new Vector3(1.38f, .44f, 8.61f));
@@ -128,24 +130,41 @@ internal sealed class WorkshopProp : Prop {
             ShowPiece(shelf[i], live && i < slots.Count && slots[i].Item != "" ? Item.KindOf(slots[i].Item) : null, ref shelfItems[i]);
         var work = live ? thing.WorkshopWork : null;
         var project = work == null ? null : workshops.Project(thing);
+        var step = work?.ComponentSlot is int slot && (uint)slot < Workshops.ShelfSlots ? workshops.Step(thing) : null;
+        bool fitEngine = step?.Component == SteamEngines.Item;
         int engineSteps = work?.Project == SteamEngines.Item ? work.Step : -1;
         steamEngine.ShowCompletedSteps(engineSteps);
         automaton.ShowCompletedSteps(work?.Project == Automatons.Project ? work.Step : -1);
         carriedEngine.Root.Hide();
-        if (work == null || project == null) { ShowPiece(component, null, ref componentItem); AssemblyMount.Visible = false; return; }
+        bool assemblingCar = work?.Project == SteamCarAssembly.Project;
+        if (assemblingCar && steamCar == null) {
+            var mount = Pivot(AssemblyMount, Vector3.Zero);
+            steamCar = (mount, new SteamCarShape(mount, inWorkshop: true));
+        } else if (!assemblingCar && steamCar is { } finished) {
+            finished.Mount.Hide();
+            finished.Mount.QueueFree();
+            steamCar = null;
+        }
+        if (work == null || project == null) { ShowPiece(component, null, ref componentItem); AssemblyMount.Visible = false; checkout = 0; return; }
         AssemblyMount.Visible = true;
         var at = Workshops.AssemblyOffset(work, project);
         AssemblyMount.Position = new Vector3(at.X, 0, at.Y);
+        if (steamCar is { } car) {
+            bool fitted = work.Step >= SteamCarAssembly.EngineFitted;
+            car.Shape.Stage(work.Step, fitted);
+            float distance = fitted ? work.Progress * WorkshopSite.CheckoutDepth : 0;
+            if (distance > checkout) car.Shape.Move(distance - checkout, 0, 0);
+            checkout = distance;
+        }
         const float transferShare = .45f;
-        var step = work.ComponentSlot.HasValue ? workshops.Step(thing) : null;
-        bool fittingEngine = step?.Component == SteamEngines.Item;
-        ShowPiece(component, fittingEngine ? null : step?.Component, ref componentItem);
-        if (step == null || work.ComponentSlot is not int slot || (uint)slot >= Workshops.ShelfSlots) return;
+        ShowPiece(component, fitEngine ? null : step?.Component, ref componentItem);
+        if (step == null || work.ComponentSlot is not int movingSlot) return;
         float share = Math.Min(1, work.Progress / transferShare);
-        var start = shelf[slot].Position;
+        var start = shelf[movingSlot].Position;
         var position = start.Lerp(step.ComponentAt, share) + Vector3.Up * (.25f * Mathf.Sin(Mathf.Pi * share));
-        if (fittingEngine) {
+        if (fitEngine) {
             carriedEngine.Root.Position = position;
+            carriedEngine.Root.Scale = Vector3.One * (assemblingCar ? Mathf.Lerp(.42f, 1, share) : 1);
             carriedEngine.Root.Show();
         } else component.Position = position;
     }

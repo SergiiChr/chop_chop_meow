@@ -587,6 +587,7 @@ public sealed partial class GameData {
             ThingKind.Barrel => Items[Barrel.Item].Name,
             ThingKind.Boat => "Boat",
             ThingKind.Automaton => "Automaton",
+            ThingKind.SteamCar => "Steam car",
             ThingKind.TunnelSpot => "Explosive spot",
             ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",

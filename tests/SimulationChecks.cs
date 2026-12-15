@@ -10,6 +10,7 @@ public static class SimulationChecks {
         GrainMillChecks.Run(data);
         SteamEngineChecks.Run(data);
         SawmillChecks.Run(data);
+        SteamCarChecks.Run(data);
         HeavyCarryChecks.Run(data);
         MangroveChecks.Run();
         CaveChecks.Run(data);

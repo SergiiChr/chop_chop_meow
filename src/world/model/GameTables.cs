@@ -22,7 +22,12 @@ public sealed partial class GameData {
             new("Build the Automaton frame", 12, new() { [Automatons.FrameCasting] = 2 }, Automatons.FrameCasting, new(0, .48f, .15f)),
             new("Fit the Automaton fittings", 10, new() { [Automatons.Fittings] = 2 }, Automatons.Fittings, new(-.53f, .68f, .42f)),
             new("Install the Steam engine", 14, new() { [SteamEngines.Item] = 1 }, SteamEngines.Item, Automatons.EngineMount)
-        ], Schematics.ForbiddenSteamDiscoveries)
+        ], Schematics.ForbiddenSteamDiscoveries),
+        [SteamCarAssembly.Project] = new("Steam car", [
+            new("Assemble frame", 8, new() { ["steel_parts"] = 6, ["steel_sheet"] = 4 }, "steel_sheet", new(0, .42f, 0)),
+            new("Fit wheels and equipment", 8, new() { ["steel_parts"] = 4, ["planks"] = 8 }, "planks", new(0, .72f, -.97f)),
+            new("Fit Steam engine", 6, new() { [SteamEngines.Item] = 1 }, SteamEngines.Item, SteamCarAssembly.EngineMount)
+        ], Schematics.SteamTechnologyBook)
     };
     public List<HireOffer> HireOffers { get; } = new() { new() { Upfront = 60, Wage = 18 }, new() { Upfront = 30, Wage = 22 }, new() { Upfront = 0, Wage = 26 } };
     public MarketDef Market { get; } = new() {
