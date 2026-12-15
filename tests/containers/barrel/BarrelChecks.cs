@@ -12,6 +12,8 @@ namespace ChopChopMeow.Tests;
 internal static class BarrelChecks {
     public static void Run(GameData data) {
         Test(CheckBenchStacksBarrelsMadeWithSteelHammer, data);
+        Test(CheckARoofHaulerIsWhereTheirFeetAreOnTheLadder, data);
+        Test(CheckARoofHaulerStepsOntoTheLadderSpot, data);
         Test(CheckPileStacksEmptyBarrelsAndKeepsFullBarrelsSeparate, data);
         Test(CheckACarriedBarrelTakesJamFromABottle, data);
         Test(CheckBackpackCarriesEmptyBarrelsAlongsideOneFilledBarrel, data);
@@ -391,6 +393,46 @@ internal static class BarrelChecks {
         Require(climbed && Vessels.Count(cabin.Inventory, Barrel.Item, Water.Liquid, 10) == 1, $"worker delivers ten liters by ladder, status was {worker.Status}");
         Require(source.Inventory[Water.Liquid] == 40 && farther.Inventory[Water.Liquid] == 50 && worker.Tool == Bucket.Item,
             "the closest full barrel loses only what reaches the cabin and the bucket is kept");
+    }
+
+    private static void CheckARoofHaulerIsWhereTheirFeetAreOnTheLadder(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -7));
+        var source = world.Add(ThingKind.Barrel, cabin.Pos + new Vector2(5, 0));
+        source.Inventory.Add(Water.Liquid, 50);
+        cabin.Inventory.Add(Barrel.Item, 1);
+        TakeEverything(world, world.Add(ThingKind.Toolstation, source.Pos + new Vector2(2, 1))).Inventory.Add(Bucket.Item, 1);
+        var worker = AddWorker(world, source.Pos + new Vector2(0, .6f));
+        world.SetDuty(worker, cabin, JobKind.Haul, true);
+        Work(world, 30, () => worker.WaterAction == WorkerWaterAction.ClimbUp);
+        Require(worker.WaterAction == WorkerWaterAction.ClimbUp, $"the worker must start up the ladder, status was {worker.Status}");
+        var foot = new Vector2(CabinLadder.LadderApproach.X, CabinLadder.LadderApproach.Z);
+        float highest = 0, furthest = 0;
+        for (int i = 0; i < 200 && worker.WaterAction is WorkerWaterAction.ClimbUp or WorkerWaterAction.Pour or WorkerWaterAction.ClimbDown; i++) {
+            SafeTick(world, .05f);
+            if (worker.WaterAction is not (WorkerWaterAction.ClimbUp or WorkerWaterAction.Pour or WorkerWaterAction.ClimbDown)) break;
+            var feet = CabinLadder.Feet(worker.WaterAction, worker.WaterProgress);
+            var drawn = cabin.ToWorld(new Vector2(feet.X, feet.Z));
+            Require(worker.Pos.DistanceTo(drawn) < .001f && Mathf.Abs(world.Footing.Of(worker) - feet.Y) < .001f,
+                $"{worker.WaterAction} at {worker.WaterProgress:F2}: the game must have the worker where their feet are drawn, {worker.Pos.DistanceTo(drawn):F3} m away and {world.Footing.Of(worker) - feet.Y:F3} m off");
+            highest = Mathf.Max(highest, world.Footing.Of(worker));
+            furthest = Mathf.Max(furthest, worker.Pos.DistanceTo(cabin.ToWorld(foot)));
+        }
+        Require(highest > 2.5f && furthest > 1.5f, $"the worker must go up onto the roof and across it, rose {highest:F2} m and went {furthest:F2} m");
+    }
+
+    private static void CheckARoofHaulerStepsOntoTheLadderSpot(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -7));
+        var source = world.Add(ThingKind.Barrel, cabin.Pos + new Vector2(5, 0));
+        source.Inventory.Add(Water.Liquid, 50);
+        cabin.Inventory.Add(Barrel.Item, 1);
+        TakeEverything(world, world.Add(ThingKind.Toolstation, source.Pos + new Vector2(2, 1))).Inventory.Add(Bucket.Item, 1);
+        var worker = AddWorker(world, source.Pos + new Vector2(0, .6f));
+        world.SetDuty(worker, cabin, JobKind.Haul, true);
+        Work(world, 30, () => worker.WaterAction == WorkerWaterAction.ClimbUp && worker.WaterProgress > 0);
+        Require(worker.Pos.DistanceTo(cabin.ToWorld(BarrelHaul.LadderApproach)) < .02f,
+            $"the climb must start from the ladder's spot, the worker stood {worker.Pos.DistanceTo(cabin.ToWorld(BarrelHaul.LadderApproach)):F3} m off it");
     }
 
     private static void CheckWorkerFindsShoreAccessAroundACabin(GameData data) {

@@ -134,7 +134,7 @@ public sealed class WorldUpdates {
         foreach (var w in s.Workers) {
             Write(snapshot, new EntryKey(EntryKey.Worker, w.Id), w, UpdateJson.Default.Worker);
             if (w.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
-                KeepCrossing(snapshot, -w.Id, new CrossingRange(crossing.Start, crossing.End, w.SurfaceCrossing.MovingOn), w.Pos);
+                KeepCrossing(snapshot, new CrossingRange(crossing, w.SurfaceCrossing), -w.Id);
         }
         foreach (var w in s.Wolves) Write(snapshot, new EntryKey(EntryKey.Wolf, w.Id), w, UpdateJson.Default.Wolf);
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
@@ -149,18 +149,16 @@ public sealed class WorldUpdates {
             if (p.CaveFloor != null || p.BoatId != 0 || p.PierShed != 0 || p.Sheltered != 0 || p.SleepingAt != 0 ||
                 p.Mauled || p.RespawnIn > 0 || p.Door != Doorway.None) continue;
             if (p.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
-                KeepCrossing(snapshot, p.Id, new CrossingRange(crossing.Start, crossing.End, p.SurfaceCrossing.MovingOn), p.Pos);
+                KeepCrossing(snapshot, new CrossingRange(crossing, p.SurfaceCrossing), p.Id);
             else if (p.ReportedCrossingWarp == p.Warp)
-                KeepCrossing(snapshot, p.Id, p.ReportedCrossing, p.Pos);
+                KeepCrossing(snapshot, p.ReportedCrossing, p.Id);
         }
         last = snapshot;
         return snapshot;
     }
 
-    private void KeepCrossing(Snapshot snapshot, int actor, CrossingRange range, Godot.Vector2 at) {
-        // A reported position starts gliding toward the beginning of the crossing before it reaches it.
-        if (range.Valid && range.Near(at, .50f))
-            Write(snapshot, new EntryKey(EntryKey.Crossings, actor), range, UpdateJson.Default.CrossingRange);
+    private void KeepCrossing(Snapshot snapshot, CrossingRange range, int actor) {
+        if (range.Valid) Write(snapshot, new EntryKey(EntryKey.Crossings, actor), range, UpdateJson.Default.CrossingRange);
     }
 
     private void Write<T>(Snapshot snapshot, EntryKey key, T value, JsonTypeInfo<T> info) {

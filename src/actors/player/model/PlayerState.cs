@@ -9,6 +9,8 @@ public sealed class PlayerState {
     internal CrossingMotion SurfaceCrossing;
     internal CrossingRange ReportedCrossing;
     internal int ReportedCrossingWarp;
+    /// <summary>The crossing this player's machine last reported, fitted to the ledge here (<see cref="Footing.Reported"/>).</summary>
+    internal (Vector2 Start, Vector2 End, SurfaceCrossing? Plan) ReportedPlan;
     /// <summary>The key of the machine this player plays from, which the save stores them under; empty until a machine claims them.</summary>
     [JsonIgnore] public string Key { get; set; } = "";
     /// <summary>Network peer id while playing on a server; 1 in a world this machine runs itself.</summary>

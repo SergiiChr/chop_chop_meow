@@ -8,6 +8,8 @@ namespace ChopChopMeow;
 /// <summary>The plan of the finished hull, shared by the boat model and its deck clearance.</summary>
 internal static class BoatHullPlan {
     internal const float Stern = -1.56f, Bow = 1.65f, Gunwale = .635f;
+    /// <summary>How high the hull floats over still water, and its floor over the hull's own base, in metres.</summary>
+    internal const float Freeboard = .063f, FloorTop = .027f;
     internal const float SideRail = .058f, TransomRail = .065f, SternpostWidth = .10f, StemWidth = .075f;
     internal const float OarlockZ = -.61f;
     internal static readonly Vector3 OarlockBlock = new(.08f, .07f, .15f);

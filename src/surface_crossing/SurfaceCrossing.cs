@@ -44,10 +44,66 @@ internal readonly record struct SurfaceCrossing(Vector2 Edge, Vector2 Up, Vector
     };
 
     internal float Seconds => Pace.Seconds;
-    internal float PhaseAt(Vector2 at) => (at - Start).Dot(End - Start) / Start.DistanceSquaredTo(End);
 
+    /// <summary>
+    /// Where a walker <paramref name="phase"/> of the way through the crossing has their body over the ground, and how
+    /// high their feet are: along the keyed path from one support to the other, with their weight shifted across the
+    /// edge and their feet lifted through any jump. <paramref name="travelOn"/>, from 0 to 1, is how much a hand landing
+    /// carries on into the next stride rather than coming to rest over the feet.
+    /// </summary>
+    internal (Vector2 At, float Height) BodyAt(World world, float phase, float travelOn) {
+        var profile = CrossingProfiles.Profiles[(int)Tier];
+        bool handLanding = Tier == SurfaceCrossingTier.HandLanding;
+        var body = CrossingProfiles.At(profile.Body, phase);
+        if (handLanding && phase > CrossingProfiles.RiseFrom) {
+            float rise = CrossingProfiles.Ramp(phase, CrossingProfiles.RiseFrom, 1);
+            // Come to rest over the feet, or carry a little momentum into the next stride.
+            float progress = Mathf.Lerp(rise * rise * (3 - 2 * rise), rise * rise, travelOn);
+            body = body with { Travel = Mathf.Lerp(CrossingProfiles.CrouchTravel, 1, progress) };
+        }
+        var onPath = body.Travel < 0 ? Edge.Lerp(Start, -body.Travel) : Edge.Lerp(End, body.Travel);
+        var fromLip = onPath - Edge;
+        float directness = Mathf.Abs((End - Start).Normalized().Dot(Up));
+        float oblique = 1 - Mathf.SmoothStep(.35f, .70f, directness);
+        // A glancing approach still has to shift its weight across the edge, not just travel along the face.
+        float weightShift = CrossingProfiles.Window(phase, 0, .19f, .79f, 1);
+        if (!handLanding && (profile.Hands > 0 || oblique > 0))
+            onPath -= fromLip.Slide(Up) * (weightShift * (profile.Hands > 0 ? 1 : oblique));
+        if (!handLanding && oblique > 0) {
+            var support = body.Travel < 0 ? Start : End;
+            float across = (support - Edge).Dot(Up);
+            float reach = Mathf.Max(Mathf.Abs(across), support.DistanceTo(Edge) * .66f);
+            float needed = Mathf.Abs(body.Travel) * Mathf.Sign(across) * reach;
+            onPath += Up * ((needed - fromLip.Dot(Up)) * weightShift * oblique);
+        }
+        // At a grazing angle, leave space between the hips and the lifted heel before loading the front foot.
+        if (Tier == SurfaceCrossingTier.HandStep)
+            onPath -= Up * (.14f * oblique * CrossingProfiles.Window(phase, .055f, .17f, .26f, .40f));
+        float level = body.Level, clearance = 0;
+        if (profile.FlightEnd > profile.FlightStart) {
+            float air = CrossingProfiles.Ramp(phase, profile.FlightStart, profile.FlightEnd);
+            level = air * air;
+            clearance = profile.LaunchLift * (4 * air * (1 - air));
+        }
+        float fromHeight = FromHeight, toHeight = ToHeight;
+        if (Sloping) {
+            // Use the actual support on each side without stepping the body up or down at the face itself.
+            if (body.Travel < 0) fromHeight = phase <= 0 ? StartHeight : world.WalkingHeight(Edge.Lerp(Start, -body.Travel), fromHeight);
+            if (body.Travel > 0) toHeight = phase >= 1 ? EndHeight : world.WalkingHeight(Edge.Lerp(End, body.Travel), toHeight);
+        }
+        return (onPath, Mathf.Lerp(fromHeight, toHeight, level) + clearance);
+    }
+
+    /// <summary>
+    /// How a hand landing's carry into the next stride, <paramref name="travelOn"/>, follows whether the walker moves on
+    /// from it, as the crossing goes on by <paramref name="advanced"/> of its phase: it turns over within an eighth of it.
+    /// </summary>
+    internal static float TravelOn(float travelOn, bool movingOn, float advanced) =>
+        Mathf.MoveToward(travelOn, movingOn ? 1 : 0, 8 * Mathf.Max(0, advanced));
+
+    /// <summary>Whether a spot lies on the straight line between the crossing's two supports.</summary>
     internal bool CarriesPast(Vector2 at) {
-        float phase = PhaseAt(at);
+        float phase = (at - Start).Dot(End - Start) / Start.DistanceSquaredTo(End);
         return phase is > 0 and < 1 && at.DistanceSquaredTo(Start.Lerp(End, phase)) < .0004f;
     }
 

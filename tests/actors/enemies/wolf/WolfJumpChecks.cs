@@ -22,6 +22,7 @@ public static class WolfJumpChecks {
         Test(CheckAWolfLeapsClearOverALedgeUpToAPullUp);
         Test(CheckAWolfsPawsNeverSinkIntoALedgeItJumps);
         Test(CheckAWolfLeapsDownToAPlayerBelowALedge, data);
+        Test(CheckAShotMeetsAWolfAsHighAsItsLeapCarriesIt, data);
         Test(CheckAWolfGoesRoundALedgeTooTallForIt, data);
         Test(CheckAWolfTriesOnceAtAPlayerOutOfItsReachThenPatrols, data);
     }
@@ -308,6 +309,23 @@ public static class WolfJumpChecks {
         var (jumps, _) = RunWolf(world, wolf, surface.Edge, 8, () => wolf.Jump == null && wolf.Pos.X < surface.Edge.X);
         Require(jumps.SequenceEqual([WolfJumpKind.Down]) && wolf.Pos.X < surface.Edge.X,
             $"a wolf must leap down a 2.20 m ledge once to reach its player, made [{string.Join(", ", jumps)}]");
+    }
+
+    private static void CheckAShotMeetsAWolfAsHighAsItsLeapCarriesIt(GameData data) {
+        var (world, gun) = ShotgunSteps.Armed(data);
+        var surface = InstallSurface(world);
+        surface.Height = 2.20f;
+        world.Player = surface.Edge - Vector2.Right * 4;
+        var wolf = PlaceWolf(world, new Wolf { Pos = surface.Edge + Vector2.Right * 2.5f });
+        // Out past the lip, high over the low ground.
+        RunWolf(world, wolf, surface.Edge, 8, () => wolf.Jump is { Kind: WolfJumpKind.Down } jump
+            && wolf.Pos.X < surface.Edge.X - .15f && jump.HeightAt(jump.Progress) > 1.8f);
+        Require(wolf.Jump is { Kind: WolfJumpKind.Down }, "the wolf must be in the air over the low ground");
+        float height = wolf.Jump!.HeightAt(wolf.Jump.Progress);
+        var (way, pitch) = world.Shotguns.AimAt(wolf.Pos, height + .45f);
+        world.Shotguns.Shoot(way, pitch, gun);
+        Require(!world.Wolves.Contains(wolf) || wolf.Health < data.WolfHealth,
+            $"a shot at the wolf where it is drawn, {height:F2} m up in its leap, must meet it");
     }
 
     private static void CheckAWolfGoesRoundALedgeTooTallForIt(GameData data) {

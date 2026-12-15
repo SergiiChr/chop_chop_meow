@@ -16,6 +16,26 @@ public sealed class Boats(World world) {
 
     internal static float AcrossGunwale(float share) => Mathf.SmoothStep(.08f, .78f, share);
 
+    /// <summary>How high a rider's body rises over the boat's side halfway across it, in metres.</summary>
+    private const float StepLift = .25f;
+
+    /// <summary>
+    /// How high a rider's feet are <paramref name="across"/> of the way over the side, from the shore at
+    /// <paramref name="shore"/> metres to the boat's floor at <paramref name="floor"/>: lifted over the gunwale on the way.
+    /// </summary>
+    internal static float StepHeight(float shore, float floor, float across) =>
+        Mathf.Lerp(shore, floor, across) + StepLift * Mathf.Sin(Mathf.Pi * across);
+
+    /// <summary>How high the floor of a boat is, over still water at the tide's level.</summary>
+    internal float FloorHeight => Beach.LevelAtTide(world.Beach.Tide) + BoatHullPlan.Freeboard + BoatHullPlan.FloorTop;
+
+    /// <summary>How high the ground or Pier's deck is where a rider steps aboard from or ashore to.</summary>
+    internal float ShoreHeight(Vector2 shore) => world.Piers.Height(shore) ?? -Terrain.BedDepth(shore);
+
+    /// <summary>How high a player aboard has their feet: on the boat's floor, or partway over its side.</summary>
+    internal float RiderFeet(PlayerState rider) => rider.BoatStep == BoatStep.None ? FloorHeight
+        : StepHeight(ShoreHeight(rider.BoatShore), FloorHeight, AcrossGunwale(SeatShare(rider, world.Time)));
+
     /// <summary>Walks an end-on approach along the near gunwale, leaving room for the rider on the other bench.</summary>
     internal static Vector2 CrossingPoint(PlayerState rider, Vector2 seat, Vector2 otherSeat, float across) {
         var at = rider.BoatShore.Lerp(seat, across);

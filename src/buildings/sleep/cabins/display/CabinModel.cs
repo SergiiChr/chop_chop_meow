@@ -15,19 +15,19 @@ internal static class CabinModel {
         Add(body, CabinShape.Interior, CabinShape.WallMaterial, Vector3.Zero);
         var trim = Mat("3d4245");
         foreach (var (x, z) in new[] { (-1.2f, -1.1f), (1.2f, -1.1f), (-1.2f, 1f), (1.2f, 1f) }) {
-            float height = CabinShape.WallTop(z) - .42f;
+            float height = CabinRoof.WallTop(z) - .42f;
             Box(body, new Vector3(.08f, height, .08f), new Vector3(x, .42f + height / 2, z), trim);
         }
         foreach (float x in new[] { -.95f, .15f, 1.03f }) {
-            float height = CabinShape.WallTop(1) - .42f;
+            float height = CabinRoof.WallTop(1) - .42f;
             Box(body, new Vector3(.025f, height, .015f), new Vector3(x, .42f + height / 2, 1.005f), Wood("b08c55"));
         }
         foreach (float z in new[] { -.8f, .65f }) {
-            float height = CabinShape.WallTop(z) - .42f;
+            float height = CabinRoof.WallTop(z) - .42f;
             Box(body, new Vector3(.015f, height, .025f), new Vector3(1.205f, .42f + height / 2, z), Wood("b08c55"));
         }
         // Shed roof pitched toward the back, overhanging the door.
-        var roof = Pivot(body, CabinShape.RoofCenter, new Vector3(CabinShape.RoofPitchDegrees, 0, 0));
+        var roof = Pivot(body, CabinRoof.RoofCenter, new Vector3(CabinRoof.RoofPitchDegrees, 0, 0));
         Add(roof, CabinShape.Roof, Metal("6f7a80", .45f, .6f), Vector3.Zero);
         Box(roof, new Vector3(1.1f, .05f, .8f), new Vector3(.55f, .085f, -.4f), Mat("1f2c44", .25f, .4f));
         Box(roof, new Vector3(1.14f, .03f, .84f), new Vector3(.55f, .065f, -.4f), Metal("c9ced2", .4f, .7f));

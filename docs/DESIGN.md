@@ -157,7 +157,7 @@ Simulation and data:
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
-| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline and the clearance checks for rowing, turning and visual prediction against Pier decks |
+| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its freeboard and floor, and the clearance checks for rowing and turning against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
 | `src/ferry/Ferries.cs` | The ferries to Town: one for each finished Pier or one off the open shore, their rounds, who boards and gets off when, and the choice of the soonest ferry |
@@ -297,6 +297,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfTurns.cs` | How a wolf's body turns, as it is drawn: a calm one turning round where it stands, about its hips, before it walks off |
 | `src/actors/player/model/Knockdown.cs` | Where a player knocked or tugged off their feet is as they go over onto their back: tip, hips and throat |
 | `src/buildings/sleep/cabins/model/CabinTreads.cs` | How high a cabin's step and floor stand at a spot |
+| `src/buildings/sleep/cabins/model/CabinRoof.cs`, `src/buildings/sleep/cabins/model/CabinLadder.cs` | The plane of a cabin's roof, and its ladder with the way a worker hauling water goes up it and across the roof |
 | `src/actors/enemies/wolf/model/DoorCheckPath.cs` | Where a wolf checking a cabin's door stands at each moment of it |
 | `src/actors/enemies/wolf/WolfFeeding.cs` | Where wolves stand to feed round a body lying on its back, facing in to it and clear of each other and of the wolf pinning it |
 | `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
@@ -352,6 +353,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
 | `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings: when a swing lands, the path of its blade, flame or fist, and whom it touches |
+| `src/actors/combat/Footing.cs` | How high each actor's feet are, where blows, shots and bites meet it, and how high a wolf's jaws reach |
 | `src/actors/combat/CombatImpact.cs`, `src/actors/combat/CombatCorpses.cs`, `src/actors/combat/model/HumanCorpse.cs` | Combat damage reports and the pose, identity and lifetime of bodies left behind |
 | `src/actors/player/model/WeaponSwing.cs` | The motions and contact shapes of tool strikes, including the bucket's loose bail |
 | `src/actors/enemies/wolf/model/Wolf.cs` | `Wolf`, a wolf as the world saves it |
@@ -688,6 +690,11 @@ Continuous slopes and grouped stair treads stay in the normal walking gait.
 When a slope meets a lip, the pose uses the slope for the approach, exit and boot contacts.
 `SurfaceCrossing` chooses a move from the signed height change and checks for room to carry it out.
 `CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
+It moves them along the body's keyed path (`SurfaceCrossing.BodyAt`, from `CrossingProfiles`), the one the view draws
+the body on, so the game has a climber where they are drawn, feet height included: a pull-up holds at the wall while
+they hang and goes over the top quickly. The gait and lean pace an even walk between the two supports
+(`SurfaceStep.Paced`), as on open ground. A walker's machine sends how far through the crossing they are
+(`CrossingRange.Phase`), and other windows draw them at that point.
 Workers use the same crossings on their routes.
 Wolves find ledges with the same `SurfaceLip` and get over them their own way (`WolfJumps`): up to
 `SurfaceCrossing.TallestClimb`, the tallest climb of a person, pushing off the wall with all four paws above
@@ -695,7 +702,8 @@ Wolves find ledges with the same `SurfaceLip` and get over them their own way (`
 A wolf's route search (`LedgeRule.Wolf`) and its patrol leave out taller or deeper ledges, and a lunge never crosses one.
 A wolf hunting a player who stands out of its reach on top, with no way round, tries once, falls back and goes back to
 patrolling, leaving that player alone until it is out of smell range.
-The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws the same one, and `WolfJumpPoses` pins
+The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws the same one at the world's time into
+it, where the game has the wolf, and `WolfJumpPoses` pins
 its paws to the ground, the face and the top while the body passes over them. On a diagonal approach each paw finds the face on its own side. A wolf running
 almost parallel to the wall turns toward it for the jump. A wolf climbs before biting prey across a ledge. A blow interrupts its jump.
 The back stretches at takeoff, rounds as the hind paws sweep under the belly, and stretches again as the forepaws reach
@@ -801,6 +809,12 @@ A wolf that comes at a body from a side takes the side it is on (`BodySide.Of`, 
 A wolf's own forepaws take the spots on their own sides (`WolfModel.Uncrossed`).
 
 A wolf is drawn where the game has it, facing the way the game has turned it (`Wolf.Facing`, `WolfTurns`), eased between updates as its place is (`Net.GlideRate`).
+
+Blows, shots and bites meet every actor where the game has its feet (`Footing`): on the ground, partway through a crossing,
+in a wolf's jump over a ledge, on a cabin's ladder or roof, or on a boat's floor. A swing is followed from the swinger's
+feet and a shot from the muzzle over them, so what is drawn off the ground is out of reach of what passes under it.
+A wolf's jaws reach any part of a body from its own feet up to its top reared up (`WolfBodies.RearedTop`), so it bites a
+climber hanging at a wall and not one who has pulled up past it.
 The game turns its body as it is drawn turning: at a gallop, or scared off, fast (`WolfTurns.FastTurn`); reversing at a gallop it is drawn braking.
 At a walk or a trot its body comes round over about a second (`WolfTurns.SlowTurn`) while its head turns ahead of it toward the way it means to go (`Wolf.Heading`, `Turning.Follow`), the spine curling into the turn by `WolfModel.CurlShare` of the head's lead and the tail swinging in after it, as a dog walking a circle bends.
 Setting off more than 75 degrees from the way it faces (`WolfTurns.SetsOffWithin`), it turns round where it stands first and only then walks off.
@@ -907,8 +921,10 @@ If a building blocks the nearest shoreline point, the worker looks along the sho
 The worker keeps the chosen source and standing point while walking there.
 If a worker cannot reach a barrel's pouring point, they move on to the next job they can do.
 A cabin haul walks to the outside ladder, climbs, pours into the mounted barrel and climbs back down.
-The cabin offers Haul only while a barrel is mounted.
-The window advances the visible haul phase between server updates through `LocalClock`.
+The game moves the worker the way the view poses them (`CabinLadder.Feet`): onto the ladder's spot as the climb begins,
+up the rungs, across the roof to pour and back, feet height included, and the window draws the climb at the game's own
+progress. The cabin offers Haul only while a barrel is mounted.
+The window advances the visible phase of other hauls between server updates through `LocalClock`.
 Construction keeps the ladder approach on dry ground and clear of other buildings.
 
 A player who sleeps in a cabin drinks from the roof barrel, leaving water for earlier occupants who have not turned in.
@@ -2416,6 +2432,11 @@ Between the gate and their place aboard they follow `FerryWay`, on no ground the
 onto the ramp's tip off the open shore, then the ramp and the deck.
 The first workers aboard take `FerryPlan.DeckSpots` and the rest a seat in the cabin, out of sight (`Ferries.Hides`).
 Carts take `FerryPlan.CartSpots`, two a ferry.
+
+A rider stands on a boat's floor over still water at the tide's level, and through a step aboard or ashore their feet
+rise over the side on the way between the shore and that floor (`Boats.RiderFeet`, `Boats.StepHeight`), which the view
+draws the step by. Every window draws the hull at the server's own place and heading and its crew at the server's time,
+so they sit where the game has them.
 
 Rowing boats and ferries keep clear of each other: a sailing ferry stops short of a hull in its way, a boat cannot row
 into a ferry, and nobody leaves a boat where a ferry lands (`Ferries.Blocks`, `Ferries.LandsAt`).

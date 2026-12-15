@@ -142,9 +142,8 @@ internal sealed partial class BoatModel : Node3D {
         float sign = rider.BoatStep == BoatStep.Leaving ? -1 : 1;
         var walk = (At(Math.Min(1, across + .025f)) - At(Math.Max(0, across - .025f))) * sign;
         var facing = new Basis(Vector3.Up, ActorAnimation.Yaw(walk, seat.Basis.GetEuler().Y));
-        var root = new Transform3D(facing.Slerp(seat.Basis, settle), WorldView.To3(at, Mathf.Lerp(shore.Y, seat.Origin.Y, across)));
+        var root = new Transform3D(facing.Slerp(seat.Basis, settle), WorldView.To3(at, Boats.StepHeight(shore.Y, seat.Origin.Y, across)));
         float arc = Mathf.Sin(Mathf.Pi * across);
-        root.Origin += Vector3.Up * (.25f * arc);
         rig.Root.GlobalTransform = root;
         float hips = .72f - .11f * Mathf.Sin(Mathf.Pi * Mathf.SmoothStep(0, .35f, share)) - .08f * arc;
         // Each boot follows its own path from shore to the floor. Remove the body's lift
