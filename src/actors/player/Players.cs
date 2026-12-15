@@ -137,6 +137,7 @@ public sealed partial class World {
         var w = S.Workers.Find(w => w.Id == c.Other);
         switch (c.Verb) {
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
+            case Verb.BuyLandClaim: LandClaims.Buy(c.Target, c.At); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;
             case Verb.FinishDig: Holes.Finish(c.Count); break;

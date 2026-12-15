@@ -9,6 +9,9 @@ public static class LandClaimChecks {
         Test(CheckTheMapRemembersExploredBadlandsAcrossSaves, data);
         Test(CheckTheValleyStartsOwnedAndStateClaimsCoverTheBadlands, data);
         Test(CheckOnlyABuildAttemptStartsPrivateProperty, data);
+        Test(CheckBuyingAClaimSpendsBankCoinsFirstAndSurvivesReload, data);
+        Test(CheckRejectedClaimPurchasesKeepBothBalances, data);
+        Test(CheckHeldCoinsCannotLeaveAClaimPartlyPaid, data);
     }
 
     private static void CheckTheValleyStartsOwnedAndStateClaimsCoverTheBadlands(GameData data) {
@@ -54,6 +57,79 @@ public static class LandClaimChecks {
         loaded.Deserialize(world.Serialize());
         Require(loaded.LandClaims.MapRevealed && loaded.Goals.Status(GoalId.PrivateProperty) == GoalStatus.Active,
             "Land ownership and Private property should remain revealed when the game reloads");
+    }
+
+    private static void CheckBuyingAClaimSpendsBankCoinsFirstAndSurvivesReload(GameData data) {
+        var world = EmptyWorld(data);
+        var post = world.Add(ThingKind.Signpost, ByTheSea);
+        post.Wages!.Add(Inventory.Coins, 4_000);
+        Give(world, Inventory.Coins, 1_200);
+        Give(world, "wood", 8);
+        world.Player = BadlandsTerrain.Point(9, 35);
+        var site = BadlandsTerrain.Point(10, 33).Round();
+        world.Look();
+        Require(world.Construction.Build(ThingKind.Chest, site) == null, "the chest must be refused before buying the claim");
+
+        Require(world.LandClaims.Buy(2, site) && world.WageCoins == 0 && world.Coins == 200,
+            "the 5,000-coin claim should use all 4,000 from the bank and 1,000 from the buyer's backpack");
+        var other = BadlandsTerrain.Point(-44, 28);
+        Require(!world.LandClaims.Owns(LandClaims.At(other)!), "buying the Southeast Badlands should leave the Southwest Badlands as State property");
+        string save = world.Serialize();
+        SetCoins(world, 0);
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(save);
+        Require(loaded.LandClaims.Owns(LandClaims.At(site)!) && loaded.WageCoins == 0 && loaded.Coins == 200,
+            "reloading must recover the purchased claim and both balances");
+        Require(loaded.Construction.Build(ThingKind.Chest, site) != null, "the saved claim must let the chest go up where it was refused");
+    }
+
+    private static void CheckRejectedClaimPurchasesKeepBothBalances(GameData data) {
+        var world = EmptyWorld(data);
+        var post = world.Add(ThingKind.Signpost, ByTheSea);
+        post.Wages!.Add(Inventory.Coins, 3_000);
+        Give(world, Inventory.Coins, 1_900);
+        world.Player = BadlandsTerrain.Point(9, 35);
+        var site = BadlandsTerrain.Point(10, 33).Round();
+        world.Look();
+        Require(!world.LandClaims.Buy(2, site), "the claim cannot be bought before Land ownership is revealed");
+        world.Construction.Build(ThingKind.Chest, site);
+
+        Require(!world.LandClaims.Buy(2, site), "4,900 coins must be insufficient for a claim");
+        post.Wages.Add(Inventory.Coins, 3_000);
+        Require(!world.LandClaims.Buy(99, site) && !world.LandClaims.Buy(1, site)
+            && !world.LandClaims.Buy(2, BadlandsTerrain.Point(18, 150)) && !world.LandClaims.Buy(0, Terrain.Spawn),
+            "unknown, mismatched, unexplored and starting claims must all be refused");
+        Require(world.WageCoins == 6_000 && world.Coins == 1_900,
+            "no refused purchase may spend from either balance");
+        Require(world.LandClaims.Buy(2, site) && world.WageCoins == 1_000 && world.Coins == 1_900,
+            "a bank with enough coins must pay the whole price");
+        Require(!world.LandClaims.Buy(2, site) && world.WageCoins == 1_000 && world.Coins == 1_900,
+            "a repeated purchase must leave both balances alone");
+    }
+
+    private static void CheckHeldCoinsCannotLeaveAClaimPartlyPaid(GameData data) {
+        var world = EmptyWorld(data);
+        var post = world.Add(ThingKind.Signpost, ByTheSea);
+        post.Wages!.Add(Inventory.Coins, 3_200);
+        Give(world, Inventory.Coins, 1_900);
+        var neighbor = world.Arrive("neighbor", 2);
+        world.As(neighbor, () => {
+            world.Player = post.Pos;
+            world.Hold(post.Wages, 0, 200);
+            Require(world.Held is { Count: 200 }, "the neighbor should be holding 200 coins from the bank");
+        });
+        world.Player = BadlandsTerrain.Point(9, 35);
+        var site = BadlandsTerrain.Point(10, 33).Round();
+        world.Look();
+        world.Construction.Build(ThingKind.Chest, site);
+        Require(!world.LandClaims.Buy(2, site) && world.WageCoins == 3_200 && world.Coins == 1_900,
+            "coins a neighbor is holding must not let this buyer lose part of the price");
+
+        world.As(neighbor, world.Release);
+        world.Hold(world.Backpack, 0, 200);
+        Require(world.Held is { Item: Inventory.Coins, Count: 200 }, "the buyer should be holding 200 coins from their backpack");
+        Require(!world.LandClaims.Buy(2, site) && world.WageCoins == 3_200 && world.Coins == 1_900,
+            "coins the buyer is holding must not make the bank pay for an incomplete purchase");
     }
 
     private static void CheckTheMapRemembersExploredBadlandsAcrossSaves(GameData data) {

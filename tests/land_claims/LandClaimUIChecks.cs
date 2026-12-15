@@ -29,12 +29,17 @@ public partial class Game {
         await Click(badge);
         Require(landOwnership.Visible && kit.Paused, "The Land ownership toolbar button must open a full-screen map and hold movement.");
         var chart = (LandOwnershipChart)landOwnership.FindChild("land_ownership_chart", true, false)!;
-        await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(at));
+        var point = chart.GetGlobalTransformWithCanvas() * chart.Project(at);
+        await Hover(point);
         Require(HasLabel(landOwnership, "Owner · State property") && HasLabel(landOwnership, "Price · 5,000 coins"),
             "an explored Badlands claim should show its owner and its price");
+        var buy = (Button)landOwnership.FindChild("buy_land_claim", true, false)!;
+        Require(!buy.IsVisibleInTree(), "hovering alone must not pick a claim to buy");
+        await Click(point);
+        Require(buy.IsVisibleInTree() && buy.Disabled, "a selected claim must show Buy claim disabled when both balances are too low");
         await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(BadlandsTerrain.Point(18, 150)));
-        Require(!HasLabel(landOwnership, "Owner · State property") && !HasLabel(landOwnership, "Price · 5,000 coins"),
-            "hovering over unexplored ground should hide the claim's details");
+        Require(!HasLabel(landOwnership, "Owner · State property") && !HasLabel(landOwnership, "Price · 5,000 coins") && !buy.IsVisibleInTree(),
+            "hovering over unexplored ground should hide the claim's details and Buy claim");
         await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(Terrain.Spawn));
         Require(HasLabel(landOwnership, "Owner · Your land"), "The map should show the Valley claim as Your land.");
         await KeyStroke(Key.Escape);

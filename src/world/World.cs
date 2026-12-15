@@ -414,6 +414,8 @@ public sealed class SaveState {
     public Dictionary<string, float> Prices { get; set; } = new();
     public float PricesTime { get; set; }
     public HashSet<string> Milestones { get; set; } = new();
+    /// <summary>One bit for each claim bought by the settlement, by its land claim ID.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PurchasedLandClaims { get; set; }
     /// <summary>Every item the settlement has gathered, grown, bought or started with; with what it made, in <see cref="Milestones"/>, the recipe map shows these as known.</summary>
     public HashSet<string> Obtained { get; set; } = new();
     [JsonIgnore] public float PlayerX { get => Actor.PlayerX; set => Actor.PlayerX = value; }
@@ -1984,17 +1986,26 @@ public sealed partial class World {
         if (!Data.Recipes.TryGetValue(PlayerRecipe(t) ?? t.Recipe, out var r)) return "The fuel slot only takes fuel.";
         return r.Burns ? $"The {r.Name} recipe burns {FuelWords(r.Fuels)}." : $"The {r.Name} recipe uses no fuel.";
     }
-    /// <summary>Coins kept for wages in every signpost's wage slot.</summary>
-    public int WageCoins {
-        get {
-            int coins = 0;
-            foreach (var t in S.Things.Of(ThingKind.Signpost)) if (t.Wages != null) coins += t.Wages[Inventory.Coins];
-            return coins;
-        }
+    /// <summary>Coins kept in every trading post's wage slot.</summary>
+    public long WageCoins => BankCoins(availableOnly: false);
+    internal long SpendableBankCoins => BankCoins(availableOnly: true);
+    internal int SpendableBackpackCoins => SpendableCoins(S.Backpack);
+    private long BankCoins(bool availableOnly) {
+        long coins = 0;
+        foreach (var post in S.Things.Of(ThingKind.Signpost))
+            if (post.Wages is Inventory wages) coins += availableOnly ? SpendableCoins(wages) : wages[Inventory.Coins];
+        return coins;
     }
-    /// <summary>Pays wages from the signposts' wage slots first, then the acting player's backpack, or nothing if together they fall short.</summary>
-    private bool PayWage(int amount) {
-        if (amount > WageCoins + Coins) return false;
+    private int SpendableCoins(Inventory box) {
+        if (!Remote) return box.Free(Inventory.Coins);
+        // The window receives held counts on each slot, without the server's inventory-wide count.
+        int coins = box[Inventory.Coins];
+        if (coins != 0) foreach (var slot in box.Layout) if (slot.Item == Inventory.Coins) coins -= slot.Held;
+        return coins;
+    }
+    /// <summary>Pays from the bank first, then the acting player's backpack, or spends nothing if together they fall short.</summary>
+    internal bool PayFromBankAndBackpack(int amount) {
+        if (amount > SpendableBankCoins + SpendableBackpackCoins) return false;
         foreach (var t in S.Things.Of(ThingKind.Signpost)) if (t.Wages != null) amount -= t.Wages.Remove(Inventory.Coins, amount);
         return Pay(amount);
     }
@@ -2454,7 +2465,7 @@ public sealed partial class World {
         if (!Near(sign) || sign.Kind != ThingKind.Signpost || Busy() || Forwarded(Verb.Hire, sign.Id, count: Data.HireOffers.IndexOf(offer))) return null;
         if (S.Workers.Count >= MaxWorkers) { Say("The POC supports forty workers."); return null; }
         // Hiring is paid from the bank first, like wages; purchases stay paid from the backpack.
-        if (!PayWage(offer.Upfront)) { Say($"This offer needs {offer.Upfront:0} coins up front from the bank or your backpack."); return null; }
+        if (!PayFromBankAndBackpack(offer.Upfront)) { Say($"This offer needs {offer.Upfront:0} coins up front from the bank or your backpack."); return null; }
         string name = WorkerNames.FirstOrDefault(n => S.Workers.All(w => w.Name != n)) ?? "Neighbor";
         // A new worker starts in Town and comes on the next ferry: at once by day, at dawn otherwise.
         var w = new Worker { Id = S.NextId++, Name = name, Pos = sign.Pos + new Vector2(1, 0), Wage = offer.Wage, Passage = Passage.Town };
@@ -3034,12 +3045,12 @@ public sealed partial class World {
         foreach (var w in S.Workers) {
             // A striking worker does not work, so no further wages are added until the strike is settled.
             if (w.WageDebt > 0) continue;
-            if (!PayWage(w.Wage)) { float due = w.WageDebt = w.Wage; Say($"{w.Name} is on strike: {due:0} coins owed. Pay or dismiss them at the trading post."); }
+            if (!PayFromBankAndBackpack(w.Wage)) { float due = w.WageDebt = w.Wage; Say($"{w.Name} is on strike: {due:0} coins owed. Pay or dismiss them at the trading post."); }
         }
     }
     public void SettleDebt(Worker w) {
         if (Busy() || Forwarded(Verb.Settle, other: w.Id)) return;
-        if (!PayWage((int)w.WageDebt)) { Say("Not enough coins in the wage slot or your backpack to settle wages."); return; }
+        if (!PayFromBankAndBackpack((int)w.WageDebt)) { Say("Not enough coins in the wage slot or your backpack to settle wages."); return; }
         w.WageDebt = 0;
     }
     /// <summary>
@@ -3544,7 +3555,7 @@ public sealed partial class World {
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
-        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !ChopChopMeow.LandClaims.ValidPurchases(loaded.PurchasedLandClaims)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Tunnel.ClearEmbeddedActors();

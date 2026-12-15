@@ -174,7 +174,7 @@ public partial class NeedsPlate : PanelContainer {
 
     // The rounded values the tooltips show, so their text is built only when one changes.
     private (int Health, int Hunger, int Thirst, int BonusHealth) shownNeeds = (-1, -1, -1, -1);
-    private (int Bank, int Due, int Revenue) shownBank = (-1, -1, -1);
+    private (long Bank, int Due, int Revenue) shownBank = (-1, -1, -1);
     public void Refresh() {
         var needs = ((int)MathF.Round(world.Health, MidpointRounding.AwayFromZero), (int)MathF.Round(world.Hunger, MidpointRounding.AwayFromZero), (int)MathF.Round(world.Thirst, MidpointRounding.AwayFromZero), (int)MathF.Round(world.BonusHealth, MidpointRounding.AwayFromZero));
         if (needs != shownNeeds) {

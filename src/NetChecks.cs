@@ -225,6 +225,7 @@ public partial class Game {
         Require(view.Selection == default, "Joining must clear the selection.");
         Require(world.Backpack["coal"] == 2, "A guest must come back with what it carried when it left.");
         RequireFinishedTunnelInWindow();
+        RequirePurchasedClaimInWindow();
         await CloseWithEsc(); await Click(view.Screen(NetChest, .3f));
         Require(view.Selection != default, "The guest must select the chest before the line drops.");
         await KeyStroke(Key.Key3);
@@ -238,6 +239,7 @@ public partial class Game {
         await Until(() => world.Remote && !startMenu.Visible, "a dropped guest getting back in by itself", 90);
         Require(world.Backpack["coal"] == 2, "A guest must reconnect with what it carried when the line dropped.");
         RequireFinishedTunnelInWindow();
+        RequirePurchasedClaimInWindow();
         await LeaveGame();
         await JoinFromStart();
         Signal("joined");

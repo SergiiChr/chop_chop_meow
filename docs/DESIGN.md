@@ -2718,7 +2718,10 @@ The world is a fixed 216-tile valley defined in `src/world/environments/terrain/
 Surface construction checks the footprint at the snapped site. Caves keep their existing placement rules. Claim ownership is independent of movement, hand gathering and survey eligibility.
 `Construction.Build` records the first Badlands build attempt and any build refused for ownership. The server records those milestones before returning a refusal to the player.
 The first Badlands build attempt reveals the **Land ownership** badge. An ownership refusal reveals **Private property** in the Goal Log.
-`LandOwnershipMap` shows the owner and price of the claim under the pointer. `LandOwnershipChart` shows both regions at the same scale and draws claim boundaries only where their inside edge has been explored.
+`LandOwnershipMap` shows the owner and price of the claim under the pointer and lets the player select an explored claim to buy.
+`LandOwnershipChart` shows both regions at the same scale and draws claim boundaries only where their inside edge has been explored.
+`LandClaims.Buy` verifies the selected point and claim ID on the server and pays the claim's price from the bank first and the acting player's backpack second.
+The settlement's purchased claim IDs travel in the shared network state and are saved with the settlement.
 
 ### Caves
 

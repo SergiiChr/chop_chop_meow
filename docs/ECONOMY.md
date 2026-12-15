@@ -35,7 +35,7 @@ Each good Town trades has its `Price` in `Market.Goods`, and the crate has `Mark
 A good in the middle of a chain, such as flour, dough or an iron bar, has no value of its own.
 A good is judged by its whole chain: every step from the ground up against what a crate of it sells for.
 
-The Land ownership map lists the separate price of each Badlands claim at 5,000 coins.
+The Land ownership map lists each Badlands claim at 5,000 coins. The bank pays first, then the buyer's backpack covers the remainder.
 
 A crate's chain cost is:
 

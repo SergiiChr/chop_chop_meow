@@ -10,22 +10,31 @@ internal partial class LandOwnershipChart : Control {
     private static readonly Rect2I Tiles = BadlandsExploration.Tiles.Merge(new Rect2I(0, 0, Terrain.Size, Terrain.Size));
     private static readonly Vector2 MapOrigin = (Vector2)Tiles.Position - Vector2.One * .5f;
     private readonly World world;
-    private readonly Action<LandClaim?, bool> showClaim;
+    private readonly Action claimChanged;
     private readonly byte[] pixels = new byte[Tiles.Size.X * Tiles.Size.Y * 4];
     private ImageTexture? texture;
     private (int Valley, int Badlands)? explored;
+    private int purchased;
     private LandClaim? pointed;
+    private bool overChart;
     private Vector2? marker;
 
-    internal LandOwnershipChart(World world, Action<LandClaim?, bool> showClaim) {
+    internal LandOwnershipChart(World world, Action claimChanged) {
         this.world = world;
-        this.showClaim = showClaim;
+        this.claimChanged = claimChanged;
         Name = "land_ownership_chart";
         TextureFilter = TextureFilterEnum.Nearest;
         Resized += QueueRedraw;
-        MouseExited += () => PointTo(null);
-        VisibilityChanged += () => { if (!IsVisibleInTree()) PointTo(null); };
+        MouseExited += () => PointTo(null, false);
         world.Replaced += () => explored = null;
+    }
+
+    internal (LandClaim Claim, Vector2 Point)? Selection { get; private set; }
+    internal LandClaim? ShownClaim => overChart ? pointed : Selection?.Claim;
+
+    internal void ClearSelection() {
+        Selection = null;
+        PointTo(null, false);
     }
 
     internal void Fit(Vector2 room) {
@@ -49,7 +58,12 @@ internal partial class LandOwnershipChart : Control {
         if (explored != revisions) {
             explored = revisions;
             BakeTerrain();
-            if (GetRect().Size != Vector2.Zero) PointAt(GetLocalMousePosition());
+            var mouse = GetLocalMousePosition();
+            PointTo(ClaimAt(mouse)?.Claim, new Rect2(Vector2.Zero, Size).HasPoint(mouse));
+            QueueRedraw();
+        }
+        if (purchased != world.LandClaims.Purchased) {
+            purchased = world.LandClaims.Purchased;
             QueueRedraw();
         }
         Vector2? player = world.Caves.Underground ? null : world.Player;
@@ -80,20 +94,26 @@ internal partial class LandOwnershipChart : Control {
     }
 
     public override void _GuiInput(InputEvent @event) {
-        if (@event is InputEventMouseMotion motion) PointAt(motion.Position);
+        if (@event is InputEventMouseMotion motion) PointTo(ClaimAt(motion.Position)?.Claim, true);
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press) return;
+        Selection = ClaimAt(press.Position);
+        PointTo(Selection?.Claim, true);
+        claimChanged();
+        AcceptEvent();
     }
 
-    private void PointAt(Vector2 localPoint) {
+    private (LandClaim Claim, Vector2 Point)? ClaimAt(Vector2 localPoint) {
         var frame = Frame;
-        if (!frame.HasPoint(localPoint)) { PointTo(null); return; }
+        if (!frame.HasPoint(localPoint)) return null;
         var point = MapOrigin + (localPoint - frame.Position) * (Tiles.Size.X / frame.Size.X);
-        PointTo(world.Explored(point.Round()) ? LandClaims.At(point) : null);
+        return world.Explored(point.Round()) && LandClaims.At(point) is LandClaim claim ? (claim, point) : null;
     }
 
-    private void PointTo(LandClaim? claim) {
-        if (pointed == claim) return;
+    private void PointTo(LandClaim? claim, bool over) {
+        if (pointed == claim && overChart == over) return;
         pointed = claim;
-        showClaim(claim, claim != null && world.LandClaims.Owns(claim));
+        overChart = over;
+        claimChanged();
         QueueRedraw();
     }
 
@@ -105,7 +125,7 @@ internal partial class LandOwnershipChart : Control {
             var bounds = claim.Bounds;
             var upperRight = new Vector2(bounds.End.X, bounds.Position.Y);
             var lowerLeft = new Vector2(bounds.Position.X, bounds.End.Y);
-            float width = pointed == claim ? 3 : 1.5f;
+            float width = ShownClaim == claim ? 3 : 1.5f;
             DrawEdge(bounds.Position, upperRight, color, width);
             DrawEdge(upperRight, bounds.End, color, width);
             DrawEdge(bounds.End, lowerLeft, color, width);
