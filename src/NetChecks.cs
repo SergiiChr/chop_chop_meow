@@ -20,7 +20,7 @@ public partial class Game {
         BoatNetScene, PierNetScene, WorkshopNetScene, SteamEngineNetScene, SurfaceCrossingNetScene, GoalNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HandheldSawNetScene, SawmillNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
-        DiaryNetScene, TunnelNetScene, CokeOvenNetScene, CokeFurnaceNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, RainNetScene, TentNetScene, SawmillWeatherNetScene,
+        DiaryNetScene, TunnelNetScene, CokeOvenNetScene, CokeFurnaceNetScene, SawmillWeatherNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, RainNetScene, TentNetScene,
     ];
 
     private async void RunNetCheck(bool hosting) {
