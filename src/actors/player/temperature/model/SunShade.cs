@@ -13,6 +13,21 @@ internal sealed class SunShade(World world) {
     private static readonly Dictionary<(int Look, bool Mangrove, bool Bare), (ShadeMesh Crown, ShadeMesh? Roots)> Trees = new();
     private static readonly Dictionary<(ThingKind Kind, int Stage, bool Fitting), ShadeMesh> Buildings = new();
 
+    /// <summary>Prepares the landscape and the settlement's existing casters before the server starts its clock.</summary>
+    internal void Prepare() {
+        _ = Cliffs.Value;
+        _ = Dens.Value;
+        foreach (var tree in world.ThingsOf(ThingKind.Tree)) {
+            if (tree.CaveFloor != null) continue;
+            bool mangrove = WorldModels.IsMangrove(tree);
+            TreeMesh(tree, mangrove, bare: false);
+            if (!mangrove && WorldModels.TreeLook(tree.Id).Species != Tree3DShape.Spruce) TreeMesh(tree, mangrove, bare: true);
+        }
+        foreach (var thing in world.Things)
+            if (thing.CaveFloor == null && CastsBuildingShade(thing.Kind) && (thing.Kind != ThingKind.Mine || thing.MineStage == MineStage.Open))
+                BuildingMesh(thing);
+    }
+
     internal SunExposure At(PlayerState player, SkyLight light) {
         var at = world.BodyPart(player, World.BodyParts / 2);
         float along = TunnelTerrain.Along(at);
@@ -59,11 +74,9 @@ internal sealed class SunShade(World world) {
             float scale = TreePlanting.BaseScale(tree.Id) * TreePlanting.GrowthScale(tree.TreeStage);
             // The widest coastal crown and the tallest spruce both fit inside this reach at the lowest sun.
             if (tree.Pos.DistanceSquaredTo(at) > 32 * 32 * scale * scale) continue;
-            int look = tree.Id % WorldModels.TreeLooks;
             bool mangrove = WorldModels.IsMangrove(tree);
-            bool bare = world.Season == Season.Winter && !mangrove && WorldModels.TreeLook(look).Species != Tree3DShape.Spruce;
-            var key = (look, mangrove, bare);
-            if (!Trees.TryGetValue(key, out var mesh)) Trees.Add(key, mesh = ReadTree(look, mangrove, bare));
+            bool bare = world.Season == Season.Winter && !mangrove && WorldModels.TreeLook(tree.Id).Species != Tree3DShape.Spruce;
+            var mesh = TreeMesh(tree, mangrove, bare);
 
             float yaw = Mathf.DegToRad(WorldModels.Turn(tree.Id)) - tree.Rotation;
             var seat = mangrove ? WorldModels.Trunk(tree.Id).Seat : Vector3.Zero;
@@ -76,6 +89,13 @@ internal sealed class SunShade(World world) {
             if (mesh.Roots != null && mesh.Roots.Blocks(ray.In(root.ScaledLocal(MangroveShape.RootsScale(scale)).AffineInverse()))) return true;
         }
         return false;
+    }
+
+    private static (ShadeMesh Crown, ShadeMesh? Roots) TreeMesh(Thing tree, bool mangrove, bool bare) {
+        int look = tree.Id % WorldModels.TreeLooks;
+        var key = (look, mangrove, bare);
+        if (!Trees.TryGetValue(key, out var mesh)) Trees.Add(key, mesh = ReadTree(look, mangrove, bare));
+        return mesh;
     }
 
     private static (ShadeMesh Crown, ShadeMesh? Roots) ReadTree(int look, bool mangrove, bool bare) {
@@ -92,28 +112,32 @@ internal sealed class SunShade(World world) {
 
     private bool BuildingsBlock(ShadeRay ray) {
         foreach (var kind in World.Structures) {
-            if (!world.Data.Buildings.ContainsKey(kind) || Construction.IsZone(kind) || kind is ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tunnel or ThingKind.Boat) continue;
+            if (!CastsBuildingShade(kind)) continue;
             foreach (var thing in world.ThingsOf(kind)) {
-                if (thing.CaveFloor != null) continue;
+                if (thing.CaveFloor != null || kind == ThingKind.Mine && thing.MineStage != MineStage.Open) continue;
                 var position = new Vector3(thing.Pos.X, GroundOf(thing), thing.Pos.Y);
-                float yaw = -thing.Rotation;
-                int stage = 0;
-                if (kind == ThingKind.Mine) {
-                    if (thing.MineStage != MineStage.Open) continue;
-                    yaw = MineModel.Yaw(Cliff.Nearest(thing.Pos).Face).Y;
-                }
-                if (kind == ThingKind.Pier) {
-                    stage = thing.PierStage == PierStage.Open ? 3 : thing.PierStage != PierStage.Supplied ? 0
-                        : thing.Progress >= .84f * world.Piers.StageSeconds ? 3 : thing.Progress >= .54f * world.Piers.StageSeconds ? 2 : 1;
-                }
-                bool fitting = kind == ThingKind.Hut ? Barrel.In(thing.Inventory) != null : thing.ShowsPlumbing;
-                var key = (kind, stage, fitting);
-                if (!Buildings.TryGetValue(key, out var mesh)) Buildings.Add(key, mesh = ReadBuilding(thing, stage, fitting));
+                float yaw = kind == ThingKind.Mine ? MineModel.Yaw(Cliff.Nearest(thing.Pos).Face).Y : -thing.Rotation;
                 var inModel = new Transform3D(new Basis(Vector3.Up, yaw), position).AffineInverse();
-                if (mesh.Blocks(ray.In(inModel))) return true;
+                if (BuildingMesh(thing).Blocks(ray.In(inModel))) return true;
             }
         }
         return false;
+    }
+
+    private bool CastsBuildingShade(ThingKind kind) => world.Data.Buildings.ContainsKey(kind) && !Construction.IsZone(kind)
+        && kind is not (ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tunnel or ThingKind.Boat);
+
+    private ShadeMesh BuildingMesh(Thing thing) {
+        var kind = thing.Kind;
+        int stage = 0;
+        if (kind == ThingKind.Pier) {
+            stage = thing.PierStage == PierStage.Open ? 3 : thing.PierStage != PierStage.Supplied ? 0
+                : thing.Progress >= .84f * world.Piers.StageSeconds ? 3 : thing.Progress >= .54f * world.Piers.StageSeconds ? 2 : 1;
+        }
+        bool fitting = kind == ThingKind.Hut ? Barrel.In(thing.Inventory) != null : thing.ShowsPlumbing;
+        var key = (kind, stage, fitting);
+        if (!Buildings.TryGetValue(key, out var mesh)) Buildings.Add(key, mesh = ReadBuilding(thing, stage, fitting));
+        return mesh;
     }
 
     private ShadeMesh ReadBuilding(Thing thing, int stage, bool fitting) {
