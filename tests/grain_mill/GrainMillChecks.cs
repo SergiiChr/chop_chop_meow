@@ -12,6 +12,7 @@ internal static class GrainMillChecks {
         Test(CheckTheGrainMillMakesExistingFlour, data);
         Test(CheckTheGrainMillStopsForCoalAndWaterAndFinishesAfterReload, data);
         Test(CheckTheGrainMillCanRunAnotherLoadWhenFlourMakesRoom, data);
+        Test(CheckTheGrainMillLeavesTheNextLoadWaitingAfterSuppliesRunOut, data);
         Test(CheckTheGrainMillTicksWithoutAllocating, data);
         Test(CheckTheGrainMillFitsItsTriangleCeiling);
     }
@@ -96,6 +97,18 @@ internal static class GrainMillChecks {
         world.GrainMills.SetEngine(mill, fit: false);
         Require(mill.GrainMillEngine is { Installed: false } && world.Backpack[SteamEngines.Item] == 1,
             "Removing the fitted Steam engine should return it to the player.");
+    }
+
+    private static void CheckTheGrainMillLeavesTheNextLoadWaitingAfterSuppliesRunOut(GameData data) {
+        var world = EmptyWorld(data);
+        var mill = world.Add(ThingKind.GrainMill, world.Player + 2 * Vector2.Right);
+        FitMillEngine(world, mill);
+        LoadMill(world, mill, "wheat", 32);
+        LoadMill(world, mill, "coal", 4);
+        PourMillWater(world, mill, 8);
+        SafeTick(world, 33, step: .017f);
+        Require(mill.Inventory["flour"] == 16 && mill.Inventory["wheat"] == 16 && !mill.Processing,
+            "Exactly one batch's supplies should leave the next load waiting whole in the hopper.");
     }
 
     private static void CheckTheGrainMillTicksWithoutAllocating(GameData data) {
