@@ -89,8 +89,8 @@ internal sealed class BadlandsWildlifeView {
         public void Show(int index, BadlandsAnimal animal, float time, float stamp, float dt) {
             bool roaming = animal.Mode == BoarMode.Roaming;
             bool running = animal.Mode == BoarMode.Charging;
-            bool stepping = animal.Mode is BoarMode.SeekingAcorns or BoarMode.Returning or BoarMode.Charging;
-            bool eating = animal.Mode == BoarMode.Foraging;
+            bool stepping = animal.Mode is BoarMode.SeekingAcorns or BoarMode.SeekingCrop or BoarMode.Returning or BoarMode.Charging;
+            bool eating = animal.Mode is BoarMode.Foraging or BoarMode.Rooting;
             float along = (float)animal.Distance;
             double distance = roaming ? animal.Distance : previous == animal.Mode ? walkClock.Follow(along, stamp, dt) : walkClock.Set(along, stamp);
             previous = animal.Mode;

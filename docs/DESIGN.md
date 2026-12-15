@@ -306,7 +306,7 @@ UI and input:
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | Badlands grass, reeds, birches, oak groves, rocks and bushes |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and how far each animal walks on the world's clock |
-| `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, charge or react to a shot |
+| `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, raid a farm plot, charge or react to a shot |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
@@ -432,7 +432,7 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/StairSteps.cs` | A pose's boots fitted onto the cabin's steps |
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
-| `src/farms/display/FarmShape.cs` | Tilled soil, wheat and damaged crop remains |
+| `src/farms/display/FarmShape.cs` | Tilled soil, wheat, damaged crop remains, churned soil and hoofprints |
 | `src/farms/display/FarmSoil.cs` | Wet patches |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine as drawn stage by stage |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
@@ -2743,10 +2743,14 @@ Deer and roaming boars take their places from the world's clock (`BadlandsWildli
 A window runs that clock on between updates (`LocalClock`).
 A boar leaves its route to reach a nearby leaf spot with acorns, and returns to its route after eating one.
 It lowers its head once it can reach the leaves and waits three in-game days after eating before foraging again.
-A nearby player on a clear stretch of dry ground draws it away from roaming or foraging.
+A roaming boar that does not set out for acorns can walk to a nearby growing or ripe farm plot on reachable, dry Badlands ground.
+It roots at the crop before `Farms.Damage` leaves the plot `Uprooted`, then returns to its route.
+The plot keeps torn plants and churned soil until normal Farm cleanup. It keeps split hoofprints until noon the following day, even if the soil has already been cleared.
+A nearby player on a clear stretch of dry ground draws it away from roaming, foraging or a raid in progress.
 It turns toward the player, braces, then charges along that line. Its tusks hurt a player they reach, and it pauses before moving again.
 Pellets hit the same parts of the boar the aim dot picks. A hit makes it reel, and a fatal hit leaves it where it fell.
 The host saves the location, health and current action of each boar that leaves its route, and sends them when a player is on the Badlands surface.
+Raid targets travel with the boar. The damaged stage and hoofprint time and direction travel with the farm plot, even when no player is in the Badlands.
 
 ### Saltpeter
 

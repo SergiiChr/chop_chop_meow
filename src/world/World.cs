@@ -155,6 +155,10 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BoatBerth { get; set; }
     /// <summary>Where a farm plot is in its growing cycle.</summary>
     public FarmStage FarmStage { get; set; }
+    /// <summary>World time when the last boar raid's hoofprints fade.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoarHoofprintsUntil { get; set; }
+    /// <summary>The boar's heading in radians when it uprooted the crop.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoarHoofprintsFacing { get; set; }
     /// <summary>Growth seconds left in the liter already in use by the plot.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FarmWaterLeft { get; set; }
     /// <summary>A pile turned into compost: it takes leaves, grass, Organic waste and food and slowly turns them into fertilizer.</summary>
@@ -3392,6 +3396,8 @@ public sealed partial class World {
             if (!S.Remembered.TryGetValue(t.Id, out var memory)) S.Remembered[t.Id] = memory = new Thing { Id = t.Id, Kind = t.Kind, Rotation = t.Rotation, BedBuiltAt = t.BedBuiltAt };
             memory.RememberedPlumbing = t.PlumbingInstalled;
             memory.Compost = t.Compost;
+            memory.BoarHoofprintsUntil = t.BoarHoofprintsUntil;
+            memory.BoarHoofprintsFacing = t.BoarHoofprintsFacing;
             memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
         }
     }

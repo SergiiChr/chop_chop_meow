@@ -223,16 +223,23 @@ public sealed class PileProp : Prop {
 
 public sealed class FarmProp(int variant) : Prop {
     internal FarmSoil Soil = null!;
-    internal MeshInstance3D Rows = null!, Crop = null!;
+    internal MeshInstance3D Rows = null!, Crop = null!, Hoofprints = null!;
     private int cropLook;
 
     /// <summary>Shows the soil or the one crop mesh that belongs to the plot's current stage.</summary>
     public void ShowCrop(int look, float water = 0) {
         Soil.Show(water, look > 0);
         if (cropLook == look) return;
+        if ((cropLook == Farms.UprootedLook) != (look == Farms.UprootedLook))
+            Rows.Mesh = look == Farms.UprootedLook ? FarmShape.ChurnedSoil : FarmShape.Soil;
         cropLook = look;
         Rows.Visible = look > 0;
         Crop.Mesh = look > 1 ? FarmShape.Field(look, variant) : null;
+    }
+
+    internal void ShowHoofprints(bool visible, float facing) {
+        if (Hoofprints.Visible != visible) Hoofprints.Visible = visible;
+        if (visible && Hoofprints.Rotation.Y != -facing) Hoofprints.Rotation = new Vector3(0, -facing, 0);
     }
 }
 
@@ -280,7 +287,11 @@ public static class WorldModels {
                 if (prop is FarmProp farm) {
                     farm.ShowCrop(id == 0 ? 0 : 1, 5);
                     var fieldLooks = new Node3D();
-                    for (int look = 2; look <= Farms.LastRemainsLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    for (int look = 2; look <= Farms.UprootedLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    if (id == 0) {
+                        Add(fieldLooks, FarmShape.ChurnedSoil, FarmShape.Earth, Vector3.Zero);
+                        Add(fieldLooks, FarmShape.Hoofprints, FarmShape.Foliage, Vector3.Zero);
+                    }
                     Stage(fieldLooks);
                 }
                 if (prop.Plumbing is { } plumbing) { plumbing.Show(true); plumbing.Water(true, 0); }
@@ -1009,6 +1020,9 @@ public static class WorldModels {
         prop.Rows.Visible = false;
         prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
         body.AddChild(prop.Crop);
+        prop.Hoofprints = Add(body, FarmShape.Hoofprints, FarmShape.Foliage, Vector3.Zero);
+        prop.Hoofprints.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        prop.Hoofprints.Visible = false;
         prop.Soil = new FarmSoil(pad, prop.Rows);
         return prop;
     }
