@@ -12,6 +12,9 @@ public partial class Game {
         HostAndGuestHaveDifferentExposure, GuestSeesTheirOwnTemperature);
 
     private async Task HostAndGuestHaveDifferentExposure(PlayerState guest) {
+        // The cabin scene ends with the guest inside. Step out before moving to the outdoor shadow.
+        Hosted.As(guest, Hosted.Doorways.Leave);
+        await Until(() => guest.Sheltered == 0 && guest.Door == Doorway.None, "the guest outside their cabin");
         RemoveThings(Hosted, thing => thing.Kind == ThingKind.Tree && thing.Pos.DistanceTo(CabinSite) < 25);
         Hosted.Add(ThingKind.Hut, CabinSite);
         Warp(Hosted, CabinShadow + Vector2.Right * 4);
