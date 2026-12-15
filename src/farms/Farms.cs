@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Godot;
 
 namespace ChopChopMeow;
 
@@ -10,7 +11,7 @@ public sealed class Farms(World world) {
     public const int HealthyMinimum = LitersPerDay / 2, HealthyFull = LitersPerDay, WaterCapacity = 25;
     public const string OrganicWaste = "organic_waste";
     public const int WastePerCleanup = World.CompostBatch;
-    internal const int RipeLook = 4, FirstRemainsLook = 5, LastRemainsLook = 7;
+    internal const int RipeLook = 4, FirstRemainsLook = 5, UprootedLook = 7;
     private GameData Data => world.Data;
     private const int LightLitersPerHour = 1, HeavyLitersPerHour = 10;
     private const double WaterEpsilon = .0000001;
@@ -46,11 +47,15 @@ public sealed class Farms(World world) {
     }
 
     public static bool Damaged(FarmStage stage) => stage is FarmStage.Dead or FarmStage.Spoiled or FarmStage.Uprooted;
+    internal static bool HasStandingCrop(FarmStage stage) => stage is FarmStage.Growing or FarmStage.Ripe;
+
+    /// <summary>Hoofprints from a raid remain on the plot through the following morning, even after cleanup.</summary>
+    public bool HasHoofprints(Thing farm) => world.Time < farm.BoarHoofprintsUntil;
 
     /// <summary>Leaves a growing or ripe crop on the plot as remains. Only ripe wheat can spoil.</summary>
     public bool Damage(Thing farm, FarmStage damage) {
         if (world.Remote || farm.Kind != ThingKind.Farm || world.Find(farm.Id) != farm || !Damaged(damage)
-            || farm.FarmStage != FarmStage.Ripe && (farm.FarmStage != FarmStage.Growing || damage == FarmStage.Spoiled)) return false;
+            || !HasStandingCrop(farm.FarmStage) || damage == FarmStage.Spoiled && farm.FarmStage != FarmStage.Ripe) return false;
         farm.FarmStage = damage;
         farm.Progress = 0;
         farm.FarmGrowthFraction = farm.FarmSoakedSeconds = 0;
@@ -63,7 +68,7 @@ public sealed class Farms(World world) {
         FarmStage.Growing => 1 + Math.Min(2, (int)(Growth(farm) / GrowSeconds * 3)),
         FarmStage.Dead => FirstRemainsLook,
         FarmStage.Spoiled => FirstRemainsLook + 1,
-        FarmStage.Uprooted => LastRemainsLook,
+        FarmStage.Uprooted => UprootedLook,
         _ => 0
     };
 
@@ -150,6 +155,9 @@ public sealed class Farms(World world) {
         (farm.FarmSoakedSeconds == 0 || Soaked(farm) && farm.FarmStage is FarmStage.Growing or FarmStage.Ripe);
 
     internal bool ValidStage(Thing farm) => Enum.IsDefined(farm.FarmStage) &&
+        (farm.BoarHoofprintsUntil == 0 ? farm.BoarHoofprintsFacing == 0 : float.IsFinite(farm.BoarHoofprintsUntil)
+            && farm.BoarHoofprintsUntil > 0 && farm.Kind == ThingKind.Farm && farm.CaveFloor == null && BadlandsTerrain.Contains(farm.Pos)
+            && farm.BoarHoofprintsFacing is >= -Mathf.Pi and <= Mathf.Pi) &&
         (farm.Kind == ThingKind.Farm ? !Damaged(farm.FarmStage) || farm.Progress >= 0 && farm.Progress <= HarvestSeconds
         : farm.FarmStage == FarmStage.Fallow && farm.FarmWaterFraction == 0 && farm.FarmGrowthFraction == 0 && farm.FarmSoakedSeconds == 0 && !farm.FarmValveClosed);
 

@@ -2118,6 +2118,11 @@ public partial class WorldView : Node3D {
             int crop = t.Kind == ThingKind.Farm ? World.Farms.CropLook(t) : 0;
             var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.PierStage, crop,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
+            // Hoofprints can fade with the clock even when the crop is drawn as last seen.
+            if (prop is FarmProp farm) {
+                var marks = firstPerson && !InSight(t) ? World.Remembered(t.Id) : t;
+                farm.ShowHoofprints(marks != null && World.Farms.HasHoofprints(marks), (marks?.BoarHoofprintsFacing ?? 0) - t.Rotation);
+            }
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
             if (prop is HeavyCarryProp carried) carried.Place(World, t, live, dt);

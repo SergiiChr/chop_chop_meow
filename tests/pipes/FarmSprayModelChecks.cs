@@ -16,11 +16,13 @@ public static class FarmSprayModelChecks {
         Require(spray.Visible, "A receiving farm should show its spray.");
         int triangles = ModelSteps.Triangles(farm.Root);
         Require(triangles <= 2500, $"The fitted mature farm with active spray must stay within 2,500 triangles, got {triangles}.");
-        for (int look = Farms.FirstRemainsLook; look <= Farms.LastRemainsLook; look++) {
+        for (int look = Farms.FirstRemainsLook; look <= Farms.UprootedLook; look++) {
             farm.ShowCrop(look);
+            farm.ShowHoofprints(look == Farms.UprootedLook, 0);
             triangles = ModelSteps.Triangles(farm.Root);
             Require(triangles <= 2500, $"The fitted damaged farm with active spray must stay within 2,500 triangles, got {triangles}.");
         }
+        farm.ShowHoofprints(false, 0);
 
         var arrays = spray.Mesh!.SurfaceGetArrays(0);
         var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
