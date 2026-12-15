@@ -114,6 +114,8 @@ One Coal and one liter of water cover six seconds of powered operation. A partia
 For a player or a base worker, Steel parts, Steel sheets and Tin sheets take about 1.39 seconds under steam or 2.78 seconds at the Anvil with a Steel hammer.
 Steel pipe takes about 2.78 seconds under steam or 5.56 seconds at the manual Anvil.
 
+A Grain mill batch grinds 16 wheat into 16 Flour in 32 powered seconds on 4 Coal and 8 L of water. The mortar recipe takes 10 base seconds of attended work per Flour, or 160 seconds for the same 16 wheat.
+
 ## 3. Demand
 
 Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:

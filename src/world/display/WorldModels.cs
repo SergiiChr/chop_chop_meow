@@ -277,6 +277,7 @@ public static class WorldModels {
                     casting.Pan.Show(); casting.Defective.Show(); casting.Glow.Show(); casting.Stream.Show();
                     casting.FilledMold.Show(); casting.ReturnFrame.Show(); casting.WasteOnGround.Show();
                 }
+                if (prop is GrainMillProp mill) mill.Warm();
                 if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Show(); }
                 if (prop is FarmProp farm) {
                     farm.Crops[0].Visible = id != 0;
@@ -410,6 +411,7 @@ public static class WorldModels {
         ThingKind.Water => new[] { new Hit(1.2f, 0, .5f) },
         ThingKind.Furnace => new[] { new Hit(.72f, 0, 1.15f) },
         ThingKind.IndustrialCokeFurnace => [new Hit(1.4f, 0, 1.10f), new Hit(.61f, 1.10f, 1.69f)],
+        ThingKind.GrainMill => [new Hit(GrainMill.Footprint, 0, .94f), new Hit(.96f, .94f, GrainMillProp.Height)],
         ThingKind.BeehiveCokeOven => [new Hit(1.06f, 0, .68f), new Hit(.64f, .68f, BeehiveCokeOven.HatchHeight)],
         ThingKind.Reinforced => new[] { new Hit(.95f, 0, 1.45f) },
         ThingKind.Hut => new[] { new Hit(1.6f, 0, 3.4f) },
@@ -490,6 +492,7 @@ public static class WorldModels {
             case ThingKind.Water: prop = new Prop(); break;
             case ThingKind.Furnace: prop = BlockFurnace(); break;
             case ThingKind.IndustrialCokeFurnace: prop = new IndustrialCokeFurnaceProp(); break;
+            case ThingKind.GrainMill: prop = new GrainMillProp(); break;
             case ThingKind.BeehiveCokeOven: prop = new BeehiveCokeOvenProp(); break;
             case ThingKind.Reinforced: prop = DrumForge(); break;
             case ThingKind.Pump: prop = new WaterPumpProp(); break;

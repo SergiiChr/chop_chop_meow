@@ -152,7 +152,7 @@ public sealed partial class World {
         ThingKind.Sawmill => SawmillJobs,
         ThingKind.Pump => PumpJobs,
         ThingKind.Bench or ThingKind.Anvil or ThingKind.SteamPress or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
-        ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate => HaulJobs,
+        ThingKind.Furnace or ThingKind.GrainMill or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate => HaulJobs,
         ThingKind.Workshop when Automatons.Known && Workshops.Known(SteamEngines.Item) => WorkshopJobs,
         ThingKind.Workshop when Automatons.Known => AutomatonJobs,
         ThingKind.Workshop when Workshops.Known(SteamEngines.Item) => SteamEngineJobs,

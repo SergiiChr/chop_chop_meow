@@ -177,6 +177,7 @@ Simulation and data:
 | `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
 | `src/actors/automaton/Automatons.cs`, `src/actors/automaton/model/AutomatonState.cs` | Automaton checkout, engine and movement |
 | `src/actors/automaton/display/` | Automaton model, movement control and export review |
+| `src/buildings/grain_mill/` | Grain mill batches, fitted engine controls and the moving hopper and flywheel model |
 | `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
 | `src/buildings/sawmill/` | Sawmill Log delivery, operator work, Steam engine supplies, carriage, and outfeed |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
@@ -2647,6 +2648,14 @@ The actor is a `ThingKind.Automaton` with its own stable id, position, rotation 
 Saves and network Thing entries carry both. The host uses `Automatons.Travel` to advance a straight leg over dry ground and reports movement, arrival or blockage.
 The model is 1.38 m wide, 1.68 m long and 1.49 m high including the engine. Movement checks a 1.09 m clearance radius around its center.
 A player's Move order can send it up to 9 m at 1.25 m/s. The position and engine slot provide the starting point for work assignments and service.
+
+### Grain mill
+
+The Steam technology book unlocks the Grain mill plan. The fixed recipe `grain_mill_flour` is an alternate route on the recipe map and uses the same wheat and Flour as the primary, manual recipe.
+The station uses the ordinary batch start and finish methods, stock transfers and Wheat and Flour hauling. Coal and water are operating supplies in the station inventory.
+The host begins a batch only with a fitted engine, 16 free wheat, room for Flour, and both supplies. It reserves the wheat once and calls `SteamEngineSlot.Run` only to move the batch forward.
+The station keeps its powered seconds at the same precision as the engine's Coal and water charges and shows them on the usual progress bar. Saves and updates carry both the batch and the fitted engine. Refilling the missing supply starts the same batch again without an operator.
+The unmodified Cooking table or hand recipe stays the primary Flour recipe on the map. The Grain mill route points to the nearest built Grain mill once the plan is known.
 
 ### Pier and dry dock
 

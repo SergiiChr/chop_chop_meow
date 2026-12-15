@@ -53,6 +53,8 @@ public sealed class RecipeDef {
     public string? Schematic { get; init; }
     /// <summary>Whether this station can make the recipe, including Anvil work a Steam press can do.</summary>
     internal bool At(ThingKind station) => Station == station || Station == ThingKind.Anvil && station == ThingKind.SteamPress;
+    /// <summary>A second route to an existing product that keeps its primary recipe on the recipe map.</summary>
+    public bool Alternate { get; init; }
     /// <summary>What a batch takes. The first is the one the product is made out of, which the recipe map hangs it under.</summary>
     public Dictionary<string, int> Inputs { get; set; } = new();
     public string Output { get; set; } = "";
@@ -434,6 +436,9 @@ public sealed partial class GameData {
         : Sources.TryGetValue(item, out var source) && source.MapName is string name ? name : Name(item);
     /// <summary>The id of the recipe that makes an item, or null for one that is gathered, grown or bought.</summary>
     public string? RecipeIdOf(string item) => recipeIdOf.GetValueOrDefault(item);
+    /// <summary>Station recipes that also make this product, keeping its primary recipe on the map.</summary>
+    public IEnumerable<KeyValuePair<string, RecipeDef>> AlternateRecipes(string item) =>
+        Recipes.Where(pair => pair.Value.Alternate && pair.Value.Output == item);
     /// <summary>Recipes that make an item as a byproduct as well as its own recipe or source.</summary>
     public IEnumerable<RecipeDef> ByproductRecipes(string item) => Recipes.Values.Where(recipe => recipe.Byproduct?.Item == item);
     /// <summary>The recipe that makes an item as its main product, or null for one that is gathered, grown or bought.</summary>
@@ -464,7 +469,11 @@ public sealed partial class GameData {
     /// <summary>Works out the recipe map's chains, checks that every item is on the map once, and works out <see cref="ListOrder"/>.</summary>
     private void ValidateMap() {
         foreach (var (id, recipe) in Recipes)
-            if (!recipeIdOf.TryAdd(recipe.Output, id) || recipe.Inputs.Count == 0) throw new InvalidOperationException($"{recipe.Output} needs one recipe with an input for the recipe map.");
+            if (recipe.Inputs.Count == 0 || !recipe.Alternate && !recipeIdOf.TryAdd(recipe.Output, id))
+                throw new InvalidOperationException($"{recipe.Output} needs one primary recipe with an input for the recipe map.");
+        foreach (var (id, recipe) in Recipes)
+            if (recipe.Alternate && (!recipeIdOf.ContainsKey(recipe.Output) || recipe.Hand || recipe.Station == null))
+                throw new InvalidOperationException($"{id} needs a primary recipe elsewhere and must be made at a station.");
         foreach (var (item, source) in Sources) {
             bool validEntry = source.MapName == null ? Items.ContainsKey(item)
                 : !Items.ContainsKey(item) && source.MapName.Length > 0 && source.From.Count == 1;

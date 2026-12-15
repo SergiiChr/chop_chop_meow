@@ -7,6 +7,7 @@ public static class SimulationChecks {
     public static void Run(GameData data) {
         AutomatonChecks.Run(data);
         SteamPressChecks.Run(data);
+        GrainMillChecks.Run(data);
         SteamEngineChecks.Run(data);
         SawmillChecks.Run(data);
         HeavyCarryChecks.Run(data);

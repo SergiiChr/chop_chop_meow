@@ -45,6 +45,8 @@ Keep each model under its triangle ceiling, counting everything visible:
 
 Detail past these does not show at the game's camera distance and costs frame time across many instances.
 
+The Grain mill uses the installed Steam engine model with an exposed flywheel and coupling. Its open timber hopper shows the wheat load and a Flour sack appears at the discharge spout.
+
 ### Station scale and work areas
 
 Use these small stations alongside a standing player about 1.65 m tall when laying out new buildings.

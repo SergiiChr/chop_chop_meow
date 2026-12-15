@@ -478,7 +478,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | Place | Jobs |
 | --- | --- |
 | Crafting bench, Anvil, Steam press, cooking table, packing station | Produce, Haul |
-| Stone furnace, canning station | Haul |
+| Stone furnace, canning station, Grain mill | Haul |
 | Beehive coke oven, Industrial coke furnace, Sawmill | Work, Haul |
 | Workshop | Assemble Steam engine (Skilled), Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
@@ -1751,6 +1751,14 @@ The cut pauses if the operator leaves or the engine runs out of Coal or water, a
 A full Log makes 20 Wood planks on the outfeed. Take them through the Sawmill panel or give another worker **Haul** to move them to storage.
 Haulers can bring Coal and vessels of water from storage. The two carriers still deliver the Logs.
 Take out the Steam engine after the Sawmill stops to use it in another machine.
+
+### Grain mill
+
+Read the **Steam technology book** to learn the Grain mill plan. Build it with 12 Stone bricks, 8 Wood planks and 4 Steel parts.
+Select the mill, choose **Fit Steam engine**, then fill the wheat and Coal slots and pour water from a filled vessel into the water slot.
+With both supplies available, the mill takes 16 wheat from the hopper and grinds it into 16 Flour in 32 seconds of powered work. The flywheel turns while the mill grinds.
+You can leave after loading. If the mill runs out of Coal or water, top up the empty supply to continue from the same point.
+Take the finished Flour from the output slot. A hauler can bring wheat and take Flour away. Fill the Coal and water slots yourself.
 
 ## Pier
 

@@ -32,6 +32,7 @@ internal sealed class SteamEngineShape {
         flywheel = BuildFlywheel(out wheel);
         Root.AddChild(flywheel);
         flywheel.Position = SteamEngines.FlywheelAt;
+        wheel = flywheel.GetChild<Node3D>(0);
         fittings = Pivot(Root, Vector3.Zero);
         Cylinder(fittings, .029f, .029f, .43f, new(0, .51f, .18f), machined, along, 6);
         Box(fittings, new(.08f, .06f, .24f), new(.078f, .51f, .26f), machined);
@@ -39,6 +40,8 @@ internal sealed class SteamEngineShape {
         Cylinder(fittings, .028f, .028f, .22f, new(-.18f, .76f, -.27f), copper, sides: 6);
         Cylinder(fittings, .045f, .045f, .049f, new(-.18f, .88f, -.27f), copper, sides: 8);
     }
+
+    internal void TurnFlywheel(float angle) => wheel.Rotation = new(angle, 0, 0);
 
     internal void ShowCompletedSteps(int steps) {
         if (steps == shown) return;
