@@ -379,6 +379,7 @@ public partial class Game {
             await TestClean(CheckFilterRowKeepsTheOrderAdded);
             await RunGoalUIChecks(freshGame: false);
             await RunCraftingUIChecks();
+            await RunGrainMillUIChecks();
             await RunWorkSpotUIChecks();
             await RunBrickworkUIChecks();
             await RunGlassJarUIChecks();
