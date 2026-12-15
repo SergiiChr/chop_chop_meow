@@ -19,15 +19,25 @@ internal sealed class SteamCarShape {
     private static readonly TorusMesh steeringRim = new() { InnerRadius = .158f, OuterRadius = .193f, Rings = 12, RingSegments = 6 };
 
     private readonly Node3D frame, equipment;
+    private readonly Node3D? stands;
     private readonly Node3D[] wheels = new Node3D[4], steering = new Node3D[2], cargo = new Node3D[SteamCars.CargoSlots];
     private readonly Node3D steeringWheel, coalLoad;
     private readonly SteamEngineShape engine;
     private (int Completed, bool Installed, int LoadedSlots, bool Coal)? shown;
     private float wheelAngle, steerAngle;
 
-    internal SteamCarShape(Node3D parent) {
+    internal SteamCarShape(Node3D parent, bool inWorkshop = false) {
         frame = Pivot(parent, Vector3.Zero);
         equipment = Pivot(parent, Vector3.Zero);
+        if (inWorkshop) {
+            stands = Pivot(parent, Vector3.Zero);
+            foreach (float x in (ReadOnlySpan<float>)[-.55f, .55f])
+                foreach (float z in (ReadOnlySpan<float>)[-.95f, .95f]) {
+                    Box(stands, new(.30f, .045f, .30f), new(x, .0225f, z), steel);
+                    Box(stands, new(.09f, .29f, .09f), new(x, .19f, z), steel);
+                    Box(stands, new(.17f, .025f, .14f), new(x, .3475f, z), edge);
+                }
+        }
         foreach (float side in (ReadOnlySpan<float>)[-1, 1])
             Box(frame, new(.13f, .16f, 3.04f), new(.55f * side, .44f, 0), steel);
         foreach (float z in (ReadOnlySpan<float>)[-1.46f, -.76f, .32f, 1.42f])
@@ -50,8 +60,8 @@ internal sealed class SteamCarShape {
         Box(equipment, new(.42f, .22f, .37f), new(0, .64f, SteamCars.DriverZ), steel);
         Box(equipment, new(.51f, .09f, .40f), new(0, .795f, SteamCars.DriverZ), leather);
         Box(equipment, new(.51f, .32f, .08f), new(0, .94f, SteamCars.DriverZ - .20f), leather, new(8, 0, 0));
-        Cylinder(equipment, .036f, .04f, .67f, new(0, .815f, .56f), edge, new(-20, 0, 0), 8);
-        steeringWheel = Pivot(equipment, new(0, 1.14f, .441f), new(62, 0, 0));
+        Cylinder(equipment, .031f, .036f, .735f, new(0, .888f, .252f), edge, new(-6, 0, 0), 8);
+        steeringWheel = Pivot(equipment, new(0, 1.25f, .215f), new(62, 0, 0));
         Add(steeringWheel, steeringRim, rubber, Vector3.Zero);
         Box(steeringWheel, new(.34f, .026f, .035f), Vector3.Zero, edge);
         Box(steeringWheel, new(.035f, .026f, .17f), new(0, 0, -.085f), edge);
@@ -91,6 +101,7 @@ internal sealed class SteamCarShape {
         shown = look;
         frame.Visible = completed >= SteamCarAssembly.FrameFitted;
         equipment.Visible = completed >= SteamCarAssembly.EquipmentFitted;
+        if (stands != null) stands.Visible = frame.Visible && !equipment.Visible;
         engine.ShowCompletedSteps(installed ? 4 : -1);
         for (int i = 0; i < cargo.Length; i++) cargo[i].Visible = i < loadedSlots;
         coalLoad.Visible = loadedCoal;

@@ -106,6 +106,14 @@ internal static class SteamCarChecks {
         SupplyCar(world, car, coal: 1, water: 2);
         var obstacle = world.Add(ThingKind.Chest, car.Pos + Vector2.Down * 5);
         world.SteamCars.Board(car);
+        var guest = world.Arrive("second-driver", 2);
+        guest.Pos = car.Pos + Vector2.Right * 1.4f;
+        world.As(guest, () => {
+            world.SteamCars.Board(car);
+            world.SteamCars.SetEngine(car, install: false);
+        });
+        Require(guest.SteamCarId == 0 && car.SteamCar!.Engine.Installed, "A neighbor cannot take the occupied seat or remove its engine.");
+        world.Depart(guest.Id);
         world.SteamCars.Drive(car.Id, 1, 0);
         SafeTick(world, 2);
         var stopped = car.Pos;

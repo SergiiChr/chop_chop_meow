@@ -8,7 +8,8 @@ internal sealed class SteamCarAssembly(World world) {
     internal const string Project = "steam_car";
     internal const int FrameFitted = 1, EquipmentFitted = 2, EngineFitted = 3;
     internal static readonly Vector3 EngineMount = new(0, .54f, .83f);
-    private readonly Dictionary<int, (PlayerState Player, int Step)> operators = new();
+    private readonly Dictionary<int, PlayerWork> operators = new();
+    private readonly record struct PlayerWork(PlayerState Player, int Step, bool Started = false);
 
     internal static bool Active(Thing workshop) => workshop.WorkshopWork?.Project == Project;
 
@@ -24,7 +25,7 @@ internal sealed class SteamCarAssembly(World world) {
         if (!Active(workshop) || workshop.WorkshopWork!.Step != step || !world.SteamEngines.AtStand(workshop) || world.Busy()
             || world.Forwarded(Verb.AssembleSteamCar, workshop.Id, count: step)) return;
         if (Blocked(workshop) is string reason) { world.Say(reason); return; }
-        if (world.PlayerById(world.ActorId) is PlayerState player) operators.TryAdd(workshop.Id, (player, step));
+        if (world.PlayerById(world.ActorId) is PlayerState player) operators.TryAdd(workshop.Id, new(player, step));
     }
 
     internal string? Blocked(Thing workshop) {
@@ -43,7 +44,8 @@ internal sealed class SteamCarAssembly(World world) {
             if (world.Find(id) is not Thing workshop || !Active(workshop) || workshop.WorkshopWork!.Step != work.Step
                 || world.PlayerById(work.Player.Id) != work.Player) { operators.Remove(id); continue; }
             using var acting = world.ActAs(work.Player);
-            if (!world.SteamEngines.AtStand(workshop) || Blocked(workshop) != null) { operators.Remove(id); continue; }
+            if (!world.SteamEngines.AtStand(workshop) || work.Started && work.Player.Busy || Blocked(workshop) != null) { operators.Remove(id); continue; }
+            if (!work.Started) operators[id] = work with { Started = true };
             if (workshop.WorkshopWork.Progress < 1) world.Workshops.Work(workshop, dt);
             if (workshop.WorkshopWork.Progress == 1) world.Workshops.Release(workshop, at => Release(workshop, at));
             if (workshop.WorkshopWork?.Step != work.Step) { operators.Remove(id); workshop.Rounds++; }
@@ -55,7 +57,7 @@ internal sealed class SteamCarAssembly(World world) {
         foreach (var player in world.Players)
             if (player.CaveFloor == null && InLane(workshop, player.Pos)) return false;
         foreach (var worker in world.Workers)
-            if (worker.WorkState != WorkerWorkState.Underground && InLane(workshop, worker.Pos)) return false;
+            if (worker.WorkState != WorkerWorkState.Underground && !world.Ferries.Hides(worker) && InLane(workshop, worker.Pos)) return false;
         return true;
     }
 

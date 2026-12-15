@@ -132,7 +132,7 @@ internal sealed class WorkshopProp : Prop {
         bool assemblingCar = work?.Project == SteamCarAssembly.Project;
         if (assemblingCar && steamCar == null) {
             var mount = Pivot(AssemblyMount, Vector3.Zero);
-            steamCar = (mount, new SteamCarShape(mount));
+            steamCar = (mount, new SteamCarShape(mount, inWorkshop: true));
         } else if (!assemblingCar && steamCar is { } finished) {
             finished.Mount.Hide();
             finished.Mount.QueueFree();

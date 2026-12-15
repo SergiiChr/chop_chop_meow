@@ -10,10 +10,11 @@ public partial class Game {
 
     private async Task HostSeesTheGuestDriveTheSteamCar(PlayerState guest) {
         var home = guest.Pos;
-        var car = Hosted.Add(ThingKind.SteamCar, new Vector2(26, 26));
+        var workshop = Hosted.Add(ThingKind.Workshop, new Vector2(26, 26));
+        var car = Hosted.Add(ThingKind.SteamCar, workshop.ToWorld(WorkshopSite.Checkout));
         var start = car.Pos;
         var state = car.SteamCar!;
-        var stand = car.Pos + Vector2.Left * 1.4f;
+        var stand = SteamEngines.Stand(workshop);
         Warp(guest, stand);
         Give(guest, SteamEngines.Item, 2);
         Hosted.As(guest, () => Hosted.SteamCars.SetEngine(car, install: true));
@@ -28,7 +29,7 @@ public partial class Game {
         await Signaled("steam-car-guest-refitted");
         Require(guest.SteamCarId == 0 && state.Engine.Installed && car.Inventory["stone"] == 7
             && state.CoalBunker.Count == 1 && state.WaterTank.Count == 1, "The host should retain the cargo and supplies after the guest changes engines.");
-        RemoveThings(Hosted, t => t == car);
+        RemoveThings(Hosted, t => t == car || t == workshop);
         Warp(guest, home);
         Signal("steam-car-return", GD.VarToStr(home));
     }
@@ -45,9 +46,10 @@ public partial class Game {
         world.Transfer(world.Backpack, state.WaterTank, ready[1], 1);
         await Until(() => car.Inventory["stone"] == 7 && state.CoalBunker.Count == 2 && state.WaterTank.Count == 2,
             "the cargo, Coal and water arriving in separate boxes", 20);
+        Require(!world.SteamCars.InReach(car), "The guest should have to walk out of the Workshop to reach the driver's seat.");
         panel.Select(car);
         await Click("board_steam_car");
-        await Until(() => world.Me.SteamCarId == id, "the guest taking the driver's seat", 15);
+        await Until(() => world.Me.SteamCarId == id, "the guest walking out of the bay and taking the driver's seat", 15);
         await Holding(Key.W, () => Until(() => car.Pos.Y > start.Y + 2, "the Steam car moving from the guest's key input", 15));
         await Click("leave_steam_car");
         await Until(() => world.Me.SteamCarId == 0, "the guest getting out", 15);

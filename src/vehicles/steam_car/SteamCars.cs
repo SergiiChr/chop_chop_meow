@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 internal sealed class SteamCars(World world) {
     internal const int CargoSlots = 5, CoalCapacity = 8, WaterCapacity = 16;
     internal const float HalfWidth = .97f, HalfLength = 1.55f, DriverZ = -.16f;
+    internal const float FootprintRadius = 1.83f;
     private const float ForwardSpeed = 5.5f, ReverseSpeed = 2.2f, TurnRate = 1.15f;
     private const float CoalRate = 1f / 12, WaterRate = 1f / 6, MaxStep = .035f, MaxSlope = .25f;
     private static readonly Vector2 HalfSize = new(HalfWidth, HalfLength);
@@ -131,7 +132,7 @@ internal sealed class SteamCars(World world) {
         foreach (var player in world.Players)
             if (player != driver && player.CaveFloor == null && Touches(at, rotation, player.Pos, CaveMap.BodyRadius)) return false;
         foreach (var worker in world.Workers)
-            if (worker.WorkState != WorkerWorkState.Underground && Touches(at, rotation, worker.Pos, CaveMap.BodyRadius)) return false;
+            if (worker.WorkState != WorkerWorkState.Underground && !world.Ferries.Hides(worker) && Touches(at, rotation, worker.Pos, CaveMap.BodyRadius)) return false;
         return true;
     }
 
@@ -142,6 +143,17 @@ internal sealed class SteamCars(World world) {
 
     internal static bool Touches(Vector2 at, float rotation, Vector2 point, float radius = CaveMap.BodyRadius) =>
         WorkshopSite.Touches(new Rect2(-HalfSize, HalfSize * 2), (point - at).Rotated(-rotation), radius);
+
+    internal static bool BlocksSegment(Thing car, Vector2 from, Vector2 to) {
+        var a = (from - car.Pos).Rotated(-car.Rotation);
+        var b = (to - car.Pos).Rotated(-car.Rotation);
+        var min = a.Min(b);
+        var max = a.Max(b);
+        var half = HalfSize + Vector2.One * CaveMap.BodyRadius;
+        var normal = (b - a).Orthogonal();
+        return min.X <= half.X && max.X >= -half.X && min.Y <= half.Y && max.Y >= -half.Y
+            && MathF.Abs(a.Dot(normal)) <= half.Dot(normal.Abs());
+    }
 
     internal static bool Valid(Thing thing) {
         if (thing.Kind != ThingKind.SteamCar) return thing.SteamCar == null;

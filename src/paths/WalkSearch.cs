@@ -43,7 +43,7 @@ internal sealed class WalkSearch(World world) {
     private int search;
     private Vector2 from, destination;
     private Vector2I start;
-    private bool exact, wholeWalk, near, hasWorkshops;
+    private bool exact, wholeWalk, near, hasRotatedFootprints;
     private LedgeRule ledges;
 
     /// <summary>Starts a route search, or takes a clear straight leg when the whole walk is needed.</summary>
@@ -96,7 +96,7 @@ internal sealed class WalkSearch(World world) {
                 if (seen[index] == search || !Open(next)) continue;
                 if (exact) {
                     if (canLeave && !OpenSegment(current, next)) continue;
-                } else if (!LedgeOpen(current, next) || hasWorkshops && CrossesWorkshop(current == start ? from : current, next)
+                } else if (!LedgeOpen(current, next) || hasRotatedFootprints && CrossesFootprint(current == start ? from : current, next)
                     || step.X != 0 && step.Y != 0
                     && (!Open(current + new Vector2I(step.X, 0)) || !Open(current + new Vector2I(0, step.Y)))) continue;
                 seen[index] = search;
@@ -138,11 +138,15 @@ internal sealed class WalkSearch(World world) {
 
     private void ReadObstacles(bool rememberLayout) {
         layout.Clear();
-        hasWorkshops = world.ThingsOf(ThingKind.Workshop).Count > 0;
+        hasRotatedFootprints = world.ThingsOf(ThingKind.Workshop).Count > 0 || world.ThingsOf(ThingKind.SteamCar).Count > 0;
         foreach (var list in obstacles.Values) { list.Clear(); spare.Push(list); }
         obstacles.Clear();
         foreach (var kind in World.WalkBlockers) {
-            float radius = kind == ThingKind.Workshop ? WorkshopSite.HalfLength + CaveMap.BodyRadius : World.Footprint(kind);
+            float radius = kind switch {
+                ThingKind.Workshop => WorkshopSite.HalfLength + CaveMap.BodyRadius,
+                ThingKind.SteamCar => SteamCars.FootprintRadius + CaveMap.BodyRadius,
+                _ => World.Footprint(kind)
+            };
             foreach (var thing in world.ThingsOf(kind)) {
                 if (thing.CaveFloor.HasValue) continue;
                 if (rememberLayout) layout.Add((thing.Id, thing.Pos, thing.Rotation));
@@ -177,15 +181,19 @@ internal sealed class WalkSearch(World world) {
 
     private bool Open(Vector2 at) => world.GroundOpen(at) && ClearOfObstacles(at);
 
-    // A thin Workshop wall can stand between two open tile centers.
-    private bool CrossesWorkshop(Vector2 from, Vector2 to) {
+    // A Workshop wall or a corner of a parked car can stand between two open tile centers.
+    private bool CrossesFootprint(Vector2 from, Vector2 to) {
         var min = Cell(from.Min(to));
         var max = Cell(from.Max(to));
         for (int y = min.Y; y <= max.Y; y++)
             for (int x = min.X; x <= max.X; x++) {
                 if (!obstacles.TryGetValue(new Vector2I(x, y), out var list)) continue;
                 foreach (var entry in list)
-                    if (entry.Thing.Kind == ThingKind.Workshop && WorkshopSite.BlocksSegment(entry.Thing, from, to)) return true;
+                    if (entry.Thing.Kind switch {
+                        ThingKind.Workshop => WorkshopSite.BlocksSegment(entry.Thing, from, to),
+                        ThingKind.SteamCar => SteamCars.BlocksSegment(entry.Thing, from, to),
+                        _ => false
+                    }) return true;
             }
         return false;
     }
@@ -199,6 +207,7 @@ internal sealed class WalkSearch(World world) {
 
     private bool BlockedAt(Obstacle obstacle, Vector2 at) => obstacle.Thing.Kind switch {
         ThingKind.Workshop => WorkshopSite.Blocks(obstacle.Thing, at),
+        ThingKind.SteamCar => SteamCars.Touches(obstacle.Thing.Pos, obstacle.Thing.Rotation, at),
         ThingKind.IndustrialCokeFurnace => IndustrialCokeFurnace.Blocks(obstacle.Thing, at),
         _ => at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at)
     };
@@ -231,6 +240,7 @@ internal sealed class WalkSearch(World world) {
 
     private bool OpenFootprint(Obstacle obstacle, Vector2 from, Vector2 heading, float length) {
         if (obstacle.Thing.Kind == ThingKind.Workshop) return !WorkshopSite.BlocksSegment(obstacle.Thing, from, from + heading * length);
+        if (obstacle.Thing.Kind == ThingKind.SteamCar) return !SteamCars.BlocksSegment(obstacle.Thing, from, from + heading * length);
         float along = (obstacle.Center - from).Dot(heading);
         var nearest = from + heading * Math.Clamp(along, 0, length);
         if (nearest.DistanceSquaredTo(obstacle.Center) >= obstacle.Radius * obstacle.Radius) return true;
