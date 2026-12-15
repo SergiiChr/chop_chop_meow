@@ -76,9 +76,17 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <c>--den-down</c> with a den's number has a blast already have brought that den down.
     /// </summary>
     private void Stage() {
+        if (Launch.Value("--sawmill") is string sawmill) { view.AddChild(new SawmillReview(world, view, panel, ui, sawmill)); return; }
+        if (Launch.Value("--coke-oven") is string oven) { CokeOvenReview.Stage(world, view, panel, ui, oven); return; }
+        if (Launch.Value("--industrial-coke-furnace") is string furnace) { view.AddChild(new IndustrialCokeFurnaceReview(world, view, panel, ui, furnace)); return; }
+        if (Launch.Has("--worker-safety")) { new WorkerSafetyReview().Stage(world, view, panel); return; }
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Value("--rain-review") is string rain) { RainReview(rain); return; }
         if (Launch.Value("--tent-review") is string tent) { new TentReview(world, view, panel, ui).Show(tent); return; }
+        if (Launch.Has("--heavy-carry")) {
+            HeavyCarryReview.Show(world, view, panel, Launch.Has("--carry-as-player"), Launch.Has("--steel-beam"), Launch.Has("--carry-grounded"));
+            return;
+        }
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
@@ -87,6 +95,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--ferry") is string ferry) { FerryReview(ferry); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
+        if (Launch.Value("--workshop") is string workshop) { WorkshopReview.Show(world, view, panel, ui, workshop); return; }
         if (Launch.Has("--surface-crossing")) { SurfaceCrossingScene(); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
         if (Launch.Value("--cave-play") is string caveStart) { CavePlay(caveStart); return; }

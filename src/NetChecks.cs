@@ -16,11 +16,11 @@ public partial class Game {
     private static readonly Vector2 NetOre = Terrain.Spawn + new Vector2(2.5f, 2), NetCoal = Terrain.Spawn + new Vector2(-1.5f, 3.5f), NetChest = Terrain.Spawn + new Vector2(.5f, 3), NetAnvil = Terrain.Spawn + new Vector2(1.2f, -.6f);
     /// <summary>The session's scenes in the order both sides play them: a feature adds its own here.</summary>
     private NetScene[] NetScenes => [
-        OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
-        BoatNetScene, PierNetScene, SurfaceCrossingNetScene, GoalNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
-        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene,
+        HiringNetScene, MedicalLeaveNetScene, WorkerSafetyNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
+        BoatNetScene, PierNetScene, WorkshopNetScene, SteamEngineNetScene, SurfaceCrossingNetScene, GoalNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
+        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HandheldSawNetScene, SawmillNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
-        DiaryNetScene, TunnelNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, RainNetScene, TentNetScene,
+        DiaryNetScene, TunnelNetScene, CokeOvenNetScene, CokeFurnaceNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, RainNetScene, TentNetScene,
     ];
 
     private async void RunNetCheck(bool hosting) {

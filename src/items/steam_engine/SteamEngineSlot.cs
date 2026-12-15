@@ -1,0 +1,56 @@
+using System;
+using System.Text.Json.Serialization;
+
+namespace ChopChopMeow;
+
+/// <summary>A machine's engine fitting and the unused portions of its last Coal and water charges.</summary>
+internal sealed class SteamEngineSlot {
+    internal const string Coal = "coal";
+
+    public bool Installed { get; private set; }
+    public double CoalLeft { get; private set; }
+    public double WaterLeft { get; private set; }
+
+    [JsonConstructor]
+    public SteamEngineSlot(bool installed = false, double coalLeft = 0, double waterLeft = 0) {
+        Installed = installed;
+        CoalLeft = coalLeft;
+        WaterLeft = waterLeft;
+    }
+
+    internal bool Install(Inventory source) {
+        if (Installed || source.Remove(SteamEngines.Item, 1) != 1) return false;
+        Installed = true;
+        return true;
+    }
+
+    internal bool Remove(Inventory destination) {
+        if (!Installed || destination.Add(SteamEngines.Item, 1) != 1) return false;
+        Installed = false;
+        return true;
+    }
+
+    /// <summary>
+    /// Advances only the time covered by both supplies and returns that powered time.
+    /// The machine owns the supplies, calls this only while demanding power, and chooses its own rates per second.
+    /// </summary>
+    internal float Run(Inventory supplies, float seconds, float coalPerSecond, float waterPerSecond) {
+        if (!Installed || !Positive(seconds) || !Positive(coalPerSecond) || !Positive(waterPerSecond)) return 0;
+        double powered = Math.Min(seconds, Math.Min((CoalLeft + supplies.Free(Coal)) / coalPerSecond,
+            (WaterLeft + supplies.Free(Water.Liquid)) / waterPerSecond));
+        if (powered <= 0) return 0;
+        CoalLeft = Spend(supplies, Coal, CoalLeft, powered * coalPerSecond);
+        WaterLeft = Spend(supplies, Water.Liquid, WaterLeft, powered * waterPerSecond);
+        return (float)powered;
+    }
+
+    internal bool Valid() => CoalLeft is >= 0 and <= 1 && WaterLeft is >= 0 and <= 1;
+
+    private static bool Positive(float value) => float.IsFinite(value) && value > 0;
+
+    private static double Spend(Inventory supplies, string item, double left, double used) {
+        double needed = used - left;
+        int taken = needed > 0 ? supplies.Remove(item, (int)Math.Min(Math.Ceiling(needed), supplies.Free(item))) : 0;
+        return Math.Max(0, taken - needed);
+    }
+}

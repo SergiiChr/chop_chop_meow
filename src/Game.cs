@@ -157,6 +157,13 @@ public partial class Game : Node, IGameFlow {
         if (name == "wolf_hit") view.WolfCounterHit(at);
         else sounds.Play(name, at);
     }
+
+    private void ShowWorkerSafetyIncident(WorkerSafetyIncident incident) {
+        Notify(incident.Message);
+        if (incident.Sound.Length > 0) sounds.Play(incident.Sound, incident.At);
+        view.ShowWorkerSafetyIncident(incident);
+    }
+
     private void BuildHud() {
         cursor = new HeldCursor(world);
         aimDot = new AimDot();
@@ -211,7 +218,7 @@ public partial class Game : Node, IGameFlow {
         startMenu = new StartMenu(kit, saves, net, panel, () => menu.Close(), this);
         var tunnelGps = new TunnelGps(world, view);
         ui.AddChild(tunnelGps);
-        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary), tunnelGps.PointToSite);
+        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary), tunnelGps.PointToSite, panel.ShowSchematics);
         // Over the side panel's diary, and under the menus, which cover a find's pop-up while they are open.
         ui.AddChild(sheet); ui.AddChild(findPrompt);
         // Under the pause menu, which a goal popup's click opens over it.
@@ -247,6 +254,8 @@ public partial class Game : Node, IGameFlow {
         if (layerButton.ButtonPressed != below) layerButton.SetPressedNoSignal(below);
     }
     private void ConnectNet() {
+        world.WorkerSafety.Incident += ShowWorkerSafetyIncident;
+        net.WorkerSafetyIncidentSeen += ShowWorkerSafetyIncident;
         net.Said += Notify;
         net.Heard += PlayWorldSound;
         net.Acted += view.Acted;

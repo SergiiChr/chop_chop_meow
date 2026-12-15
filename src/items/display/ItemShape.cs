@@ -40,6 +40,9 @@ internal static class ItemShape {
     private static readonly Dictionary<string, Look> looks = new() {
         ["wood_parts"] = new(f => WoodParts(f, 8), Wooden, .55f, Lay.Loose, Piece: f => WoodParts(f, 5)),
         ["steel_parts"] = new(SteelParts, Steel, .5f, Lay.Loose),
+        [SteamEngines.Cylinder] = new(f => Lighter(f, SteamEngineShape.BuildCylinder(), Basis.Identity), Steel),
+        [SteamEngines.Flywheel] = new(f => Lighter(f, SteamEngineShape.BuildFlywheel(), Basis.Identity), Steel),
+        [SteamEngines.Item] = new(f => Lighter(f, new SteamEngineShape().Root, Basis.Identity), Steel, .62f),
         ["stone_brick"] = new(StoneBricks, StoneBrickShape.Finish, Lay: Lay.Rows,
             Piece: f => Brick(f, Vector3.Zero, 0)),
         ["steel_sheet"] = new(f => Sheets(f, "a8d2ec", "6f9fc0"), Steel, .5f),
@@ -65,6 +68,7 @@ internal static class ItemShape {
             Scan: NettleShape.Leaves),
         ["nettle_rope"] = new(f => Baked(f, "rope_bundle_A", Swap(("ab9a89", RopeGreen)), folder: "nettle"), Plain, .5f, Lay.Rows, .8f, Piece: RopeBundle),
         ["bug_net"] = Held("bug_net"),
+        [HandheldSaw.Item] = Held(HandheldSaw.Item, new Basis(Vector3.Back, MathF.PI / 2)),
         ["firebug"] = new(f => Firebug(f, true), Glossy, .2f, Lay.Loose, .7f, Piece: f => Firebug(f, false)),
         ["fertilizer"] = new(f => Sack(f, "b89b66", "9a8052", null, ("4a3524", "6b5233")), Sacking, .36f, Rise: .8f),
         ["flour"] = new(f => Sack(f, "f2ece0", "d6cdbb", "8fa3b8", null), Sacking, .36f, Rise: .8f),
@@ -79,14 +83,18 @@ internal static class ItemShape {
             Rise: .7f),
         ["coins"] = new(Coins, Glossy, .26f),
         // What follows has a model in the world, which its icon shows; a pile heaps lighter copies of it or of a piece of it.
-        ["wood"] = new(Log, Wooden, Lay: Lay.Rows, Rise: .85f),
+        ["wood"] = new(SplitWood, Wooden, Lay: Lay.Rows, Rise: .85f),
         ["planks"] = new(Plank, Wooden, Lay: Lay.Rows),
         ["stone"] = new(f => First(f, NatureShape.Rocks(0), 80), NatureShape.PlainRock, .42f, Lay.Loose, .7f),
         ["iron_ore"] = Nugget("pile_iron", "a35a2e"),
         ["tin_ore"] = Nugget("pile_tin", "b9bcb4"),
         [Saltpeter.Item] = new(f => Copy(f, SaltpeterShape.Piece, Transform3D.Identity,
             Colors.White), SaltpeterShape.Material, .26f, Lay.Loose, .72f),
+        [Schematics.SteamTechnologyBook] = new(f => Lighter(f, SchematicBookShape.Icon(steam: true), Basis.Identity), Plain, .24f),
+        [Schematics.MetalworkingBook] = new(f => Copy(f, SchematicBookShape.ClosedBook, Transform3D.Identity, Colors.White), SchematicBookShape.Leather, .24f),
         ["coal"] = new(f => First(f, NatureShape.Lumps(0, 0), 20), NatureShape.CoalRock, .24f, Lay.Loose, .7f),
+        [IndustrialCokeFurnace.Waste] = new(f => Copy(f, IndustrialCokeFurnaceProp.WasteMesh, Transform3D.Identity, Colors.White), IndustrialCokeFurnaceProp.Ash, .23f, Lay.Loose, .83f),
+        [BeehiveCokeOven.Coke] = new(f => Copy(f, BeehiveCokeOvenShape.CokePieces, Transform3D.Identity, Colors.White), BeehiveCokeOvenShape.Coke, .26f, Lay.Loose, .78f),
         ["charcoal"] = new(f => Copy(f, CharcoalShape.Briquette, Transform3D.Identity, Colors.White), CharcoalShape.Material, .32f, Lay.Loose, .8f),
         // Bars heap as six-packs: three lying side by side and three across them.
         ["iron_bar"] = new(Ingots, Plain, .5f),
@@ -254,9 +262,25 @@ internal static class ItemShape {
         }
     }
 
-    /// <summary>A log lying on the ground, as long as a pile's logs have always been.</summary>
-    private static void Log(List<Face> faces) =>
-        Cylinder(faces, new Transform3D(new Basis(Vector3.Right, MathF.PI / 2), new Vector3(0, .11f, 0)), .11f, .11f, .9f, 7, new Color("af8053"));
+    /// <summary>A short wedge of split Wood with bark down and two pale split faces.</summary>
+    private static void SplitWood(List<Face> faces) {
+        Vector2[] end = [new(-.10f, .035f), new(-.052f, 0), new(.057f, .01f), new(.11f, .053f), new(-.014f, .155f)];
+        var bark = new Color("684731");
+        var grain = new Color("d9a773");
+        Vector3 Front(int corner) => corner == 4 ? new(-.019f, .155f, -.22f)
+            : new(end[corner].X, end[corner].Y, -.20f);
+        Vector3 Back(int corner) => new(end[corner].X * .93f + .013f, end[corner].Y * .92f, corner == 4 ? .18f : .20f);
+        for (int i = 0; i < end.Length; i++) {
+            int next = (i + 1) % end.Length;
+            Vector2 edge = end[next] - end[i];
+            Quad(faces, Front(i), Front(next), Back(next), Back(i), new Vector3(edge.Y, -edge.X, 0),
+                i < 3 ? bark : grain.Lightened(i == 3 ? .13f : 0));
+        }
+        for (int i = 1; i < end.Length - 1; i++) {
+            Tri(faces, Front(0), Front(i), Front(i + 1), Vector3.Forward, grain.Darkened(.16f));
+            Tri(faces, Back(0), Back(i), Back(i + 1), Vector3.Back, grain.Darkened(.16f));
+        }
+    }
 
     /// <summary>A sawn board lying flat.</summary>
     private static void Plank(List<Face> faces) => Box(faces, new Transform3D(Basis.Identity, new Vector3(0, .03f, 0)), new(.15f, .06f, 1), new Color("d2a26a"));

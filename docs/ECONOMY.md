@@ -17,6 +17,7 @@ An empty lantern takes one glass jar, one steel sheet and one wood part at a ben
 Up to ten caught firebugs fit inside.
 
 A weapon station costs ten planks, two steel sheets and four steel parts.
+The Workshop costs 32 Wood and 24 Stone. Its plan is available from the start.
 There, one steel pipe makes ten shotgun shell casings with a steel chisel in 10 base seconds, one casing, one black
 powder and one steel part make one shotgun shell in 2 seconds at the lever, and two steel pipes, two wood parts,
 two steel parts and one nettle rope make a makeshift shotgun with a steel hammer in 10 base seconds.
@@ -70,9 +71,11 @@ The `Economy:` lines print this table on every run.
 
 A worker-day costs the lowest daily wage among the hire offers, 18 coins; what an offer pays up front is left out.
 More up front means a lower wage, so a worker kept longer is cheaper, and the dearest wage needs nothing up front.
+Base, Faster and Skilled hires all offer the same downpayments and daily wages.
 
 Wages are paid at dawn from the trading posts' wage slots first, where sale coins land, and then from the backpack.
 The slot has no limit, so every sale coin lands there.
+Workers on medical leave receive their full daily wage.
 
 ### Output
 
@@ -92,6 +95,18 @@ Each good is judged by a full crate of it, making and packing the crate included
 The `Economy:` lines in `build/test.log` list each job's output per worker-day and each product's coins per worker-day for a crew sized so no one waits.
 A starter crew of one worker per job (ore, coal, wood, stone furnace, reinforced furnace, anvil and bench) is held back
 by the reinforced furnace, and still earns several times its pay.
+
+The Beehive coke oven spends four Coal per load and finishes three Coke in 24 seconds. Coke has no Town price. The Metalworking book has a base price of 60 coins and costs 75 from Town.
+
+The Industrial coke furnace uses six Steel bars and one Coke for one Steel beam, with 14 seconds to melt between the operator's refill and pour.
+A Steam cylinder or Steam flywheel takes two Steel bars and one Coke with 10 seconds to melt.
+Remelting a defective casting spends one Coke and keeps the steel. Cast parts and Steel waste have no Town price.
+A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop spends 18 base seconds fitting them plus 3 seconds for checkout.
+The Sawmill's starting plan costs 32 Wood, 24 Stone and four Steel parts, with a separate Steam engine to fit.
+A full Log makes 20 Wood planks. The feed lever takes 1.4 base seconds and the powered cut takes four base seconds, using one Coal and two liters of water.
+The handheld saw does the cut in eight seconds. A Sawmill also needs two carriers' time to deliver the Log, so cut time alone does not measure output per worker-day.
+The final Sawmill rates, supply cost and throughput across the three saw paths are open for tuning.
+
 
 ## 3. Demand
 
@@ -119,3 +134,4 @@ Tools bring in most of a day's basket, food somewhat less and the crates a littl
 - Buying costs 1.25 times the base price, crate included for boxed goods. Sale prices never exceed the base, so buying to resell always loses.
 - A sale pays back each crate's price. Count crates as packaging that pays for itself, not as profit.
 - The cheapest way to recover a lost axe is berries: a steel axe costs about four crates of berries.
+- The handheld saw costs 49 coins. One person takes 8 seconds of sawing to turn a full Log into 20 Wood planks, before walking to the Log or picking up the boards. Smaller or partly split Logs give their share of 20, rounded up.

@@ -63,6 +63,8 @@ These came from the user; change them only after asking.
   present. Mouse shortcuts show the relevant button on the shared mouse icon, with modifiers and the action as text.
   Backpack tooltips omit the standard pickup hints. A stack's count stays on the slot badge. Item descriptions also show in the Recipe map details.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
+- **Beehive coke oven:** a player or worker tips in Coal through the top hatch. The batch finishes alone. Skilled operators eliminate the worker’s risk of a fatal fall.
+- **Industrial coke furnace:** the Metalworking book teaches the plan. Coke melts Steel bars for large parts. The player or a worker tips in the charge and pours into the mold. Skilled workers eliminate refill burns, defective castings and spills. A spill can burn anyone close to the mold and leaves Steel waste.
 - **Fuel:** iron and tin smelt over coal or charcoal; wood only cooks food and makes charcoal. Charcoal cannot substitute for coal in steel.
 - **Steel:** needs iron, coal, a reinforced furnace and active bellows heat. Two assigned workers divide bellows and hauling.
 - **Glass jars:** need 5 sand, coal fuel, one steel pipe fitted to the reinforced furnace, and two operators.
@@ -92,6 +94,7 @@ These came from the user; change them only after asking.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
 - **Workers:** hired individually, paid daily, assigned, reassigned and dismissed; they carry station inputs and outputs, preferring matching filtered storage.
+- **Hiring tiers:** every worker is Base, Faster or Skilled from hiring onward. Each tier offers the same downpayments and daily wages. Faster workers walk and perform active work at 1.25 times Base pace. Skilled workers keep Base pace and can do jobs that require specialist knowledge, as can the player. All current jobs are open to every tier.
 - **Pacing:** 10–15 minutes to the first goal is a target, not a measured playthrough.
 - **Out of scope:** pollution, vampires, terraforming and technology beyond steel.
 
@@ -174,8 +177,16 @@ Simulation and data:
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
 | `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
+| `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
+| `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
+| `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
+| `src/buildings/sawmill/` | Sawmill Log delivery, operator work, Steam engine supplies, carriage, and outfeed |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
+| `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
+| `src/resources/wood/model/HandheldSaw.cs`, `src/resources/wood/display/HandheldSawShape.cs`, `src/resources/wood/display/SawStroke.cs` | Sawing a grounded Log from one end, and the saw, grip and stroke the player shows |
+| `src/resources/wood/display/FallenTrunkProp.cs` | The fallen trunk's tapered bark, branch stubs and axe contact |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
 | `src/actors/player/actions/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
 | `src/world/environments/terrain/plants/nettles/Nettles.cs`, `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` | Nettles coming up at nightfall, and a nettle plant's stems, leaves and flower strings, and the scanned sprigs its item is made of |
@@ -193,6 +204,8 @@ Simulation and data:
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
+| `src/actors/workers/medical_leave/MedicalLeave.cs` | Schedules paid days of recovery in Town from a worker's missing health |
+| `src/jobs/heavy_carry/HeavyCarry.cs`, `src/jobs/heavy_carry/HeavyCarryRoute.cs` | Reserve both ends of a heavy load, join the carry, then route and move the load and carriers as one. |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
 | `src/jobs/hauling/PlaceHaul.cs` | The part of the Haul job each kind of place extends, and the four haul rules its carries come under |
 | `src/jobs/hauling/TakeBack.cs` | Where a worker takes a load nothing else takes: the nearest building whose output filter lets it out |
@@ -281,6 +294,13 @@ UI and input:
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
 | `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's page, with their hands and tool slot |
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
+| `src/actors/workers/model/WorkerTier.cs` | Base, Faster and Skilled, a worker's tier from hiring onward |
+| `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
+| `src/trade/schematics/` | Schematic book orders, reading and the settlement’s knowledge of plans |
+| `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, and the loading, firing and fall presentation |
+| `src/buildings/industrial_coke_furnace/` | The furnace charge, molds, spills, worker jobs, controls and animation |
+| `src/showcase/IndustrialCokeFurnaceReview.cs` | Exported-game fixtures that operate the furnace and show each outcome |
+| `src/showcase/CokeOvenReview.cs` | Beehive coke oven review fixtures for the player, an ordinary or Skilled loader, and a fatal slip |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
@@ -776,6 +796,8 @@ who works a station only with its slotted tool and is drawn with it, or a player
 
 Felling a tree (`Chop`, `SteelChop`) is a stroke from the side: the axe is wound round to the left at shoulder height and swung across, almost level, into the trunk's flank.
 The shoulders turn through the stroke, the grip turns the blade to cut sideways (`Pose.Grip`, which `ActorRig` applies at the right fist), and the left fist is put on the handle just past the right (`ActorAnimation.TwoHanded`).
+Cutting a fallen trunk or splitting a Log (`CutGroundedWood`) brings the axe down onto the top of the wood.
+Sawing (`SawLog`) plants the player at the end of a grounded Log, with the left hand on its bark and the right hand pushing the blade along the grain. Sawdust comes from the line of the cut during the push.
 An axe swung in the air with Space or a click takes turns between two strokes.
 The first (`AxeSwing`, `SteelAxeSwing`) goes up overhead and comes straight down in front; the second (`AxeSweep`, `SteelAxeSweep`, `ActorAnimation.SweepKeys`) is wound far round behind the left shoulder and swept wide across the front at chest height and on round to the right, in one stroke.
 A torch is swung bent over at the waist with the knees giving (`ActorAnimation.TorchSwingKeys`), so its flame passes low enough to reach a wolf.
@@ -855,7 +877,7 @@ Wolf eyes glow faintly, so they show in the dark.
 The intended fresh-start loop starts by securing water, shelter and fire, then uses the steel axe the player carries:
 
 1. Collect water, wood, stone and berries; build a cabin and campfire before dusk.
-2. Fell trees with the starting steel axe; pick up loose stones and gather berries by hand.
+2. Fell trees with the starting steel axe, cut the fallen trunks into Logs and split grounded Logs into Wood. Pick up loose stones and gather berries by hand.
 3. Knap a stone chisel, then carve planks and a mallet.
 4. Build a crafting bench and make crates there.
 5. Build a trading post and sell crates of berries for a steel pickaxe.
@@ -866,6 +888,17 @@ The intended fresh-start loop starts by securing water, shelter and fire, then u
 9. Pack a steel tool into a crate, sell it with another crate of berries through the trading post and use the proceeds to hire and assign a worker, with enough left for their first wage.
 
 There are no iron tools; iron bars only go into buildings and steel.
+
+#### Heavy carrying
+
+`HeavyLoad.Of` supplies the physical dimensions and weight of a world Log or Steel beam. `Strength.Meets` compares the combined Strength of a crew against the weight of a lift or the resistance of a push. One ordinary person supplies one unit and either heavy load requires two. Digging continues to use its own work rates.
+
+Felling with an axe leaves a stump and `ThingKind.FallenTrunk`. The fallen trunk keeps the tree's Wood yield in `Thing.Remaining`. Successive axe strokes cut it into one or two grounded `ThingKind.Log` loads, which together keep the same yield. The server gives Wood to the player or worker who splits a grounded Log with an axe.
+With a handheld saw selected and carried, holding a gather on a grounded Log works from either accessible end. The server counts the uninterrupted hold for each player and checks the currently selected tool, the working distance and whether a carry has been ordered. One completed cut replaces the Log with `ThingKind.LoosePlanks` at the same position and rotation. The result saves and travels as a loose resource. An interrupted cut leaves the Log on the ground.
+
+A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
+
+`HeavyCarry.Start` assigns the two ends, then `HeavyCarryRoute` checks the two standing spaces and the length and width between them while translating or turning. The server applies the carrying player's movement input to the formation. The worker resumes the route after half a second without input. Carry orders are cleared when loading while the same load stays at its saved position.
 
 #### Water
 
@@ -1297,8 +1330,8 @@ A miss shows the swing as before, with no impact. Wolf blows and reactions use t
 damage through the same impact path.
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
-leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
-Every worker is healed to full at dawn, when wages are paid.
+leaves their bag contents and tool in a recovery box (`World.HurtByPlayer`).
+Workers with minor injuries heal at dawn. Workers missing at least 10 percentage points of health recover on [medical leave](#medical-leave).
 
 #### Torch
 
@@ -1374,7 +1407,7 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
+  `World.HurtByPlayer` or `CaveDens.Shot`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
@@ -1455,7 +1488,7 @@ Leaf spots show a second slot for acorns, and the lake shows a water droplet in 
 - Loose stones and sticks (`loose_stone`, `stick`) sit on the baked scenery spots `Scenery.Loose` picks; `World.ScatterLoose` lays them when a world is made, and the view dresses the remaining spots with plants. Each gives 1 stone or 1 wood and does not come back.
 - `World.Chip` drops a loose piece within `GatherRules.ChipReach` of the target on `GatherRules.ChipChance` of
   successful player or worker hits. A pickaxe chips rock and ore. An axe drops an acorn from a tree.
-- A felled tree is taken out of the world and its stump (`stump`, `World.StumpWood`) put in its place by `World.Fell`, as a thing of its own with a new id that keeps the tree's id in `Thing.OfTree`.
+- A felled tree is taken out of the world and its stump (`stump`, `World.StumpWood`) put in its place by `World.Fell`, as a thing of its own with a new id that keeps the tree's id in `Thing.OfTree`. A tree felled with an axe also leaves a fallen trunk beyond the stump with the same tree id.
 - Plain bushes (`bush`, `World.BushLeaves`) grow on the scenery spots `Scenery.Bush` picks (`World.GrowBushes`), away from the clearing and the mountain feet.
 - A stump or a bush is dug up whole (`GatherShape.Dug`, `Thing.IsDug`): digging adds to `Thing.Progress` at the shovel's speed until `GatherRules.DigSeconds`, then `World.Unearth` moves all it holds to the digger and removes it with a `dig_up` sound. The player's backpack must have room for all of it (`World.GatherBlock`), and a worker's hands are sized for it.
 - Stumps and bushes never block building (`World.BuiltOver`): a new building, yard or crate clears away those on the ground it keeps clear of other resources (`World.ClearGround`).
@@ -1788,7 +1821,8 @@ The Craft button is a muted green rectangle with rounded corners and a dark hamm
 It shows the waiting count and has the shortcuts to make or undo one, five or ten batches. The enlarged details show recipe information and the Recipe map shortcut.
 The C menu shows progress for the selected recipe when it is the one being made.
 `RecipeDetails` closes on its button, on Esc and on a left or right press anywhere else, which still goes on to what is there, so a press on another card shows that card's details.
-`ThingPage.Producing` fills the top of the Worker assignment window with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+`ThingPage.Producing` fills the Worker assignment window above its jobs with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+At a risky station the safety warning sits above that line and all job buttons.
 The dropdown shows a pick at once and goes back to `Keep` if the server has not taken it after `Net.AnswerSeconds`.
 The board lists recipe cards under Materials, Tools, Containers and Food using `GameData.RecipeGroups`. `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
@@ -1894,6 +1928,32 @@ The containers are made of sheets.
 A smith stays with a running batch and fetches the next load once it is done.
 
 #### Furnaces, steel and glass
+
+The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the steps is the recipe input and the oven has no separate fuel slot.
+At the loading stand, **Load hatch** starts the player's load. **Work** brings a worker to the same stand. **Haul** stocks the input and takes finished Coke.
+Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
+The saved and networked `CokeOvenLoading` identifies the loader and their progress on the steps.
+Leaving before the pour leaves the Coal at the steps. Once tipped in, the batch no longer needs an operator.
+An ordinary worker has about a 1 in 500 chance per load. The draw is keyed to the oven and batch attempt, so a reload preserves it.
+A fall loses the worker and that load. The safety report shows the slip, impact and flare at the hatch.
+A Skilled worker skips the risk, and the player can load safely.
+
+`Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
+The Industrial coke furnace takes Steel bars and Coke through its input slots. Players approach the refill chute and ladle handle separately.
+The server advances the saved `CastingRun` through refill, melt and pour. The completed refill consumes one charge.
+An interrupted pour leaves the charge molten, and an interrupted remelt leaves the defective casting in the mold.
+A defective casting reuses its Steel bars and consumes fresh Coke. A spill yields Steel waste and reports burns through `WorkerSafety.Report`.
+The furnace and its operator keep their own state on the server, and the existing thing updates send the current phase and progress to every window.
+
+A `CastingPattern` in `GameData.Castings` describes the Steel bars, Coke and melt time for one mold.
+A mold with a heavy part emits one world object at the mold, using `HeavyLoad.Of` for its load and dimensions.
+A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
+The Steel beam mold must be clear before another charge is poured. The Steam cylinder and Steam flywheel use the same refill, pour and remelt steps and leave their output in the furnace inventory.
+
+Both coke buildings use the Metalworking book as their schematic. `Schematics.ReachTimberLimit` is the call for the mining change when it opens the steel-support goal.
+The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
+The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.
+Reading records a settlement milestone used by both building plans. The current mine has no timber-depth limit, so the reveal call belongs to the mine support change.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.
@@ -2255,7 +2315,7 @@ A gatherer works at the player's pace, `World.GatherYield` pieces a cycle, until
 A gatherer whose spot is spent moves the duty to the nearest spot of the same job in `SaveState.Remembered` that still holds something (`World.NextSpot`): seen by any player, even if now under fog, never under black fog.
 Spots that need a tool count only while the worker can get one (`World.CanWork`), and loose pieces come only after every other spot; a gatherer with no tool to be had for their spot goes to the nearest spot they can work at once (`World.OtherSpot`).
 Woodcutters skip trees that have yet to become adults.
-A woodcutter who fells a tree takes its stump as their spot while a shovel is to be had, without waiting for a player to see it; other stumps count once a player has seen them.
+A woodcutter who fells a tree cuts its fallen trunk into Logs, then splits its grounded Logs, without waiting for a player to see them. They can also work a stump with a shovel.
 A worker carries one tool, so going between a tree and a stump takes a walk to a tool station to swap.
 With none known they say so once, carry off what they hold and go on to their other jobs.
 A worker with no duties sits at the nearest campfire, or with none waits at the nearest trading post.
@@ -2311,6 +2371,38 @@ Assignments and carried items are kept throughout.
 A crew at lunch or signed out does not hold the forge at the clear bar or hammer an anvil, and cannot run price errands.
 An errand already under way finishes first.
 
+#### Medical leave
+
+At dusk, `MedicalLeave` grants a full day in Town for every 10 percentage points of `Worker.HealthLost`, regardless of what caused the injury.
+A worker with 70% health at dusk on Day 1 takes Days 2, 3 and 4 off and can take the ferry back at dawn on Day 5.
+An injury that first qualifies after the shift is counted at dawn. Minor injuries heal overnight.
+If the worker is still trying to reach Town at dawn, the return day moves back to allow all full days of recovery in Town.
+At dawn on the return day the worker goes back to full health and can board the ferry back to the valley.
+Their normal daily wage is due throughout. The worker keeps their jobs in order and takes them up again after coming ashore.
+They can neither work nor start a price errand while on medical leave. A runner who has gone for prices brings them back after recovering.
+The crew card and the worker page show the expected day back. `Worker.MedicalLeaveReturnDay` travels with the worker in saves and network updates.
+
+#### Worker safety
+
+A machine calls `WorkerSafety.RegisterWarning` when its world is set up, including in each window's copy.
+Its `WorkerSafetyWarning` gives two short sentences, one naming the risk and one saying what a Skilled operator prevents.
+`ThingPage` shows that warning at the top of the Worker assignment window as soon as the player uses the hard hat button.
+
+The machine decides when an incident happens, checking the operator's tier before applying its specific risk.
+It calls `WorkerSafety.Report` once on the server with the cause as a sentence, the point where it happened, its operator when there is one, the machine's animation cue and positional sound, and any `WorkerSafetyInjury` entries.
+Include one injury per affected worker, whether they are operating the machine or passing by.
+Use `Recoil` for a blow without blood or `Blood` for a bloody impact with an optional fatal wound.
+Use `WorkerSafetyInjury.Lost` when a worker dies where a body cannot be recovered.
+Other fatal injuries leave the body and any belongings in a recovery box. Surviving injuries change worker health and follow the ordinary medical leave rules.
+An incident can also report a fault with nobody hurt, such as a defective product. The machine owns its product, player hazards and lasting changes to the station.
+
+Every connected window gets a reliable, one-off message. The sound plays from the incident's position and fades by distance.
+A machine's view can handle `WorldView.WorkerSafetyIncidentShown` to show its own motion or particles within surface sight.
+Match the station kind and cue, and use the event's position and operator ID if the world update showing the injury or death has yet to arrive.
+Use the ordinary world updates for any lasting mark or machine state that a later guest should see.
+The one-off feedback stays out of saves. Health, medical leave, bodies and recovery boxes use the existing save and update paths.
+The Worker safety showcase stages a fault at an Anvil to exercise this path. The ordinary Anvil has no workplace incident rule.
+
 ### Trading and economy
 
 Prices, wages and demand follow the rules in [ECONOMY.md](ECONOMY.md).
@@ -2353,6 +2445,10 @@ Dawn wages, settled strikes and hiring payments draw on every wage slot before t
 
 The price sheet stays open beside the trading post while the player ships, hires or edits filters.
 The side panel sets its position after building the selected tab and price sheet, so its frame fits both when switching tabs.
+Tools, Goods and Schematics open and close separately, and their open state lasts across page redraws.
+A market entry with `TradeDef.SchematicGoal` appears in Schematics once that goal is active or completed.
+`World.CanBuy` checks the goal both for the price sheet and when the server accepts a purchase.
+Schematics use the same Town cart and market output as other purchases.
 The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
 It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Errand`).
 Trades always use the live price, so the sheet can be out of date.
@@ -2475,6 +2571,46 @@ A chasing wolf matches its player's pace on dry ground (`World.DryPlayerSpeed`) 
 itself, so in the same water it closes on them as fast as on dry ground.
 `ActorState.Wade` eases the same share into the pose (`ActorAnimation.Waded`): the body rocks, the feet land wider and
 free arms come out. From half way to knee-deep a jog or run is drawn as a walk (`ActorAnimation.InWater`).
+
+### Workshop
+
+The Workshop plan is available from the start and builds directly with Wood and Stone.
+The floor and the open apron beyond the exit turn with the plan. They must both be dry, level and clear.
+The slab, open side and center lane are walkable. The walls, posts and receiving shelf block walking where they stand.
+Worker routes check the same obstacles along each step, including walls that fall between tile centers.
+The plan keeps other buildings, yards and resources clear of the floor and apron.
+Surface paths can run through the opening.
+
+The Workshop's normal inventory is its five-slot receiving shelf. Players transfer parts using the same controls as storage.
+Haulers deliver at `WorkshopSite.IntakeStand` and only bring what the current step still needs before it starts.
+`WorkshopWork` travels in the building's save and network update. It names the project and step, the fraction worked, and the shelf cell used for the visible component.
+The host spends the full step's materials on the first work tick, so paused work resumes from its saved fraction without spending them again.
+Each completed step makes the next one available. After the last, the assembly moves along the center lane while the route is clear.
+The Workshop stays in place while an assembly is in the bay.
+
+To add a product, register a stable project id in `GameData.WorkshopProjects` and describe the ordered work steps, their material counts and seconds.
+Give a step with a visible component its item id and fitting position in Workshop coordinates.
+Draw the product's stages under `WorkshopProp.AssemblyMount`. The mount moves the assembled model from the bay center to `WorkshopSite.Checkout`.
+Use the largest assembly's full size when checking the 3.2 × 4.8 × 2.6 m envelope and the room for operators on either side.
+The product's job owns unlocks, tools, operator eligibility and assignment. It calls `Workshops.Start` to reserve the bay and only its active operator advances `Workshops.Work` on the host.
+Keep parts with a persistent identity in the product's own slots. The receiving shelf supplies the counted materials for each step.
+For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
+A refused handoff leaves the assembly available to retry.
+
+The export's clearance gauge exercises the full assembly envelope and checkout independently of the Steam engine.
+
+### Steam engine
+
+The Industrial coke furnace casts the Steam cylinder and Steam flywheel. The manual Anvil makes the Steel parts and Steel sheets.
+The engine project fits the base, cylinder, flywheel and fittings in order. The player works from the bay's work spot, or a Skilled worker works the order when the inputs are ready. The host advances one operator at a time.
+An interruption or load keeps the spent components and completed work. After a load, the player can select Assemble to resume.
+The engine moves to the end of the apron during checkout and becomes a pickup there. Collect an earlier engine to clear the exit for another.
+
+The Steam technology book uses the Town order, mailbox and settlement reading rules. `Schematics.RevealSteamTechnology` opens the listing and Goal Log entry. The progression milestone that calls it is open.
+
+A machine owns a `SteamEngineSlot` and its supply inventory. Installation consumes one Steam engine, and removal returns it if there is room.
+The machine calls `SteamEngineSlot.Run` on the host when it needs power, passing its Coal and water rates. It advances by the returned powered time, which ends when either supply runs out.
+Run consumes Coal and Water in whole units from the inventory and keeps unused fractions in the slot. Save and replicate the slot with the machine so reloading cannot replenish it. Validate it during load with `SteamEngineSlot.Valid`.
 
 ### Pier and dry dock
 
@@ -2956,3 +3092,24 @@ Through it the guest chops the wolf its swing is aimed at, misses one to the sid
 The project targets Linux x86_64 and Godot's Forward+ (Vulkan) renderer, whose device selection prefers a discrete GPU.
 First-time setup requires internet access; interactive play requires a supported graphics driver.
 The export is a runnable prototype.
+
+### Sawmill
+
+The Sawmill plan requires the Steam technology book.
+The placement outline reserves the loading skids and both carrier ends, the working stand, the drive and the outfeed.
+The frame, drive and outfeed block walking. The crew lowers the Log onto the loading skids from the clear side.
+`HeavyCarryRoute` can finish at a specified angle. It checks the whole load and the carrier positions while turning.
+A carry reserves one Sawmill and hands the Log over only at its delivery position and angle.
+The same carry orders still deliver to ground. The handheld saw still works a separate grounded Log.
+
+One worker at the feed lever lifts and draws the Log onto the carriage and advances the powered cut.
+The Sawmill owns its `SteamEngineSlot`, Log state, progress and output. The host advances the cut through the slot.
+Taking the engine out gives back the engine item. Taking the Sawmill down requires the engine and Log to be cleared.
+The saved and replicated state exposes whether the engine is fitted, its remaining supplies, the Log position along the feed and cut, and the current machine motion.
+Load restores the Log, cut and supplies, and the assigned operator returns to the feed lever when available.
+A carry still in progress leaves a normal grounded Log where it was saved.
+
+A kickback can happen when an ordinary operator brings the Log into contact with the blade.
+The draw is fixed per delivered Log and a Skilled operator bypasses it.
+The handle and Log kick backwards, the shared incident reports the recoil and injury, and the worker's health loss feeds the usual paid medical leave.
+The saw stops briefly and then can finish the same cut without rolling another incident.

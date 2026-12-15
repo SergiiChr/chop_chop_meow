@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 /// <summary>The kinds of work a worker can be given at a place, in the order the job buttons show them.</summary>
 [JsonConverter(typeof(JobConverter))]
-public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, Repair }
+public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, LoadCokeOven, OperateCokeFurnace, AssembleSteamEngine, OperateSawmill, Repair }
 
 /// <summary>Reads and writes a job as its id, such as "haul".</summary>
 public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNamingPolicy.SnakeCaseLower);
@@ -21,7 +21,14 @@ public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNaming
 /// <param name="Hands">Whether the job carries loads in the worker's hands, so it waits while they hold a load nothing takes.</param>
 /// <param name="Tools">The tool kinds the job itself takes; a gather job takes what its spot needs.</param>
 /// <param name="Do">Does the job for a tick at its place, which is null only for a gather job whose spot is gone; tells whether there was anything to do.</param>
-public sealed record JobDef(JobKind Job, string Title, string Hint, bool Rounds, bool Hands, string[] Tools, Func<World, Worker, Duty, Thing?, float, bool> Do);
+/// <param name="RequiresSkilled">Whether the job at this place needs specialist knowledge, including when the requirement depends on its current work.</param>
+public sealed record JobDef(JobKind Job, string Title, string Hint, bool Rounds, bool Hands, string[] Tools, Func<World, Worker, Duty, Thing?, float, bool> Do,
+    Func<Thing, bool>? RequiresSkilled = null) {
+    internal const string SkilledRequired = "This job needs a Skilled worker.";
+
+    /// <summary>Whether the worker, or the player when no worker is given, can do this job at the place.</summary>
+    public bool Allows(Worker? worker, Thing place) => worker == null || worker.Tier == WorkerTier.Skilled || RequiresSkilled?.Invoke(place) != true;
+}
 
 /// <summary>One entry of a worker's job list: a job at one place, or a haul group.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "Entry")]
@@ -94,6 +101,14 @@ public static class JobKinds {
 /// <summary>A worker's job list: the table of jobs, and adding, moving and grouping the entries.</summary>
 public sealed partial class World {
     private static readonly JobDef[] JobDefs = ByKind(
+        new(JobKind.OperateSawmill, "Work", "Moves the Log onto the carriage and runs the saw.", true, true, [],
+            static (world, worker, _, place, dt) => world.Sawmill.Work(worker, place!, dt)),
+        new(JobKind.AssembleSteamEngine, "Assemble Steam engine", "Fits Steam engine components and moves the finished engine out of the bay.", true, true, [],
+            static (world, worker, _, place, dt) => world.SteamEngines.Work(worker, place!, dt), static _ => true),
+        new(JobKind.OperateCokeFurnace, "Work", "Refills the furnace, pours the mold and remelts defective castings.", true, true, [],
+            static (world, w, _, place, dt) => world.CokeFurnace.Work(w, place!, dt)),
+        new(JobKind.LoadCokeOven, "Work", "Loads Coal through the hatch. The oven then runs on its own.", true, true, [],
+            static (world, w, _, place, dt) => world.CokeOven.Work(w, place!, dt)),
         new(JobKind.TunnelWork, "Tunnel work", "Works at the tunnel face.", false, true, [],
             static (world, w, _, place, dt) => world.tunnelJobs.Work(w, place!, dt)),
         new(JobKind.Gather, "Gather", "Gathers and carries to storage.", false, true, [],
@@ -137,9 +152,14 @@ public sealed partial class World {
 
     private PlaceJobs JobsAt(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) || GatherRules.Of(t.Kind)?.PlayersOnly == true ? NoJobs : GatherJobs) : t.Kind switch {
         ThingKind.Reinforced => BellowsJobs,
+        ThingKind.BeehiveCokeOven => CokeOvenJobs,
+        ThingKind.IndustrialCokeFurnace => CokeFurnaceJobs,
+        ThingKind.Sawmill => SawmillJobs,
         ThingKind.Pump => PumpJobs,
         ThingKind.Bench or ThingKind.Anvil or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
         ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate => HaulJobs,
+        ThingKind.Workshop when SteamEngines.Known => SteamEngineJobs,
+        ThingKind.Workshop => HaulJobs,
         ThingKind.Hut when Barrel.In(t.Inventory) != null => HaulJobs,
         ThingKind.Signpost => DeliveryJobs,
         ThingKind.Campfire => FireJobs,
@@ -162,6 +182,11 @@ public sealed partial class World {
         DeliveryJobs = new(JobKind.Deliveries), FireJobs = new(JobKind.Fuel), FarmJobs = new(JobKind.Farm, JobKind.Haul), StockJobs = new(JobKind.Stock),
         OpenMineJobs = new(JobKind.Haul, JobKind.Mine), MineJobs = new(JobKind.Build, JobKind.Haul, JobKind.Mine), PierJobs = new(JobKind.Build, JobKind.Haul),
         TendJobs = new(JobKind.Tend), PumpJobs = new(JobKind.Pump), TunnelWorkJobs = new(JobKind.TunnelWork), NoJobs = new();
+
+    private static readonly PlaceJobs SteamEngineJobs = new(JobKind.AssembleSteamEngine, JobKind.Haul);
+    private static readonly PlaceJobs CokeOvenJobs = new(JobKind.LoadCokeOven, JobKind.Haul);
+    private static readonly PlaceJobs SawmillJobs = new(JobKind.OperateSawmill, JobKind.Haul);
+    private static readonly PlaceJobs CokeFurnaceJobs = new(JobKind.OperateCokeFurnace, JobKind.Haul);
 
     /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
     internal static JobKind[] MineSiteJobs => MineJobs.Usual;
@@ -197,7 +222,7 @@ public sealed partial class World {
         bool mineFull = target != null && NoMiningRoom(w, target);
         w.Jobs.Clear(); ListChanged(w);
         if (target != null) foreach (var job in Jobs(target))
-            if (job != JobKind.Mine || !mineFull) GiveDuty(w, target, job);
+            if ((job != JobKind.Mine || !mineFull) && Def(job).Allows(w, target)) GiveDuty(w, target, job);
         Started(w, target);
     }
 
@@ -225,6 +250,7 @@ public sealed partial class World {
     public void SetDuty(Worker w, Thing target, JobKind job, bool on) {
         if (on && target.CaveFloor != null) { Say(WorkersStayAbove); return; }
         if (on == HasDuty(w, target.Id, job) || on && Array.IndexOf(Jobs(target), job) < 0) return;
+        if (on && !Def(job).Allows(w, target)) { Say(JobDef.SkilledRequired); return; }
         if (on && job == JobKind.TunnelWork && NoTunnelRoom(w, target)) return;
         if (on && job == JobKind.Mine && NoMiningRoom(w, target)) return;
         if (Busy() || Forwarded(Verb.Duty, target.Id, w.Id, job.Id(), on ? 1 : 0)) return;

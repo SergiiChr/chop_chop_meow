@@ -34,15 +34,15 @@ public static class ReplantingChecks {
         var woods = EmptyWorld(data);
         var quarry = EmptyWorld(data);
         var at = new Vector2(20, 20);
-        var tree = woods.Add(ThingKind.Tree, at, 1200);
+        var tree = woods.Add(ThingKind.Tree, at, World.TreeWood);
         var rock = quarry.Add(ThingKind.Stone, at, 1200);
         Give(woods, "steel_axe", 1);
         Give(quarry, "steel_pick", 1);
         woods.Player = quarry.Player = at + Vector2.Right;
         for (int hit = 0; hit < 300; hit++) {
+            if (woods.Find(tree.Id) == null) tree = woods.Add(ThingKind.Tree, at, World.TreeWood);
             woods.Gather(tree, data.GatherSeconds);
             quarry.Gather(rock, data.GatherSeconds);
-            Drop(woods, "wood", woods.Backpack["wood"]);
             Drop(quarry, "stone", quarry.Backpack["stone"]);
         }
         var acorns = woods.Things.Where(t => t.Kind == ThingKind.Acorn).ToArray();
@@ -244,8 +244,8 @@ public static class ReplantingChecks {
         var young = lot.World.Add(ThingKind.Tree, new Vector2(13, 10), 21);
         young.TreeStage = 6;
         lot.World.Look();
-        Work(lot.World, 30, () => lot.Next.Remaining < 400);
-        Require(lot.World.Find(young.Id) == young && young.Remaining == 21 && lot.Next.Remaining < 400,
+        Work(lot.World, 30, () => lot.Next.Progress > 0);
+        Require(lot.World.Find(young.Id) == young && young.Remaining == 21 && lot.Next.Progress > 0,
             "the woodcutter should leave the nearer young tree untouched and chop the adult tree");
 
         lot.World.SetDuty(lot.Cutter, young, JobKind.Gather, true);
@@ -296,7 +296,12 @@ public static class ReplantingChecks {
         Give(world, "steel_axe", 1);
         int wood = world.Backpack["wood"];
         for (int i = 0; i < 3; i++) world.Gather(loaded, data.GatherSeconds);
-        Require(world.Backpack["wood"] == wood + 12 && world.Find(loaded.Id) == null, "felling a young tree should give its current wood and remove it");
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single(t => t.OfTree == loaded.Id);
+        Require(trunk.Remaining == 12 && world.Backpack["wood"] == wood && world.Find(loaded.Id) == null, "felling a young tree should leave its current Wood in the fallen trunk");
+        GatheringSteps.HoldGather(world, trunk, 5);
+        var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == loaded.Id);
+        GatheringSteps.HoldGather(world, log, 5);
+        Require(world.Backpack["wood"] == wood + 12 && world.Find(log.Id) == null, "splitting the grounded Log should give the young tree's Wood");
         RunUntil(world, watered + data.DaySeconds * 10);
         Require(world.ThingsOf(ThingKind.Tree).Count == 0 && world.ThingsOf(ThingKind.Stump).Count == 1,
             "a young tree felled for its wood should stay felled");

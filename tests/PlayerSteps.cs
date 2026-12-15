@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
@@ -88,6 +89,18 @@ internal static class PlayerSteps {
     }
 
     public static void GatherUntil(World world, Thing resource, string item, int quantity) {
+        if (resource.Kind == ThingKind.Tree && world.Backpack[item] < quantity) {
+            var tree = resource;
+            if (world.Find(tree.Id) != null) GatheringSteps.HoldGather(world, tree, 20);
+            if (world.ThingsOf(ThingKind.FallenTrunk).FirstOrDefault(t => t.OfTree == tree.Id) is Thing trunk)
+                GatheringSteps.HoldGather(world, trunk, 6);
+            foreach (var log in world.ThingsOf(ThingKind.Log).Where(log => log.OfTree == tree.Id).ToArray()) {
+                if (world.Backpack[item] >= quantity) break;
+                GatherUntil(world, log, item, Math.Min(quantity, world.Backpack[item] + log.Remaining));
+            }
+            Require(world.Backpack[item] >= quantity, "splitting the Logs from that tree should yield enough Wood for the progression");
+            return;
+        }
         world.Player = resource.Pos;
         int attempts = 0;
         while (world.Backpack[item] < quantity && attempts++ < 200) {

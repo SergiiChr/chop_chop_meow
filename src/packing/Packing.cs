@@ -37,9 +37,10 @@ public sealed partial class World {
     /// The first item opens an empty crate; a full crate stays in the output until it is carried out.
     /// </summary>
     private void PackTick(Thing t, float dt) {
-        t.Processing = CanPack(t) && Hammered(t);
+        float rate = CanPack(t) ? HammeringRate(t) : 0;
+        t.Processing = rate > 0;
         if (!t.Processing) return;
-        t.Progress += dt;
+        t.Progress += dt * rate;
         if (t.Progress < Data.PackSeconds) return;
         t.Progress = 0;
         string item = PackingItem(t)!;

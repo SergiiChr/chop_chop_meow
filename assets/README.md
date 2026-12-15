@@ -17,6 +17,7 @@ Buildings are DIY:
 - an anvil on a welded stand, with its slotted steel hammer lying on the stand in front of it while nobody swings it
 - a crafting bench with its slotted chisel, hammer and mortar, the hammer gone from its top while someone swings it
   and the mortar while someone grinds with it
+- a timber Workshop with a corrugated canopy over the receiving shelf, a concrete floor and a wide opening at the end of the assembly bay
 - slatted wood crates
 - a market post with a mailbox
 - a fieldstone campfire
@@ -52,8 +53,11 @@ Measurements are in metres. Work spots are measured from the station's center to
 | Station | Model at work height | Parts and working space |
 | --- | --- | --- |
 | Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
+| Industrial coke furnace | Brick body 1.53 m wide with a 1.69 m chimney. Open mold for the 3.2 m Steel beam. | Refilling and pouring have separate work spots on opposite sides. The mold stays low, with clearance to lift from both ends and carry straight out. |
+| Beehive coke oven | Brick dome 2.12 m across and 0.99 m high. Hatch 0.94 m across. | Three main loading treads top out at 0.81 m. The loader approaches 1.57 m from center. The treads and side raking door fit inside the 1.37 m placement radius. |
 | Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
 | Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
+| Workshop | Concrete floor 7.4 × 8.5 m. The receiving shelf is at 0.84 m. The opening between the posts is 4.2 m across and its header is 3.05 m above ground. | Keep assemblies inside 3.2 m wide × 4.8 m long × 2.6 m high. The operator stands beside the assembly and the hauler can reach the shelf behind them. The open ground beyond the opening carries an assembly until its last end is outside. |
 
 Lay out each new station with its largest input, tool, mold and finished part at their in-game size.
 Place the standing operators with their hands on the controls or part, and check the tool swing, lift or pour through its full motion.
@@ -66,6 +70,9 @@ Turn the station through every allowed placement angle and compare the walking f
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
+- `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
+- `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
+- `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -223,6 +230,10 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 ### Buildings and stations
 
+- `src/buildings/workshop/display/WorkshopProp.cs` — timber posts and low walls, concrete joints and lane markings, a corrugated canopy and a receiving shelf.
+- `src/items/steam_engine/display/SteamEngineShape.cs` — a steel base with mounting feet, a cast cylinder, a spoked flywheel and a copper valve on the fittings. The engine's completed pieces appear as the Workshop fits them. The same cylinder, flywheel and engine supply the inventory icons.
+  The shelf displays the actual stock. The assembly mount follows the checkout route and the current step's visible component travels from its shelf cell to its fitting point.
+
 - `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
   an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide. The roof stays in place as the builder works inside the open-front shed.
 - `src/boats/display/BoatShape.cs` and `src/boats/display/BoatModel.cs` — a wide-transomed wooden boat with curved
@@ -231,6 +242,11 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
+- `src/buildings/sawmill/display/SawmillProp.cs` — timber trestles support steel rails, two loading skids and a plank outfeed.
+  The carriage uses the full heavy-carry Log, with the same dimensions as the grounded and carried model.
+  The fitted Steam engine, saw, Sawmill feed lever and outfeed stack have separate moving or visible parts.
+- `src/buildings/industrial_coke_furnace/display/` — brick furnace, load pan, pivoting ladle, open mold, broken casting and Steel waste. The operating poses follow the pan and handles. A spill shows hot droplets followed by cooled Steel waste.
+- `src/buildings/coke_oven/display/` — a low brick dome with staggered joints, a soot-lined hatch, loading treads and an iron raking door. The Coal pan is held by both hands and tips over the hatch. Coke uses a small cluster of faceted pieces in the icon and in piles.
 - `src/buildings/display/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
 - `src/buildings/display/ForgeShape.cs` — the reinforced forge's continuous rounded tank shell, fitted steel bands, recessed refractory chamber and continuous teardrop bellows boards. Its shared meshes keep separate animated bellows pivots and heat glow.
 - `src/buildings/display/AnvilShape.cs` — the anvil's shared cast body with a curved waist, bevelled working face and swept horn.
@@ -276,7 +292,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   Each supply comes up through the middle of the building's base.
   `FarmSpray` draws a low crown at each head and loose drops that fall onto the tilled rows.
   The spray follows the Water / Splash effect in [Patch Pixel Effects](https://patch.gg/patch/pixel-effects).
-- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split logs with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
+- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split Wood with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
 
 ### Carried and dropped goods
 
@@ -340,12 +356,12 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 The hotbar prefers them over everything else.
 Rerun the command after changing a model.
 
-They cover every item, every building, the Boat, the workers' hard hat and the loose diary page the Diary's cells show.
+They cover every item, every building, the Boat, the fallen trunk, the Log, the workers' hard hat and the loose diary page the Diary's cells show.
 
 How they are framed:
 
-- Items show the part of a model that shows them in the world, such as a storage pile's logs.
-- Wood shows as a pair of logs and planks as three boards; wood parts as a handle, a grip and two pegs.
+- Items show the part of a model that shows them in the world, such as a storage pile's split Wood.
+- Wood shows as a short split wedge with bark and pale grain, Wood planks as three boards, and Wood parts as a handle, a grip and two pegs.
 - Goods that no world model shows have a model of their own in `ItemShape`, and show one of it.
 - The hard hat is the one workers wear, seen from nearly level so its rounded crown, low ridge and short peak show apart.
 - Berries show as a small heap of the bush's berries.
@@ -433,7 +449,7 @@ Both are normalised to -18 LUFS integrated loudness.
 
 ### Sound effects
 
-`sounds/` holds the sound effects as 320 kbps MP3, apart from the WAV of `sting_groan`, converted from the supplied files
+`sounds/` holds the sound effects as 320 kbps MP3, apart from the looping WAVs, converted from the supplied files
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
 
@@ -441,6 +457,8 @@ The anvil and weapon station play three `anvil_work` variants.
 The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
 Each is mixed to mono, softened in the ringing frequencies, faded out over its decay and matched in loudness.
 The supplied metal strikes play as `flint_strike` when lighting a torch or fuse.
+The Sawmill's cut plays a synthesized loop that layers saw harmonics and belt rumble with filtered, pulsed noise.
+Its kickback uses an existing anvil strike.
 
 The campfire's solo sounds are mono MP3s with the leading silence cut and short fades at the ends.
 The loudest 400 ms of each cut is brought to -22 LUFS.
@@ -515,6 +533,8 @@ Each cut is faded at both ends and peak-normalised.
 `door_rattle` is "Rattling door" by alegemaate ([freesound 364682](https://freesound.org/people/alegemaate/sounds/364682/)), released under CC0 1.0: the two rattles of freesound's preview of it, each cut into its own variant, faded at both ends and brought to one mean level.
 
 `door_lock` (a key turning in a lock, with the silence cut from both ends) and `door_scratch` (four scratches on a door) were recorded for this project by its author, faded at the ends and peak-normalised.
+
+`beehive_coke_oven_fall` remixes the existing `wood_rocks_inventory`, `takedown_scream`, `bucket_hit` and `rock_blast` clips into a Coal slip, short cry and hollow impact. The main impact lands 0.35 s into the cue.
 
 `tug_scream` is the first second and a half of "Male horror scream" (Pixabay 123080), and `takedown_scream` is "Man pain scream 02" (Pixabay 567205) with the silence cut from both ends: recordings supplied for this project, faded at the ends and brought to one mean level.
 

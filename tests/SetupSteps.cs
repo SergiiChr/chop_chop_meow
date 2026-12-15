@@ -287,8 +287,8 @@ internal static class SetupSteps {
     }
 
     /// <summary>Adds a worker directly at a spot: hiring needs a signpost and coins, starts them at the post and counts as the hiring goal.</summary>
-    public static Worker AddWorker(World world, Vector2 position) {
-        var worker = new Worker { Id = world.S.NextId++, Name = $"Worker {world.Workers.Count + 1}", Pos = position };
+    public static Worker AddWorker(World world, Vector2 position, WorkerTier tier = WorkerTier.Base) {
+        var worker = new Worker { Id = world.S.NextId++, Name = $"Worker {world.Workers.Count + 1}", Pos = position, Tier = tier };
         world.S.Workers.Add(worker);
         return worker;
     }

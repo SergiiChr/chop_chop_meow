@@ -88,14 +88,14 @@ public partial class WorldView {
     private void ShadeObject(Vector2 at, float radius, float strength) => Stamp(objectShade, at, radius, strength, ContactScale, 2, 0);
     private void BareSoil(Vector2 at, float radius) => Stamp(objectShade, at, radius, 1, ContactScale, 2, 1);
 
-    /// <summary>Clears meadow plants across the entire square of a farm plot.</summary>
-    private void ClearFarm(Vector2 at) {
+    /// <summary>Clears meadow plants across a ground rectangle.</summary>
+    private void ClearGround(Rect2 rectangle) {
         const int size = Terrain.Size;
         // Fill the texels on either side of each edge so linear filtering keeps the edge clear too.
-        int left = Math.Max(0, Mathf.FloorToInt(at.X - Farms.HalfSize - .5f));
-        int right = Math.Min(size - 1, Mathf.CeilToInt(at.X + Farms.HalfSize - .5f));
-        int top = Math.Max(0, Mathf.FloorToInt(at.Y - Farms.HalfSize - .5f));
-        int bottom = Math.Min(size - 1, Mathf.CeilToInt(at.Y + Farms.HalfSize - .5f));
+        int left = Math.Max(0, Mathf.FloorToInt(rectangle.Position.X - .5f));
+        int right = Math.Min(size - 1, Mathf.CeilToInt(rectangle.End.X - .5f));
+        int top = Math.Max(0, Mathf.FloorToInt(rectangle.Position.Y - .5f));
+        int bottom = Math.Min(size - 1, Mathf.CeilToInt(rectangle.End.Y - .5f));
         if (left > right) return;
         for (int y = top; y <= bottom; y++) Array.Fill(disturbed, byte.MaxValue, y * size + left, right - left + 1);
     }
@@ -127,7 +127,12 @@ public partial class WorldView {
         }
         foreach (var t in World.Things) {
             if (t.IsResource || !t.TakesGround || t.CaveFloor != null || t.Kind is ThingKind.Crate or ThingKind.Grave) continue;
-            if (t.Kind == ThingKind.Farm) { ClearFarm(t.Pos); continue; }
+            if (t.Kind == ThingKind.Farm) {
+                var half = Vector2.One * Farms.HalfSize;
+                ClearGround(new Rect2(t.Pos - half, 2 * half));
+                continue;
+            }
+            if (t.Kind == ThingKind.Workshop) { ClearGround(WorkshopSite.OnMap(t.Pos, t.Rotation, WorkshopSite.Floor)); continue; }
             // A hole sits between four texel centres. Clear all four to keep grass out of the hole after filtering.
             float radius = t.Kind switch { ThingKind.Hut or ThingKind.Pile => 3.4f, ThingKind.Mine => 3, ThingKind.Campfire => 2.3f, ThingKind.Hole => 1.25f, _ => 1.8f };
             Stamp(disturbed, t.Pos, radius, 1);

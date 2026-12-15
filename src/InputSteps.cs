@@ -421,10 +421,10 @@ public partial class Game {
     private static void RightRelease(Vector2 point) =>
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Position = point, GlobalPosition = point, Pressed = false });
 
-    /// <summary>Lets go of right mouse and waits for the player to stop gathering.</summary>
+    /// <summary>Lets go of right mouse and waits for gathering to stop in the window and on its server when it hosts one.</summary>
     private async Task ReleaseGather(Vector2 press) {
         RightRelease(press);
-        await Until(() => !Input.IsMouseButtonPressed(MouseButton.Right) && !view.Gathering && HostedMe.GatherTarget == 0,
-            "the right mouse release stopping gathering in the window and on the server", 2);
+        await Until(() => !Input.IsMouseButtonPressed(MouseButton.Right) && !view.Gathering && world.Me.GatherTarget == 0
+            && (hosted == null || HostedMe.GatherTarget == 0), "the right mouse release stopping gathering", 2);
     }
 }

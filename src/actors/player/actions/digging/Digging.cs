@@ -20,10 +20,7 @@ public partial class World {
         }
     }
 
-    /// <summary>
-    /// Takes a tree whose last wood is gone out of the world and returns the stump it leaves in its place; the tree falls
-    /// away from <paramref name="feller"/>, who landed the last blow.
-    /// </summary>
+    /// <summary>Leaves the stump of a felled tree, with its fall pointed away from <paramref name="feller"/>.</summary>
     internal Thing Fell(Thing tree, Vector2 feller) {
         LeafSpots.TreeFelled(tree);
         S.Things.Remove(tree);
@@ -32,6 +29,15 @@ public partial class World {
         stump.TreeStage = tree.TreeStage;
         stump.FellToward = (tree.Pos - feller).Angle();
         return stump;
+    }
+
+    /// <summary>Works one axe stroke toward felling a tree and returns the fallen trunk when it comes down.</summary>
+    internal Thing? ChopTree(Thing tree, Vector2 feller, string? tool) {
+        tree.Progress += GatherYield(ThingKind.Tree);
+        Chip(tree, tool);
+        if (tree.Progress < Math.Min(tree.Remaining, TreeWood)) return null;
+        var stump = Fell(tree, feller);
+        return FallenTrunk.Leave(this, tree, stump);
     }
 
     /// <summary>Whether enough digging has gone into a stump or a bush to bring it out of the ground.</summary>

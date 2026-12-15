@@ -39,7 +39,8 @@ public sealed class ActorRig {
     private bool torchAdjusted;
     private readonly Dictionary<CampfireInstrument, Node3D>? campfireInstruments;
     private Node3D? campfireInstrumentShown;
-    private Node3D shovel = null!, rake = null!;
+    private Node3D shovel = null!, rake = null!, handheldSaw = null!;
+    private static readonly Quaternion SawAtSide = new(Vector3.Right, Mathf.DegToRad(74));
     private readonly List<(Skeleton3D Skeleton, Node3D Joint)> limbs = new();
     // The leg skins, whose third bone turns the foot at the ankle.
     private readonly Skeleton3D footL, footR;
@@ -323,12 +324,13 @@ public sealed class ActorRig {
 
     /// <summary>Builds the tools that hang from the right fist and those that lie along both fists.</summary>
     private void BuildTools() {
-        foreach (var name in new[] { "steel_axe", "steel_pick", "steel_shovel", "rake", "wood_hammer", "steel_hammer", "steel_chisel", "bug_net", "protest_sign" }) {
+        foreach (var name in new[] { "steel_axe", "steel_pick", "steel_shovel", "rake", "wood_hammer", "steel_hammer", "steel_chisel", "bug_net", HandheldSaw.Item, "protest_sign" }) {
             var tool = name == "protest_sign" ? ProtestSign() : Tool(name);
             // The shovel and rake lie through both hands and turn independently of the wrist.
             switch (name) {
                 case "steel_shovel": Hold(tool); shovel = tool; break;
                 case "rake": Hold(tool); rake = tool; break;
+                case HandheldSaw.Item: Hold(tool); handheldSaw = tool; break;
                 default: wrist.AddChild(tool); break;
             }
             tool.Visible = false;
@@ -606,6 +608,7 @@ public sealed class ActorRig {
 
     /// <summary>A held tool gripped at the origin, handle down along -Y and blade toward -Z; the icon renderer shows it on its own.</summary>
     public static Node3D Tool(string name) {
+        if (name == HandheldSaw.Item) return HandheldSawShape.Build();
         if (name == "steel_shovel") return Shovel();
         if (name == "rake") {
             var rake = new Node3D();
@@ -843,6 +846,7 @@ public sealed class ActorRig {
         ToolShown = tool;
         if (shovel.Visible) LayShovel();
         if (rake.Visible) rake.Basis = InRightFist(RakeStroke.Shaft((Fist(true) - Fist(false)).Normalized()));
+        if (handheldSaw.Visible) handheldSaw.Quaternion = SawAtSide;
         crate.Visible = carrying;
         if (torchAdjusted || barrel?.Visible == true)
             torch.Transform = new Transform3D(Basis.Identity, new Vector3(0, -build.Forearm, Palm));
@@ -909,13 +913,13 @@ public sealed class ActorRig {
             ShownPose = RecoilAtGrips(ShownPose, reaction, Root.Rotation.Y, right, left);
             ShowTorso(ShownPose);
         }
-        ReachPumpGrip(left, right, weight);
+        ReachGripPair(left, right, weight);
         lastPumpGrip = (Fist(true), Fist(false));
     }
 
     /// <summary>Lowers the hands from where they last held the pump into the next action's arm pose.</summary>
     internal void ReleasePumpHandle(float weight) {
-        if (lastPumpGrip is { } grip) ReachPumpGrip(grip.Left, grip.Right, weight);
+        if (lastPumpGrip is { } grip) ReachGripPair(grip.Left, grip.Right, weight);
     }
 
     /// <summary>Adds a held instrument and the music's motion over the seated pose, without moving its hips or feet.</summary>
@@ -962,7 +966,21 @@ public sealed class ActorRig {
         }
     }
 
-    private void ReachPumpGrip(Vector3 leftGrip, Vector3 rightGrip, float weight) {
+    internal void HoldHeavyLoad(Pose pose, Vector3 left, Vector3 right, float lift) {
+        Show(pose, null, false);
+        ReachGripPair(Root.ToLocal(left), Root.ToLocal(right), Mathf.SmoothStep(0, .35f, lift));
+    }
+
+    internal void SawAt(Vector3 cut, Vector2 along, float phase, float blend) {
+        if (!handheldSaw.Visible) return;
+        var (left, right, blade) = SawStroke.Grips(Root.Transform, cut, along, phase);
+        ReachGripPair(left, right, blend);
+        var cutting = InRightFist(blade).GetRotationQuaternion().Normalized();
+        handheldSaw.Quaternion = SawAtSide.Slerp(cutting, blend);
+    }
+
+    /// <summary>Fits both fists to grips measured from the root of the posed rig.</summary>
+    internal void ReachGripPair(Vector3 leftGrip, Vector3 rightGrip, float weight = 1) {
         var fromBody = (hips.Transform * torso.Transform * chest.Transform).AffineInverse();
         Reach(true, leftGrip, shoulderL, elbowL);
         Reach(false, rightGrip, shoulderR, elbowR);

@@ -12,6 +12,9 @@ public sealed class PlayerState {
     /// <summary>The key of the machine this player plays from, which the save stores them under; empty until a machine claims them.</summary>
     [JsonIgnore] public string Key { get; set; } = "";
     /// <summary>Network peer id while playing on a server; 1 in a world this machine runs itself.</summary>
+    [JsonIgnore] public Strength Strength => Strength.Ordinary;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int HeavyCarryId { get; set; }
+    [JsonIgnore] internal Vector2 HeavyCarryDirection { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Id { get; set; } = 1;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerX { get; set; } = Terrain.Spawn.X;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerY { get; set; } = Terrain.Spawn.Y;
@@ -175,6 +178,7 @@ public sealed class PlayerState {
     [JsonIgnore] public Vector2 Pos { get => new(PlayerX, PlayerY); set { PlayerX = value.X; PlayerY = value.Y; } }
     // Only the host's simulation uses these.
     internal float GatherClock, AttackClock, DigWork, PourClock;
+    internal (int Log, float Seconds) Sawing;
     /// <summary>Seconds until the shotgun can fire again, and until a reload starts by itself after its last shell.</summary>
     internal float ShotClock, ReloadIn;
     /// <summary>The shotgun being reloaded, or about to be, by its key.</summary>
