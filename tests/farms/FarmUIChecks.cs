@@ -8,6 +8,22 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task RunFarmUIChecks() {
         await TestClean(CheckFarmPageSaysWhenTheWheatRipensAndOnlyThenHarvest);
+        await TestClean(CheckFarmPageShowsDamageFromTheServer);
+    }
+
+    private async Task CheckFarmPageShowsDamageFromTheServer() {
+        var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3));
+        farm.FarmStage = FarmStage.Ripe;
+        var corner = farm.Pos + new Vector2(2.5f, 2.5f);
+        await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the ripe plot appearing", 2);
+        await Click(view.Screen(corner, .03f));
+        await Until(() => HasLabel(panel, "Ripe · hold right mouse on the plot to harvest"), "the farm panel showing ripe wheat", 2);
+        Require(Hosted.Farms.Damage(farm, FarmStage.Spoiled), "the server should mark the ripe crop as spoiled");
+        await Until(() => HasLabel(panel, "Spoiled crops · cleanup required") && OnPage("output_organic_waste")?.IsVisibleInTree() == true,
+            "the open farm panel showing spoilage and Organic waste", 2);
+        Require(!HasLabel(panel, "hold right mouse"), "a spoiled crop should no longer offer a harvest");
+        await CloseWithEsc();
+        RemoveThings(Hosted, t => t == farm);
     }
 
     /// <summary>A growing plot's page says how long until the wheat is ripe without a word of harvesting, which it offers once ripe.</summary>

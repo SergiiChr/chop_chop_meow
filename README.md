@@ -1065,8 +1065,9 @@ Piles are walkable and snap edge to edge to a pile beside them, so they line up 
 ### Compost
 
 Switching a pile to compost adds a raised border of two stacked planks on each side.
-The compost switch in the header of an empty pile with no filter makes it take leaves, grass and any food, cooked, raw or half-made, and turn 4 of them into 1 fertilizer every in-game hour.
+The compost switch in the header of an empty pile with no filter makes it take leaves, grass, Organic waste and any food, cooked, raw or half-made, and turn 4 units into 1 fertilizer every in-game hour.
 It keeps its own filters. An empty bottle stays in the pile after its jam composts.
+Check the input filter on an older compost pile and add Organic waste if needed for worker deliveries.
 
 Workers bring leaves and grass to it first, and food only when no other storage takes it.
 **Skip food delivery** stops food deliveries, while food put in by hand still composts.
@@ -1099,7 +1100,7 @@ A load a worker carries goes to the nearest place that asks for it:
 Only when none of those has room does it go to the nearest storage taking everything (A).
 With none of those either, the load goes back, wherever it came from, to the nearest building whose output filter lets it out, up to one stack of it.
 Storage counts by the output filter set on it, so a new chest or placed crate, whose output row holds A, takes back anything it holds.
-A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest, an open mine its ore and stone, and a packing station crates of its good.
+A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest and Organic waste, an open mine its ore and stone, and a packing station crates of its good.
 With no such place, the load stays in hand: the worker says "Holding … · no accepting storage" and goes on with the jobs of their list that need no hands, such as Produce, Bellows and Farm, until something takes it.
 Workers send a load elsewhere when a filter changes or a slot fills while they carry it.
 A hauler sizes a load carried out again when picking it up, to what the place it goes to still has room for.
@@ -1404,7 +1405,8 @@ Seeds do not sow themselves: move them from the output into the input slot by ha
 The farm panel stacks seeds, fertilizer and water on the left, with wheat, seeds and grass in a row on the right.
 While the wheat grows, the panel shows how much growing time is left and says when it needs water.
 
-- A worker on Farm harvests.
+- A worker on Farm harvests ripe wheat and clears dead, spoiled or uprooted crops. The remains stay on the plot until cleared, and the next sowing waits even if seeds and fertilizer are ready.
+- Clearing a plot leaves 4 Organic waste in its output, enough for one batch of compost. The worker waits if the output is full. Move the waste to a compost pile by hand or let a worker on Haul carry it there.
 - A worker on Haul keeps the plot's input slots at one sowing, also while the wheat grows: seed from the plot's own harvest first, then seed and fertilizer from storage.
   The rest of the harvest goes to storage; spare seed that no storage takes stacks up in the plot's seed slot.
   When a growing plot runs dry, the hauler takes a steel bucket from a tool station, fills it at the lake or a full

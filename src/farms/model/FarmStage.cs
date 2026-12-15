@@ -1,4 +1,4 @@
 namespace ChopChopMeow;
 
-/// <summary>Where a farm plot is: waiting for seeds and fertilizer, growing, or ripe for harvest.</summary>
-public enum FarmStage { Fallow, Growing, Ripe }
+/// <summary>Whether a farm plot is fallow, growing, ripe for harvest or damaged and waiting for cleanup.</summary>
+public enum FarmStage { Fallow, Growing, Ripe, Dead, Spoiled, Uprooted }
