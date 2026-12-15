@@ -40,7 +40,7 @@ public partial class Game {
         await Click(view.Screen(passage.Face, .95f));
         await Until(() => mine.MineExcavated >= 2 && mine.Output!["stone"] >= 2 && actor.Automaton?.Excavation?.Mine == mine.Id,
             "the guest receiving the advancing face, stone and Automaton's order", 15);
-        Require(passage.Depth(actor.Pos) > 0 && world.CanStand(passage.Face + passage.Inward * .2f),
+        Require(passage.Depth(actor.Pos) > 0 && world.CanStand(passage.At(passage.OpenLength + .2f, .9f)),
             "The guest should see the Automaton inside and the excavated floor become walkable.");
         await Click("automaton_stop_excavation");
         var home = GD.StrToVar(await Signaled("automaton-excavation-return")).AsVector2();
