@@ -175,6 +175,7 @@ Simulation and data:
 | `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
 | `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/buildings/grain_mill/` | Grain mill batches, fitted engine controls and the moving hopper and flywheel model |
 | `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
@@ -2575,6 +2576,14 @@ The Steam technology book uses the Town order, mailbox and settlement reading ru
 A machine owns a `SteamEngineSlot` and its supply inventory. Installation consumes one Steam engine, and removal returns it if there is room.
 The machine calls `SteamEngineSlot.Run` on the host when it needs power, passing its Coal and water rates. It advances by the returned powered time, which ends when either supply runs out.
 Run consumes Coal and Water in whole units from the inventory and keeps unused fractions in the slot. Save and replicate the slot with the machine so reloading cannot replenish it. Validate it during load with `SteamEngineSlot.Valid`.
+
+### Grain mill
+
+The Steam technology book unlocks the Grain mill plan. The fixed recipe `grain_mill_flour` is an alternate route on the recipe map and uses the same wheat and Flour as the primary, manual recipe.
+The station uses the ordinary batch start and finish methods, stock transfers and Wheat and Flour hauling. Coal and water are operating supplies in the station inventory.
+The host begins a batch only with a fitted engine, 16 free wheat, room for Flour, and both supplies. It reserves the wheat once and calls `SteamEngineSlot.Run` only to move the batch forward.
+The station's saved batch and fitted engine keep their progress, stored supplies and fractions across a save or update. Refilling the missing supply starts the same batch again without an operator.
+The unmodified Cooking table or hand recipe stays the primary Flour recipe on the map. The Grain mill route points to the nearest built Grain mill once the plan is known.
 
 ### Pier and dry dock
 

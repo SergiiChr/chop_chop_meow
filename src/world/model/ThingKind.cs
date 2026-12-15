@@ -79,6 +79,7 @@ public enum ThingKind {
     IndustrialCokeFurnace,
     Workshop,
     SteamEngine,
+    GrainMill,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

@@ -326,7 +326,13 @@ public partial class RecipeMap : Control {
             if (icon.Shown) AddName(); else icon.Discovered += AddName;
         }
         if (uses.Count == 0) used.AddChild(Style.Text("—", 15, Style.Tan));
-        if (recipe != null) details.AddChild(ShowButton(item, recipe));
+        if (recipe != null) details.AddChild(ShowButton(data.RecipeIdOf(item)!, recipe));
+        foreach (var (id, alternate) in data.AlternateRecipes(item)) {
+            if (alternate.Station is not ThingKind stationKind || !world.Construction.PlanKnown(stationKind)) continue;
+            var also = Fact(details, "Also made at");
+            also.AddChild(Style.Text($"{data.Name(stationKind)} · {alternate.Amount} per batch · {alternate.Seconds:0.#} s", 15, Style.Ink, wrap: true));
+            also.AddChild(ShowButton(id, alternate));
+        }
     }
 
     /// <summary>A detail thumbnail keeps its icon size and also lets Alt-click follow that item.</summary>
@@ -395,13 +401,12 @@ public partial class RecipeMap : Control {
     }
 
     /// <summary>The button that leaves the map for the place a recipe is made: the nearest station of its kind, else the crafting menu for one made by hand.</summary>
-    private Button ShowButton(string item, RecipeDef recipe) {
+    private Button ShowButton(string id, RecipeDef recipe) {
         var station = recipe.Station is ThingKind kind ? world.Nearest(kind, world.Player) : null;
-        string id = world.Data.RecipeIdOf(item)!;
         bool byHand = station == null && recipe.Hand;
         string place = byHand ? "in the crafting menu" : $"at the {world.Data.Name(recipe.Station!.Value).ToLowerInvariant()}";
         var show = kit.Button($"Show {place}", () => { leaveGoalLog?.Invoke(); Close(); panel.ShowRecipe(station, id); }, disabled: station == null && !byHand);
-        show.Name = "map_show"; show.SizeFlagsVertical = SizeFlags.ShrinkCenter; show.CustomMinimumSize = new Vector2(0, 44);
+        show.Name = recipe.Alternate ? $"map_show_{id}" : "map_show"; show.SizeFlagsVertical = SizeFlags.ShrinkCenter; show.CustomMinimumSize = new Vector2(0, 44);
         if (show.Disabled) show.TooltipText = $"Build a {world.Data.Name(recipe.Station!.Value).ToLowerInvariant()} first"; else Style.SkinPill(show, Style.Sage);
         return show;
     }

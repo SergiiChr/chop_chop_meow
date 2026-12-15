@@ -1,0 +1,57 @@
+using System.Threading.Tasks;
+using Godot;
+using static Checks;
+using static SetupSteps;
+
+namespace ChopChopMeow;
+
+public partial class Game {
+    private NetScene GrainMillNetScene => new("grain_mill", () => { }, HostRunsTheGuestsGrainMill, GuestLoadsAndRestartsTheGrainMill, Slow: true);
+
+    private async Task HostRunsTheGuestsGrainMill(PlayerState guest) {
+        var home = guest.Pos;
+        var mill = Hosted.Add(ThingKind.GrainMill, new Vector2(29, 25));
+        Warp(guest, mill.Pos + Vector2.Down);
+        Give(guest, SteamEngines.Item);
+        Give(guest, "wheat", 16);
+        Give(guest, "coal", 4);
+        string water = GiveVessel(Hosted, guest, Bucket.Item, Water.Liquid, 1);
+        Signal("grain-mill-ready", $"{mill.Id}:{water}");
+        await Until(() => mill.Progress > 3.99f && !GrainMill.Running(mill) && mill.Inventory[Water.Liquid] == 0,
+            "the guest's load stopping when its first liter is spent", 30);
+        Require(mill.GrainMillEngine is { Installed: true, CoalLeft: > .49 and < .51 }
+            && mill.Inventory["wheat"] == 0 && mill.Inventory["flour"] == 0, "The host should record the incomplete load and the unused part of its first Coal.");
+        await Signaled("grain-mill-stop-seen");
+        water = GiveVessel(Hosted, guest, Bucket.Item, Water.Liquid, 7);
+        Signal("grain-mill-refill", water);
+        await Until(() => mill.Inventory["flour"] == 16 && !mill.Processing, "the guest's refill finishing the load on the host", 60);
+        await Signaled("grain-mill-flour-seen");
+        RemoveThings(Hosted, t => t == mill);
+        Warp(guest, home);
+        Signal("grain-mill-return", GD.VarToStr(home));
+    }
+
+    private async Task GuestLoadsAndRestartsTheGrainMill() {
+        var start = (await Signaled("grain-mill-ready")).Split(':', 2);
+        var mill = (await Until(() => world.Find(int.Parse(start[0])),
+            t => t != null && world.Reaches(t) && world.Backpack[SteamEngines.Item] == 1 && world.Backpack[start[1]] == 1,
+            "the Grain mill and its supplies reaching the guest", 20))!;
+        world.GrainMills.SetEngine(mill, fit: true);
+        world.LoadInput(mill, "wheat", 16);
+        world.LoadInput(mill, "coal", 4);
+        world.LoadInput(mill, start[1], 1);
+        await Until(() => mill.Progress > 3.99f && !GrainMill.Running(mill) && mill.GrainMillEngine is { Installed: true, CoalLeft: > .49 and < .51 }
+            && mill.Inventory[Water.Liquid] == 0, "the guest seeing the dry mill's stopped progress and partial Coal", 25);
+        Require(world.Backpack[SteamEngines.Item] == 0 && mill.Inventory["flour"] == 0, "The fitted engine should leave the guest's backpack and the dry mill must give no Flour.");
+        Signal("grain-mill-stop-seen");
+        string water = await Signaled("grain-mill-refill");
+        await Until(() => world.Backpack[water] == 1, "the second water bucket reaching the guest", 12);
+        world.LoadInput(mill, water, 1);
+        await Until(() => mill.Inventory["flour"] == 16 && !mill.Processing && mill.Inventory["coal"] == 0 && mill.Inventory[Water.Liquid] == 0,
+            "the guest seeing one full batch with the supplies used", 50);
+        Signal("grain-mill-flour-seen");
+        var home = GD.StrToVar(await Signaled("grain-mill-return")).AsVector2();
+        await Until(() => world.Find(mill.Id) == null && world.Player.DistanceTo(home) < .05f,
+            "the Grain mill removed and the guest back where they started", 20);
+    }
+}

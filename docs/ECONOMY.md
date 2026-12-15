@@ -103,6 +103,8 @@ A Steam cylinder or Steam flywheel takes two Steel bars and one Coke with 10 sec
 Remelting a defective casting spends one Coke and keeps the steel. Cast parts and Steel waste have no Town price.
 A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop spends 18 base seconds fitting them plus 3 seconds for checkout.
 
+A Grain mill batch grinds 16 wheat into 16 Flour in 32 powered seconds on 4 Coal and 8 L of water. The mortar recipe takes 10 base seconds of attended work per Flour, or 160 seconds for the same 16 wheat.
+
 ## 3. Demand
 
 Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:

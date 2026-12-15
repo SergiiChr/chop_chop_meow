@@ -12,7 +12,7 @@ internal sealed class SteamEngineShape {
     private static readonly StandardMaterial3D bore = Metal("2b3130", .84f, .25f);
     private static readonly Vector3 along = new(90, 0, 0), across = new(0, 0, 90);
     private static readonly TorusMesh rim = new() { InnerRadius = .246f, OuterRadius = .32f, Rings = 12, RingSegments = 6 };
-    private readonly Node3D bed, cylinder, flywheel, fittings;
+    private readonly Node3D bed, cylinder, flywheel, fittings, wheel;
     private int shown = 4;
 
     internal Node3D Root { get; }
@@ -32,6 +32,7 @@ internal sealed class SteamEngineShape {
         flywheel = BuildFlywheel();
         Root.AddChild(flywheel);
         flywheel.Position = SteamEngines.FlywheelAt;
+        wheel = flywheel.GetChild<Node3D>(0);
         fittings = Pivot(Root, Vector3.Zero);
         Cylinder(fittings, .029f, .029f, .43f, new(0, .51f, .18f), machined, along, 6);
         Box(fittings, new(.08f, .06f, .24f), new(.078f, .51f, .26f), machined);
@@ -39,6 +40,8 @@ internal sealed class SteamEngineShape {
         Cylinder(fittings, .028f, .028f, .22f, new(-.18f, .76f, -.27f), copper, sides: 6);
         Cylinder(fittings, .045f, .045f, .049f, new(-.18f, .88f, -.27f), copper, sides: 8);
     }
+
+    internal void TurnFlywheel(float angle) => wheel.Rotation = new(angle, 0, 0);
 
     internal void ShowCompletedSteps(int steps) {
         if (steps == shown) return;

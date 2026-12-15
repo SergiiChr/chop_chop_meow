@@ -216,6 +216,7 @@ public sealed partial class World {
             case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
             case Verb.StartSteamEngine: SteamEngines.Start(t); break;
             case Verb.AssembleSteamEngine: SteamEngines.Operate(t, c.Count); break;
+            case Verb.SetGrainMillEngine: if (c.Count is 0 or 1) GrainMills.SetEngine(t, c.Count == 1); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
@@ -369,7 +370,7 @@ public sealed partial class World {
         }
         // A drop on another item's cell in another inventory still stores the stack wherever it fits, and so does a liquid or a vessel that pours.
         int moved;
-        if (from != to && (Data.VesselFor(item) != null || PoursInto(into, to, item, from.Object(item)) != null || into?.Kind is ThingKind.Farm or ThingKind.Tunnel)) {
+        if (from != to && (Data.VesselFor(item) != null || PoursInto(into, to, item, from.Object(item)) != null || into?.Kind is ThingKind.Farm or ThingKind.Tunnel or ThingKind.GrainMill)) {
             from.PreferredSlot = sourceSlot;
             try { moved = Carry(from, to, into, item, quantity); } finally { from.PreferredSlot = -1; }
         } else if (from != to && to.Layout[targetSlot].Item is var there && there != "" && there != item) {
