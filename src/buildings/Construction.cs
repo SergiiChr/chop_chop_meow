@@ -543,6 +543,7 @@ public sealed class Construction(World world) {
             RemoveBuilding(t); world.Say("The straw bed is down. Nothing could be salvaged."); return true;
         }
         var back = new Dictionary<string, int>(def.Cost);
+        if (t.PumpEngine is { Installed: true }) back[SteamEngines.Item] = back.GetValueOrDefault(SteamEngines.Item) + 1;
         if (t.Kind == ThingKind.Mine && t.MineStage >= MineStage.Supplied) foreach (var (item, amount) in world.Data.Mine.Materials) back[item] = back.GetValueOrDefault(item) + amount;
         if (t.Kind == ThingKind.Pier && t.PierStage >= PierStage.Supplied) foreach (var (item, amount) in world.Data.PierMaterials) back[item] = amount;
         RemoveBuilding(t);
@@ -577,7 +578,7 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Hut) world.Doorways.Evacuate(t);
         world.Sleep.WakeIn(t, "Your sleeping place was crushed.");
         Inventory? recovery = null;
-        if (t.SteamPress?.Engine is { Installed: true } engine)
+        if ((t.PumpEngine ?? t.SteamPress?.Engine) is { Installed: true } engine)
             engine.Remove(RecoveryRoom(ref recovery, t.Pos, SteamEngines.Item, 1));
         foreach (var box in World.Boxes(t)) {
             if (box == null) continue;

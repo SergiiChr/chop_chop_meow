@@ -21,6 +21,7 @@ public static class AllocationChecks {
         Test(CheckABurningFuseAllocatesNothing, data);
         Test(CheckADenWolfChasingAPlayerAllocatesNothing, data);
         Test(PlumbingAllocationChecks.CheckPumpingIntoTwoBarrelsStaysWithinAllocationBudget, data);
+        Test(PlumbingAllocationChecks.CheckSteamPumpingStaysWithinAllocationBudget, data);
         Test(CheckAWorkingSettlementStaysWithinItsBudget, data);
         Test(GlassJarChecks.CheckAWorkingGlassCrewAllocatesNothing, data);
         Test(CheckAChestHaulerWithNothingToCarryAllocatesNothing, data);

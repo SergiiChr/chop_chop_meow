@@ -107,6 +107,7 @@ public sealed class Thing {
     [JsonIgnore] public float FlowRate => Pressure * .05f;
     /// <summary>Seconds remaining in the stroke before the handle stops and pressure begins to drop.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float PumpStrokeLeft { get; set; }
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal SteamEngineSlot? PumpEngine { get; set; }
     /// <summary>Whether the plumbing network is supplying water to this thing.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool ReceivingWater { get; set; }
     /// <summary>Liters supplied through connected plumbing below one whole liter, carried until the next delivery.</summary>
@@ -2791,6 +2792,7 @@ public sealed partial class World {
     /// A tool too plain for its kind's slot just stays in the backpack, with nothing said.
     /// </summary>
     public bool SlotTool(Thing bench, string item) {
+        if (bench.Kind == ThingKind.Pump && item == SteamEngines.Item) return WaterPumps.InstallEngine(this, bench);
         if (bench.Tools == null || !Reaches(bench)) { Say($"Walk closer to the {Lower(Data.Name(bench.Kind))}."); return false; }
         if (Data.Items.GetValueOrDefault(item) is ItemDef def && Array.Exists(SlotRules(bench.Kind), slot => slot.Matches(item, def) && !slot.Takes(item, def))) return false;
         if (SlotBlock(bench, item) is string block) { Say(block); return false; }
@@ -2798,6 +2800,7 @@ public sealed partial class World {
         return S.Backpack.TransferTo(bench.Tools, item, 1) == 1;
     }
     public void UnslotTool(Thing bench, string item) {
+        if (bench.Kind == ThingKind.Pump && item == SteamEngines.Item) { WaterPumps.RemoveEngine(this, bench); return; }
         if (bench.Tools == null || !Reaches(bench)) { Say($"Walk closer to the {Data.Name(bench.Kind).ToLowerInvariant()}."); return; }
         if (Busy() || Forwarded(Verb.UnslotTool, bench.Id, item: item)) return;
         if (bench.Tools.TransferTo(S.Backpack, item, 1) == 0 && bench.Tools[item] > 0) Say("Backpack full.");
@@ -2926,7 +2929,7 @@ public sealed partial class World {
         S.Workers.Remove(w);
         ToolsChanged();
     }
-    private enum HoldRefusal { None, NotUsed, ToolsOnly, FilledTool, CompostOnly, OtherResource, FarmOnly, PackerOnly, SellOnly, WoodOnly, Barrel, LiquidOnly, BarrelOnly, TreeWaterOnly, TreeNoWater, AcornsOnly, TunnelSupplyOnly }
+    private enum HoldRefusal { None, NotUsed, ToolsOnly, FilledTool, CompostOnly, OtherResource, FarmOnly, PackerOnly, SellOnly, WoodOnly, Barrel, LiquidOnly, BarrelOnly, TreeWaterOnly, TreeNoWater, AcornsOnly, TunnelSupplyOnly, PumpSuppliesOnly }
     /// <summary>A station holds by hand only what its recipe uses or makes, a tool station tools, buckets and bottles, a pile one resource, compost what rots and a campfire wood.</summary>
     private HoldRefusal HoldCheck(Thing t, string item, Item? unit) => t.Kind switch {
         ThingKind.Tree => TreePlanting.NeedsWater(t)
@@ -2935,6 +2938,7 @@ public sealed partial class World {
         ThingKind.Tunnel => Tunnel.Need(t, PoursInto(t, t.Inventory, item, unit)?.Liquid ?? item) > 0
             ? HoldRefusal.None : HoldRefusal.TunnelSupplyOnly,
         ThingKind.Hut when Barrel.Is(item) && Barrel.LiquidOf(unit) == Water.Liquid || PoursInto(t, t.Inventory, item, unit) != null => HoldRefusal.None,
+        ThingKind.Pump => WaterPumps.TakesSupply(Data, item, unit) ? HoldRefusal.None : HoldRefusal.PumpSuppliesOnly,
         // A station's output slot takes back the barrels it makes; nothing else but a pile holds one.
         _ when Barrel.Is(item) && !(IsStation(t.Kind) && SlotsTake(t, item)) && (t.Kind != ThingKind.Pile || t.Compost) => HoldRefusal.Barrel,
         ThingKind.Barrel when Barrels.Accepts(Data, t, item, unit) => HoldRefusal.None,
@@ -2973,6 +2977,7 @@ public sealed partial class World {
         HoldRefusal.PackerOnly => t.Packs == "" ? "Choose what to pack first." : $"The packing station takes {Data.Name(t.Packs).ToLowerInvariant()} and empty crates.",
         HoldRefusal.SellOnly => "Town only takes packed crates.",
         HoldRefusal.WoodOnly => "The campfire burns only wood.",
+        HoldRefusal.PumpSuppliesOnly => "The Water pump takes Coal and water for its Steam engine.",
         HoldRefusal.FarmOnly => $"A farm plot takes {string.Join(" and ", Farms.Crop(t).Sow.Keys.Select(Data.Name)).ToLowerInvariant()}, and water.",
         _ => null
     };
@@ -4092,7 +4097,7 @@ public sealed partial class World {
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
         int day = DayAt(loaded.Time);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HandheldSaw.Valid(t) || !SawingStation.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t, day) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || !BerryPlanting.Valid(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk or ThingKind.LoosePlanks) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.SteamEngine) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HandheldSaw.Valid(t) || !SawingStation.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t, day) || !Piers.Valid(t) || !Workshops.Valid(t) || !WaterPumps.ValidEngine(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || !BerryPlanting.Valid(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk or ThingKind.LoosePlanks) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.SteamEngine) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
         if (!ChopChopMeow.GeologicalSurveys.Valid(loaded.GeologicalSurveyOrders, loaded.GeologistVisit, DayAt(loaded.Time), loaded.Things))
             throw new InvalidOperationException("The save has invalid geological survey orders.");

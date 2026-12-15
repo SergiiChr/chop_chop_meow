@@ -10,6 +10,76 @@ public static class WaterPumpChecks {
         Test(CheckFullPressureRunsDownInTenSeconds, data);
         Test(CheckAWorkerPumpsFromTheBank, data);
         Test(CheckAPumpOperatorReturnsToHigherPriorityWork, data);
+        Test(CheckASteamEnginePressurizesTheLine, data);
+        Test(CheckASavedSteamPumpStopsAndResumesAsSupplied, data);
+        Test(CheckAPumpReturnsItsEngine, data);
+    }
+
+    private static void CheckASteamEnginePressurizesTheLine(GameData data) {
+        var (world, pump, barrel) = PlumbingSteps.PumpAndBarrel(data);
+        world.Player = pump.Pos + Vector2.Down;
+        Give(world, SteamEngines.Item, 1);
+        Require(world.SlotTool(pump, SteamEngines.Item), "The Water pump should accept one Steam engine.");
+        Give(world, SteamEngineSlot.Coal, 2);
+        Require(world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 2) == 2, "The pump should accept Coal.");
+        string bottle = GiveWater(world, 2);
+        Require(world.Transfer(world.Backpack, pump.Inventory, bottle, 1) == 1 && pump.Inventory[Water.Liquid] == 2
+            && world.Backpack[Water.Empty] == 1, "A filled bottle should pour water into the pump and stay in the backpack.");
+
+        world.Tick(6);
+        Require(pump.FlowRate > 0 && world.PipeReading(PlumbingSteps.EastTankTile).FlowRate > 0 && barrel.Inventory[Water.Liquid] > 0,
+            "The engine should build pressure, fill the line and deliver water without a hand stroke.");
+    }
+
+    private static void CheckASavedSteamPumpStopsAndResumesAsSupplied(GameData data) {
+        var (world, pump, _) = PlumbingSteps.PumpAndBarrel(data);
+        world.Player = pump.Pos + Vector2.Down;
+        Give(world, SteamEngines.Item, 1);
+        Require(world.SlotTool(pump, SteamEngines.Item), "The engine should fit before taking the save.");
+        Give(world, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, GiveWater(world, 1), 1);
+        world.Tick(3);
+        string save = world.Serialize();
+
+        world.UnslotTool(pump, SteamEngines.Item);
+        world.Tick(3);
+        Require(pump.FlowRate == 0 && world.Backpack[SteamEngines.Item] == 1, "Removing the engine should leave only pressure that can bleed away.");
+        world.Deserialize(save);
+        pump = world.Find(pump.Id)!;
+        Require(pump.FlowRate == 1.5f && world.Backpack[SteamEngines.Item] == 0, "Loading should restore the fitted engine and its pressure.");
+        world.Tick(5);
+        Require(pump.FlowRate == 4, "The fraction of a liter left after loading should drive exactly five more seconds of steam.");
+        world.Tick(8);
+        Require(pump.FlowRate == 0 && pump.Inventory[Water.Liquid] == 0, "Connected pipes must never refill the engine after its manually loaded water runs out.");
+
+        world.Pump(pump);
+        Require(pump.FlowRate == .5f, "The hand lever should still work with the engine out of water.");
+        world.Transfer(world.Backpack, pump.Inventory, GiveWater(world, 2), 1);
+        world.Tick(8);
+        Require(pump.FlowRate == 4.5f, "Refilling water should restart the engine for the remaining eight seconds of Coal.");
+        world.Tick(9);
+        Require(pump.FlowRate == 0, "Pressure should fall to zero when the Coal runs out, even with water remaining.");
+        Give(world, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 1);
+        world.Tick(2);
+        Require(pump.FlowRate == 1, "Adding Coal should restart the pump using the water it still holds.");
+    }
+
+    private static void CheckAPumpReturnsItsEngine(GameData data) {
+        var world = EmptyWorld(data);
+        var pump = world.Add(ThingKind.Pump, world.Player + Vector2.Right);
+        Give(world, SteamEngines.Item, 2);
+        Require(world.SlotTool(pump, SteamEngines.Item) && !world.SlotTool(pump, SteamEngines.Item) && world.Backpack[SteamEngines.Item] == 1,
+            "A second fitting should leave the spare Steam engine in the backpack.");
+        world.UnslotTool(pump, SteamEngines.Item);
+        world.UnslotTool(pump, SteamEngines.Item);
+        Require(world.Backpack[SteamEngines.Item] == 2, "An engine should only return to the backpack once when removed.");
+        world.Pump(pump);
+        Require(pump.FlowRate == .5f, "The hand lever should build pressure again after the engine is removed.");
+        world.Tick(1);
+        Require(world.SlotTool(pump, SteamEngines.Item) && world.Construction.Dismantle(pump) && world.Backpack[SteamEngines.Item] == 2,
+            "Taking down the Water pump should return its fitted Steam engine with the building materials.");
     }
 
     private static void CheckFullPressureRunsDownInTenSeconds(GameData data) {

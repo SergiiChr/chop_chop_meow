@@ -3,10 +3,33 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>One stroke of the water pump and the water it supplies while its pressure rises and falls.</summary>
+/// <summary>Runs the hand lever and Steam engine, then supplies water according to the resulting pressure.</summary>
 internal static class WaterPumps {
     internal const float StrokeSeconds = 1;
     private const float StrokePressure = 10, LossPerSecond = 10;
+    private const float SteamPressurePerSecond = 10, CoalPerSecond = 1f / 16, WaterPerSecond = 1f / 8;
+
+    internal static bool TakesSupply(GameData data, string item, Item? unit) =>
+        item is SteamEngineSlot.Coal or Water.Liquid || Barrels.CanPourWater(data, item, unit);
+
+    internal static bool ValidEngine(Thing thing) => thing.PumpEngine is not { } engine || thing.Kind == ThingKind.Pump && engine.Valid();
+
+    internal static bool InstallEngine(World world, Thing pump) {
+        if (!world.Reaches(pump)) { world.Say("Walk closer to the Water pump."); return false; }
+        if (pump.PumpEngine is { Installed: true }) { world.Say("The Steam engine slot is taken."); return false; }
+        if (world.Busy() || world.Forwarded(Verb.SlotTool, pump.Id, item: SteamEngines.Item)) return false;
+        var slot = pump.PumpEngine ?? new SteamEngineSlot();
+        if (!slot.Install(world.S.Backpack)) { world.Say("You need a Steam engine."); return false; }
+        pump.PumpEngine = slot;
+        return true;
+    }
+
+    internal static void RemoveEngine(World world, Thing pump) {
+        if (!world.Reaches(pump)) { world.Say("Walk closer to the Water pump."); return; }
+        if (pump.PumpEngine is not { Installed: true } slot || world.Busy()
+            || world.Forwarded(Verb.UnslotTool, pump.Id, item: SteamEngines.Item)) return;
+        if (!slot.Remove(world.S.Backpack)) world.Say("Backpack full.");
+    }
 
     /// <summary>A single operator works the handle from the pump's bank side.</summary>
     internal static bool Work(World world, Worker w, Thing pump, float dt) {
@@ -29,17 +52,22 @@ internal static class WaterPumps {
         pump.PumpStrokeLeft = StrokeSeconds / rate;
     }
 
-    /// <summary>Liters supplied during this tick. The handle holds pressure through its stroke, then it bleeds away.</summary>
+    /// <summary>Liters delivered as steam builds pressure, a hand stroke holds it, and pressure falls once both stop.</summary>
     internal static float Advance(Thing pump, float dt) {
-        float working = Math.Min(dt, pump.PumpStrokeLeft);
-        pump.PumpStrokeLeft -= working;
-        if (working > 0 && Mathf.IsZeroApprox(pump.PumpStrokeLeft)) {
+        float stroke = Math.Min(dt, pump.PumpStrokeLeft);
+        pump.PumpStrokeLeft -= stroke;
+        if (stroke > 0 && Mathf.IsZeroApprox(pump.PumpStrokeLeft)) {
             pump.PumpStrokeLeft = 0;
             pump.Rounds++;
         }
-        float falling = Math.Min(dt - working, pump.Pressure / LossPerSecond);
+        float powered = pump.PumpEngine?.Run(pump.Inventory, dt, CoalPerSecond, WaterPerSecond) ?? 0;
+        float rising = Math.Min(powered, (100 - pump.Pressure) / SteamPressurePerSecond);
         float startRate = pump.FlowRate;
+        pump.Pressure = Math.Min(100, pump.Pressure + powered * SteamPressurePerSecond);
+        float working = Math.Max(powered, stroke);
+        float peakRate = pump.FlowRate;
+        float falling = Math.Min(dt - working, pump.Pressure / LossPerSecond);
         pump.Pressure = Math.Max(0, pump.Pressure - falling * LossPerSecond);
-        return working * startRate + falling * (startRate + pump.FlowRate) / 2;
+        return rising * (startRate + peakRate) / 2 + (working - rising) * peakRate + falling * (peakRate + pump.FlowRate) / 2;
     }
 }
