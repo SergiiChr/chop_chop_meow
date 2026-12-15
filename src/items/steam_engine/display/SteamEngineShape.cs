@@ -12,7 +12,7 @@ internal sealed class SteamEngineShape {
     private static readonly StandardMaterial3D bore = Metal("2b3130", .84f, .25f);
     private static readonly Vector3 along = new(90, 0, 0), across = new(0, 0, 90);
     private static readonly TorusMesh rim = new() { InnerRadius = .246f, OuterRadius = .32f, Rings = 12, RingSegments = 6 };
-    private readonly Node3D bed, cylinder, flywheel, fittings;
+    private readonly Node3D bed, cylinder, flywheel, wheel, fittings;
     private int shown = 4;
 
     internal Node3D Root { get; }
@@ -29,7 +29,7 @@ internal sealed class SteamEngineShape {
         cylinder = BuildCylinder();
         Root.AddChild(cylinder);
         cylinder.Position = SteamEngines.CylinderAt;
-        flywheel = BuildFlywheel();
+        flywheel = BuildFlywheel(out wheel);
         Root.AddChild(flywheel);
         flywheel.Position = SteamEngines.FlywheelAt;
         fittings = Pivot(Root, Vector3.Zero);
@@ -59,9 +59,13 @@ internal sealed class SteamEngineShape {
         return root;
     }
 
-    internal static Node3D BuildFlywheel() {
+    internal void TurnFlywheel(float angle) => wheel.Rotation = new(angle, 0, 0);
+
+    internal static Node3D BuildFlywheel() => BuildFlywheel(out _);
+
+    private static Node3D BuildFlywheel(out Node3D wheel) {
         var root = new Node3D();
-        var wheel = Pivot(root, Vector3.Up * .32f);
+        wheel = Pivot(root, Vector3.Up * .32f);
         Add(wheel, rim, cast, Vector3.Zero, across);
         for (int i = 0; i < 3; i++)
             Box(wheel, new(.044f, .058f, .52f), Vector3.Zero, cast, new(i * 60, 0, 0));

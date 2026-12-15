@@ -159,7 +159,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         string DetailText() => LiveText.Of(text => {
             text.Append("Requires: "); PageText.AppendNeeds(world, text, r.Inputs);
             if (r.Byproduct is { } extra) text.Append($"\nMakes: {r.Amount} {world.Data.Name(r.Output)}, {extra.Count} {world.Data.Name(extra.Item)}");
-            if (r.Tool != "") {
+            if (r.Tool != "" && station?.Kind != ThingKind.SteamPress) {
                 var tool = RecipePopup.Tool(world, station, r);
                 text.Append($"\nTool: {world.Data.Name(tool.Item)}, {tool.State}");
                 if (tool.Hint.Length != 0) text.Append('\n').Append(tool.Hint);
@@ -197,7 +197,7 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
             makes.AddChild(Style.Icon(Icons.Of(extra.Item), Px(26)));
             makes.AddChild(Style.Text($"{extra.Count} {world.Data.Name(extra.Item)}", Px(14), Style.Rim));
         }
-        if (r.Tool != "") ToolLine();
+        if (r.Tool != "" && station?.Kind != ThingKind.SteamPress) ToolLine();
         Line("Time").AddChild(Style.Text($"{seconds:0.#} s", Px(14), Style.Rim));
         var uses = world.Data.UsedFor(r.Output).ToList();
         if (uses.Count > 0) {

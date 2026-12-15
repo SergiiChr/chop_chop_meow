@@ -108,6 +108,11 @@ The handheld saw does the cut in eight seconds. A Sawmill also needs two carrier
 The final Sawmill rates, supply cost and throughput across the three saw paths are open for tuning.
 
 
+The Steam press costs 10 Stone bricks, 4 Steel bars and 4 Steel sheets. The Steam engine fits separately.
+One Coal and one liter of water cover six seconds of powered operation. A partial charge stays available for the next batch.
+For a player or a base worker, Steel parts, Steel sheets and Tin sheets take about 1.39 seconds under steam or 2.78 seconds at the Anvil with a Steel hammer.
+Steel pipe takes about 2.78 seconds under steam or 5.56 seconds at the manual Anvil.
+
 ## 3. Demand
 
 Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:

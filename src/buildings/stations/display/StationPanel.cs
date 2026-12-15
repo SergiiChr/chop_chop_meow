@@ -17,6 +17,9 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
     private Control? serviceWork;
     private bool servicing, shakeRecipeSlots;
 
+    protected override bool PoursFromBag(string item) => base.PoursFromBag(item)
+        || thing.SteamPress is { } steamPress && world.PoursInto(thing, steamPress.Supplies, item, world.S.Backpack.Object(item)) != null;
+
     public override void _Ready() {
         base._Ready();
         world.RecipePickRefused += RecipePickRefused;
@@ -28,6 +31,8 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         // A station's own tool slots sit in the Tools window beside the page: what is slotted sets which recipes workers can run and how fast.
         var slotted = world.SlotRules(thing.Kind);
         if (slotted.Length > 0) ToolSlots(slotted);
+        var steamPress = thing.SteamPress;
+        if (steamPress != null) SteamPressControls(steamPress);
         if (thing.Kind == ThingKind.Bench) headingIcon.TooltipText = $"Works {world.Data.BenchSpeed:0.#}× as fast as by hand, at the speed of the slotted tool, or of the one you carry while you work it. Someone has to work it.";
         string? openOn = opened ? null : world.Selected(thing);
         opened = true;
@@ -65,11 +70,67 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             : slotted.Length > 0 ? "Shift: slot a tool, or load a stack · Ctrl: all of it" : "Shift: load a stack · Ctrl: all of it";
         BagGridWithPlumbingSlot(id => {
             if (servicing && service != null) moves.Stack(world.S.Backpack, service.Input, id, thing);
+            else if (steamPress != null && id == SteamEngines.Item) world.SteamPresses.SetEngine(thing, install: true);
+            else if (steamPress != null && Supply(id) != null) moves.Stack(world.S.Backpack, steamPress.Supplies, id, thing);
             else if (SlotKind(id)) world.SlotTool(thing, id);
             else world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id));
         }, moveHint,
-            wanted: id => servicing ? service is { Input.Count: 0 } && world.IsWeapon(id) : world.Takes(thing, id) || world.SlotBlock(thing, id) == null);
+            wanted: id => servicing ? service is { Input.Count: 0 } && world.IsWeapon(id)
+                : steamPress != null && id == SteamEngines.Item ? !steamPress.Engine.Installed
+                : steamPress != null && Supply(id) is string supply ? steamPress.Supplies.SlotRoom(supply) > 0
+                : world.Takes(thing, id) || world.SlotBlock(thing, id) == null);
         JobButtons();
+    }
+
+    private string? Supply(string item) => Barrel.Is(item) ? null : SteamPresses.SupplyItem(item, world.S.Backpack.Object(item));
+
+    private void SteamPressControls(SteamPressState state) {
+        var controls = new HBoxContainer();
+        controls.AddThemeConstantOverride("separation", 10);
+        var engine = kit.Button("", () => world.SteamPresses.SetEngine(thing, install: !state.Engine.Installed));
+        engine.Icon = Icons.Of(SteamEngines.Item);
+        engine.AddThemeConstantOverride("icon_max_width", 30);
+        engine.Name = "steam_press_engine";
+        engine.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        engine.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        engine.CustomMinimumSize = new Vector2(0, 42);
+        controls.AddChild(engine);
+        live.Watch(() => (state.Engine.Installed, Carried: world.Backpack[SteamEngines.Item] > 0), fit => {
+            engine.Text = fit.Installed ? "Remove engine" : "Fit engine";
+            engine.Disabled = !fit.Installed && !fit.Carried;
+        });
+        controls.AddChild(SteamSupplySlot(SteamEngineSlot.Coal, "Coal", ""));
+        controls.AddChild(SteamSupplySlot(Water.Liquid, "Water", " L"));
+        AddChild(Style.InWell(controls));
+
+        var line = Row();
+        var status = Style.Wrapped("", 14, Style.Beige);
+        status.Name = "steam_press_status";
+        status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var operate = kit.Button("Operate", () => panel.Player.WalkToWork(thing, world.Selected(thing)));
+        operate.Name = "operate_steam_press";
+        line.AddChild(status);
+        line.AddChild(operate);
+        live.Watch(() => {
+            string? shortOfPower = SteamPresses.Short(thing, free: false);
+            bool waiting = thing.Processing || thing.Batches > 0;
+            string? blocked = world.Data.Recipes.TryGetValue(thing.Making, out var recipe) && World.Stalled(thing, recipe) ? "Output slot is full"
+                : waiting && !thing.Processing && !world.Stocked(thing) ? "Waiting for materials" : shortOfPower;
+            return (Text: blocked ?? (state.Operator != 0 ? "Pressing" : waiting ? "Waiting for operator" : "Ready"),
+                CanOperate: waiting && state.Operator == 0 && blocked == null);
+        }, shown => {
+            status.Text = shown.Text;
+            operate.Disabled = !shown.CanOperate;
+        });
+
+        Control SteamSupplySlot(string item, string label, string units) {
+            var slot = stationSlots.Slot(state.Supplies, item, true, 48,
+                takes: held => held.Stack is { Box: 0 } stack && Supply(stack.Item) == item,
+                status: count => $"{count}/{SteamPressState.SupplyStack}{units}",
+                controls: item == Water.Liquid ? "Pour from a filled vessel" : "Load Coal from your backpack");
+            slot.Name = $"steam_supply_{item}";
+            return StationSlots.Labelled(slot, label);
+        }
     }
 
     private void RecipePickRefused(int station) {

@@ -268,6 +268,7 @@ public static class WorldModels {
                 var prop = Build(new Thing { Id = id, Kind = kind, Remaining = kind == ThingKind.FallenTrunk && id == 1 ? World.TreeWood : 0 });
                 if (prop is PierProp pier) pier.WarmConstruction();
                 if (prop is SawmillProp mill) mill.Warm();
+                if (prop is SteamPressProp steamPress) steamPress.Show(installed: true, loaded: true, running: false, 0, 0);
                 if (prop is BenchProp bench) StoneBrickCutting.Warm(bench.Body);
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
@@ -416,6 +417,7 @@ public static class WorldModels {
         ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
         ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
         ThingKind.SteamEngine => [new Hit(.67f, 0, .88f)],
+        ThingKind.SteamPress => [new Hit(.94f, 0, .89f), new Hit(.71f, .89f, 1.64f)],
         ThingKind.LooseSteelPipe => [new Hit(.45f, 0, .2f)],
         ThingKind.LoosePlanks => [new Hit(.68f, 0, .26f)],
         _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],
@@ -492,6 +494,7 @@ public static class WorldModels {
             case ThingKind.Chest: prop = Chest(); break;
             case ThingKind.Grave: prop = DroppedBackpack(); break;
             case ThingKind.Anvil: prop = Anvil(); break;
+            case ThingKind.SteamPress: prop = new SteamPressProp(t.SteamPress?.Engine.Installed == true); break;
             case ThingKind.Crate: prop = Crate(); break;
             case ThingKind.Lantern: prop = new LanternProp(); break;
             case ThingKind.Bench: prop = Workbench(); break;
