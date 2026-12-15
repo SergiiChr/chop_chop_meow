@@ -41,6 +41,7 @@ public partial class Server : Node {
     /// The network node takes the name and place a window's has, so their messages find each other.
     /// </summary>
     public static Server Start(Node parent, World world, string owner) {
+        world.PrepareSunShade();
         world.Vacate(); world.Claim(owner);
         var net = new Net { Name = "Net", World = world, Saver = n => Saves.Write(world, n) };
         world.Sound = net.Echo;

@@ -724,6 +724,7 @@ public sealed partial class World {
     internal BadlandsAnimal BadlandsAnimalAt(int index) => BadlandsWildlife.At(index, Time);
     public float Health => S.Health;
     public PlayerTemperature Temperature => S.Actor.TemperatureReading;
+    internal void PrepareSunShade() => sunShade.Prepare();
     public float BonusHealth => S.Actor.BonusHealth;
     public float Hunger => S.Hunger;
     public float Thirst => S.Thirst;
