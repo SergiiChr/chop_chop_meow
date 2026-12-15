@@ -1,3 +1,4 @@
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -10,7 +11,12 @@ public static class PlayerTemperatureChecks {
         Test(CheckCabinShadowReachesAStationaryPlayer, data);
         Test(CheckTreeShadowReachesAStationaryPlayer, data);
         Test(CheckMountainShadowReachesAStationaryPlayer, data);
-        Test(CheckSummerSunWarmsFromComfortToTheHotEndInThreeHours, data);
+        Test(CheckThreeHoursOfPeakSunKnockThePlayerOut, data);
+        Test(CheckShadeBreaksUninterruptedExposure, data);
+        Test(CheckOneMoreHourOfSunKillsAfterRepeatedLoads, data);
+        Test(CheckAMovingShadowRecoversACollapsedPlayer, data);
+        Test(CheckDangerousColdRecoversBesideABurningFire, data);
+        Test(CheckDangerousColdRecoversInsideACabin, data);
         Test(CheckHostAndGuestKeepTheirOwnTemperatureAfterLoading, data);
         Test(CheckWinterExposureCoolsThePlayer, data);
         Test(CheckTemperatureUpdatesAllocateNothing, data);
@@ -55,17 +61,100 @@ public static class PlayerTemperatureChecks {
             $"by late afternoon the western range should cast a shadow over the same spot, got {world.Temperature}");
     }
 
-    private static void CheckSummerSunWarmsFromComfortToTheHotEndInThreeHours(GameData data) {
-        var world = EmptyWorld(data);
-        world.Player = CabinShadow;
-        SummerSunArc(world, .5f);
-        SkipClock(world, -data.HourSeconds * 1.5f);
-        SafeTick(world, data.HourSeconds * 2.9f, step: .2f);
+    private static void CheckThreeHoursOfPeakSunKnockThePlayerOut(GameData data) {
+        var world = BeforePeakSun(data, CabinShadow);
+        SafeTick(world, data.HourSeconds * 2.9f, step: .25f);
+        Require(!world.Downed, "the player should remain conscious until three hours of peak sun have elapsed");
         Require(world.Temperature is { SunExposure: SunExposure.DirectSun, Exposure: TemperatureExposure.Hot, Level: > .96 and < .98 },
             $"after 2.9 hours of peak sun, the player should be just below the hot end, got {world.Temperature}");
-        SafeTick(world, data.HourSeconds * .1f, step: .1f);
-        Require(world.Temperature.Level > .9999 && world.Health == 100,
-            $"after three hours of peak sun, the player should reach the hot end while still healthy, got {world.Temperature}");
+        SafeTick(world, data.HourSeconds * .1f, step: .25f);
+        Require(world.Temperature is { Collapse: TemperatureCollapseCause.Heat, Level: > .9999 } && world.Health == 100 && world.Downed && !world.Dead,
+            $"three hours of peak sun should knock the player unconscious without killing them, got {world.Temperature}");
+        world.MovePlayer(Vector2.Right);
+        world.MoveTo(CabinShadow + Vector2.Right);
+        Require(world.Player == CabinShadow && world.RespawnIn == 0, "an unconscious player should stay down and keep their position");
+    }
+
+    private static void CheckShadeBreaksUninterruptedExposure(GameData data) {
+        var open = CabinShadow + Vector2.Right * 4;
+        var world = BeforePeakSun(data, open);
+        world.Add(ThingKind.Hut, CabinSite);
+        SafeTick(world, data.HourSeconds * 2.9f, step: .25f);
+        world.Player = CabinShadow;
+        world.Tick(.25f);
+        Require(world.Temperature.SunExposure == SunExposure.Shade, "the brief break should be in the cabin's real shadow");
+        world.Player = open;
+        SafeTick(world, data.HourSeconds * .25f, step: .25f);
+        Require(!world.Downed && world.Temperature.Level > .99, "a break in shade should reset the exposure even if the player is still hot");
+    }
+
+    private static void CheckOneMoreHourOfSunKillsAfterRepeatedLoads(GameData data) {
+        var world = BeforePeakSun(data, CabinShadow);
+        Give(world, "wood", 2);
+        SafeTick(world, data.HourSeconds * 2, step: .25f);
+        world.Deserialize(world.Serialize());
+        SafeTick(world, data.HourSeconds * 1.5f, step: .25f);
+        Require(world.Downed && !world.Dead && world.Backpack["wood"] == 2, "loading should preserve exposure and the unconscious player should keep their belongings");
+        string save = world.Serialize();
+        world.Tick(data.HourSeconds);
+        Require(world.Dead, "the original timeline should advance to death in direct sun");
+        world.Deserialize(save);
+        SafeTick(world, data.HourSeconds * .49f, step: .25f);
+        Require(world.Downed && !world.Dead, "just under one further hour in direct sun should leave the player alive");
+        world.Deserialize(world.Serialize());
+        SafeTick(world, data.HourSeconds * .02f, step: .25f);
+        Require(world.Dead && world.Player == CabinShadow && world.Backpack["wood"] == 0
+            && world.ThingsOf(ThingKind.Grave).Any(t => t.Inventory["wood"] == 2),
+            "the remaining seconds should survive loading and death should drop belongings at the body");
+    }
+
+    private static void CheckAMovingShadowRecoversACollapsedPlayer(GameData data) {
+        var world = BeforePeakSun(data, MountainShadow);
+        SafeTick(world, data.HourSeconds * 3, step: .25f);
+        Require(world.Temperature is { Collapse: TemperatureCollapseCause.Heat, SunExposure: SunExposure.DirectSun },
+            $"the mountain spot should still be open at collapse, got {world.Temperature}");
+        SafeTick(world, data.HourSeconds, step: .25f, until: () => world.Dead || world.Temperature.Recovering);
+        Require(world.Player == MountainShadow && world.Temperature is { Recovering: true, SunExposure: SunExposure.Shade, Trend: TemperatureTrend.Cooling },
+            $"the mountain's moving shadow should reach the unconscious player before they die, got {world.Temperature} at {world.Hour:0.00}");
+        SafeTick(world, data.HourSeconds * 3.1f, step: .25f, until: () => !world.Downed);
+        Require(!world.Downed && world.Player == MountainShadow, "the player should regain consciousness without being moved");
+    }
+
+    private static void CheckDangerousColdRecoversBesideABurningFire(GameData data) {
+        var world = WithDangerousCold(data);
+        var fire = world.Add(ThingKind.Campfire, world.Player + Vector2.Right * 2);
+        SafeTick(world, data.HourSeconds * .3f, step: .25f);
+        Require(world.Temperature is { Collapse: TemperatureCollapseCause.Cold, Recovering: false }, "an unlit fire should leave the player unconscious");
+        var neighbor = world.Arrive("fire-tender", 2);
+        world.As(neighbor, () => {
+            world.Player = fire.Pos + Vector2.Right;
+            Give(world, "wood", 1);
+            world.FuelFire(fire);
+        });
+        Require(fire.Burn > 0, "the neighbor should light the fire while the cold player cannot act");
+        SafeTick(world, data.HourSeconds / 8, step: .25f);
+        Require(world.Temperature is { Collapse: TemperatureCollapseCause.Cold, Recovering: true, Trend: TemperatureTrend.Warming },
+            "a burning fire in reach should warm the unconscious player");
+        SafeTick(world, data.HourSeconds, step: .25f, until: () => !world.Downed);
+        Require(!world.Downed, "the player should wake once the fire warms them to comfort");
+    }
+
+    private static void CheckDangerousColdRecoversInsideACabin(GameData data) {
+        var world = WithDangerousCold(data);
+        var cabin = world.Add(ThingKind.Hut, CabinSite);
+        Require(!world.TemperatureCollapse.TryMove(world.Me.Id, Vector2.Zero, cabin.Id), "a standing player should not be moved by rescue");
+        SafeTick(world, data.HourSeconds * .3f, step: .25f);
+        Require(world.Temperature.Collapse == TemperatureCollapseCause.Cold, "fixture cold should bring the player down outdoors");
+        Require(world.TemperatureCollapse.TryMove(world.Me.Id, Vector2.Zero, cabin.Id), "rescue should be able to set the same player inside a cabin");
+        world.Tick(.25f);
+        Require(world.Sheltered == cabin.Id && world.Temperature is { Recovering: true, SunExposure: SunExposure.Sheltered },
+            "a player brought inside should warm while still unconscious");
+        string save = world.Serialize();
+        SafeTick(world, data.HourSeconds, step: .25f, until: () => !world.Downed);
+        Require(!world.Downed, "the player should wake up in the cabin");
+        world.Deserialize(save);
+        SafeTick(world, data.HourSeconds, step: .25f, until: () => !world.Downed);
+        Require(!world.Downed && world.Sheltered == cabin.Id, "after loading, the same player should again wake up in the cabin");
     }
 
     private static void CheckHostAndGuestKeepTheirOwnTemperatureAfterLoading(GameData data) {

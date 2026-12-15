@@ -27,7 +27,7 @@ public sealed class Deaths(World world) {
     internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None, int impalingStag = 0) {
         bool blown = cause == DeathCause.Blast;
         bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer;
-        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true
+        bool prone = S.Mauled || S.Actor.TemperatureCollapsed || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true
             || S.Actor.BoarHit is { Knockdown: true, Age: >= BoarHit.Land and < BoarHit.GetUp };
         S.Actor.BoarHit = null;
         if (combat) S.Mauled = false;
@@ -35,6 +35,7 @@ public sealed class Deaths(World world) {
         if (aboard) world.Boats.FellOverboard(S.Actor);
         world.Piers.Release(S.Actor);
         S.Actor.SleepingAt = 0;
+        TemperatureCollapse.Clear(S.Actor);
         world.FoodEffects.Clear();
         world.Release();
         // A pinned player lies on their back the way they went over, facing the wolf that leapt, so the feet point back

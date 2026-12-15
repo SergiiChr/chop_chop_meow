@@ -27,10 +27,14 @@ public sealed class PlayerState {
     public SunExposure SunExposure { get; set; }
     public TemperatureExposure TemperatureExposure { get; set; }
     public TemperatureTrend TemperatureTrend { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public TemperatureCollapseCause TemperatureCollapse { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double UninterruptedTemperatureExposure { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double TemperatureExposureAfterCollapse { get; set; }
+    [JsonIgnore] public bool TemperatureCollapsed => TemperatureCollapse != TemperatureCollapseCause.None;
     [JsonIgnore]
     public PlayerTemperature TemperatureReading {
-        get => new(Temperature, SunExposure, TemperatureExposure, TemperatureTrend);
-        internal set => (Temperature, SunExposure, TemperatureExposure, TemperatureTrend) = (value.Level, value.SunExposure, value.Exposure, value.Trend);
+        get => new(Temperature, SunExposure, TemperatureExposure, TemperatureTrend, TemperatureCollapse);
+        internal set => (Temperature, SunExposure, TemperatureExposure, TemperatureTrend, TemperatureCollapse) = (value.Level, value.SunExposure, value.Exposure, value.Trend, value.Collapse);
     }
     /// <summary>Seconds left of each timed food effect.</summary>
     public double CarbLoadLeft { get; set; }

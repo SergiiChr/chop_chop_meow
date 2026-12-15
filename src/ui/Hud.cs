@@ -113,7 +113,7 @@ public partial class ModeLabel : VBoxContainer {
 /// <summary>The respawn countdown and what happened to the player.</summary>
 public partial class DeathLabel : Label {
     private readonly World world;
-    private (bool Dead, bool Mauled, bool Drowned, bool Impaled, bool PlayingImpale, int Seconds) shown;
+    private (bool Dead, bool Mauled, bool Drowned, bool Impaled, bool PlayingImpale, int Seconds, TemperatureCollapseCause Collapse, bool Recovering) shown;
 
     public DeathLabel(World world) {
         this.world = world;
@@ -125,12 +125,17 @@ public partial class DeathLabel : Label {
     }
 
     public void Refresh() {
+        var temperature = world.Temperature;
         var impale = world.Deaths.RecentImpale;
         var now = (world.Dead, world.Mauled, world.Me.Drowned, Impaled: impale.HasValue,
-            PlayingImpale: impale?.ImpalePlaying(world.Time) == true, Seconds: (int)MathF.Ceiling(world.RespawnIn));
+            PlayingImpale: impale?.ImpalePlaying(world.Time) == true, Seconds: (int)MathF.Ceiling(world.RespawnIn), temperature.Collapse, temperature.Recovering);
         if (now == shown) return;
         shown = now;
         string cause = now.Impaled ? "The stag impaled you\n" : now.Drowned ? "You drowned\n" : now.Mauled ? "" : "You collapsed\n";
-        Text = now.Dead && !now.PlayingImpale ? $"{cause}Respawning in {now.Seconds}s" : "";
+        Text = now.Dead ? (now.PlayingImpale ? "" : $"{cause}Respawning in {now.Seconds}s") : now.Collapse switch {
+            TemperatureCollapseCause.Heat => now.Recovering ? "Collapsed from heat\nCooling down" : "Collapsed from heat\nReach shade to recover",
+            TemperatureCollapseCause.Cold => now.Recovering ? "Collapsed from cold\nWarming up" : "Collapsed from cold\nWarmth from a fire or cabin can help",
+            _ => ""
+        };
     }
 }

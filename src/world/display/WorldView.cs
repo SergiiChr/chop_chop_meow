@@ -1440,6 +1440,9 @@ public partial class WorldView : Node3D {
             target = World.Me.DownedToward != Vector2.Zero ? World.Player + World.Me.DownedToward
                 : fallsBack ? World.Player - World.Doorways.OutOfDoorAt(World.Me.DoorCabin) : mauledFrom; subject = null;
             downedFor += dt;
+        } else if (World.Me.TemperatureCollapsed && World.Me.BoatId == 0) {
+            action = ActorAction.FallBack; target = World.Player + ActorAnimation.Forward(player.Yaw); subject = null;
+            downedFor += dt;
         } else downedFor = 0;
         if (World.Me.PierShed != 0 || World.Me.BoatId != 0) {
             action = World.Piers.WalkingOut(World.Me) ? ActorAction.Walk : ActorAction.Idle;
@@ -1458,7 +1461,7 @@ public partial class WorldView : Node3D {
         if (heavy == null && !World.Me.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
         bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
-        var split = heavy == null && door == null && !World.Mauled && !World.Dead && !World.Me.BoarHit.HasValue
+        var split = heavy == null && door == null && !World.Downed && !World.Me.BoarHit.HasValue
             ? FinishLogSwing(World.Me.Id, at, ref action, ref target, ref subject) : null;
         at = split?.StandAt(at) ?? at;
         bool stopped = HitStopped(World.Player);
@@ -1742,6 +1745,9 @@ public partial class WorldView : Node3D {
                 facing = p.DownedToward != Vector2.Zero ? p.Pos + p.DownedToward
                     : fallsBack ? p.Pos - World.Doorways.OutOfDoorAt(p.DoorCabin) : PinningWolf(p.Id)?.Pos ?? p.Pos + Vector2.Down;
                 other.DownedFor += dt;
+            } else if (p.TemperatureCollapsed && p.BoatId == 0) {
+                action = ActorAction.FallBack; facing = p.Pos + ActorAnimation.Forward(state.Yaw); subject = null;
+                other.DownedFor += dt;
             } else other.DownedFor = 0;
             if (p.PierShed != 0 || p.BoatId != 0) {
                 action = World.Piers.WalkingOut(p) ? ActorAction.Walk : ActorAction.Idle;
@@ -1767,7 +1773,7 @@ public partial class WorldView : Node3D {
             }
             bool aims = heavy == null && AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
-            var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.BoarHit.HasValue
+            var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.BoarHit.HasValue
                 ? FinishLogSwing(p.Id, at, ref action, ref facing, ref subject) : null;
             at = split?.StandAt(at) ?? at;
             bool stopped = HitStopped(p.Pos);
