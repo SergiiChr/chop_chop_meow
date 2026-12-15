@@ -6,8 +6,8 @@ namespace ChopChopMeow;
 /// is out of reach of what passes under it.
 /// </summary>
 public sealed class Footing(World world) {
-    /// <summary>A wolf's feet: on the ground, or as high as its jump over a ledge carries it.</summary>
-    public float Of(Wolf wolf) => wolf.Jump is { RunUp: WolfRunUp.None } jump ? jump.HeightAt(jump.Progress) : world.WalkingHeight(wolf.Pos);
+    /// <summary>A wolf's feet: on its cave floor, on the ground, or as high as its jump over a ledge carries it.</summary>
+    public float Of(Wolf wolf) => wolf.CaveFloor ?? (wolf.Jump is { RunUp: WolfRunUp.None } jump ? jump.HeightAt(jump.Progress) : world.WalkingHeight(wolf.Pos));
 
     /// <summary>A player's feet: on their cave floor, aboard a boat, partway through a crossing, or on the ground under their body.</summary>
     public float Of(PlayerState player) {

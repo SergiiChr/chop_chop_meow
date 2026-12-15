@@ -88,7 +88,7 @@ These came from the user; change them only after asking.
   Building pages have no take-down button.
 - **Carried items:** never deleted when a worker is reassigned, fired, blocked or rerouted.
 - **Survival:** food, water, day and night, wolves that fear light, sleeping in cabins or straw beds, wages, saves and recovery after death.
-- **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random lets one more out every hour.
+- **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random among those with a wolf inside lets one more out every hour; the same wolves live in the dens from night to night.
 - **Canning:** meat stew and jam are canned; raw meat is not, and sells in crates as it is.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
@@ -337,11 +337,12 @@ UI and input:
 | `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor and walls read from it for walking |
 | `src/world/environments/caves/model/CaveNoise.cs` | Repeatable noise for the passages' wander and the rock's faces, the same on the server and in every window |
 | `src/world/environments/caves/Caves.cs`, `src/world/environments/caves/model/CaveStance.cs`, `src/world/environments/caves/model/CaveTorchHeat.cs` | Walking in through X1, along the passages and out, the torch that burns in a crawl, the blocked exit, the old campfire and what a new world's caves hold |
-| `src/world/environments/caves/CaveDens.cs`, `src/world/environments/caves/model/CaveHunt.cs`, `src/world/environments/caves/model/CaveDenStage.cs` | The den wolves: growl, chase, kicks, the bite, the drag into the den and the fight out of the crawl |
+| `src/world/environments/caves/CaveDens.cs`, `src/world/environments/caves/model/CaveHunt.cs`, `src/world/environments/caves/model/CaveDenStage.cs` | The dens' guards: growl, chase, kicks, the bite, the drag into the den, the fight out of the crawl and the chase out of the caves |
+| `src/world/environments/caves/model/DenDrag.cs`, `src/world/environments/caves/model/CrawlBlows.cs` | Where a dragged player is held and where the guard stands to hold them, and where a crawling player's boot and fist are, measured on the drawn models |
 | `src/world/environments/caves/display/CaveMesher.cs` | The rock's triangle meshes, one for each eight-metre square of ground |
 | `src/world/environments/caves/display/CaveView.cs` | The cave's meshes and remains in the game's own world, built on other threads while the game loads |
 | `src/world/environments/caves/display/CaveGait.cs`, `src/world/environments/caves/display/CavePoses.cs`, `src/world/environments/caves/display/CaveDrag.cs` | A player's figure bent over, on hands and knees, kicking, punching, and dragged by a wolf by the leg or the arm |
-| `src/world/environments/caves/display/CaveDenView.cs` | The den wolf's figure and the window onto it from the player's head |
+| `src/world/environments/caves/display/CaveDenView.cs` | How a den's wolves are posed in the caves, and the window onto the guard from the player's head |
 | `src/world/environments/caves/display/CaveMapView.cs`, `src/world/environments/caves/display/CaveMiniMap.cs` | The caves on the underground layer, with the den mouths, and the small map of them round the player for work on the caves |
 | `src/world/environments/caves/display/CaveRemainsModel.cs`, `src/world/environments/caves/display/CaveFindModels.cs`, `src/world/environments/caves/model/CaveRemains.cs`, `src/world/environments/caves/model/CaveFindKind.cs`, `src/world/environments/caves/model/CaveFinds.cs` | Skeletons, loose bones and a skull, and the models of what is found in and by the caves |
 | `src/world/environments/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
@@ -694,7 +695,8 @@ It moves them along the body's keyed path (`SurfaceCrossing.BodyAt`, from `Cross
 the body on, so the game has a climber where they are drawn, feet height included: a pull-up holds at the wall while
 they hang and goes over the top quickly. The gait and lean pace an even walk between the two supports
 (`SurfaceStep.Paced`), as on open ground. A walker's machine sends how far through the crossing they are
-(`CrossingRange.Phase`), and other windows draw them at that point.
+(`CrossingRange.Phase`), and other windows draw their feet as high as that point has them, at their place eased between
+updates as every other machine's actor is.
 Workers use the same crossings on their routes.
 Wolves find ledges with the same `SurfaceLip` and get over them their own way (`WolfJumps`): up to
 `SurfaceCrossing.TallestClimb`, the tallest climb of a person, pushing off the wall with all four paws above
@@ -1079,8 +1081,10 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
 
 - **Dens.** `WolfPatrols.Dens` are five small caves at the foot of the ranges, drawn as a mine's outcrop and tunnel at half size.
   The outcrop is solid like a mine's (`WolfPatrols.InOutcrop`), and nothing may be built within `Den.Clearance` of a door, so the wolves always have a way out.
-  From `GameData.DuskStarts` (20:24), each den lets out `WolvesPerDen` wolves at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
-  After each further hour one den, picked at random among those whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
+  Each den holds its wolves in `SaveState.DenWolves`: `WolfPatrols.PackPerDen` of its pack lying at its back, and its guard (`Wolf.Guard`), which stays at the den's end of its crawl. A new world fills them (`WolfPatrols.Stock`).
+  From `GameData.DuskStarts` (20:24), each den first raises one new wolf, its guard if that was killed, else one more of its pack up to `PackPerDen`, then lets out `WolvesPerDen` of its pack at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
+  After each further hour one den, picked at random among those with one of its pack inside and whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
+  A wolf that comes home goes back into its den (`WolfPatrols.GoInside`), and by day every wolf still out is put in its nearest one, except a guard still chasing a player it followed out of the caves.
 - **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it has 160 health, stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
 - **Patrol.** A wolf hunting nobody (`Wolf.Target` zero, `WolfMode.Patrol`) walks its `Wolf.Heading` at `PatrolPace` (half) of the trot it stalks at, a walk, and picks a new random heading it can take when the ground ahead is blocked or in campfire light.
 - **Smell and howl.** A patrolling or called wolf within `SmellRadius` of a player out in the open takes them as its target.
@@ -1358,12 +1362,12 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   the ground or the water where it comes down (`PelletEnd.Ground`).
   A shooter standing inside a trunk shoots out of it.
   Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
-  of round sections, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
-  each as high as it stands for a swing (`Swings.TopOf`).
+  of round sections, a worker or another player on the shooter's level, from where their feet are (`Footing`) up as
+  high as they stand for a swing (`Swings.TopOf`).
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
+  `World.HurtByPlayer` or `World.HurtWorker`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
@@ -2911,11 +2915,19 @@ In the overhead view the shader leaves out rock that stands between the camera a
 While the window's player is underground, `WorldView.ShowCaves` hides the valley, the sun and the sky's light, and
 the view goes dark for a moment at each change.
 
-The den wolves are `CaveDens`: one `CaveHunt` for each player who came within six metres of a den along its crawl.
-In the crawl the wolf moves along the crawl's middle line; out of it, it steers at the player and slides on the walls.
-The fight on the player's feet is the den wolf's own: it does not join the valley's wolves, so it neither leaps nor
-takes a player down as they do.
-Beaten there, it falls as a valley wolf does and leaves its carcass on the cave floor (`World.WolfFalls`).
+A den's guard is one of the world's wolves (`Wolf.Guard`), sent to every window like any other and drawn on its cave
+floor (`Wolf.CaveFloor`) where the game has it. `CaveDens` brings it out at the nearest player within six metres of its
+den along the crawl, turns it on another who comes nearer unless it has one in its jaws, and keeps its fight with them
+in `Wolf.DenHunt`. In the crawl the wolf moves along the crawl's middle line; out of it, it closes straight in along
+the player's own passage and runs the passages to them from another (`CaveMap.Walk`). A player who gets out of the
+caves has it after them: it runs to the nearer way out and comes out into the valley, where it hunts them as the pack
+does, by day as by night, and goes back into its den once it loses them.
+Valley wolf code leaves a wolf on another level alone, as blows, shots and blasts do.
+Beaten, it falls as any wolf does and leaves its carcass on the cave floor (`World.WolfFalls`).
+Dragging a player, the game stands it where its jaws, as drawn tugging, reach the boot or wrist the player is drawn held
+by (`DenDrag`, measured on the drawn models), and through a bite it moves its body forward of its feet as far as its
+snap is drawn surging (`CaveDens.Lunge`). A player it drags into the den is eaten by it and the den's pack, which get
+up and feed at their sides until the player is up elsewhere, then lie down inside again.
 `CaveHunt.Front` tells that the player faces the wolf: their blow is then a punch and the wolf takes their arm, and it
 keeps `CaveDens.HeadAhead` further from the place the game has them at, since their head is toward it.
 The window onto the wolf is a `TapeWindow` (`src/ui/TapeWindow.cs`), which `InsideDoorPOV` is too: the cabin's draws a

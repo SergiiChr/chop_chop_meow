@@ -180,7 +180,7 @@ public static class PierChecks {
                     var paced = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
                     time += ActorAnimation.Advance(ActorAction.Jog, 1 / 60f, paced.DistanceTo(lastAt));
                     var pose = ActorAnimation.PoseAt(ActorAction.Jog, time, true);
-                    surface.Stand(world, pose, paced, yaw, 1 / 60f, motion: world.Me.SurfaceCrossing);
+                    surface.Stand(world, pose, world.Player, yaw, 1 / 60f, motion: world.Me.SurfaceCrossing);
                     largest = Mathf.Max(largest, Mathf.Abs(surface.Height - last));
                     if (surface.Height is > .05f and < PierSite.DeckHeight - .05f) between++;
                     last = surface.Height;

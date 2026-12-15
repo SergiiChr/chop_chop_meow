@@ -6,7 +6,8 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Wolves at night in <paramref name="world"/>: they come out of the dens from dusk and patrol until one smells a player, howls and goes after them, or smells a body and eats it, and before dawn they all go home.
-/// A blast that reaches a den brings it down, and no wolf comes out of it again.
+/// Each den holds its wolves all day: its pack, lying at its back, and its guard, which always stays at the den.
+/// A blast that reaches a den brings it down with every wolf inside, and no wolf comes out of it again.
 /// </summary>
 public sealed class WolfPatrols(World world) {
     /// <summary>The dens along the valley from its inland end, each dug into the range on one side.</summary>
@@ -18,12 +19,12 @@ public sealed class WolfPatrols(World world) {
     public bool Destroyed(int den) => (world.S.DensDestroyed >> den & 1) != 0;
 
     /// <summary>The den a wolf at a place goes home to: the nearest that stands, or the nearest of all once none does.</summary>
-    private Den Home(Vector2 p) {
+    private int Home(Vector2 p) {
         int nearest = -1;
         bool anyStands = world.S.DensDestroyed != (1 << Dens.Length) - 1;
         for (int i = 0; i < Dens.Length; i++)
             if ((!anyStands || !Destroyed(i)) && (nearest < 0 || Dens[i].Door.DistanceTo(p) < Dens[nearest].Door.DistanceTo(p))) nearest = i;
-        return Dens[nearest];
+        return nearest;
     }
 
     /// <summary>Where a den's crawl ends at the den, on the cave floor.</summary>
@@ -59,8 +60,9 @@ public sealed class WolfPatrols(World world) {
             if (!reached) continue;
             world.S.DensDestroyed |= 1 << i;
             var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[i]];
+            world.S.DenWolves.RemoveAll(wolf => wolf.Den == i);
+            world.S.Wolves.RemoveAll(wolf => wolf.Den == i && wolf.CaveFloor is float level && ValleyCaves.Map.Spot(wolf.Pos, level, out var spot) && Buries(spot) == i);
             foreach (var player in world.S.Players) {
-                if (player.CaveHunt?.Den == i) player.CaveHunt = null;
                 if (player.CaveFloor is not float level || !ValleyCaves.Map.Spot(player.Pos, level, out var spot) || Buries(spot) != i) continue;
                 var outside = crawl.At(CrawlFall - FallKeep);
                 (player.Pos, player.CaveFloor) = (ValleyCaves.Ground(outside), outside.Y);
@@ -102,16 +104,19 @@ public sealed class WolfPatrols(World world) {
             for (int i = 0; i < Dens.Length; i++) {
                 if ((s.DensOut & 1 << i) != 0 || Destroyed(i) || sinceDusk < i * DenGapSeconds || !world.Unseen(Dens[i].Door)) continue;
                 s.DensOut |= 1 << i;
+                Refill(i);
                 // Each wolf of a den sets off its own way.
                 float heading = (float)wolfRandom.NextDouble() * MathF.Tau;
-                for (int n = 0; n < data.WolvesPerDen; n++) LetOut(Dens[i], heading + n * MathF.Tau / data.WolvesPerDen);
+                for (int n = 0; n < data.WolvesPerDen; n++) LetOut(i, heading + n * MathF.Tau / data.WolvesPerDen);
             }
             int hours = (int)(sinceDusk / data.HourSeconds);
-            if (s.DenHours < hours && RandomUnseenDen() is Den den) { s.DenHours = hours; LetOut(den, (float)wolfRandom.NextDouble() * MathF.Tau); }
+            if (s.DenHours < hours && RandomUnseenDen() is int den) { s.DenHours = hours; LetOut(den, (float)wolfRandom.NextDouble() * MathF.Tau); }
         }
         for (int i = s.Wolves.Count - 1; i >= 0; i--) {
             var wolf = s.Wolves[i];
-            if (WolvesRetreat && wolf.Mode != WolfMode.Home) GoHome(wolf);
+            // A guard out after a player in the caves is its den's to move; one out in the valley goes home once it has lost them.
+            if (wolf.CaveFloor != null) continue;
+            if (WolvesRetreat && wolf.Mode != WolfMode.Home || wolf.Guard && wolf.Target == 0 && wolf.Mode != WolfMode.Home) GoHome(wolf);
             // A wolf by a blow that has just landed holds still for a moment, as it is drawn: its tick is that much shorter.
             float own = dt - world.HitStopLeft(wolf.Pos);
             if (wolf.Target != 0 || wolf.Jump != null || own <= 0) continue;
@@ -135,19 +140,127 @@ public sealed class WolfPatrols(World world) {
                     world.WolfMeals.Tick(wolf, step);
                     break;
                 case WolfMode.Home:
-                    var door = Home(wolf.Pos).Door;
-                    world.Travel(wolf, door, step, step);
-                    if (wolf.Pos.DistanceTo(door) < 1) s.Wolves.RemoveAt(i);
+                    int home = wolf.Guard && !Destroyed(wolf.Den) ? wolf.Den : Home(wolf.Pos);
+                    world.Travel(wolf, Dens[home].Door, step, step);
+                    if (wolf.Pos.DistanceTo(Dens[home].Door) < 1) GoInside(wolf, home);
                     break;
             }
         }
         world.WolfMeals.Eat(dt);
     }
-    private void LetOut(Den den, float heading) => world.S.Wolves.Add(new Wolf { Pos = den.Door, Health = world.Data.WolfHealth, Heading = heading });
-    /// <summary>One of the standing dens whose door no player sees, each as likely as the next, or null when every door is watched.</summary>
-    private Den? RandomUnseenDen() {
-        Den? pick = null; int unseen = 0;
-        for (int i = 0; i < Dens.Length; i++) if (!Destroyed(i) && world.Unseen(Dens[i].Door) && wolfRandom.Next(++unseen) == 0) pick = Dens[i];
+    /// <summary>Wolves of a den's pack, not counting its guard: how many it is brought back up to night by night.</summary>
+    public const int PackPerDen = 2;
+
+    /// <summary>Fills each standing den of a new world: its pack lying at its back, and its guard.</summary>
+    internal void Stock() {
+        for (int den = 0; den < Dens.Length; den++) {
+            if (Destroyed(den)) continue;
+            Bear(den, guard: true);
+            for (int n = 0; n < PackPerDen; n++) Bear(den, guard: false);
+        }
+    }
+
+    /// <summary>A den's nightly new wolf, as it opens at dusk: a guard if its own was killed, else one more of its pack up to its full number.</summary>
+    private void Refill(int den) {
+        int pack = 0;
+        bool guarded = false;
+        foreach (var list in (ReadOnlySpan<List<Wolf>>)[world.S.DenWolves, world.S.Wolves])
+            foreach (var wolf in list) {
+                if (wolf.Den != den) continue;
+                if (wolf.Guard) guarded = true; else pack++;
+            }
+        if (!guarded) Bear(den, guard: true);
+        else if (pack < PackPerDen) Bear(den, guard: false);
+    }
+
+    /// <summary>A new wolf inside a den, at full health.</summary>
+    private void Bear(int den, bool guard) {
+        var wolf = new Wolf { Den = den, Guard = guard, Health = world.Data.WolfHealth };
+        LayDown(wolf, den);
+        world.S.DenWolves.Add(wolf);
+    }
+
+    /// <summary>
+    /// Puts a wolf inside its den: a guard at the den's end of its crawl, facing out along it, and one of its pack lying
+    /// at the back beside the others.
+    /// </summary>
+    private void LayDown(Wolf wolf, int den) {
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
+        var end = crawl.At(crawl.Length);
+        var inward = (ValleyCaves.Ground(end) - ValleyCaves.Ground(crawl.At(crawl.Length - 1))).Normalized();
+        int lying = 0;
+        foreach (var other in world.S.DenWolves) if (other.Den == den && !other.Guard) lying++;
+        var spot = wolf.Guard ? ValleyCaves.Ground(end)
+            : ValleyCaves.Ground(end) + inward * (LyingFrom + LyingApart * lying) + inward.Orthogonal() * (lying % 2 == 0 ? -LyingAside : LyingAside);
+        wolf.Den = den;
+        wolf.Pos = spot;
+        wolf.CaveFloor = end.Y;
+        wolf.Heading = wolf.Facing = (wolf.Guard ? -inward : inward).Angle();
+        Calm(wolf);
+        wolf.Mode = WolfMode.Patrol;
+        wolf.Jump = null;
+        wolf.DenHunt = null;
+    }
+    /// <summary>
+    /// How far behind a den's end of its crawl the first of its pack lies, how much further each next one does, and how
+    /// far to one side or the other, in metres.
+    /// </summary>
+    private const float LyingFrom = .9f, LyingApart = .55f, LyingAside = .2f;
+
+    /// <summary>A wolf that has come home goes into the den, or, at a den a blast brought down, is gone.</summary>
+    internal void GoInside(Wolf wolf, int den) {
+        world.S.Wolves.Remove(wolf);
+        if (Destroyed(den)) return;
+        LayDown(wolf, den);
+        world.S.DenWolves.Add(wolf);
+    }
+
+    /// <summary>
+    /// By day, every wolf out in the valley is back in its den, its nearest for one of a pack; only a den's guard still
+    /// after a player it chased out of the caves stays out.
+    /// </summary>
+    internal void InsideForTheDay() {
+        for (int i = world.S.Wolves.Count - 1; i >= 0; i--)
+            if (world.S.Wolves[i] is { CaveFloor: null } wolf && !(wolf.Guard && wolf.Target != 0)) GoInside(wolf, wolf.Guard && !Destroyed(wolf.Den) ? wolf.Den : Home(wolf.Pos));
+    }
+
+    /// <summary>
+    /// The wolves in the valley that hunted a player who is up again elsewhere are back in their dens at once; those in
+    /// the caves are their den's to send home.
+    /// </summary>
+    internal void SendHome(int player) {
+        for (int i = world.S.Wolves.Count - 1; i >= 0; i--)
+            if (world.S.Wolves[i] is { CaveFloor: null } wolf && wolf.Target == player) GoInside(wolf, wolf.Guard && !Destroyed(wolf.Den) ? wolf.Den : Home(wolf.Pos));
+    }
+
+    /// <summary>Whether any wolf is out in the valley, which only a den's guard chasing a player is by day.</summary>
+    internal bool AnyOut() {
+        foreach (var wolf in world.S.Wolves) if (wolf.CaveFloor == null) return true;
+        return false;
+    }
+
+    /// <summary>One of a den's pack still inside comes out of its door and sets off on a heading; none does from a den with none inside.</summary>
+    private void LetOut(int den, float heading) {
+        int inside = world.S.DenWolves.FindIndex(wolf => wolf.Den == den && !wolf.Guard);
+        if (inside < 0) return;
+        var wolf = world.S.DenWolves[inside];
+        world.S.DenWolves.RemoveAt(inside);
+        wolf.CaveFloor = null;
+        wolf.Pos = Dens[den].Door;
+        wolf.Heading = wolf.Facing = heading;
+        world.S.Wolves.Add(wolf);
+    }
+
+    /// <summary>Whether a den has one of its pack inside to let out.</summary>
+    private bool PackInside(int den) {
+        foreach (var wolf in world.S.DenWolves) if (wolf.Den == den && !wolf.Guard) return true;
+        return false;
+    }
+
+    /// <summary>One of the standing dens with one of its pack inside whose door no player sees, each as likely as the next, or null when there is none.</summary>
+    private int? RandomUnseenDen() {
+        int? pick = null; int unseen = 0;
+        for (int i = 0; i < Dens.Length; i++) if (!Destroyed(i) && PackInside(i) && world.Unseen(Dens[i].Door) && wolfRandom.Next(++unseen) == 0) pick = i;
         return pick;
     }
     /// <summary>

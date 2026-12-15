@@ -399,7 +399,7 @@ public sealed class WolfModel {
         return body;
     }
 
-    private static readonly float SnapBite = BiteOf(Snapping(1, 1, 0, 0)).Z;
+    internal static readonly float SnapBite = BiteOf(Snapping(1, 1, 0, 0)).Z;
 
     /// <summary>
     /// After a miss: through <paramref name="bound"/> the wolf's run carries it on in one low bound, nose down, and

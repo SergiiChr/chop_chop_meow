@@ -230,9 +230,7 @@ public sealed class Swings(World world) {
 
     /// <summary>Deals damage to those the swing touches, or uses a net to catch firebugs.</summary>
     private void Land(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed, SwingShape? peopleShape = null) {
-        // No wolf of the valley is in the caves: the only one to hit there is the den's.
-        if (world.Caves.Underground) world.CaveDens.Struck(swing, shape, weapon, elapsed);
-        else if (swing.Action == ActorAction.NetSwing) world.Firebugs.Sweep(swing.Aim);
+        if (swing.Action == ActorAction.NetSwing && !world.Caves.Underground) world.Firebugs.Sweep(swing.Aim);
         else LandOnWolves(swing, shape, weapon, elapsed);
         var people = peopleShape ?? shape;
         if (swing.Damage > 0 && people.Near <= people.Far) LandOnPeople(swing, people, weapon, elapsed);
@@ -245,23 +243,27 @@ public sealed class Swings(World world) {
     private void LandOnWolves(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
         bool torch = swing.Action == ActorAction.TorchSwing;
         bool traced = weapon != null || IsAxe(swing.Action);
+        // Under a low ceiling a tool is swung bent over.
+        bool bent = world.Caves.Underground && world.Caves.Stance == CaveStance.Bent;
         var hits = world.S.Actor.SwingHits;
         var wolves = world.S.Wolves;
         // A wolf that falls leaves the list, so it is walked from its end.
         for (int i = wolves.Count - 1; i >= 0; i--) {
             var wolf = wolves[i];
+            if (!Shotguns.Level(world.S.Actor.CaveFloor, wolf.CaveFloor)) continue;
             if (torch && (wolf.Leap > 0 && WolfSnap.InAir(wolf) || wolf.Feeding)) continue;
             if (traced && hits.Contains(wolf)) continue;
             // A swing is followed from the player's feet, and the wolf's may be higher or lower: on other ground, or in a jump.
             float rise = world.Footing.Of(wolf) - world.Footing.Of(world.S.Actor);
-            bool touches = weapon != null ? weapon.GapDuring(world.Player, swing.Aim, wolf, swing.Elapsed, elapsed, rise: rise) <= 0
+            bool touches = weapon != null ? weapon.GapDuring(world.Player, swing.Aim, wolf, swing.Elapsed, elapsed, bent, rise) <= 0
                 : IsAxe(swing.Action) ? BladeGap(swing.Action, world.Player, swing.Aim, wolf, swing.Elapsed, elapsed, rise) <= 0
                 : Touches(shape, world.Player, swing.Aim, wolf, rise);
             if (!touches) continue;
             if (traced) hits.Add(wolf);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", wolf.Pos);
             world.Strike(wolf, Damage(swing, rolls), burnt: torch);
-            if (torch) wolf.Flee = World.FleeSeconds;
+            if (torch && wolf.DenHunt != null) CaveDens.Burnt(wolf);
+            else if (torch) wolf.Flee = World.FleeSeconds;
         }
     }
 

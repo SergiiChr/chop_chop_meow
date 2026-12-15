@@ -59,7 +59,7 @@ internal static class SurfaceCrossingSteps {
                 time += ActorAnimation.Advance(ActorAction.Jog, dt, paced.DistanceTo(was));
                 var motion = world.Me.SurfaceCrossing;
                 var gait = ActorAnimation.PoseAt(ActorAction.Jog, time, true);
-                var pose = feet.Stand(world, gait, paced, yaw, dt, motion: motion);
+                var pose = feet.Stand(world, gait, world.Player, yaw, dt, motion: motion);
                 if (motion.Crossing is not SurfaceCrossing crossing) {
                     if (landing) break;
                     continue;
@@ -67,7 +67,7 @@ internal static class SurfaceCrossingSteps {
                 Require(crossing.Tier == SurfaceCrossingTier.HandLanding, "the tall drop must use a hand landing");
                 if (landing) Require(motion.MovingOn == movingOn, "the committed landing must follow the held movement");
                 landing = true;
-                var at = feet.Place;
+                var at = world.Player;
                 var root = new Transform3D(new Basis(Vector3.Up, feet.Yaw), WorldView.To3(at, feet.Height));
                 rig.Root.Transform = root;
                 rig.Show(feet.Brace(pose, root, leftFree: true, rightFree: true), null, false);
@@ -136,7 +136,7 @@ internal static class SurfaceCrossingSteps {
             shown ??= world.Me.SurfaceCrossing.Crossing?.Tier;
             var paced = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
             time += ActorAnimation.Advance(ActorAction.Jog, dt, paced.DistanceTo(was));
-            feet.Stand(world, ActorAnimation.PoseAt(ActorAction.Jog, time, true), paced, yaw, dt,
+            feet.Stand(world, ActorAnimation.PoseAt(ActorAction.Jog, time, true), world.Player, yaw, dt,
                 motion: world.Me.SurfaceCrossing);
             largest = Mathf.Max(largest, Mathf.Abs(feet.Height - previous));
             float phase = (feet.Height - from) / change;

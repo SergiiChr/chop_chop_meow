@@ -9,15 +9,9 @@ internal struct SurfaceStep {
     internal float Height => height;
     internal float Yaw { get; private set; }
     /// <summary>
-    /// Where the body is drawn over the ground: where the game has the walker, and partway through a crossing where its
-    /// keyed path has their body, which the game has them at too.
-    /// </summary>
-    internal Vector2 Place { get; private set; }
-
-    /// <summary>
     /// Where a walker's legs pace from, <paramref name="at"/> outside a crossing: partway through one, an even walk from
-    /// one support to the other, which the gait and lean follow as they do on open ground while the body itself is drawn
-    /// along its keyed path (<see cref="Place"/>).
+    /// one support to the other, which the gait and lean follow as they do on open ground while the body itself goes
+    /// along its keyed path (<see cref="SurfaceCrossing.BodyAt"/>), where the game has the walker.
     /// </summary>
     internal static Vector2 Paced(Vector2 at, CrossingMotion? motion, CrossingRange report) =>
         motion?.Crossing is SurfaceCrossing crossing ? crossing.Start.Lerp(crossing.End, motion.Value.Phase)
@@ -51,7 +45,6 @@ internal struct SurfaceStep {
     internal Pose Stand(World world, Pose pose, Vector2 at, float yaw, float dt, bool keepFacing = false,
         CrossingMotion? motion = null, CrossingRange report = default) {
         Yaw = yaw;
-        Place = at;
         bool wasCrossing = Crossing;
         Crossing = StowsProps = UsesOneHand = false; toolClearance = 0; LandingMovement = null;
         float floor = world.WalkingHeight(at, out bool nearSteps);
@@ -70,8 +63,7 @@ internal struct SurfaceStep {
         var crossing = motion != null ? motion.Value.Crossing : ObserveCrossing(world, report);
         if (crossing is SurfaceCrossing plan) {
             float phase = motion?.Phase ?? report.Phase, travelOn = motion?.TravelOn ?? report.TravelOn;
-            Place = plan.BodyAt(world, phase, travelOn).At;
-            toolClearance = AroundLip(Place, plan.Edge, plan.ToHeight - plan.FromHeight);
+            toolClearance = AroundLip(at, plan.Edge, plan.ToHeight - plan.FromHeight);
             if (!wasCrossing) { crossingPose = default; braceLeft = null; }
             if (plan.Tier == SurfaceCrossingTier.HandLanding) LandingMovement = motion?.MovingOn ?? report.MovingOn;
             var climb = crossingPose.Stand(world, pose, plan, phase, yaw, keepFacing, out height, travelOn);

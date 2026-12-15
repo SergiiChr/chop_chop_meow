@@ -17,6 +17,40 @@ public partial class Game {
         await TestClean(CheckTheFarExitStoneCanBeSelected);
         await TestClean(CheckThePlayerStaysOnTheCaveFloorUnderTheSteppe);
         await TestClean(CheckCaveMusicRotatesAndCrossfadesAtTheFarExit);
+        await TestClean(CheckADensGuardIsDrawnWhereTheGameHasIt);
+    }
+
+    /// <summary>
+    /// A den's guard is one of the wolves every window is sent: the window draws its copy on the cave floor where that
+    /// copy has it, coming down the crawl at this window's player.
+    /// </summary>
+    private async Task CheckADensGuardIsDrawnWhereTheGameHasIt() {
+        const int den = 1;
+        var home = world.Player;
+        float health = Hosted.Health;
+        var crawl = ValleyCaves.Map.Tunnels[ValleyCaves.DenCrawls[den]];
+        var at = crawl.At(crawl.Length - 3.6f);
+        float flat = 0, up = 0;
+        int frames = 0;
+        try {
+            WarpIntoCave(HostedMe, at, (ValleyCaves.Ground(crawl.At(crawl.Length)) - ValleyCaves.Ground(at)).Angle());
+            await Until(() => {
+                if (world.Wolves.FirstOrDefault(wolf => wolf.Guard && wolf.Den == den) is not { CaveFloor: float floor, DenHunt.WolfOut: true } copy
+                    || view.ModelOf(copy) is not { Root.Visible: true } model) return false;
+                var root = model.Root.GlobalPosition;
+                var place = copy.Pos - Vector2.FromAngle(copy.Facing) * copy.DenHunt.Lunge;
+                flat = Math.Max(flat, new Vector2(root.X, root.Z).DistanceTo(place));
+                up = Math.Max(up, Math.Abs(root.Y - floor));
+                return ++frames > 30;
+            }, "the den's guard coming out at the player in its crawl, drawn for 30 frames", 8);
+            Require(flat < .001f && up < .001f, $"the window should draw the guard on its cave floor where its copy of the game has it, not {flat:0.000} m off and {up:0.000} m up");
+        } finally {
+            // A guard would follow the player out of the caves: this one is taken away first.
+            RemoveWolves(Hosted, wolf => wolf.Guard && wolf.Den == den);
+            WarpOutOfCave(HostedMe, home);
+            SetNeeds(Hosted, health: health);
+        }
+        await Until(() => !world.Caves.Underground && world.Wolves.Count(wolf => wolf.Guard) == 0, "the player out of the caves and the guard gone", 5);
     }
 
     private async Task CheckATorchCanBeLitWhileWalkingBentOver() {

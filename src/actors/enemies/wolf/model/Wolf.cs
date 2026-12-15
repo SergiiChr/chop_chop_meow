@@ -150,6 +150,14 @@ public sealed class Wolf : IWalker {
     [JsonIgnore] public List<Vector2> Route { get; } = new();
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
+    /// <summary>The den, by its place in <see cref="WolfPatrols.Dens"/>, that this wolf lives in and goes back into.</summary>
+    public int Den { get; set; }
+    /// <summary>Whether this is its den's guard: it stays at the den and comes out only at a player crawling toward it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Guard { get; set; }
+    /// <summary>How high the cave floor under the wolf is while it is underground; null in the valley.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? CaveFloor { get; set; }
+    /// <summary>A guard's fight with the player it came out at, in and near its den's crawl; null for any other wolf.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CaveHunt? DenHunt { get; set; }
     /// <summary>Tells wolves apart for other machines; zero until <see cref="World.NumberWolvesAndOrders"/>.</summary>
     public int Id { get; set; }
     [JsonIgnore] public Vector2 Pos { get => new(X, Y); set { X = value.X; Y = value.Y; } }

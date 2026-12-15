@@ -164,15 +164,10 @@ public sealed class Shotguns(World world) {
         ShotgunParts.Drop(world);
         world.Say("The Damaged shotgun misfired and broke apart.");
         // Hurt the wolves before a player's death sends the wolves hunting them back to their patrol.
-        if (shooter.CaveFloor is float floor) {
-            foreach (var hunted in world.Players)
-                if (hunted.CaveFloor is float level && hunted.CaveHunt is { WolfOut: true } hunt && InMisfireReach(from, hunt.Wolf)
-                    && ValleyCaves.Map.Spot(hunt.Wolf, level, out var spot) && Math.Abs(spot.Floor - floor) < CaveMap.StepHeight)
-                    world.CaveDens.HitByBlast(hunted, hunt, from, spot.Floor, world.Data.WolfHealth * MisfireDamageShare);
-        } else {
-            var wolves = world.Wolves;
-            for (int i = wolves.Count - 1; i >= 0; i--)
-                if (InMisfireReach(from, wolves[i].Pos)) world.Strike(wolves[i], world.Data.WolfHealth * MisfireDamageShare);
+        var wolves = world.Wolves;
+        for (int i = wolves.Count - 1; i >= 0; i--)
+            if (Level(shooter.CaveFloor, wolves[i].CaveFloor) && InMisfireReach(from, wolves[i].Pos)) world.Strike(wolves[i], world.Data.WolfHealth * MisfireDamageShare);
+        if (shooter.CaveFloor == null) {
             var workers = world.Workers;
             for (int i = workers.Count - 1; i >= 0; i--) {
                 var worker = workers[i];
@@ -310,7 +305,6 @@ public sealed class Shotguns(World world) {
             case Wolf wolf: world.Strike(wolf, damage, wound: Rolled(wolf.Pos)); break;
             case PlayerState player: world.HurtByPlayer(player, damage, Rolled(player.Pos)); break;
             case Worker worker: world.HurtWorker(worker, damage, Rolled(worker.Pos)); break;
-            case CaveHunt hunt: world.CaveDens.Shot(hunt, damage, Rolled(hunt.Wolf)); break;
         }
     }
 
@@ -324,15 +318,14 @@ public sealed class Shotguns(World world) {
         object? nearest = null;
         met = reach;
         float? floor = shooter.CaveFloor;
-        if (floor != null) {
-            if (world.CaveDens.Hunt is { Stage: CaveDenStage.Standing } hunt && Meets(flight, hunt.Wolf, WolfBodies.WolfNose, floor.Value, WolfTop, ref met)) nearest = hunt;
-        } else {
-            foreach (var wolf in world.S.Wolves) {
-                var (tail, nose) = WolfBodies.Body(wolf);
-                float top = WolfSnap.InAir(wolf) ? LeapTop : WolfTop, feet = world.Footing.Of(wolf);
-                for (int i = 0; i < WolfSections; i++)
-                    if (Meets(flight, tail.Lerp(nose, i / (WolfSections - 1f)), WolfBodies.WolfHalfWidth, feet, top, ref met)) nearest = wolf;
-            }
+        foreach (var wolf in world.S.Wolves) {
+            if (!Level(floor, wolf.CaveFloor)) continue;
+            var (tail, nose) = WolfBodies.Body(wolf);
+            float top = WolfSnap.InAir(wolf) ? LeapTop : WolfTop, feet = world.Footing.Of(wolf);
+            for (int i = 0; i < WolfSections; i++)
+                if (Meets(flight, tail.Lerp(nose, i / (WolfSections - 1f)), WolfBodies.WolfHalfWidth, feet, top, ref met)) nearest = wolf;
+        }
+        if (floor == null) {
             foreach (var worker in world.Workers)
                 if (worker.Passage is Passage.None or Passage.ToLanding && worker.WorkState != WorkerWorkState.Underground
                     && Meets(flight, worker.Pos, CaveMap.BodyRadius, world.Footing.Of(worker), Swings.TopOf(worker), ref met)) nearest = worker;
@@ -348,6 +341,9 @@ public sealed class Shotguns(World world) {
         }
         return nearest;
     }
+
+    /// <summary>Whether two levels are the same: both the valley, or cave floors less than a step apart.</summary>
+    internal static bool Level(float? here, float? there) => (here, there) is (float a, float b) ? Math.Abs(a - b) < CaveMap.StepHeight : here == null && there == null;
 
     /// <summary>How many round sections along a wolf's body, from the root of its tail to its nose, a pellet is tried against.</summary>
     private const int WolfSections = 7;

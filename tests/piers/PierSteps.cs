@@ -98,10 +98,10 @@ public static class PierSteps {
             if (frame > 0) world.MovePlayer(direction * (speed / 60), 1 / 60f);
             var paced = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
             time += ActorAnimation.Advance(gait, 1 / 60f, paced.DistanceTo(lastAt));
-            var pose = surface.Stand(world, ActorAnimation.PoseAt(gait, time, true), paced, yaw, 1 / 60f,
+            var pose = surface.Stand(world, ActorAnimation.PoseAt(gait, time, true), world.Player, yaw, 1 / 60f,
                 cameraTurn.HasValue, world.Me.SurfaceCrossing);
             bool armed = gaitPhase > 0;
-            var at = surface.Place;
+            var at = world.Player;
             var root = new Transform3D(new Basis(Vector3.Up, surface.Yaw), new Vector3(at.X, surface.Height, at.Y));
             rig.Root.Transform = root;
             if (armed) pose = surface.CarryTool(pose);

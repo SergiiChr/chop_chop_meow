@@ -1,12 +1,35 @@
+using System.Linq;
 using ChopChopMeow;
 using static Checks;
 using static SetupSteps;
 using static WorldSteps;
 
-/// <summary>Checks of wolves out on patrol smelling a player.</summary>
+/// <summary>Checks of wolves out on patrol smelling a player, and of the dens they come out of and go back into.</summary>
 public static class WolfPatrolsChecks {
     public static void Run(GameData data) {
         Test(CheckAWolfTurnsToAPlayerItSmellsBeforeItHowls, data);
+        Test(CheckADenKeepsItsWolvesFromNightToNight, data);
+    }
+
+    /// <summary>
+    /// Each den holds its pack and its guard by day. At dusk one of its pack comes out, the guard stays, and before
+    /// dawn the pack is back inside: a wolf killed in the night is missing, until the den's next new wolf at dusk.
+    /// </summary>
+    private static void CheckADenKeepsItsWolvesFromNightToNight(GameData data) {
+        var world = EmptyWorld(data);
+        int dens = WolfPatrols.Dens.Length, full = dens * (WolfPatrols.PackPerDen + 1);
+        Require(world.DenWolves.Count == full && world.Wolves.Count == 0, $"by day every den should hold its {WolfPatrols.PackPerDen} wolves and its guard, held {world.DenWolves.Count} with {world.Wolves.Count} out");
+        // Far from every den, so none is in sight to keep its wolves in.
+        world.Player = new Godot.Vector2(110, 110);
+        RunUntilDusk(world);
+        for (int tick = 0; tick < 200 && world.Wolves.Count < dens; tick++) { Nourished(world); world.Tick(.1f); }
+        Require(world.Wolves.Count == dens && world.Wolves.All(wolf => !wolf.Guard) && world.DenWolves.Count == full - dens,
+            $"at dusk one of each den's pack should come out and the guards stay in, but {world.Wolves.Count} came out");
+        var killed = world.Wolves.First();
+        world.Strike(killed, data.WolfHealth * 2);
+        RunUntilMorning(world);
+        Require(world.Wolves.Count == 0 && world.DenWolves.Count == full - 1 && !world.DenWolves.Contains(killed),
+            $"by morning every wolf left alive should be back in a den, but {world.DenWolves.Count} are in and {world.Wolves.Count} out");
     }
 
     /// <summary>A wolf walking straight away from a player it smells has half a turn to make, which takes it 1.3 seconds.</summary>

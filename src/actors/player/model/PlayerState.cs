@@ -51,8 +51,6 @@ public sealed class PlayerState {
     /// <summary>Seconds since a torch last burned the player, which their flinch plays from.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float CaveBurnAge { get; set; } = 1;
     internal bool CaveFarMessage;
-    /// <summary>The den wolf this player has roused in the caves, or null.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CaveHunt? CaveHunt { get; set; }
     public bool TorchLit { get; set; }
     /// <summary>The partly burned torch was put back into the backpack until it is lit again.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TorchStowed { get; set; }

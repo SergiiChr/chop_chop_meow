@@ -63,14 +63,14 @@ internal static class CavePoses {
     /// from 0 to 1 of the way out: the right fist, or the left one with the light it holds.
     /// </summary>
     internal static Pose Punch(Pose pose, float punch, bool left) =>
-        Support(pose, left, new Vector3(left ? .09f : -.09f, .29f, .56f + .46f * punch), Math.Min(1, punch * 3));
+        Support(pose, left, CrawlBlows.Fist(punch, left), Math.Min(1, punch * 3));
 
     internal static void ShowExtras(ActorRig rig, float crawl, bool torch, float recoil, float kick, float punch) {
         // A torch held under the face, or thrust flame first at a wolf in front.
         if (torch && crawl > .42f)
             rig.AimHeldTorch(new Vector3(-.18f + .09f * recoil, Mathf.Lerp(.64f, .30f, crawl) - .06f * recoil, .85f)
                 .Lerp(new Vector3(0, .22f, 1), Math.Min(1, punch * 3)));
-        if (kick > 0) rig.PlaceBoot(true, new Vector3(.118f, .11f + .11f * kick, -.30f - .38f * kick), Basis.Identity);
+        if (kick > 0) rig.PlaceBoot(true, CrawlBlows.Boot(kick), Basis.Identity);
     }
 
     private static Pose LowPose(float z) {

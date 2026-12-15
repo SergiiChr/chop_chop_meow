@@ -63,7 +63,7 @@ public sealed class WolfFollow(World world) {
     internal void Scare(Vector2 direction) {
         if (world.FullPackAt(world.Player)) return;
         foreach (var wolf in world.S.Wolves)
-            if (!wolf.IgnoresFire && wolf.Follow != FollowStage.Routed
+            if (wolf.CaveFloor == null && !wolf.IgnoresFire && wolf.Follow != FollowStage.Routed
                 && wolf.Pos.DistanceTo(world.Player) < World.ScareRange
                 && (wolf.Pos - world.Player).Normalized().Dot(direction) > .7f) {
                 // Every wave sends it back out to its circle, one already following too.
