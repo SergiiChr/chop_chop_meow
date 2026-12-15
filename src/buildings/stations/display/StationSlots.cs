@@ -58,7 +58,8 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         var side = t.Inventory.Items.Keys.Where(item => Leftover(recipe, item)).Select(item => (Control)StationSlot(item, false, "", 44));
         if (recipe.Byproduct is { } extra) side = side.Prepend(StationSlot(extra.Item, false, PerBatch(extra.Item, extra.Count), 44));
         var craft = CraftButton.Create(live, () => world.Waiting(t, selected));
-        var work = new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, seconds)), () => t.Making == selected ? t.Progress / recipe.Seconds : 0,
+        string time = t.Kind == ThingKind.SteamPress ? $"{seconds:0.#} s" : LiveText.Of(text => PageText.AppendDuration(text, seconds));
+        var work = new ProcessRow(live, inputs, time, () => t.Making == selected ? t.Progress / recipe.Seconds : 0,
             ShowsFuel() ? FuelSlot(recipe, seconds) : null,
             StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray(), CancelButton(selected), craft);
         craft.Pressed += () => {

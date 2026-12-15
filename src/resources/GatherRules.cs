@@ -71,6 +71,7 @@ public static class GatherRules {
         // What the dead left in the caves.
         [ThingKind.LostPickaxe] = new("steel_pick", Shape: GatherShape.Loose, UndergroundOnly: true),
         [ThingKind.LostTorch] = new(World.TorchItem, Shape: GatherShape.Loose, UndergroundOnly: true),
+        [ThingKind.SteamEngine] = new(SteamEngines.Item, Shape: GatherShape.Loose, PlayersOnly: true),
         // The spent casings a reloaded shotgun drops.
         [ThingKind.SpentCasing] = new(Shotguns.Casing, Shape: GatherShape.Loose, PlayersOnly: true),
         [ThingKind.LooseSteelPipe] = new("steel_pipe", Shape: GatherShape.Loose, PlayersOnly: true),

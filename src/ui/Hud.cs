@@ -100,6 +100,7 @@ public partial class ModeLabel : VBoxContainer {
             { Placing: ThingKind.Pier } => "PLACE PIER · Left click sea shore · Esc to cancel",
             { Placing: ThingKind.Tunnel } => "MARK TUNNEL · Left click the cliff outline or GPS site · Esc to cancel",
             { Placing: ThingKind.Mine } => "PLACE MINE · Left click ground · Esc to cancel",
+            ClickMode.AutomatonDestination => "Choose where the Automaton should move · Esc to cancel",
             ClickMode.Dig => "DIG · Hold right mouse on open ground",
             { Placing: ThingKind kind } => $"PLACE {world.Data.Name(kind).ToUpperInvariant()} · Left click ground · C / V to turn · Esc to cancel",
             _ => ""

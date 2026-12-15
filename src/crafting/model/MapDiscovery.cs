@@ -63,6 +63,7 @@ public sealed class MapDiscovery {
 
     /// <summary>Building plans count as made once built, and items once had.</summary>
     private bool Made(string item) => item == Lanterns.FirebugLantern ? firebugLanternSeen || world.Reached(item)
+        : item == Automatons.Project ? world.HadItself(item)
         : world.Data.IsBuilding(item) ? world.Reached(item) : (world.Data.Items.ContainsKey(item) || world.Data.Castings.ContainsKey(item)) && world.Had(item);
 
     /// <summary>
@@ -72,12 +73,14 @@ public sealed class MapDiscovery {
     /// </summary>
     private bool Shown(string item) {
         var data = world.Data;
-        if (data.Castings.ContainsKey(item)) return world.Reached(ThingKind.IndustrialCokeFurnace.Id());
+        if (item == Automatons.Project) return world.Automatons.Known;
+        if (data.Castings.TryGetValue(item, out var casting)) return world.Schematics.Knows(casting.Schematic) && world.Reached(ThingKind.IndustrialCokeFurnace.Id());
         if (data.Sources.TryGetValue(item, out var source) && source.MapName != null) {
             string baseItem = source.From[0];
             return Made(baseItem) || Shown(baseItem);
         }
         var recipe = data.RecipeOf(item);
+        if (!world.Schematics.Knows(recipe?.Schematic)) return false;
         foreach (string held in world.Me.Backpack.Items.Keys) if (world.Data.MapEntryOf(held) == item) return true;
         if (recipe is { Hidden: true }) {
             foreach (string input in recipe.Inputs.Keys) return Made(input) || Shown(world.Data.MapEntryOf(input));

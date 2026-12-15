@@ -42,6 +42,7 @@ public partial class IconRender : Node {
             if (ChopChopMeow.Item.KindOf(id) == id) ids.Add((id, false));
         foreach (var kind in Data.Buildings.Keys) ids.Add((kind.Id(), true));
         ids.Add((ThingKind.Boat.Id(), false));
+        ids.Add((ThingKind.Automaton.Id(), false));
         ids.Add((IndustrialCokeFurnace.Beam, false));
         // The workers' hard hat marks them in the panels.
         ids.Add(("hardhat", false));

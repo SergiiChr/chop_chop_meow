@@ -34,6 +34,8 @@ public partial class Game {
         await Until(() => Shows(station), $"the {kind} recipe page opening", 2);
         Require(Shows(station), $"Clicking the {kind} must open its recipe cards.");
         var recipes = RecipeBoardRecipes.Where(pair => pair.Recipe.Station == kind).ToArray();
+        foreach (var book in recipes.Select(pair => pair.Recipe.Schematic).OfType<string>().Distinct())
+            await LearnRecipeSchematic(book);
         var ids = recipes.Select(pair => pair.Id);
         await WaitForRecipeCardLayout(ids);
         RequireRecipeCardsFit(ids);

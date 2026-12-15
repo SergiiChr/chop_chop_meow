@@ -47,7 +47,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 78;
+    private const int Protocol = 80;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -892,6 +892,7 @@ public partial class Net : Node {
             var value = property.GetValue(source);
             if (value is Inventory inventory && property.GetValue(target) is Inventory existing) CopyExcept(existing, inventory, null);
             else if (value is WeaponServiceState service && property.GetValue(target) is WeaponServiceState existingService) CopyExcept(existingService, service, null);
+            else if (value is SteamPressState press && property.GetValue(target) is SteamPressState existingPress) CopyExcept(existingPress, press, null);
             else property.SetValue(target, value);
         }
     }

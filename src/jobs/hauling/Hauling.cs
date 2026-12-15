@@ -14,6 +14,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
     private readonly FarmHaul farms = new(world);
     private readonly MineHaul mines = new(world);
     private readonly PierHaul piers = new(world);
+    private readonly WorkshopHaul workshops = new(world);
     private readonly TunnelHaul tunnel = new(world);
     private readonly PackerHaul packers = new(world);
     private readonly StoreHaul stores = new(world);
@@ -65,6 +66,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         ThingKind.Barrel or ThingKind.Hut => barrels,
         ThingKind.Mine => mines,
         ThingKind.Pier => piers,
+        ThingKind.Workshop => workshops,
         ThingKind.Tunnel => tunnel,
         ThingKind.Farm => farms,
         ThingKind.IndustrialCokeFurnace => casting,
@@ -84,7 +86,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         if (c.Box == CarryBox.Burner) return world.Phrase("Clearing ", world.Lower(data.Name(c.Item)), " from the fire");
         // Every packed crate has a name of its own, so the status names none.
         if (c.From == place) return World.IsPacked(c.Item) ? "Carrying out a packed crate" : world.Phrase("Carrying out ", data.Name(c.Item));
-        if (c.Fuel) return world.Phrase("Fetching ", data.Name(c.Item), " for the fire");
+        if (c.Fuel && place.Kind != ThingKind.SteamPress) return world.Phrase("Fetching ", data.Name(c.Item), " for the fire");
         return place.Kind == ThingKind.Mine ? world.Phrase("Fetching ", data.Name(c.Item), " for the ", Mines.Name(place)) : world.Phrase("Fetching ", data.Name(c.Item));
     }
 

@@ -17,6 +17,7 @@ An empty lantern takes one glass jar, one steel sheet and one wood part at a ben
 Up to ten caught firebugs fit inside.
 
 A weapon station costs ten planks, two steel sheets and four steel parts.
+The Workshop costs 32 Wood and 24 Stone. Its plan is available from the start.
 There, one steel pipe makes ten shotgun shell casings with a steel chisel in 10 base seconds, one casing, one black
 powder and one steel part make one shotgun shell in 2 seconds at the lever, and two steel pipes, two wood parts,
 two steel parts and one nettle rope make a makeshift shotgun with a steel hammer in 10 base seconds.
@@ -99,7 +100,14 @@ by the reinforced furnace, and still earns several times its pay.
 The Beehive coke oven spends four Coal per load and finishes three Coke in 24 seconds. Coke has no Town price. The Metalworking book has a base price of 60 coins and costs 75 from Town.
 
 The Industrial coke furnace uses six Steel bars and one Coke for one Steel beam, with 14 seconds to melt between the operator's refill and pour.
-Remelting a defective casting spends one Coke and keeps the steel. Steel beams and Steel waste have no Town price.
+A Steam cylinder or Steam flywheel takes two Steel bars and one Coke with 10 seconds to melt.
+Remelting a defective casting spends one Coke and keeps the steel. Cast parts and Steel waste have no Town price.
+A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop spends 18 base seconds fitting them plus 3 seconds for checkout.
+
+The Steam press costs 10 Stone bricks, 4 Steel bars and 4 Steel sheets. The Steam engine fits separately.
+One Coal and one liter of water cover six seconds of powered operation. A partial charge stays available for the next batch.
+For a player or a base worker, Steel parts, Steel sheets and Tin sheets take about 1.39 seconds under steam or 2.78 seconds at the Anvil with a Steel hammer.
+Steel pipe takes about 2.78 seconds under steam or 5.56 seconds at the manual Anvil.
 
 ## 3. Demand
 

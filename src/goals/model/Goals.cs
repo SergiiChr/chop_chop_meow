@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, Metalworking, SteelSupports }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, Metalworking, SteelSupports, SteamTechnology, ForbiddenSteamDiscoveries }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -35,9 +35,15 @@ public sealed class Goals(World world) {
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
         new(GoalId.Metalworking, "Metalworking", "Learn how to make Coke.") {
-            Schematic = new(Schematics.MetalworkingBook, Schematics.TimberLimitMilestone, "Build a Beehive coke oven", ThingKind.BeehiveCokeOven.Id()),
+            Schematic = new(Schematics.MetalworkingBook, Schematics.TimberLimitMilestone, "Build a Beehive coke oven", world => world.Reached(ThingKind.BeehiveCokeOven.Id())),
         },
         new(GoalId.SteelSupports, "Steel supports", "The mine has reached the timber limit. Cast a Steel beam at the Industrial coke furnace. Carry it to Supply and assign a miner to fit it with a second worker. Use Ignore safety in the mine panel to keep digging at a risk of collapse and double wages.", ThingKind.Mine.Id(), ThingKind.IndustrialCokeFurnace.Id(), IndustrialCokeFurnace.Beam),
+        new(GoalId.SteamTechnology, "Take inspiration from older times", "Learn how to build a Steam engine.") {
+            Schematic = new(Schematics.SteamTechnologyBook, Schematics.SteamTechnologyReveal, "Build a Steam engine", world => world.HadItself(SteamEngines.Item)),
+        },
+        new(GoalId.ForbiddenSteamDiscoveries, "Forbidden steam discoveries", "Learn how to assemble an Automaton.", Schematics.ForbiddenSteamDiscoveries) {
+            Schematic = new(Schematics.ForbiddenSteamDiscoveries, Schematics.ForbiddenSteamDiscoveriesReveal, "Build an Automaton", world => world.HadItself(Automatons.Project)),
+        },
     ];
     private static readonly Dictionary<GoalId, SchematicGoal> schematicGoals = entries
         .Where(goal => goal.Schematic != null).ToDictionary(goal => goal.Id, goal => goal.Schematic!);
@@ -47,7 +53,7 @@ public sealed class Goals(World world) {
     public GoalStatus Status(GoalId id) {
         if (schematicGoals.TryGetValue(id, out var schematic)) {
             if (!world.Reached(schematic.RevealMilestone)) return GoalStatus.Hidden;
-            return world.Reached(schematic.FirstStepMilestone) && world.Schematics.HasRead(schematic.Book)
+            return schematic.FirstStepComplete(world) && world.Schematics.HasRead(schematic.Book)
                 ? GoalStatus.Completed : GoalStatus.Active;
         }
         bool unlocked = id switch {

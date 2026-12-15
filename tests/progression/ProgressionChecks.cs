@@ -52,6 +52,9 @@ public static class ProgressionChecks {
                     grew |= (mold.HeavyPart == null ? have : heavyCastings).Add(item);
                     grew |= have.Add(IndustrialCokeFurnace.Waste);
                 }
+            if (built.Contains(ThingKind.Workshop) && have.Contains(Schematics.SteamTechnologyBook)
+                && data.WorkshopProjects[SteamEngines.Item].Steps.All(step => step.Materials.Keys.All(have.Contains)))
+                grew |= have.Add(SteamEngines.Item);
             if (built.Contains(ThingKind.Pile) && have.Any(data.IsFood)) grew |= have.Add("fertilizer");
             // Seeds are bought with berry money to start the first plot.
             if (built.Contains(ThingKind.Farm) && data.Farm.Sow.Keys.All(id => have.Contains(id) || data.Market.Buys.ContainsKey(id))) foreach (var item in data.Farm.Yield.Keys) grew |= have.Add(item);
@@ -104,9 +107,13 @@ public static class ProgressionChecks {
         Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden &&
             world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Hidden,
             "Metalworking and Steel supports should wait for the mine's timber limit after the first automation.");
+        Require(world.Goals.Status(GoalId.SteamTechnology) == GoalStatus.Hidden,
+            "Steam technology should stay hidden at first automation.");
+        Require(world.Goals.Status(GoalId.ForbiddenSteamDiscoveries) == GoalStatus.Hidden,
+            "Forbidden steam discoveries should stay hidden at first automation.");
         // Goals that need a detour or a later stage have their own progression checks.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.Metalworking or GoalId.SteelSupports))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.Metalworking or GoalId.SteelSupports or GoalId.SteamTechnology or GoalId.ForbiddenSteamDiscoveries))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }

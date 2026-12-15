@@ -14,6 +14,7 @@ public abstract record ClickMode {
     public sealed record Container(string Item, int BackpackSlot = -1) : ClickMode;
     /// <summary>Holding right mouse on open ground digs a hole.</summary>
     public sealed record Dig : ClickMode;
+    public sealed record AutomatonDestination(int Actor) : ClickMode;
     public sealed record CarryDestination(int Load, bool WithPlayer) : ClickMode;
     /// <summary>Gives this worker a gathering job: from the resource list while it is open, else by a click on a spot.</summary>
     public sealed record Assign(int Worker, bool ResourceListOpen) : ClickMode;
@@ -110,6 +111,12 @@ public sealed class PlayerControl {
             ? "Choose the mine entrance to deliver the beam to Supply, or choose open ground." : "Choose where to set the load down.");
     }
 
+    internal void ChooseAutomatonDestination(Thing actor) {
+        Stop();
+        panel.Close();
+        Mode = new ClickMode.AutomatonDestination(actor.Id);
+    }
+
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>
     public void ToggleEntry(Thing cabin) {
         interactionApproach.Cancel();
@@ -141,6 +148,14 @@ public sealed class PlayerControl {
         cabinApproach.Cancel();
         interactionApproach.Start(furnace, IndustrialCokeFurnace.Stand(furnace, action), world.CokeFurnace.AtStand(furnace, action),
             station => world.CokeFurnace.Operate(station, action), "No clear path to the furnace work spot.");
+    }
+
+    /// <summary>Approaches the Workshop work spot and starts the step the player chose.</summary>
+    internal void OperateWorkshop(Thing workshop, string project, int step) {
+        if (kit.Paused) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(workshop, Workshops.Stand(workshop, project), world.Workshops.AtStand(workshop, project),
+            place => world.Workshops.Operate(place, project, step), "No clear path to the Workshop work spot.");
     }
 
     /// <summary>Walks to the spot for working a recipe at a station, even from within reach; a recipe that needs nobody there leaves the player where they are.</summary>
@@ -646,7 +661,7 @@ public sealed class PlayerControl {
             return;
         }
         if (Mode is ClickMode.Remove) { ToggleLayer(); return; }
-        if (Mode is ClickMode.CarryDestination || world.Me.HeavyCarryId != 0) return;
+        if (Mode is ClickMode.CarryDestination or ClickMode.AutomatonDestination || world.Me.HeavyCarryId != 0) return;
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
@@ -717,6 +732,12 @@ public sealed class PlayerControl {
     }
 
     private void LeftPress(Vector2 at) {
+        if (Mode is ClickMode.AutomatonDestination move) {
+            if (!view.TryGroundPoint(at, out var destination, raisedSand: true)) return;
+            Mode = new ClickMode.Normal();
+            if (world.Find(move.Actor) is Thing actor) world.Automatons.OrderMove(actor, destination);
+            return;
+        }
         if (Mode is ClickMode.CarryDestination carry) {
             if (world.Find(carry.Load) is not Thing load) { Mode = new ClickMode.Normal(); return; }
             var mine = load.Kind == ThingKind.SteelBeam && world.Schematics.MetalworkingRevealed

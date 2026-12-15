@@ -45,6 +45,11 @@ public sealed class Thing {
     /// <summary>World time of the next growth stage, or zero for an acorn waiting for water.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextTreeStageAt { get; set; }
     public Inventory Inventory { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WorkshopWork? WorkshopWork { get; set; }
+    /// <summary>The active operator for the view, positive for a player, negative for a worker and zero while idle.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int WorkshopOperator { get; set; }
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal AutomatonState? Automaton { get; set; }
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal SteamPressState? SteamPress { get; set; }
     /// <summary>A station's recipe now: the batch in progress, else <see cref="Asked"/> while batches of it wait, else <see cref="Keep"/>; empty when it has nothing to make.</summary>
     [JsonIgnore] public string Recipe => Making != "" ? Making : NextRecipe;
     /// <summary>The next batch whose ingredients can still be supplied.</summary>
@@ -529,7 +534,9 @@ public sealed partial class World {
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
         CombatCorpses = new CombatCorpses(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
-        Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
+        Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Workshops = new Workshops(this); Tunnel = new TunnelProject(this);
+        Automatons = new Automatons(this); Replaced += Workshops.ResetOperators;
+        SteamPresses = new SteamPresses(this);
         WalkingSurfaces.Add(Piers);
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
@@ -556,7 +563,7 @@ public sealed partial class World {
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
         HeavyCarry = new HeavyCarry(this); Replaced += HeavyCarry.Reset;
         hauling = new Hauling(this, barrelHaul); takeBack = new TakeBack(this); gathering = new Gathering(this); waterGathering = new WaterGathering(this); crafting = new Crafting(this); packCraft = new PackCraft(this);
-        stationKinds = Data.Recipes.Values.Select(r => r.Station).OfType<ThingKind>().Distinct().Append(ThingKind.IndustrialCokeFurnace).ToArray();
+        stationKinds = Data.Recipes.Values.Select(r => r.Station).OfType<ThingKind>().Append(ThingKind.IndustrialCokeFurnace).Append(ThingKind.SteamPress).Distinct().ToArray();
         isStation = Array.ConvertAll(Kinds.All, kind => Array.IndexOf(stationKinds, kind) >= 0);
         MapDiscovery = new MapDiscovery(this);
         if (generate) NewGame();
@@ -634,6 +641,9 @@ public sealed partial class World {
     public Carts Carts { get; }
     public Mines Mines { get; }
     public Piers Piers { get; }
+    internal Workshops Workshops { get; }
+    internal Automatons Automatons { get; }
+    internal SteamPresses SteamPresses { get; }
     public TunnelProject Tunnel { get; }
     internal WalkingSurfaces WalkingSurfaces { get; } = new();
     internal Dictionary<int, CrossingRange> ReportedCrossings { get; } = new();
@@ -828,6 +838,7 @@ public sealed partial class World {
             BedBuiltAt = kind == ThingKind.StrawBed ? Time : 0
         };
         if (kind == ThingKind.Boat) t.Boat = new BoatState();
+        if (kind == ThingKind.Automaton) t.Automaton = new AutomatonState { Engine = new SteamEngineSlot(installed: true) };
         if (kind == ThingKind.BeehiveCokeOven) t.Keep = BeehiveCokeOven.Coke;
         if (kind == ThingKind.Signpost) { t.Inventory.Slots = MarketSlots; t.Output = new() { Slots = MarketSlots }; t.Wages = NewWageSlot(); }
         if (SlotRules(kind).Length > 0) t.Tools = new() { Slots = SlotRules(kind).Length, StackSize = 1 };
@@ -838,6 +849,8 @@ public sealed partial class World {
         if (kind == ThingKind.Packer) { t.Inventory.Slots = Data.CrateCapacity + 1; t.Output = new() { Slots = 1 }; }
         if (kind == ThingKind.Tunnel) t.TunnelStage = TunnelStage.UtilityTunnel;
         if (kind == ThingKind.Pier) t.Inventory.Slots = 4;
+        if (kind == ThingKind.SteamPress) t.SteamPress = new();
+        if (kind == ThingKind.Workshop) t.Inventory.Slots = Workshops.ShelfSlots;
         if (kind == ThingKind.Mine) { t.Inventory.Slots = Data.Mine.Materials.Values.Sum(n => (n + t.Inventory.StackSize - 1) / t.Inventory.StackSize); t.Output = new() { Slots = 1 }; }
         if (kind == ThingKind.Toolstation) { t.Inventory.Slots = ToolSlots; WatchTools(t); }
         if (kind == ThingKind.Pile) t.Inventory.Slots = PileStacks;
@@ -995,6 +1008,7 @@ public sealed partial class World {
     internal static ReadOnlySpan<ThingKind> WalkBlockers => Blockers;
     /// <summary>Whether a thing of one of the <see cref="Blockers"/> kinds stands on a spot.</summary>
     private static bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
+        if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
         if (t.Kind == ThingKind.IndustrialCokeFurnace) return IndustrialCokeFurnace.Blocks(t, p);
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
@@ -1016,7 +1030,7 @@ public sealed partial class World {
     internal const float BellowsFootprintRadius = .52f;
     /// <summary>Where a packer stands: behind the packing table, facing the camera, between the open crate and the heap of goods.</summary>
     public static readonly Vector2 PackStand = new(-.3f, -.8f);
-    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Reinforced => .8f, ThingKind.BeehiveCokeOven => BeehiveCokeOven.Footprint, ThingKind.IndustrialCokeFurnace => IndustrialCokeFurnace.Footprint, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
+    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Automaton => ChopChopMeow.Automatons.Clearance, ThingKind.SteamPress => ChopChopMeow.SteamPresses.Footprint, ThingKind.Reinforced => .8f, ThingKind.BeehiveCokeOven => BeehiveCokeOven.Footprint, ThingKind.IndustrialCokeFurnace => IndustrialCokeFurnace.Footprint, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
     /// <summary>A word with "a" or "an" before it, built once.</summary>
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
@@ -1072,7 +1086,7 @@ public sealed partial class World {
     private float StingOf(ThingKind kind) => GatherRules.Of(kind) is { Sting: > 0 } rule && (rule.Spares == null || BestTool(rule.Spares) == null) ? rule.Sting : 0;
     public float Speed(string? tool) => tool == null ? 1 : Data.Items[tool].Speed;
     /// <summary>How many times faster than a recipe's own seconds work goes: a bench's speed, or 1 elsewhere and by hand, times the tool's.</summary>
-    public float WorkRate(ThingKind? station, string? tool) => (station == ThingKind.Bench ? Data.BenchSpeed : 1) * Speed(tool);
+    public float WorkRate(ThingKind? station, string? tool) => station == ThingKind.SteamPress ? SteamPresses.Rate : (station == ThingKind.Bench ? Data.BenchSpeed : 1) * Speed(tool);
     public bool CanSprint => S.Actor.HeavyCarryId == 0 && Barrel.In(S.Backpack) == null && !Caves.Low;
     private bool Sprinting => S.Actor.Sprinting && CanSprint;
     internal float NeedsDrain => Sleep.SleepingAt == 0 && Sprinting ? Data.SprintDrain : 1;
@@ -1213,7 +1227,7 @@ public sealed partial class World {
     /// <summary>How far, in metres from a station's edge, the player stands to work it: hammering, crafting or packing at it, or pumping its bellows.</summary>
     public const float WorkReach = 1;
     /// <summary>Whether the player stands within <see cref="WorkReach"/> of a station's edge.</summary>
-    public bool AtStation(Thing t) => Near(t, Footprint(t.Kind) + WorkReach)
+    public bool AtStation(Thing t) => t.Kind == ThingKind.SteamPress ? Near(t, SteamPresses.StandReach, SteamPresses.Stand(t)) : Near(t, Footprint(t.Kind) + WorkReach)
         || t.Kind == ThingKind.Pump && Near(t, WorkReach, t.ToWorld(BellowsStand))
         || t.Kind == ThingKind.Reinforced && GlassBlowing.AtPump(this, t);
     /// <summary>Where on the way out from a station's middle a player walks to work it: halfway into <see cref="WorkReach"/>.</summary>
@@ -1225,6 +1239,7 @@ public sealed partial class World {
     /// Glass is blown from the spot in front of the furnace. At other stations it is the nearest open ground on the side the player comes from.
     /// </summary>
     public Vector2? WorkSpot(Thing t, string recipe) {
+        if (t.Kind == ThingKind.SteamPress) return SteamPresses.Stand(t);
         if (t.Kind == ThingKind.Reinforced) return recipe == GlassBlowing.Item ? t.ToWorld(GlassBlowing.BlowStand) : null;
         if (t.Kind is not (ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.WeaponStation) || t.Kind == ThingKind.Cooktable && !Data.Recipes[recipe].Worked) return null;
         float away = Footprint(t.Kind) + WorkSpotDepth;
@@ -1251,7 +1266,7 @@ public sealed partial class World {
         return false;
     }
     /// <summary>Stations that can need someone working at them.</summary>
-    public static bool Worked(ThingKind kind) => kind is ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation;
+    public static bool Worked(ThingKind kind) => kind is ThingKind.Anvil or ThingKind.Bench or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation or ThingKind.SteamPress;
     public static readonly ThingKind[] WorkedKinds = Array.FindAll(Kinds.All, Worked);
     /// <summary>Whether the station's current recipe only advances while someone works at it; at the cooking table, a recipe marked <see cref="RecipeDef.Worked"/>.</summary>
     public bool Worked(Thing t) => Worked(t.Kind) && (t.Kind != ThingKind.Cooktable || Data.Recipes.TryGetValue(t.Recipe, out var r) && r.Worked);
@@ -1275,7 +1290,7 @@ public sealed partial class World {
     /// <summary>Whether a paid worker is hammering at a station right now.</summary>
     public bool CrewHammers(Thing station) => CrewHammer(station) != null;
 
-    private Worker? CrewHammer(Thing station) {
+    internal Worker? CrewHammer(Thing station) {
         foreach (var w in S.Workers)
             if (w.Assignment == station.Id && w.WageDebt <= 0 && !w.OnMedicalLeave && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, station.Id, JobKind.Produce))
                 return w;
@@ -1374,7 +1389,7 @@ public sealed partial class World {
 
     /// <summary>Whether changing recipes has to wait for the current batch or the station's slots to clear.</summary>
     internal bool PickRecipeBlocked(Thing t, string recipe) => Data.Recipes.TryGetValue(recipe, out var next)
-        && next.Station == t.Kind && recipe != Selected(t)
+        && next.At(t.Kind) && recipe != Selected(t)
         && (t.Processing || t.Inventory.Count > 0 || t.Burner?.First() is string fuel && !next.Fuels.Contains(fuel));
 
     /// <summary>Selects a recipe's slots between batches and leaves the recipe set for workers to produce.</summary>
@@ -1387,17 +1402,18 @@ public sealed partial class World {
     }
     // Apart from Selected, which the tick calls: a lambda that reads its kind would allocate there on every call.
     private string FirstRecipe(ThingKind kind) =>
-        firstRecipes[kind] = Data.Recipes.Where(p => p.Value.Station == kind).OrderBy(p => p.Value.Group).Select(p => p.Key).FirstOrDefault("");
+        firstRecipes[kind] = Data.Recipes.Where(p => p.Value.At(kind)).OrderBy(p => p.Value.Group).Select(p => p.Key).FirstOrDefault("");
     /// <summary>Most batches of one recipe that wait at a station or in the hand's queue.</summary>
     public const int MaxQueued = 99;
-    private bool Makes(Thing t, string recipe) => Data.Recipes.TryGetValue(recipe, out var r) && r.Station == t.Kind;
+    private bool Makes(Thing t, string recipe, HashSet<string>? milestones = null) => Data.Recipes.TryGetValue(recipe, out var r) && r.At(t.Kind)
+        && (r.Schematic == null || (milestones ?? S.Milestones).Contains(Schematics.ReadMilestone(r.Schematic)));
     /// <summary>Takes waiting batches of a recipe off a station's count; a batch in progress stays.</summary>
     public void Unqueue(Thing t, string recipe, int count) {
         if (count <= 0 || !Makes(t, recipe) || Busy() || Forwarded(Verb.Unqueue, t.Id, item: recipe, count: count)) return;
         if (t.Asked == recipe) Ask(t, recipe, t.Batches - count);
     }
     /// <summary>Whether a station's batch is still being made, so the X can discard it; a made batch waiting for output room is not.</summary>
-    public bool Cancellable(Thing t) => t.Kind != ThingKind.BeehiveCokeOven && t.Processing && Data.Recipes.TryGetValue(t.Making, out var r) && r.Station == t.Kind && t.Progress < r.Seconds;
+    public bool Cancellable(Thing t) => t.Kind != ThingKind.BeehiveCokeOven && t.Processing && Data.Recipes.TryGetValue(t.Making, out var r) && r.At(t.Kind) && t.Progress < r.Seconds;
     /// <summary>
     /// Discards the batch with the given number while it is still being made, without returning its ingredients or fuel.
     /// Inputs waiting in the slots and products already made stay.
@@ -1408,6 +1424,7 @@ public sealed partial class World {
         if (Busy() || Forwarded(Verb.CancelBatch, t.Id, count: batchNumber)) return;
         EndStationBatch(t);
         t.Burn = 0;
+        if (t.SteamPress is { } press) press.Operator = 0;
         if (t.Kind == ThingKind.Reinforced) GlassBlowing.ClearBatch(t);
     }
     /// <summary>Sets the recipe asked of a station and how many batches of it wait, between none and <see cref="MaxQueued"/>.</summary>
@@ -1430,15 +1447,15 @@ public sealed partial class World {
     /// <summary>Batches of a recipe waiting at a station, or with none in the acting player's hand crafting.</summary>
     public int Waiting(Thing? station, string recipe) => station == null ? Waiting(Crafting, recipe) : station.Asked == recipe ? station.Batches : 0;
     /// <summary>The recipes a station makes, or with none those made by hand.</summary>
-    public IEnumerable<string> RecipesAt(Thing? station) => station == null ? HandRecipes : Data.Recipes.Where(p => p.Value.Station == station.Kind).Select(p => p.Key);
+    public IEnumerable<string> RecipesAt(Thing? station) => station == null ? HandRecipes : Data.Recipes.Where(p => p.Value.At(station.Kind) && Schematics.Knows(p.Value.Schematic)).Select(p => p.Key);
     /// <summary>The tool the acting player works a recipe with: the faster of the one slotted at a station and the best one carried; null when there is none or none is needed.</summary>
     public string? ToolInUse(Thing? station, string tool, int tier) => tool == "" ? null : Faster(station == null ? null : BenchTool(station, tool, tier), BestTool(tool, null, tier));
     /// <summary>The tool the acting player works a recipe with, as <see cref="ToolInUse(Thing?, string, int)"/> finds it among the tools the recipe can be made with.</summary>
-    public string? ToolInUse(Thing? station, RecipeDef r) => r.Tool == "" ? null : Faster(station == null ? null : BenchTool(station, r), BestTool(r));
+    public string? ToolInUse(Thing? station, RecipeDef r) => r.Tool == "" || station?.Kind == ThingKind.SteamPress ? null : Faster(station == null ? null : BenchTool(station, r), BestTool(r));
     /// <summary>
     /// Whether the acting player has the tool a recipe needs, slotted at the station or carried, or it needs none.
     /// </summary>
-    public bool HasToolFor(Thing? station, RecipeDef r) => r.Tool == "" || ToolInUse(station, r) != null;
+    public bool HasToolFor(Thing? station, RecipeDef r) => r.Tool == "" || station?.Kind == ThingKind.SteamPress || ToolInUse(station, r) != null;
     /// <summary>
     /// Whether the acting player works a station's recipe with the tool slotted there rather than one they carry: one
     /// is slotted, and they carry none faster.
@@ -2040,9 +2057,10 @@ public sealed partial class World {
     }
     private static Inventory NewWageSlot() => new() { Slots = 1, CoinStack = Inventory.UnlimitedCoins, InputFilter = { Inventory.Coins }, OutputFilter = { Inventory.Coins } };
     /// <summary>Why an item cannot go into this box by hand: a wage slot only holds coins, and a tool slot only the tools its rules take.</summary>
-    public string? BoxBlock(Thing t, Inventory box, string item) =>
+    public string? BoxBlock(Thing t, Inventory box, string item, Inventory? from = null) =>
         box == t.PlumbingSlot ? (item == Plumbing.InstallMaterial ? null : "The Plumbing slot only takes steel pipes.") :
         Barrel.Is(item) && box != t.Inventory && BoxIndex(t, box) >= 0 ? $"Barrel does not fit in {Lower(Data.Name(t.Kind))}." :
+        box == t.SteamPress?.Supplies ? (SteamPresses.SupplyItem(item, (from ?? S.Backpack).Object(item)) != null ? null : "The Steam press supply slots take Coal and water.") :
         box == t.Wages && item != Inventory.Coins ? "The wage slot only holds coins." :
         box == t.Burner ? FuelBlock(t, item) :
         box == t.Output ? "Things only come out of here." :
@@ -2768,7 +2786,7 @@ public sealed partial class World {
         }
         // A station, farm plot or mine site that uses the item takes it as storage asking for it does: its input slots, its fuel slot, the materials it lacks.
         foreach (var kind in stationKinds) Users(kind);
-        Users(ThingKind.Farm); Users(ThingKind.Mine); Users(ThingKind.Pier); Users(ThingKind.Tunnel);
+        Users(ThingKind.Farm); Users(ThingKind.Mine); Users(ThingKind.Pier); Users(ThingKind.Workshop); Users(ThingKind.Tunnel);
         if (Barrels.PouredLiquid(Data, item, unit) == BerryJam.Liquid) Users(ThingKind.Barrel);
         return best;
 
@@ -3323,9 +3341,12 @@ public sealed partial class World {
         breakSeats.Prepare();
         CampfireMusic.Begin();
         HeavyCarry.Tick(dt);
+        Workshops.BeginTick(dt);
+        Automatons.Tick(dt);
         crew.Clear(); crew.AddRange(S.Workers);
         foreach (var w in crew) WorkerTick(w, dt);
         Mines.RecordUnsafePresence();
+        SteamPresses.Tick(dt);
         CokeOven.TickLoading(dt);
         CokeFurnace.Tick(dt);
         CampfireMusic.Finish(S.Time);
@@ -3370,7 +3391,7 @@ public sealed partial class World {
     }
     /// <summary>Starts, fuels and finishes the batches of a station's recipe.</summary>
     private void StationTick(Thing t, float dt) {
-        if (t.Kind == ThingKind.IndustrialCokeFurnace || WeaponService.Tick(t, dt)) return;
+        if (t.Kind is ThingKind.IndustrialCokeFurnace or ThingKind.SteamPress || WeaponService.Tick(t, dt)) return;
         bool wasBurning = stillBurning.Remove(t.Id);
         if (t.GlassResult != GlassResult.None && glassBlowing.Resolve(t, dt)) return;
         if (!Data.Recipes.TryGetValue(t.Recipe, out var recipe)) return;
@@ -3410,6 +3431,7 @@ public sealed partial class World {
         else t.Inventory.Add(recipe.Output, recipe.Amount);
         EndStationBatch(t); stillBurning.Add(t.Id);
         S.Milestones.Add(recipe.Output);
+        if (t.Kind == ThingKind.SteamPress) S.Milestones.Add(SteamPresses.FirstBatch);
         if (recipe.Byproduct is { } extra) {
             t.Inventory.Add(extra.Item, extra.Count);
             S.Milestones.Add(extra.Item);
@@ -3489,7 +3511,7 @@ public sealed partial class World {
         // Only the look is remembered: no inventory, and no fire, heat or work, so nothing out of sight smokes or glows.
         foreach (var t in S.Things) {
             // A firebug is never where it was last seen, and a page shows to one player: neither is part of the ground everyone remembers.
-            if (t.CaveFloor != null || !Sees(t.Pos) && (t.Kind != ThingKind.Water || S.Remembered.ContainsKey(t.Id)
+            if (t.Kind == ThingKind.Automaton || t.CaveFloor != null || !Sees(t.Pos) && (t.Kind != ThingKind.Water || S.Remembered.ContainsKey(t.Id)
                 || !Sees(Terrain.WaterPoint(Player))) || !t.TakesGround && t.MineDepositOf == 0) continue;
             if (seekOre && t.IsDeposit && t.Remaining > 0) {
                 S.Milestones.Add(Goals.OreSeen);
@@ -3579,7 +3601,7 @@ public sealed partial class World {
     private bool ValidSettlement(SaveState save) {
         if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)) return false;
         foreach (var t in save.Things) {
-            if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
+            if (t?.Inventory == null || !ChopChopMeow.Automatons.Valid(t) || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;
             foreach (var box in Boxes(t))
                 if (box != null && !ValidInventory(box, true, t.Kind == ThingKind.Chest && box == t.Inventory)) return false;
@@ -3593,6 +3615,7 @@ public sealed partial class World {
             if (!(t.Pressure >= 0 && t.Pressure <= 100 && t.PumpStrokeLeft >= 0 && t.PumpStrokeLeft <= WaterPumps.StrokeSeconds)
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
+            if (t.Kind == ThingKind.SteamPress ? t.SteamPress?.Valid() != true : t.SteamPress != null) return false;
             if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !BeehiveCokeOven.Valid(t) || !CokeFurnace.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
             // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
             if (!Enum.IsDefined(t.Wound) || t.Wound == Wound.BothHands || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;
@@ -3601,10 +3624,10 @@ public sealed partial class World {
             // A building has the boxes its kind is made with.
             if (SlotRules(t.Kind).Length > 0 && t.Tools == null || Burns(t.Kind) && t.Burner == null || t.Kind == ThingKind.Signpost && t.Wages == null
                 || t.Kind is ThingKind.Signpost or ThingKind.Farm or ThingKind.Packer or ThingKind.Mine && t.Output == null) return false;
-            if (t.Keep != "" && !Makes(t, t.Keep) || t.Making != "" && !Makes(t, t.Making)) return false;
-            if (t.PickedRecipe is string picked && (!Makes(t, picked) || t.Processing || t.Batches > 0)) return false;
+            if (t.Keep != "" && !Makes(t, t.Keep, save.Milestones) || t.Making != "" && !Makes(t, t.Making, save.Milestones)) return false;
+            if (t.PickedRecipe is string picked && (!Makes(t, picked, save.Milestones) || t.Processing || t.Batches > 0)) return false;
             // Batches wait only for the recipe asked for, which is the one in progress when there is one.
-            if (t.Batches is < 0 or > MaxQueued || t.Asked != "" && !Makes(t, t.Asked) || t.Batches > 0 && (t.Asked == "" || t.Making != "" && t.Making != t.Asked)) return false;
+            if (t.Batches is < 0 or > MaxQueued || t.Asked != "" && !Makes(t, t.Asked, save.Milestones) || t.Batches > 0 && (t.Asked == "" || t.Making != "" && t.Making != t.Asked)) return false;
         }
         int day = (int)(save.Time / Data.DaySeconds) + 1;
         foreach (var w in save.Workers)
@@ -3639,6 +3662,8 @@ public sealed partial class World {
         static void RebuildThing(Thing? thing) {
             if (thing == null) return;
             foreach (var box in Boxes(thing)) box?.RebuildStacks();
+            if (thing.SteamPress is { } press) press.Operator = 0;
+            thing.WorkshopOperator = 0;
             thing.Lantern?.Contents?.RebuildStacks();
         }
     }
@@ -3658,7 +3683,7 @@ public sealed partial class World {
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
         int day = (int)(loaded.Time / Data.DaySeconds) + 1;
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t, day) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t, day) || !Piers.Valid(t) || !Workshops.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.Automaton) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.SteamEngine) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");

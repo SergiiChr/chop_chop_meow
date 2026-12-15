@@ -4,6 +4,11 @@ namespace ChopChopMeow;
 internal sealed class Schematics(World world) {
     internal const string MetalworkingBook = "metalworking_book";
     internal const string TimberLimitMilestone = "mine_timber_limit";
+    internal const string SteamTechnologyBook = "steam_technology_book";
+    internal const string ForbiddenSteamDiscoveries = "forbidden_steam_discoveries";
+    internal const string SteamTechnologyRead = "read:" + SteamTechnologyBook;
+    internal const string SteamTechnologyReveal = "steam_technology_revealed";
+    internal const string ForbiddenSteamDiscoveriesReveal = "forbidden_steam_discoveries_revealed";
 
     /// <summary>Called by the mine that opens the steel-support goal at the timber limit.</summary>
     internal void ReachTimberLimit() {
@@ -21,7 +26,23 @@ internal sealed class Schematics(World world) {
         return false;
     }
 
-    private static string ReadMilestone(string item) => $"read:{item}";
+    /// <summary>Opens the Steam technology goal and its Town listing when progression reaches the book's milestone.</summary>
+    internal void RevealSteamTechnology() {
+        if (!world.Remote) world.S.Milestones.Add(SteamTechnologyReveal);
+    }
+
+    /// <summary>Opens the Town listing and Goal Log entry at the progression system's chosen reveal.</summary>
+    internal void RevealForbiddenSteamDiscoveries() {
+        if (!world.Remote) world.S.Milestones.Add(ForbiddenSteamDiscoveriesReveal);
+    }
+
+    internal static string ReadMilestone(string item) => item switch {
+        MetalworkingBook => "read:" + MetalworkingBook,
+        SteamTechnologyBook => SteamTechnologyRead,
+        ForbiddenSteamDiscoveries => "read:" + ForbiddenSteamDiscoveries,
+        _ => $"read:{item}"
+    };
+    internal bool Knows(string? book) => book == null || HasRead(book);
     internal bool HasRead(string item) => world.Reached(ReadMilestone(item));
     internal bool CanRead(string item) => world.Data.Market.Goods.TryGetValue(item, out var trade) && trade.SchematicGoal.HasValue
         && HasDelivered(item) && world.Backpack[item] > 0 && !HasRead(item);

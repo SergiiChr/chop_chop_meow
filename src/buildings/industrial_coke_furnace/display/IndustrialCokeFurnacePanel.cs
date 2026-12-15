@@ -8,16 +8,17 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
     protected override Control? Producing() => null;
 
     protected override void Body() {
-        RedrawOnChange(() => PatternId(thing));
+        RedrawOnChange(() => (PatternId(thing), world.Automatons.Known));
         string mold = PatternId(thing);
         var pattern = world.CokeFurnace.Pattern(thing);
         var moldLabel = Style.Heading(world.Data.Name(mold) + " mold", 17);
         AddChild(moldLabel);
         if (world.Data.Castings.Count > 1) {
             var choices = new HFlowContainer();
-            foreach (string part in world.Data.Castings.Keys) {
-                if (part == mold) continue;
+            foreach (var (part, casting) in world.Data.Castings) {
+                if (part == mold || !world.Schematics.Knows(casting.Schematic)) continue;
                 var choose = kit.Button(world.Data.Name(part), () => world.CokeFurnace.SelectMold(thing, part));
+                choose.Name = "mold_" + part;
                 live.Watch(() => thing.Casting != null, working => choose.Disabled = working);
                 choices.AddChild(choose);
             }
@@ -38,10 +39,9 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         var status = Style.Wrapped("", 14, Style.Beige);
         status.Name = "coke_furnace_status";
         AddChild(status);
-        var waste = new HBoxContainer();
-        waste.AddChild(stationSlots.Slot(thing.Inventory, Waste, false, controls: StationSlots.SlotHint));
-        waste.AddChild(Style.Text("Steel waste", 14, Style.Beige));
-        AddChild(waste);
+        StockOutput(Waste, showEmpty: true);
+        foreach (var (part, casting) in world.Data.Castings)
+            if (part != mold && casting.HeavyPart == null) StockOutput(part, showEmpty: false);
         live.Watch(() => (Action: NextAction(thing), Status: world.CokeFurnace.Status(thing),
             Blocked: world.CokeFurnace.Blocked(thing, NextAction(thing)) != null), state => {
                 status.Text = state.Status;
@@ -56,6 +56,14 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         BagGridWithPlumbingSlot(id => world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id)),
             "Shift: stock the furnace · Ctrl: all of it", wanted: Takes);
         JobButtons();
+    }
+
+    private void StockOutput(string item, bool showEmpty) {
+        var row = new HBoxContainer();
+        row.AddChild(stationSlots.Slot(thing.Inventory, item, false, controls: StationSlots.SlotHint));
+        row.AddChild(Style.Text(world.Data.Name(item), 14, Style.Beige));
+        AddChild(row);
+        if (!showEmpty) live.Watch(() => thing.Inventory[item] > 0, stocked => row.Visible = stocked);
     }
 
     private static TextureRect MoldProduct(string item) => new() {

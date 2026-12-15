@@ -36,6 +36,9 @@ public static class PierSite {
 
     /// <summary>The room the Pier leaves around another structure, whichever site is marked first.</summary>
     internal static bool OverlapsSite(Vector2 anchor, float rotation, Vector2 at, ThingKind kind, float structureRotation) {
+        if (kind == ThingKind.Workshop)
+            return RectOverlaps(anchor, rotation, Site, WorkshopSite.OnMap(at, structureRotation, WorkshopSite.Floor))
+                || RectOverlaps(anchor, rotation, Site, WorkshopSite.OnMap(at, structureRotation, WorkshopSite.Apron));
         float extent = World.Footprint(kind);
         if (Construction.IsZone(kind)) return SquareOverlaps(anchor, rotation, Site, at, extent);
         if (Site.Grow(extent).HasPoint((at - anchor).Rotated(-rotation))) return true;
@@ -134,14 +137,18 @@ public static class PierSite {
     }
 
     /// <summary>Tests a world-aligned square against a rotated rectangle on both sets of axes.</summary>
-    private static bool SquareOverlaps(Vector2 anchor, float rotation, Rect2 part, Vector2 at, float halfSquare) {
-        var delta = at - (anchor + part.GetCenter().Rotated(rotation));
+    private static bool SquareOverlaps(Vector2 anchor, float rotation, Rect2 part, Vector2 at, float halfSquare) =>
+        RectOverlaps(anchor, rotation, part, new Rect2(at - Vector2.One * halfSquare, Vector2.One * (2 * halfSquare)));
+
+    private static bool RectOverlaps(Vector2 anchor, float rotation, Rect2 part, Rect2 other) {
+        var delta = other.GetCenter() - (anchor + part.GetCenter().Rotated(rotation));
         var half = part.Size / 2;
+        var otherHalf = other.Size / 2;
         float sine = Mathf.Abs(Mathf.Sin(rotation)), cosine = Mathf.Abs(Mathf.Cos(rotation));
-        float projected = halfSquare * (sine + cosine);
         var inPart = delta.Rotated(-rotation).Abs();
-        return Mathf.Abs(delta.X) < halfSquare + half.X * cosine + half.Y * sine &&
-            Mathf.Abs(delta.Y) < halfSquare + half.X * sine + half.Y * cosine &&
-            inPart.X < half.X + projected && inPart.Y < half.Y + projected;
+        return Mathf.Abs(delta.X) < otherHalf.X + half.X * cosine + half.Y * sine &&
+            Mathf.Abs(delta.Y) < otherHalf.Y + half.X * sine + half.Y * cosine &&
+            inPart.X < half.X + otherHalf.X * cosine + otherHalf.Y * sine &&
+            inPart.Y < half.Y + otherHalf.X * sine + otherHalf.Y * cosine;
     }
 }

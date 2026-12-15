@@ -22,7 +22,12 @@ public partial class Game {
         await CloseWithEsc();
         EmptyBackpack(Hosted);
         if (r.Tool != "") Give(Hosted, world.Data.PlainestTool(r.Tool, r.Tier, r.Station));
-        var station = Hosted.Add(r.Station!.Value, world.Player + new Vector2(1, 0));
+        var station = Hosted.Add(r.Station!.Value, world.Player + (r.Station == ThingKind.SteamPress ? -SteamPresses.WorkStand : Vector2.Right));
+        if (station.Kind == ThingKind.SteamPress) {
+            Give(Hosted, SteamEngines.Item);
+            SteamPressSteps.FitSteamEngine(Hosted, station);
+            SteamPressSteps.SupplySteamPress(Hosted, station, coal: 1, water: 1);
+        }
         await ClickOn(station);
         await Until(() => Shows(station), "the station opening its recipe page", 2);
         if (station.Kind == ThingKind.Reinforced) {

@@ -172,6 +172,12 @@ Simulation and data:
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
 | `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
+| `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
+| `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
+| `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/actors/automaton/Automatons.cs`, `src/actors/automaton/model/AutomatonState.cs` | Automaton checkout, engine and movement |
+| `src/actors/automaton/display/` | Automaton model, movement control and export review |
+| `src/items/steam_engine/` | Steam engine assembly, fitted engine and power supply, and cast-part models |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Support points, safety settings and the collapse chance for a new section |
@@ -287,7 +293,7 @@ UI and input:
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Faster and Skilled, a worker's tier from hiring onward |
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
-| `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
+| `src/trade/schematics/` | Schematic book orders, reading and the settlement’s knowledge of plans |
 | `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, and the loading, firing and fall presentation |
 | `src/buildings/industrial_coke_furnace/` | The furnace charge, molds, spills, worker jobs, controls and animation |
 | `src/showcase/IndustrialCokeFurnaceReview.cs` | Exported-game fixtures that operate the furnace and show each outcome |
@@ -1912,7 +1918,7 @@ The furnace and its operator keep their own state on the server, and the existin
 A `CastingPattern` in `GameData.Castings` describes the Steel bars, Coke and melt time for one mold.
 A mold with a heavy part emits one world object at the mold, using `HeavyLoad.Of` for its load and dimensions.
 A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
-The Steel beam mold must be clear before another charge is poured.
+The Steel beam mold must be clear before another charge is poured. The Steam cylinder and Steam flywheel use the same refill, pour and remelt steps and leave their output in the furnace inventory.
 
 Both coke buildings use the Metalworking book as their schematic. `Schematics.ReachTimberLimit` reveals Metalworking and Steel supports together.
 `SchematicGoal` supplies the book, its reveal milestone and the first build or recipe to show after reading. That first step's milestone completes the goal.
@@ -2563,6 +2569,72 @@ A chasing wolf matches its player's pace on dry ground (`World.DryPlayerSpeed`) 
 itself, so in the same water it closes on them as fast as on dry ground.
 `ActorState.Wade` eases the same share into the pose (`ActorAnimation.Waded`): the body rocks, the feet land wider and
 free arms come out. From half way to knee-deep a jog or run is drawn as a walk (`ActorAnimation.InWater`).
+
+### Workshop
+
+The Workshop plan is available from the start and builds directly with Wood and Stone.
+The floor and the open apron beyond the exit turn with the plan. They must both be dry, level and clear.
+The slab, open side and center lane are walkable. The walls, posts and receiving shelf block walking where they stand.
+Worker routes check the same obstacles along each step, including walls that fall between tile centers.
+The plan keeps other buildings, yards and resources clear of the floor and apron.
+Surface paths can run through the opening.
+
+The Workshop's normal inventory is its five-slot receiving shelf. Players transfer parts using the same controls as storage.
+Haulers deliver at `WorkshopSite.IntakeStand` and only bring what the current step still needs before it starts.
+`WorkshopWork` travels in the building's save and network update. It names the project and step, the fraction worked, and the shelf cell used for the visible component.
+The host spends the full step's materials on the first work tick, so paused work resumes from its saved fraction without spending them again.
+Each completed step makes the next one available. After the last, the assembly moves along the center lane while the route is clear.
+The Workshop stays in place while an assembly is in the bay.
+
+To add a product, register a stable project id in `GameData.WorkshopProjects` and describe the ordered work steps, their material counts and seconds.
+Give a step with a visible component its item id and fitting position in Workshop coordinates.
+Draw the product's stages under `WorkshopProp.AssemblyMount`. The mount moves the assembled model from the bay center to `WorkshopSite.Checkout`.
+Use the largest assembly's full size when checking the 3.2 × 4.8 × 2.6 m envelope and the room for operators on either side.
+`Workshops.StartOrder` checks the project schematic and reserves the bay. The active player or Skilled worker advances `Workshops.Work` on the host. The Workshop sends the active operator id so the view can pose them at the assembly.
+Keep parts with a persistent identity in the product's own slots. The receiving shelf supplies the counted materials for each step.
+For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
+A refused handoff leaves the assembly available to retry.
+
+The export's clearance gauge exercises the full assembly envelope and checkout independently of the Steam engine.
+
+### Steam engine
+
+The Industrial coke furnace casts the Steam cylinder and Steam flywheel. The manual Anvil makes the Steel parts and Steel sheets.
+The engine project fits the base, cylinder, flywheel and fittings in order. The player works from the bay's work spot, or a Skilled worker works the order when the inputs are ready. The host advances one operator at a time.
+An interruption or load keeps the spent components and completed work. After a load, the player can select Assemble to resume.
+The engine moves to the end of the apron during checkout and becomes a pickup there. Collect an earlier engine to clear the exit for another.
+
+The Steam technology book uses the Town order, mailbox and settlement reading rules. `Schematics.RevealSteamTechnology` opens the listing and Goal Log entry. The progression milestone that calls it is open.
+
+A machine owns a `SteamEngineSlot` and its supply inventory. Installation consumes one Steam engine, and removal returns it if there is room.
+The machine calls `SteamEngineSlot.Run` on the host when it needs power, passing its Coal and water rates. It advances by the returned powered time, which ends when either supply runs out.
+Run consumes Coal and Water in whole units from the inventory and keeps unused fractions in the slot. Save and replicate the slot with the machine so reloading cannot replenish it. Validate it during load with `SteamEngineSlot.Valid`.
+
+### Steam press
+
+The Steam press plan opens after the settlement reads the Steam technology book and finishes its first Steam engine.
+The press turns the installed engine only while a player or a worker with Produce stands at the controls and a batch can advance.
+Its own die works the Anvil's recipes. They share ingredients, quantities and base seconds. The Steam press uses its powered rate in place of the manual Anvil's tool rate.
+Coal and fresh water go into dedicated supply slots. A filled vessel pours its water there. Haul brings metal, Coal and filled water vessels from storage and carries out the products.
+A batch starts once its operator, ingredients and both engine supplies are ready. A shortage or departure holds work at the finished fraction until someone powers it again.
+A batch already made has to fit in the output slots before the host records its completion. Removing the Steam engine returns it to the backpack.
+
+Add press-only products under `GameData.Recipes` with `ThingKind.SteamPress` as their station. Their recipe board, input slots, queue, operator, and output use the standard station controls.
+The first successful output records `SteamPresses.FirstBatch` once for the settlement. It can be read through `World.Reached` as a saved milestone.
+The host records the operator for the view. A load restores material, engine supply and progress, and resolves the next operator on its first work tick.
+
+### Automaton
+
+`Schematics.RevealForbiddenSteamDiscoveries` opens the separate Town listing and the Goal Log entry. The progression event that calls it is open.
+Reading the delivered book makes the Automaton frame mold, the press-only fittings and the Workshop order available to the settlement.
+The Industrial coke furnace casts two solid frame parts in separate pours. The Steam press shapes the fittings while it has a fitted engine, both supplies and an operator.
+The Workshop spends these parts as each stage starts, followed by a Steam engine. Its assembly uses the same one-operator rules as the Steam engine project.
+
+After work finishes, the complete Automaton travels down the clear apron and becomes a world actor at the rotated checkout point.
+The actor is a `ThingKind.Automaton` with its own stable id, position, rotation and `AutomatonState`. The state holds a fitted `SteamEngineSlot` and the current directed move.
+Saves and network Thing entries carry both. The host uses `Automatons.Travel` to advance a straight leg over dry ground and reports movement, arrival or blockage.
+The model is 1.38 m wide, 1.68 m long and 1.49 m high including the engine. Movement checks a 1.09 m clearance radius around its center.
+A player's Move order can send it up to 9 m at 1.25 m/s. The position and engine slot provide the starting point for work assignments and service.
 
 ### Pier and dry dock
 

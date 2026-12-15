@@ -79,7 +79,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
     };
 
     internal void SelectMold(Thing furnace, string mold) {
-        if (furnace.Kind != ThingKind.IndustrialCokeFurnace || furnace.Casting != null || !world.Data.Castings.ContainsKey(mold)
+        if (furnace.Kind != ThingKind.IndustrialCokeFurnace || furnace.Casting != null || !world.Data.Castings.TryGetValue(mold, out var pattern) || !world.Schematics.Knows(pattern.Schematic)
             || !world.Reaches(furnace) || world.Busy() || world.Forwarded(Verb.SelectCastingMold, furnace.Id, item: mold)) return;
         furnace.CastingMold = mold == Beam ? null : mold;
     }
@@ -144,7 +144,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
         if (action == CastingAction.None) return null;
         var pattern = Pattern(furnace);
         bool refilling = action is CastingAction.Refill or CastingAction.Remelt;
-        if (action != CastingAction.Remelt && MoldOccupied(furnace, pattern)) return "Clear the mold before casting";
+        if (action != CastingAction.Remelt && MoldOccupied(furnace, pattern.HeavyPart == null ? world.Data.Castings[Beam] : pattern)) return "Clear the mold before casting";
         if (refilling && furnace.Inventory.Free(BeehiveCokeOven.Coke) < pattern.Coke) return "Needs Coke";
         if (action == CastingAction.Refill && furnace.Inventory.Free(SteelBar) < pattern.SteelBars) return "Needs Steel bars";
         if (action == CastingAction.Pour && furnace.Inventory.SlotRoom(Waste) < 1) return "Clear the Steel waste slot";

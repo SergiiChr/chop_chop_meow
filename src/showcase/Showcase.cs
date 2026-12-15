@@ -167,6 +167,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--ferry") is string ferry) { FerryReview(ferry); return; }
         if (Launch.Value("--pier") is string pier) { PierReview(pier); return; }
+        if (Launch.Value("--steam-press") is string press) { SteamPressReview.Show(world, view, panel, ui, press); return; }
+        if (Launch.Value("--automaton") is string automaton) { view.AddChild(new AutomatonReview(world, view, panel, automaton)); return; }
+        if (Launch.Value("--workshop") is string workshop) { WorkshopReview.Show(world, view, panel, ui, workshop); return; }
         if (Launch.Has("--surface-crossing")) { SurfaceCrossingScene(); return; }
         if (Launch.Value("--straw-bed") is string bedPose) { StrawBedScene(bedPose); return; }
         if (Launch.Value("--cave-play") is string caveStart) { CavePlay(caveStart); return; }

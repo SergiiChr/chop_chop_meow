@@ -124,11 +124,13 @@ public sealed partial class World {
         var stand = dest.Kind switch {
             ThingKind.Pier => PierSite.Approach(dest),
             ThingKind.Mine => Mines.Door(dest),
+            ThingKind.Workshop => dest.ToWorld(WorkshopSite.IntakeStand),
             ThingKind.TunnelSpot => dest.Pos - TunnelTerrain.Side * .65f,
             _ => dest.Pos
         };
         bool wallSpot = dest.Kind == ThingKind.TunnelSpot;
-        if (!Walk(w, stand, dt, wallSpot ? .45f : WalkReach, exact: wallSpot)) return true;
+        bool preciseIntake = wallSpot || dest.Kind == ThingKind.Workshop;
+        if (!Walk(w, stand, dt, preciseIntake ? .45f : WalkReach, exact: preciseIntake)) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
         else if (wallSpot) Tunnel.PlantCharge(dest, w.Bag);
@@ -164,11 +166,15 @@ public sealed partial class World {
         int room;
         if (IsStation(dest.Kind)) {
             if (!fueling && (room = InputRoom(dest, item, unit)) > 0) return (dest.Inventory, room);
+            if (dest.SteamPress?.Supplies is Inventory supplies && SteamPresses.SupplyItem(item, unit) is string supply
+                && (supply == SteamEngineSlot.Coal || Vessels.LiquidIn(unit) == Water.Liquid)
+                && (room = supplies.SlotRoom(supply)) > 0) return (supplies, room);
             return dest.Burner is Inventory burner && FuelTakes(dest, item) && (room = burner.Room(item)) > 0 ? (burner, room) : null;
         }
         room = dest.Kind switch {
             ThingKind.Mine => Mines.Need(dest, item),
             ThingKind.Pier => Piers.Need(dest, item, hauling: true),
+            ThingKind.Workshop => Workshops.IntakeRoom(dest, item),
             ThingKind.Tunnel when item != Water.Liquid => Tunnel.Need(dest, item),
             ThingKind.Tunnel => 0,
             ThingKind.TunnelSpot => item == Explosives.Item && dest.Remaining == 0 && Tunnel.Stage == TunnelStage.RigExplosives ? 1 : 0,

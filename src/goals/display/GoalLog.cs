@@ -184,7 +184,7 @@ public partial class GoalLog : VBoxContainer {
         var waiting = Style.Text("", 14, Style.Tan, wrap: true);
         detailBody.AddChild(waiting);
         progress.Watch(() => (Ordered: world.Schematics.HasOrdered(book), Delivered: world.Schematics.HasDelivered(book),
-                Read: world.Schematics.HasRead(book), FirstStepDone: world.Reached(schematic.FirstStepMilestone), CanRead: world.Schematics.CanRead(book)), state => {
+                Read: world.Schematics.HasRead(book), FirstStepDone: schematic.FirstStepComplete(world), CanRead: world.Schematics.CanRead(book)), state => {
                     buy.Text = Mark(state.Ordered, buyStep);
                     read.Visible = state.Delivered;
                     read.Text = Mark(state.Read, readStep);

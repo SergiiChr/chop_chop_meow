@@ -16,7 +16,7 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
         prop.Ladle.Rotation = new Vector3(tip * .89f, 0, 0);
         prop.ReturnLever.Rotation = new Vector3(0, 0, remelting ? Stroke(progress, .12f, .40f, .71f, .99f) * .52f : 0);
         prop.Pan.Visible = refilling && rig != null;
-        prop.Defective.Visible = phase == CastingPhase.Defective || remelting && progress < .78f;
+        prop.ShowMold(PatternId(furnace), phase == CastingPhase.Defective || remelting && progress < .78f);
         prop.WasteOnGround.Visible = furnace.Inventory[Waste] > 0;
         float back = remelting ? Stroke(progress, .37f, .76f, .80f, 1) : 0;
         prop.ReturnFrame.Visible = back > 0;
