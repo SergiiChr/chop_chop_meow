@@ -11,10 +11,12 @@ public partial class Game {
     private async Task HostRunsTheGuestsExcavationOrder(PlayerState guest) {
         var home = guest.Pos;
         var cliff = Cliff.Of(ThingKind.Iron);
+        RemoveThings(Hosted, t => t.IsResource && t.Pos.DistanceSquaredTo(cliff.MineSpot) < 64);
         var mine = Hosted.Add(ThingKind.Mine, cliff.MineSpot);
         OpenMine(mine);
         var passage = new MinePassage(mine);
-        var actor = AutomatonHeavyCarrySteps.StockedAutomaton(Hosted, passage.At(-2.6f, -.9f));
+        // Leave the machine clear of the mine marker's hit area in the overhead view.
+        var actor = AutomatonHeavyCarrySteps.StockedAutomaton(Hosted, passage.At(-5.4f, -.8f));
         Warp(guest, passage.At(-4.4f, .6f));
         Signal("automaton-excavation-ready", $"{actor.Id} {mine.Id}");
         await Until(() => mine.MineExcavated >= 2 && actor.Automaton?.Excavation?.Mine == mine.Id,
@@ -34,10 +36,10 @@ public partial class Game {
         var mine = (await Until(() => world.Find(mineId), t => t != null && view.PropOf(mineId) is { Shown: true },
             "the guest seeing the fitted mine", 12))!;
         var passage = new MinePassage(mine);
-        await Click(view.Screen(actor.Pos, .52f));
+        await CloseWithEsc();
+        await ClickOn(actor);
         await Click("automaton_excavate");
-        await Until(() => view.PickMineFace(view.Screen(passage.Face, .95f))?.Id == mine.Id, "the guest aiming at the fitted mine face", 5);
-        await Click(view.Screen(passage.Face, .95f));
+        await ClickOn(mine);
         await Until(() => mine.MineExcavated >= 2 && mine.Output!["stone"] >= 2 && actor.Automaton?.Excavation?.Mine == mine.Id,
             "the guest receiving the advancing face, stone and Automaton's order", 15);
         Require(passage.Depth(actor.Pos) > 0 && world.CanStand(passage.At(passage.OpenLength + .2f, .9f)),
