@@ -23,8 +23,11 @@ internal static class SteamCarChecks {
         SafeTick(world, 2);
         Require(workshop.WorkshopWork is { Step: 0, Progress: > 0 and < 1 }
             && workshop.Inventory["steel_parts"] == 4 && workshop.Inventory["steel_sheet"] == 0, "The first stage spends only the frame's materials.");
-        world.Deserialize(world.Serialize());
+        string partlyBuilt = world.Serialize();
+        FinishCarStep(world, workshop, 0);
+        world.Deserialize(partlyBuilt);
         workshop = world.Find(workshop.Id)!;
+        Require(workshop.WorkshopWork is { Step: 0, Progress: > 0 and < 1 }, "Loading should return the partially assembled frame.");
         FinishCarStep(world, workshop, 0);
         WorkshopSteps.Deliver(world, workshop, "planks", 8);
         FinishCarStep(world, workshop, 1);
@@ -87,7 +90,11 @@ internal static class SteamCarChecks {
         var before = car.SteamCar!;
         world.SteamCars.SetEngine(car, install: false);
         Require(!before.Engine.Installed && world.Backpack[SteamEngines.Item] == 2, "Removing the engine should return it to the backpack.");
-        world.Deserialize(world.Serialize());
+        string engineOut = world.Serialize();
+        world.SteamCars.SetEngine(car, install: true);
+        Require(before.Engine.Installed && world.Transfer(car.Inventory, world.Backpack, "planks", 8) == 8,
+            "The running world should have changed the engine and emptied the cargo since the save.");
+        world.Deserialize(engineOut);
         car = world.Find(car.Id)!;
         var restored = car.SteamCar!;
         Require(!restored.Engine.Installed && restored.Frame == SteamCarFrame.Workshop && car.Inventory["planks"] == 8
@@ -121,7 +128,10 @@ internal static class SteamCarChecks {
         SafeTick(world, 1);
         Require(stopped.Y < obstacle.Pos.Y - 1.8f && stopped.Y > obstacle.Pos.Y - 2.4f && car.Pos == stopped
             && car.SteamCar.Engine.CoalLeft == left, "A blocked car should stop before hitting the chest without spending more fuel.");
-        world.Deserialize(world.Serialize());
+        string driverSeated = world.Serialize();
+        world.SteamCars.Leave();
+        Require(world.Me.SteamCarId == 0, "The driver should get out before loading.");
+        world.Deserialize(driverSeated);
         car = world.Find(car.Id)!;
         Require(world.Me.SteamCarId == car.Id && car.Pos == stopped && world.Player.DistanceTo(stopped) < .3f,
             "Loading should restore the seated driver and parked car.");

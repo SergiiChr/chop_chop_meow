@@ -13,6 +13,8 @@ public partial class Game {
         var workshop = Hosted.Add(ThingKind.Workshop, new Vector2(26, 26));
         var car = Hosted.Add(ThingKind.SteamCar, workshop.ToWorld(WorkshopSite.Checkout));
         var start = car.Pos;
+        // This scene checks what the guest can drive and see. It needs a clear stretch beyond the apron.
+        RemoveThings(Hosted, t => t.Kind == ThingKind.Tree && Mathf.Abs(t.X - start.X) < 2.5f && t.Y >= start.Y - 2 && t.Y <= start.Y + 5);
         var state = car.SteamCar!;
         var stand = SteamEngines.Stand(workshop);
         Warp(guest, stand);
@@ -22,8 +24,8 @@ public partial class Game {
         Give(guest, SteamEngineSlot.Coal, 2);
         string water = GiveVessel(Hosted, guest, Water.Empty, Water.Liquid, 2);
         Signal("steam-car-ready", $"{car.Id}:{water}");
-        await Until(() => guest.SteamCarId == car.Id && car.Pos.Y > start.Y + 2 && state.Engine.WaterLeft > 0,
-            "the host seeing the guest drive the Steam car", 30);
+        var (drove, at) = await TryUntil(() => car.Pos, position => guest.SteamCarId == car.Id && position.Y > start.Y + 2 && state.Engine.WaterLeft > 0, 30, 0);
+        Require(drove, $"The host should see the guest drive more than two metres out of the apron from {start}, but the car reached {at}.");
         Require(car.Inventory["stone"] == 7 && state.CoalBunker.Count == 1 && state.WaterTank.Count == 1,
             "The host should see separately loaded cargo, Coal and water after the guest starts driving.");
         await Signaled("steam-car-guest-refitted");
