@@ -56,8 +56,8 @@ internal sealed class GlassBlowingView {
         lastResult = GlassResult.None;
     }
 
-    public void Show(Thing forge, ActorRig rig, ActorState actor, float time, float dt) {
-        if (!rig.Root.Visible || actor.Action != ActorAction.Glassblow) { Unattended(forge, time, dt); return; }
+    public void Show(Thing forge, ActorRig rig, ActorState actor) {
+        if (!rig.Root.Visible || actor.Action != ActorAction.Glassblow) { Unattended(forge); return; }
         var result = forge.GlassResult;
         float elapsed = GlassBlowing.ResultSeconds - forge.GlassResultLeft;
         bool reset = forge.GlassBlower != lastBlower || result != lastResult;
@@ -135,7 +135,7 @@ internal sealed class GlassBlowingView {
     }
 
     /// <summary>The glass already in flight can land after the blower steps away.</summary>
-    public void Unattended(Thing forge, float time, float dt) {
+    public void Unattended(Thing forge) {
         if (forge.GlassResult != GlassResult.Melted) { Hide(); return; }
         float elapsed = GlassBlowing.ResultSeconds - forge.GlassResultLeft;
         if (lastResult != GlassResult.Melted) {

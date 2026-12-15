@@ -1273,7 +1273,6 @@ public partial class WorldView : Node3D {
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
             // A passenger looks the way the ferry's bow points: at the landing.
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
-            bool sameAction = state.Action == work;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
             state.Update(worker.Pos, work, facing, dt, backing: aboard || atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
@@ -2554,12 +2553,12 @@ public partial class WorldView : Node3D {
         int blower = thing.GlassBlower;
         if (!live) { forge.Blowing.Hide(); return; }
         if (blower < 0 && crew.TryGetValue(-blower, out var worker))
-            forge.Blowing.Show(thing, worker.Rig, worker.State, World.Time, dt);
+            forge.Blowing.Show(thing, worker.Rig, worker.State);
         else if (blower == World.Me.Id)
-            forge.Blowing.Show(thing, playerRig, player, World.Time, dt);
+            forge.Blowing.Show(thing, playerRig, player);
         else if (blower > 0 && others.TryGetValue(blower, out var guest))
-            forge.Blowing.Show(thing, guest.Rig, guest.State, World.Time, dt);
-        else forge.Blowing.Unattended(thing, World.Time, dt);
+            forge.Blowing.Show(thing, guest.Rig, guest.State);
+        else forge.Blowing.Unattended(thing);
     }
 
     /// <summary>A count the server keeps as a motion shows it: run on by the window's clock in sight, as it is out of sight.</summary>

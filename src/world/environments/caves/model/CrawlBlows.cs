@@ -5,7 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>
 /// Where a player has their boot or fist as they kick or punch at a den's guard, as the player is drawn
-/// (<see cref="CavePoses"/>, <see cref="CaveDrag"/>): on hands and knees the limb reaches for the wolf, its muzzle for a
+/// (<see cref="CavePoses"/>): on hands and knees the limb reaches for the wolf, its muzzle for a
 /// punch and its chest for a kick, as far as the arm or leg stretches. The game lands the blow where the limb meets the
 /// wolf's body as drawn (<see cref="WolfBodies.GapTo"/>). Points are in the player's frame from their place on the
 /// floor: to their left, up and ahead, in metres.
@@ -61,10 +61,4 @@ internal static class CrawlBlows {
             : rest with { Z = FistAhead };
         return rest.Lerp(reach, punch);
     }
-
-    /// <summary>
-    /// The free fist of a player a guard drags by the other arm, <paramref name="punch"/> of the way out at its muzzle:
-    /// across the pull to the left of one facing along it, up and along it from the player's place, as they are drawn.
-    /// </summary>
-    internal static Vector3 HeldPunch(float punch) => new Vector3(.256f, .155f, .821f).Lerp(new Vector3(.141f, .212f, .957f), punch);
 }

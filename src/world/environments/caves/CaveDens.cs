@@ -350,19 +350,19 @@ public sealed class CaveDens(World world) {
     /// their boot or fist is drawn meets the wolf's body as drawn (<see cref="WolfBodies.GapTo"/>), as a weapon's blade does.
     /// </summary>
     private bool BlowTouches(Wolf guard, CaveHunt hunt) {
+        // Held, the wolf's jaws are on the boot that kicks, or on the wrist beside the fist that punches its muzzle.
+        if (hunt.Stage is CaveDenStage.Pull or CaveDenStage.DragIn) return true;
         float feet = world.Footing.Of(world.S.Actor), wolfFeet = world.Footing.Of(guard);
-        bool held = hunt.Stage is CaveDenStage.Pull or CaveDenStage.DragIn;
-        // Held, the player lies along the pull; on hands and knees they face the way they crawl.
-        var ahead = held ? -Vector2.FromAngle(guard.Facing) : world.Caves.Heading;
+        // On hands and knees the player faces the way they crawl.
+        var ahead = world.Caves.Heading;
         var left = BodySide.Out(ahead, BodySide.Left);
         var target = CrawlBlows.Target(guard, world.Player, ahead, feet, wolfFeet, hunt.Front);
+        float radius = hunt.Front ? CrawlBlows.FistRadius : CrawlBlows.BootRadius;
         int steps = (int)MathF.Ceiling(KickLands * 120);
         for (int step = 0; step <= steps; step++) {
-            float time = KickLands * step / steps, progress = time / KickSeconds;
+            float progress = KickLands * step / steps / KickSeconds;
             float blow = Mathf.SmoothStep(.02f, .33f, progress) * (1 - Mathf.SmoothStep(.37f, .95f, progress));
-            Vector3 limb = held ? hunt.Front ? CrawlBlows.HeldPunch(blow) : DenDrag.Grip(false, hunt.PullDistance, blow)
-                : hunt.Front ? CrawlBlows.Fist(blow, world.TorchLit, target) : CrawlBlows.Boot(blow, target);
-            float radius = hunt.Front ? CrawlBlows.FistRadius : CrawlBlows.BootRadius;
+            var limb = hunt.Front ? CrawlBlows.Fist(blow, world.TorchLit, target) : CrawlBlows.Boot(blow, target);
             var at = world.Player + left * limb.X + ahead * limb.Z;
             if (WolfBodies.GapTo(guard, at, feet + limb.Y - wolfFeet) - radius - Swings.NearMiss <= 0) return true;
         }
