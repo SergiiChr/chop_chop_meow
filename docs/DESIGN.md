@@ -2582,7 +2582,7 @@ Run consumes Coal and Water in whole units from the inventory and keeps unused f
 The Steam technology book unlocks the Grain mill plan. The fixed recipe `grain_mill_flour` is an alternate route on the recipe map and uses the same wheat and Flour as the primary, manual recipe.
 The station uses the ordinary batch start and finish methods, stock transfers and Wheat and Flour hauling. Coal and water are operating supplies in the station inventory.
 The host begins a batch only with a fitted engine, 16 free wheat, room for Flour, and both supplies. It reserves the wheat once and calls `SteamEngineSlot.Run` only to move the batch forward.
-The station's saved batch and fitted engine keep their progress, stored supplies and fractions across a save or update. Refilling the missing supply starts the same batch again without an operator.
+The station keeps its powered seconds at the same precision as the engine's Coal and water charges and shows them on the usual progress bar. Saves and updates carry both the batch and the fitted engine. Refilling the missing supply starts the same batch again without an operator.
 The unmodified Cooking table or hand recipe stays the primary Flour recipe on the map. The Grain mill route points to the nearest built Grain mill once the plan is known.
 
 ### Pier and dry dock

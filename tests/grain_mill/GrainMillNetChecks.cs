@@ -11,7 +11,7 @@ public partial class Game {
     private async Task HostRunsTheGuestsGrainMill(PlayerState guest) {
         var home = guest.Pos;
         var mill = Hosted.Add(ThingKind.GrainMill, new Vector2(29, 25));
-        Warp(guest, mill.Pos + Vector2.Down);
+        Warp(guest, mill.Pos + 2 * Vector2.Down);
         Give(guest, SteamEngines.Item);
         Give(guest, "wheat", 16);
         Give(guest, "coal", 4);
@@ -24,7 +24,12 @@ public partial class Game {
         await Signaled("grain-mill-stop-seen");
         water = GiveVessel(Hosted, guest, Bucket.Item, Water.Liquid, 7);
         Signal("grain-mill-refill", water);
-        await Until(() => mill.Inventory["flour"] == 16 && !mill.Processing, "the guest's refill finishing the load on the host", 60);
+
+        await Until(() => guest.Backpack[water] == 0, "the guest's bucket pouring into the mill", 10);
+        await Until(() => mill.Progress > 5 || mill.Inventory["flour"] == 16, "powered progress after pouring the water", 10);
+        await Until(() => !GrainMill.Running(mill), "the restarted mill's power no longer being used", 44);
+        Require(mill.Inventory["flour"] == 16 && !mill.Processing,
+            $"Expected one batch after the refill. Progress {mill.Progress:R}, CoalLeft {mill.GrainMillEngine!.CoalLeft:R}, WaterLeft {mill.GrainMillEngine.WaterLeft:R}, Coal {mill.Inventory["coal"]}, water {mill.Inventory[Water.Liquid]}, Flour {mill.Inventory["flour"]}.");
         await Signaled("grain-mill-flour-seen");
         RemoveThings(Hosted, t => t == mill);
         Warp(guest, home);
