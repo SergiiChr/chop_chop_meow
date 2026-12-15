@@ -318,6 +318,7 @@ public static class WorldModels {
                     Add(casting.Body, SteamMold.Tray, casting.CastingSteel, Vector3.Zero);
                     foreach (var bar in casting.PotIngots) bar.Show();
                 }
+                if (prop is GrainMillProp mill) mill.Warm();
                 if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Root.Show(); }
                 if (prop is FarmProp farm) {
                     farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
@@ -465,6 +466,7 @@ public static class WorldModels {
         ThingKind.CaveAshes => [new Hit(.7f, 0, .5f)],
         ThingKind.Water => new[] { new Hit(1.2f, 0, .5f) },
         ThingKind.Furnace => new[] { new Hit(.72f, 0, 1.15f) },
+        ThingKind.GrainMill => [new Hit(GrainMill.Footprint, 0, .94f), new Hit(.96f, .94f, GrainMillProp.Height)],
         ThingKind.IndustrialCokeFurnace => [new Hit(1.4f, 0, 1.57f), new Hit(.92f, 1.57f, IndustrialCokeFurnaceShape.Height)],
         ThingKind.BeehiveCokeOven => [new Hit(1.75f, 0, .72f), new Hit(1.33f, .72f, 1.23f), new Hit(.86f, 1.23f, BeehiveCokeOven.HatchHeight)],
         ThingKind.Reinforced => new[] { new Hit(.95f, 0, 1.45f) },
@@ -549,6 +551,7 @@ public static class WorldModels {
             case ThingKind.Water: prop = new Prop(); break;
             case ThingKind.Furnace: prop = BlockFurnace(); break;
             case ThingKind.IndustrialCokeFurnace: prop = new IndustrialCokeFurnaceProp(); break;
+            case ThingKind.GrainMill: prop = new GrainMillProp(); break;
             case ThingKind.BeehiveCokeOven: prop = new BeehiveCokeOvenProp(); break;
             case ThingKind.Reinforced: prop = DrumForge(); break;
             case ThingKind.Pump:

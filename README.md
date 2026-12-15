@@ -511,7 +511,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | Place | Jobs |
 | --- | --- |
 | Crafting bench, Anvil, Steam press, cooking table, packing station | Produce, Haul |
-| Stone furnace, canning station | Haul |
+| Stone furnace, canning station, Grain mill | Haul |
 | Beehive coke oven, Industrial coke furnace | Work, Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
@@ -2024,6 +2024,14 @@ Open its recipe panel, choose **Fit engine**, and load Coal and fresh water into
 Queue a batch as at the Anvil. **Operate** walks you back to the handles when a batch is waiting. A worker assigned to **Produce** can also run it. **Haul** brings the ingredients and engine supplies and takes away finished goods.
 The press makes Steel parts, Steel sheets, Tin sheets and Steel pipe with its built-in die. A player or a base worker finishes each in half the manual Anvil time with a Steel hammer.
 Progress and any fuel already charged are held while the operator leaves or a supply runs out. **Remove engine** returns the Steam engine to the backpack.
+
+### Grain mill
+
+Read the **Steam technology book** to learn the Grain mill plan. Build it with 12 Stone bricks, 8 Wood planks and 4 Steel parts.
+Select the mill, choose **Fit Steam engine**, then fill the wheat and Coal slots and pour water from a filled vessel into the water slot.
+With both supplies available, the mill takes 16 wheat from the hopper and grinds it into 16 Flour in 32 seconds of powered work. The flywheel turns while the mill grinds.
+You can leave after loading. If the mill runs out of Coal or water, top up the empty supply to continue from the same point.
+Take the finished Flour from the output slot. A hauler can bring wheat and take Flour away. Fill the Coal and water slots yourself.
 
 ## Pier
 

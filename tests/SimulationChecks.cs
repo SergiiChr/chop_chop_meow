@@ -6,6 +6,7 @@ using static Checks;
 public static class SimulationChecks {
     public static void Run(GameData data) {
         SteamPressChecks.Run(data);
+        GrainMillChecks.Run(data);
         SteamEngineChecks.Run(data);
         WolfDeerChecks.Run(data);
         VolcanoCraterChecks.Run(data);

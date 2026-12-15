@@ -188,6 +188,7 @@ public sealed class Construction(World world) {
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
         if (kind == ThingKind.IndustrialCokeFurnace && !DryCastingGround(p, rotation)) return "Leave dry, open ground under the furnace and around the mold for the carriers.";
+        if (kind == ThingKind.GrainMill && !DryFootprint(p, GrainMill.Footprint)) return "Leave dry, open ground for the Grain mill.";
         if (kind == ThingKind.BeehiveCokeOven && !DryFootprint(p, BeehiveCokeOven.Footprint)) return "Leave dry, open ground for the whole oven.";
         if (!below && kind == ThingKind.Reinforced && !DryFootprint(p + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius))
             return "Leave dry, open ground under the furnace's bellows.";
@@ -511,6 +512,7 @@ public sealed class Construction(World world) {
         if (t.CokeOvenRaking is { OperatorId: > 0 }) return "Wait until the bottom window is clear.";
         if (t.CokeOvenLoading is { OperatorId: > 0 }) return "Wait until the hatch is clear.";
         if (t.Casting != null) return "Finish the casting before taking down the furnace.";
+        if (t.Kind == ThingKind.GrainMill && GrainMill.DismantleBlock(t) is string millBlock) return millBlock;
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         if (t.SteamPress?.Engine.Installed == true) return "Remove the Steam engine before taking down the Steam press.";
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";

@@ -231,6 +231,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <c>--den-down</c> with a den's number has a blast already have brought that den down.
     /// </summary>
     private void Stage() {
+        if (Launch.Has("--grain-mill")) { GrainMillReview.Stage(world, view, panel, ui); return; }
         if (Launch.Value("--geological-survey") is string survey) {
             GeologicalSurveyReview.Stage(world, view, survey);
             if (Launch.Has("--hide-ui")) ui.Visible = false;
