@@ -199,15 +199,16 @@ internal static class BadlandsWildlifeChecks {
     private static void CheckABadlandsFarmCompostsUprootedWheatAndSowsAgain(GameData data) {
         var (world, farm, compost) = BadlandsSteps.FarmNearBoar(data);
         BadlandsSteps.UntilUprooted(world, farm);
-        SetupSteps.Give(world, Inventory.Coins, 25);
         var worker = SetupSteps.AddWorker(world, farm.Pos);
+        var helper = SetupSteps.AddWorker(world, farm.Pos + Vector2.Up * .7f);
         farm.Inventory.Add("wheat_seeds", 1);
         world.SetDuty(worker, farm, JobKind.Farm, true);
-        WorldSteps.Work(world, data.DaySeconds * 2, () => farm.Output![Farms.OrganicWaste] > 0);
+        world.SetDuty(helper, farm, JobKind.Farm, true);
+        WorldSteps.Work(world, data.HourSeconds * 8, () => farm.Output![Farms.OrganicWaste] > 0);
         Require(farm.Output![Farms.OrganicWaste] == 4 && farm.FarmStage == FarmStage.Fallow && world.Farms.HasHoofprints(farm),
             $"Farm should clear the crop into Organic waste and leave the hoofprints (found {farm.FarmStage}, {farm.Output![Farms.OrganicWaste]} waste, {worker.Status}, day {world.Day} at {world.Hour})");
         world.SetDuty(worker, farm, JobKind.Haul, true);
-        WorldSteps.Work(world, data.DaySeconds * 2, () => farm.FarmStage == FarmStage.Growing);
+        WorldSteps.Work(world, data.HourSeconds * 3, () => farm.FarmStage == FarmStage.Growing);
         Require(farm.Output[Farms.OrganicWaste] == 0 && compost.Inventory[Farms.OrganicWaste] == 0 && farm.FarmStage == FarmStage.Growing
             && farm.Inventory["wheat_seeds"] == 0, $"the hauler should compost the waste and bring back fertilizer so the stocked seed can sow (found {farm.FarmStage}, {worker.Status})");
     }
