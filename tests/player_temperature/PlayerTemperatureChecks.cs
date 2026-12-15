@@ -47,10 +47,10 @@ public static class PlayerTemperatureChecks {
     private static void CheckMountainShadowReachesAStationaryPlayer(GameData data) {
         var world = EmptyWorld(data);
         world.Player = MountainShadow;
-        SummerSunArc(world, .2f);
-        world.Tick(0);
+        SummerSunArc(world, .5f);
+        world.Tick(.5f);
         Require(world.Temperature.SunExposure == SunExposure.DirectSun, $"the fixed spot near the western range should start in sunlight, got {world.Temperature}");
-        SafeTick(world, .6f * data.Sunset * data.DaySeconds, step: .5f);
+        SafeTick(world, .25f * data.Sunset * data.DaySeconds, step: .5f, until: () => world.Temperature.SunExposure == SunExposure.Shade);
         Require(world.Player == MountainShadow && world.Temperature is { SunExposure: SunExposure.Shade, Trend: TemperatureTrend.Cooling },
             $"by late afternoon the western range should cast a shadow over the same spot, got {world.Temperature}");
     }
