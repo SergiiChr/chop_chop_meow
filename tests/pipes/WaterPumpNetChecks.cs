@@ -30,6 +30,7 @@ public partial class Game {
         await Signaled("water-pump-stopped");
         await Signaled("water-pump-restarted");
         await Until(() => pump.PumpEngine is { Installed: false }, "the guest removing the engine on the host", 15);
+        await Signaled("water-pump-engine-returned");
 
         stood = Hosted.Player;
         Hosted.Player = pump.Pos + Vector2.Down;
@@ -64,5 +65,7 @@ public partial class Game {
         Signal("water-pump-restarted");
         world.UnslotTool(pump, SteamEngines.Item);
         await Until(() => world.Backpack[SteamEngines.Item] == engines, "the removed engine returning to the guest", 15);
+        Signal("water-pump-engine-returned");
+        await Until(() => world.Find(id) == null, "the host clearing the test pump before the next scene", 15);
     }
 }
