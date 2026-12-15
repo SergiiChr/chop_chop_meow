@@ -379,11 +379,19 @@ public sealed class WorldUpdates {
         if (!SameOrderedFields(now, then)) return false;
         changedNumbers.Clear();
         Range? boatMotion = null;
+        double? sawmillWetness = null;
         for (int i = 0; i < nowFields.Count; i++) {
             var field = nowFields[i];
-            if (Value(then, thenFields[i]).SequenceEqual(Value(now, field))) continue;
+            var previous = Value(then, thenFields[i]);
+            var current = Value(now, field);
+            if (previous.SequenceEqual(current)) continue;
             var name = Name(now, field);
             if (target is Thing { Boat: not null } && name.SequenceEqual("Boat"u8)) { boatMotion = field; continue; }
+            if (target is Thing { Sawmill: not null } && name.SequenceEqual("Sawmill"u8)
+                && TryReadNumberChange(previous, current, "Wetness"u8, out double wetness)) {
+                sawmillWetness = wetness;
+                continue;
+            }
             int number = Numbers<T>.Of(name);
             if (number < 0) return false;
             changedNumbers.Add((field, number));
@@ -400,12 +408,39 @@ public sealed class WorldUpdates {
                 Numbers<BoatState>.All[number].Set(boat, ref reader);
             }
         }
+        if (sawmillWetness is double changedWetness && target is Thing { Sawmill: { } mill }) mill.Wetness = changedWetness;
         foreach (var (field, number) in changedNumbers) {
             var reader = new Utf8JsonReader(Value(now, field));
             reader.Read();
             Numbers<T>.All[number].Set(target, ref reader);
         }
         return true;
+    }
+
+    /// <summary>Reads a changed number when the rest of its nested object will stay the same.</summary>
+    private static bool TryReadNumberChange(ReadOnlySpan<byte> before, ReadOnlySpan<byte> after, ReadOnlySpan<byte> name, out double value) {
+        value = 0;
+        return FindNumber(before, name, out var previous, out _)
+            && FindNumber(after, name, out var current, out value)
+            && before[..previous.Start].SequenceEqual(after[..current.Start])
+            && before[previous.End..].SequenceEqual(after[current.End..]);
+    }
+
+    private static bool FindNumber(ReadOnlySpan<byte> json, ReadOnlySpan<byte> name, out (int Start, int End) range, out double value) {
+        range = default;
+        value = 0;
+        var reader = new Utf8JsonReader(json);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return false;
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName) {
+            bool found = reader.ValueTextEquals(name);
+            if (!reader.Read()) return false;
+            if (found) {
+                range = ((int)reader.TokenStartIndex, (int)reader.BytesConsumed);
+                return reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out value);
+            }
+            reader.Skip();
+        }
+        return false;
     }
 
     /// <summary>Sets the world's clock from its entry.</summary>

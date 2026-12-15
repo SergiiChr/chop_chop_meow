@@ -9,9 +9,7 @@ internal static class MachineryCondition {
 
     internal static bool CanGetWet(ThingKind kind) => kind == ThingKind.Sawmill;
 
-    internal static bool ValidWetness(Thing machine) => CanGetWet(machine.Kind)
-        ? machine.Wetness is >= 0 and <= 1 && (machine.Wetness < 1 || Broken(machine))
-        : machine.Wetness == 0;
+    internal static bool ValidWetness(Thing machine, double wetness) => wetness is >= 0 and <= 1 && (wetness < 1 || Broken(machine));
 
     internal static bool Broken(Thing machine) => machine.Repair is { Needed: true };
 
@@ -21,13 +19,12 @@ internal static class MachineryCondition {
         machine.Repair.SecondsLeft = RepairSeconds;
     }
 
-    internal static void UpdateWetness(Thing machine, Precipitation outdoors, Precipitation atEquipment, double hours) {
+    internal static double UpdateWetness(double wetness, Precipitation outdoors, Precipitation atEquipment, double hours) {
         double change = atEquipment switch {
             Precipitation.Heavy => hours / HeavyRainHours,
             Precipitation.Light => hours / LightRainHours,
             _ => outdoors == Precipitation.None ? -hours / DryingHours : 0
         };
-        machine.Wetness = Math.Clamp(machine.Wetness + change, 0, 1);
-        if (machine.Wetness == 1) Break(machine);
+        return Math.Clamp(wetness + change, 0, 1);
     }
 }

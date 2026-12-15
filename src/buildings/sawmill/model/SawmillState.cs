@@ -12,6 +12,7 @@ internal sealed class SawmillState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Fed { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double Sawed { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float KickbackLeft { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double Wetness { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public SawmillMotion Motion { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Operator { get; set; }
     [JsonIgnore] internal Worker? AtHandle { get; set; }

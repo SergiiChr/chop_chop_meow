@@ -12,7 +12,7 @@ public sealed class Repairs(World world) {
         var at = sawmill ? place.ToWorld(SawmillSite.RepairStand) : place.Pos;
         float reach = sawmill ? Sawmill.StandReach : Mathf.Max(World.WalkReach, World.Footprint(place.Kind) + .45f);
         bool working = WorkAt(worker, at, reach, world.Lower(world.Data.Name(place.Kind)), work, dt, exact: sawmill);
-        if (!work.Needed && place.Wetness == 1) place.Wetness = 0;
+        if (!work.Needed && place.Sawmill is { Wetness: 1 } state) state.Wetness = 0;
         return working;
     }
 

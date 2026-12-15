@@ -14,6 +14,7 @@ internal static class SawmillWeatherChecks {
         Test(CheckASoakedSawmillDriesBeforeItBreaks, data);
         Test(CheckRainDamageWaitsForRepairAndTheCutCanStillKickBack, data);
         Test(CheckWetnessTicksWithoutAllocating, data);
+        Test(CheckAChangingWetnessUpdateKeepsTheGuestSawmillInPlace, data);
     }
 
     private static void CheckOneTentCoversBothVulnerableSawmillComponents(GameData data) {
@@ -135,5 +136,35 @@ internal static class SawmillWeatherChecks {
         SetWeather(world, DrySeed, world.Time);
         AllocationChecks.Check("tick: Sawmill drying in clear weather", () => { world.Tick(1 / 60f); Fed(world); }, warmup: 10, runs: 60);
         Require(mill.Wetness > 0 && mill.Wetness < wetness, "Wetness should decrease during the measured drying ticks.");
+    }
+
+    private static void CheckAChangingWetnessUpdateKeepsTheGuestSawmillInPlace(GameData data) {
+        var world = EmptyWorld(data);
+        var mill = BuildMill(world);
+        Stock(world, mill, water: 2);
+        StartRain(world, Precipitation.Heavy);
+        SafeTick(world, 20, step: .5f);
+        var key = new EntryKey(EntryKey.Thing, mill.Id);
+        var host = new WorldUpdates();
+        var guest = new WorldUpdates();
+        var before = host.Capture(world);
+        var guestBefore = guest.Merge(null, host.Delta(before, null));
+        var shown = WorldUpdates.Read<Thing>(guestBefore[key]);
+        SafeTick(world, 15, step: .5f);
+        var after = host.Capture(world);
+        var guestAfter = guest.Merge(guestBefore, host.Delta(after, before));
+        Require(shown.Wetness is > .27 and < .29 && mill.Wetness is > .49 and < .51, "The host should be wetter than the guest before applying the update.");
+
+        bool applied = true;
+        var earlier = guestBefore[key];
+        var later = guestAfter[key];
+        AllocationChecks.Check("update: Sawmill Wetness", () => applied &= guest.SetNumbers(shown, earlier, later), warmup: 10, runs: 60);
+        Require(applied && shown.Wetness == mill.Wetness && shown.Sawmill?.Engine.Installed == true,
+            "The guest should receive the higher Wetness while keeping the fitted Steam engine.");
+
+        world.Sawmill.FitEngine(mill, false);
+        var engineRemoved = host.Capture(world);
+        Require(!guest.SetNumbers(shown, later, engineRemoved[key]),
+            "The guest still needs the full Sawmill entry when the fitted engine changes.");
     }
 }

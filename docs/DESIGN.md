@@ -1129,6 +1129,7 @@ Drying from 100% takes two clear in-game hours, and Wetness holds steady under c
 Saturation gives the Sawmill six simulation seconds of Repair work from the other side of the saw blade from the feed lever.
 Drying alone leaves that work outstanding. Finishing the repair also clears any water still saturating the machine.
 The host saves and sends the machine's Wetness and Repair work. A break holds the Log, the cut and the Steam engine's supplies in place until work resumes.
+Wetness is stored with the Sawmill state. A guest updates it in place when it is the only change to that state.
 
 ### Night and wolves
 

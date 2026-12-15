@@ -75,11 +75,13 @@ internal sealed class Sawmill(World world) {
         var rain = world.Weather.Rain;
         double hours = dt / (double)world.Data.HourSeconds;
         foreach (var mill in mills) {
-            if (rain == Precipitation.None && mill.Wetness == 0) continue;
+            var state = mill.Sawmill!;
+            if (rain == Precipitation.None && state.Wetness == 0) continue;
             var atEquipment = world.Weather.RainAt(mill, SawmillSite.Blade);
-            if (atEquipment == Precipitation.None && mill.Sawmill!.Engine.Installed)
+            if (atEquipment == Precipitation.None && state.Engine.Installed)
                 atEquipment = world.Weather.RainAt(mill, SawmillSite.Drive);
-            MachineryCondition.UpdateWetness(mill, rain, atEquipment, hours);
+            state.Wetness = MachineryCondition.UpdateWetness(state.Wetness, rain, atEquipment, hours);
+            if (state.Wetness == 1) MachineryCondition.Break(mill);
         }
     }
 
@@ -136,6 +138,7 @@ internal sealed class Sawmill(World world) {
     internal static bool Valid(Thing mill) {
         if (mill.Kind != ThingKind.Sawmill) return mill.Sawmill == null;
         return mill.CaveFloor == null && mill.Pos.IsFinite() && mill.BatchNumber >= 0 && mill.Sawmill is { Engine: { } } state && state.Engine.Valid()
+            && MachineryCondition.ValidWetness(mill, state.Wetness)
             && state.Fed is >= 0 and <= 1 && state.Sawed is >= 0 and < 1 && state.KickbackLeft is >= 0 and <= HaltSeconds
             && Enum.IsDefined(state.Motion) && (state.Motion == SawmillMotion.Idle ? state.Operator == 0 : state.Operator > 0)
             && (state.Sawed == 0 || state.Fed == 1) && (state.KickbackLeft == 0 || state.Sawed == CatchAt && state.Motion == SawmillMotion.Idle)
