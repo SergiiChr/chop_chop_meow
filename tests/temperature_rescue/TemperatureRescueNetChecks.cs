@@ -16,6 +16,8 @@ public partial class Game {
             Hosted.As(guest, Hosted.Doorways.Leave);
             await Until(() => guest.Sheltered == 0 && guest.Door == Doorway.None, "the guest outside before the rescue scene", 5);
         }
+        // The barrel scene leaves empty barrels in the guest's backpack. Set those aside for this rescue.
+        int barrels = Drop(guest, Barrel.Item);
         var patient = Hosted.Me;
         var from = CabinShadow + Vector2.Right * 4;
         var way = PlayerControl.KeyDirection(0, 1);
@@ -47,6 +49,7 @@ public partial class Game {
         SafeTick(Hosted, Hosted.Data.HourSeconds, step: .25f, until: () => !Hosted.Downed);
         Require(!Hosted.Downed && patient.Health > 0 && patient.Pos.DistanceTo(fire.Pos) < World.FireReach, "the same player should wake alive by the fire");
         await Signaled("rescue-awake");
+        if (barrels > 0) Give(guest, Barrel.Item, barrels);
         Hosted.TemperatureCollapse.ColdTiming = null;
     }
 

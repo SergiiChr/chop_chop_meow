@@ -568,7 +568,7 @@ About one more in-game hour in direct sun kills you. Shade stops that time from 
 The shadow cast by a Tent can cool you in summer.
 You wake when your temperature returns to the middle of the gauge. A cabin or nightfall can also give you a chance to cool.
 
-A nearby player can select the collapsed player to carry them. Walk toward shade or a burning campfire, and press Esc to set them down.
+A nearby player with both hands free can select the collapsed player to carry them. Walk toward shade or a burning campfire, and press Esc to set them down.
 At the door of an unlocked cabin with room, select the cabin to bring the player inside.
 The person being carried keeps their belongings and can feel the change in exposure on the way.
 If the carry is interrupted or the host loads a save made during it, the player is on the ground at the last recorded position.
