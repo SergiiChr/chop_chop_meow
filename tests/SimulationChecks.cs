@@ -94,6 +94,7 @@ public static class SimulationChecks {
         RainChecks.Run(data);
         TentChecks.Run(data);
         RepairChecks.Run(data);
+        WinterPipeChecks.Run(data);
         CampfireChecks.Run(data);
         HiringChecks.Run(data);
         MedicalLeaveChecks.Run(data);

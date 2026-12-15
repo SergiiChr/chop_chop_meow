@@ -66,6 +66,7 @@ public sealed class Plumbing(World world, Barrels barrels) {
     }
 
     internal void Tick(float dt) {
+        world.SteelPipes.BurstWetPipes();
         RefreshNetworks();
         foreach (var pump in world.ThingsOf(ThingKind.Pump)) {
             float liters = WaterPumps.Advance(pump, dt);
@@ -113,6 +114,7 @@ public sealed class Plumbing(World world, Barrels barrels) {
             if (network.Stored == 0) network.Liquid = null;
         }
         active.Clear();
+        world.SteelPipes.BurstWetPipes();
     }
 
     private static bool SelectLiquid(Network network, string liquid) {
@@ -209,7 +211,7 @@ public sealed class Plumbing(World world, Barrels barrels) {
         networks.Clear();
         groups.Clear();
         foreach (int index in pipes.Tiles) {
-            if (networks.ContainsKey(index)) continue;
+            if (networks.ContainsKey(index) || pipes.Broken(index)) continue;
             var network = new Network();
             groups.Add(network);
             ConnectedTiles(index, component);

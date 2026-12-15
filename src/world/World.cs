@@ -290,6 +290,8 @@ public sealed class Worker : ITraveller {
     internal float RescueRetry;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
+    /// <summary>The map index of the pipe the worker is hammering.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RepairPipeIndex { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
     [JsonIgnore] public JobKind? Doing { get; set; }
     /// <summary>The worker's jobs and haul groups in the order they come first: the first that can be done is the one in hand.</summary>
@@ -547,7 +549,7 @@ public sealed class SaveState {
     public HashSet<int> StrippedSand { get; set; } = new();
     /// <summary>The latest move of each disturbed fish school, keyed by its starting spot.</summary>
     public Dictionary<int, FishSchoolRelocation> FishSchoolRelocations { get; set; } = new();
-    /// <summary>The shape and rotation of each steel pipe, keyed by the tile's place in the map's rows.</summary>
+    /// <summary>The shape, rotation and condition of each steel pipe, keyed by the tile's place in the map's rows.</summary>
     public Dictionary<int, PipeTile> SteelPipes { get; set; } = new();
     /// <summary>Liters in each wet steel pipe, keyed by its index in the map's rows.</summary>
     public Dictionary<int, double> PipeWater { get; set; } = new();
@@ -3100,6 +3102,7 @@ public sealed partial class World {
         w.JobsBlocked = false;
         if (w.HeavyCarryId != 0 || Rescue.IsRescuing(w)) return;
         w.WorkState = WorkerWorkState.Idle;
+        w.RepairPipeIndex = null;
         w.LunchHeading = 0;
         if (w.FishingTrip is BoatFishingTrip trip) { BoatFishing.Tick(w, trip, dt); return; }
         if (w.SurfaceCrossing.Crossing != null) {

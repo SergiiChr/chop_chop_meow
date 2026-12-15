@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Steel pipe tiles in their own layer under the ground, buildings and paths.</summary>
 public sealed class SteelPipes(World world) {
     public const double Capacity = 1;
+    private const float RepairSeconds = 6;
     private const int East = 1 << 0, South = 1 << 2, West = 1 << 4, North = 1 << 6;
     private static readonly (Vector2I Offset, int Port, int Opposite)[] SideDirections = [
         (Vector2I.Right, East, West), (Vector2I.Down, South, North),
@@ -20,8 +21,10 @@ public sealed class SteelPipes(World world) {
     private int revision, waterRevision;
     private readonly HashSet<int> validatedTiles = [];
     private readonly Queue<int> validateNext = [];
+    private readonly List<int> bursting = [];
+    private int checkedWater = -1;
 
-    /// <summary>A number that changes when pipes are laid or removed or the pipe layer is loaded.</summary>
+    /// <summary>A number that changes when a pipe's layout or condition changes, or the pipe layer is loaded.</summary>
     public int Revision {
         get {
             var pipes = world.S.SteelPipes;
@@ -46,8 +49,13 @@ public sealed class SteelPipes(World world) {
     /// <summary>Whether a pipe is already laid on this tile.</summary>
     public bool Laid(Vector2I tile) => Terrain.OnMap(tile) && world.S.SteelPipes.ContainsKey(Terrain.TileIndex(tile));
 
-    private PipeTile? PipeAt(Vector2I tile) =>
+    /// <summary>The pipe on this tile, or null if there is none.</summary>
+    public PipeTile? PipeAt(Vector2I tile) =>
         Terrain.OnMap(tile) && world.S.SteelPipes.TryGetValue(Terrain.TileIndex(tile), out var pipe) ? pipe : null;
+
+    internal bool Broken(int index) => world.S.SteelPipes.TryGetValue(index, out var pipe) && pipe.Broken;
+
+    internal static Vector2I Tile(int index) => new(index % Terrain.Size, index / Terrain.Size);
 
     /// <summary>The rotation of the pipe on this tile in radians from east toward south, or null if there is none.</summary>
     public float? RotationAt(Vector2I tile) => PipeAt(tile)?.Rotation;
@@ -69,14 +77,14 @@ public sealed class SteelPipes(World world) {
 
     /// <summary>Directions shared by this laid pipe and the pipes next to it, as bits clockwise from east.</summary>
     public int ConnectionMask(Vector2I tile) =>
-        PipeAt(tile) is PipeTile pipe ? PreviewMask(tile, pipe.Rotation, pipe.Shape) : 0;
+        PipeAt(tile) is { Broken: false } pipe ? PreviewMask(tile, pipe.Rotation, pipe.Shape) : 0;
 
     /// <summary>Directions that laying this pipe on the tile would join to its neighbors, as bits clockwise from east.</summary>
     public int PreviewMask(Vector2I tile, float rotation, PipeShape shape) {
         if (!Terrain.OnMap(tile)) return 0;
         int ports = PortMask(rotation, shape), links = 0;
         foreach (var (offset, port, opposite) in Sides) {
-            if ((ports & port) == 0 || PipeAt(tile + offset) is not PipeTile other) continue;
+            if ((ports & port) == 0 || PipeAt(tile + offset) is not { Broken: false } other) continue;
             if ((PortMask(other.Rotation, other.Shape) & opposite) != 0) links |= port;
         }
         return links;
@@ -93,7 +101,49 @@ public sealed class SteelPipes(World world) {
         int index = Terrain.TileIndex(tile);
         if (!world.S.SteelPipes.Remove(index)) return;
         if (LiquidAt(index) is string liquid) Store(index, liquid, 0);
+        world.DropPipeRepairDuties(index);
         revision++;
+    }
+
+    /// <summary>Fits insulation to one laid pipe without changing its contents or its connections.</summary>
+    internal void Insulate(Vector2I tile) {
+        if (PipeAt(tile) is not { Insulated: false } pipe) return;
+        world.S.SteelPipes[Terrain.TileIndex(tile)] = pipe with { Insulated = true };
+        revision++;
+    }
+
+    /// <summary>Water in bare pipe sections freezes and bursts them while the settlement is in winter.</summary>
+    internal void BurstWetPipes() {
+        if (world.Season != Season.Winter) { checkedWater = -1; return; }
+        if (checkedWater == WaterRevision) return;
+        var pipes = world.S.SteelPipes;
+        foreach (int index in world.S.PipeWater.Keys)
+            if (!pipes[index].Insulated) bursting.Add(index);
+        foreach (int index in bursting) {
+            pipes[index] = pipes[index] with { Repair = new RepairWork { SecondsLeft = RepairSeconds } };
+            Store(index, Water.Liquid, 0);
+        }
+        if (bursting.Count > 0) { revision++; bursting.Clear(); }
+        checkedWater = WaterRevision;
+    }
+
+    internal bool Repair(Worker worker, int index, float dt) {
+        var at = Tile(index);
+        if (PipeAt(at) is not { Repair: { Needed: true } work } pipe) {
+            worker.Status = "Waiting for pipe damage";
+            return false;
+        }
+        if (world.PipesWouldMix(at, PreviewMask(at, pipe.Rotation, pipe.Shape))) {
+            worker.Status = "Waiting for the pipe lines to hold the same liquid";
+            return false;
+        }
+        if (!world.Repairs.WorkAt(worker, at, World.WalkReach, "steel pipe", work, dt)) return false;
+        if (worker.WorkState == WorkerWorkState.Repairing) worker.RepairPipeIndex = index;
+        if (!work.Needed) {
+            world.S.SteelPipes[index] = pipe with { Repair = null };
+            revision++;
+        }
+        return true;
     }
 
     /// <summary>Liters standing in the pipe at this map index, or zero when it is empty.</summary>
@@ -128,7 +178,7 @@ public sealed class SteelPipes(World world) {
                     var next = at + offset;
                     if ((ports & port) == 0 || !Terrain.OnMap(next)) continue;
                     int index = Terrain.TileIndex(next);
-                    if (layout.TryGetValue(index, out var other) && (PortMask(other.Rotation, other.Shape) & opposite) != 0 && validatedTiles.Add(index))
+                    if (layout.TryGetValue(index, out var other) && !other.Broken && (PortMask(other.Rotation, other.Shape) & opposite) != 0 && validatedTiles.Add(index))
                         validateNext.Enqueue(index);
                 }
             }
@@ -140,7 +190,7 @@ public sealed class SteelPipes(World world) {
     internal static bool ValidWater(Dictionary<int, double>? water, Dictionary<int, PipeTile> layout) {
         if (water == null) return false;
         foreach (var (index, liters) in water)
-            if (!layout.ContainsKey(index) || !(liters > 0 && liters <= Capacity)) return false;
+            if (!layout.TryGetValue(index, out var pipe) || pipe.Broken || !(liters > 0 && liters <= Capacity)) return false;
         return true;
     }
 
@@ -148,7 +198,8 @@ public sealed class SteelPipes(World world) {
     internal static bool ValidLayout(Dictionary<int, PipeTile>? pipes) {
         if (pipes == null) return false;
         foreach (var (tile, pipe) in pipes)
-            if ((uint)tile >= Terrain.Size * Terrain.Size || !Construction.IsQuarterTurn(pipe.Rotation) || !Enum.IsDefined(pipe.Shape)) return false;
+            if ((uint)tile >= Terrain.Size * Terrain.Size || !Construction.IsQuarterTurn(pipe.Rotation) || !Enum.IsDefined(pipe.Shape)
+                || pipe.Repair is { } repair && (!repair.Valid || !repair.Needed)) return false;
         return true;
     }
 }

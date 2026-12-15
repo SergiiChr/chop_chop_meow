@@ -26,6 +26,9 @@ internal partial class PipeLayerView : Node3D {
     private static readonly Material RemovalTint = ModelKit.Flat(new Color("f25043"));
     private static readonly Material WetSteel = ModelKit.Vertex(Surface.Metal, .52f, .47f, "356fc6");
     private static readonly Material JamSteel = ModelKit.Vertex(Surface.Metal, .52f, .47f, BerryJam.Color);
+    private static readonly Material BurstSteel = ModelKit.Flat(new Color("ff992e"));
+    private static readonly Material InsulatedSteel = ModelKit.Vertex(Surface.Metal, .76f, .1f, "ad9869");
+    private static readonly Material InsulatedWater = ModelKit.Vertex(Surface.Metal, .76f, .1f, "4eaaa5");
     private static readonly Material RiserSteel = ModelKit.Metal("93a6af", .55f, .38f);
     private int revision = -1, explored = -1, waterRevision = -1;
     private int? marked;
@@ -101,7 +104,7 @@ internal partial class PipeLayerView : Node3D {
         bool recolor = changed || water != waterRevision;
         if (recolor) {
             foreach (var (index, pipe) in meshes)
-                ShowContents(pipe, world.SteelPipes.LiquidAt(index), SteelPipeShape.Finish);
+                ShowContents(pipe, world.SteelPipes, index, SteelPipeShape.Finish);
             waterRevision = water;
         }
         UpdateRisers(world, known, recolor);
@@ -171,8 +174,14 @@ internal partial class PipeLayerView : Node3D {
         blend.SetShaderParameter(FootCount, footCount);
     }
 
-    private static void ShowContents(MeshInstance3D pipe, string? liquid, Material empty) {
-        var finish = liquid == BerryJam.Liquid ? JamSteel : liquid == Water.Liquid ? WetSteel : empty;
+    private static void ShowContents(MeshInstance3D pipe, SteelPipes pipes, int index, Material empty) {
+        var condition = pipes.PipeAt(SteelPipes.Tile(index));
+        bool insulated = condition is { Insulated: true };
+        var finish = condition is { Broken: true } ? BurstSteel : pipes.LiquidAt(index) switch {
+            BerryJam.Liquid => JamSteel,
+            Water.Liquid => insulated ? InsulatedWater : WetSteel,
+            _ => insulated ? InsulatedSteel : empty
+        };
         if (pipe.MaterialOverride != finish) pipe.MaterialOverride = finish;
     }
 
@@ -199,7 +208,7 @@ internal partial class PipeLayerView : Node3D {
                 risers.Add(at, riser);
                 updateFinish = true;
             }
-            if (updateFinish) ShowContents(riser, world.SteelPipes.LiquidAt(Terrain.TileIndex(at)), RiserSteel);
+            if (updateFinish) ShowContents(riser, world.SteelPipes, Terrain.TileIndex(at), RiserSteel);
             float height = top - PipeGround.FloorY - SteelPipeShape.CenterHeight;
             if (Mathf.IsEqualApprox(riser.Scale.Y, height)) continue;
             riser.Scale = new Vector3(1, height, 1);
