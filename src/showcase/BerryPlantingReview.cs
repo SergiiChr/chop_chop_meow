@@ -13,7 +13,7 @@ internal sealed class BerryPlantingReview(World world, WorldView view, SidePanel
         Vector2 at = (Terrain.Spawn - Terrain.Sideways * 10).Round();
         world.S.Things.RemoveAll(t => t.CaveFloor == null &&
             (t.Kind == ThingKind.Berries || t.Pos.DistanceTo(at) < 8));
-        world.S.Time = day * .20f;
+        world.S.Time = day * (scene is "deer" or "tracks" ? .14f : .20f);
         var bag = world.S.Backpack;
         bag.Add("steel_shovel", 1);
         world.SelectInHand("steel_shovel");
