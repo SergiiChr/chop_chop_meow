@@ -223,7 +223,7 @@ public sealed partial class World {
         : to != t.Inventory ? false
         : t.Kind == ThingKind.Barrel ? Barrels.CanHold(t, liquid)
         : t.Kind == ThingKind.Tunnel ? liquid == Water.Liquid && Tunnel.Need(t, liquid) > 0
-        : t.Kind == ThingKind.Farm || TreePlanting.NeedsWater(t) ? liquid == Water.Liquid : Pending(t, liquid);
+        : t.Kind is ThingKind.Farm or ThingKind.Pump || TreePlanting.NeedsWater(t) ? liquid == Water.Liquid : Pending(t, liquid);
 
     /// <summary>
     /// Moves items between two boxes, by hand or by a worker; <paramref name="quantity"/> counts liters of a liquid and vessels of anything else.

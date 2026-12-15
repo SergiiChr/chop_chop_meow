@@ -1238,6 +1238,11 @@ Each short tick is half a liter per second, the gain from one stroke.
 Ten consecutive strokes reach full pressure.
 After the last stroke finishes, pressure falls to zero over 10 seconds from full.
 
+To pump under steam, put a Steam engine in the **Steam engine slot**, load Coal and pour water from a filled bottle or bucket into the Water slot.
+The engine starts and builds pressure whenever it has both supplies. The panel shows when it is running or which supply has run out.
+When the engine runs out of Coal or water, pressure drains away as it does after a hand stroke. Refill the supply to start it again.
+Select the fitted engine in its slot to return it to the backpack. **Pump**, **Space** and the worker's **Pump** job still work by hand.
+
 At an anvil, use a steel hammer to form one steel bar into one stackable steel pipe in 10 base seconds.
 Put the hammer in the anvil’s hammer slot for a worker to use.
 In building plans, pick **Steel piping** to open the cutaway and dim the surface.

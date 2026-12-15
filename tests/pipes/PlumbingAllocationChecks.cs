@@ -1,9 +1,29 @@
 using ChopChopMeow;
+using Godot;
 using static Checks;
 using static PlumbingSteps;
 using static SetupSteps;
+using static WorldSteps;
 
 public static class PlumbingAllocationChecks {
+    public static void CheckSteamPumpingStaysWithinAllocationBudget(GameData data) {
+        var (world, pump, tank) = PumpAndBarrel(data);
+        world.Player = pump.Pos + Vector2.Down;
+        Give(world, SteamEngines.Item, 1);
+        Give(world, SteamEngineSlot.Coal, 2);
+        Require(world.SlotTool(pump, SteamEngines.Item), "The Water pump should take the engine for the allocation check.");
+        world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 2);
+        world.Transfer(world.Backpack, pump.Inventory, GiveWater(world), 1);
+        // The receiving tank makes its inventory and filters on the first delivery.
+        SafeTick(world, 8, step: 1 / 60f, until: () => tank.Inventory[Water.Liquid] > 0);
+        Require(tank.Inventory[Water.Liquid] > 0, "The tank should have received its first liter before the allocation check.");
+        AllocationChecks.Check("tick: pumping under steam", () => {
+            world.Tick(1 / 60f); Fed(world);
+            if (tank.Inventory[Water.Liquid] > 2) tank.Inventory.Remove(Water.Liquid, 1);
+        }, warmup: 180);
+        Require(tank.ReceivingWater && pump.FlowRate == 5, "The engine should still be pumping at full pressure at the end of the run.");
+    }
+
     public static void CheckPumpingIntoTwoBarrelsStaysWithinAllocationBudget(GameData data) {
         var (plumbed, pump, tank) = PumpAndBarrel(data);
         var branch = ExtendSouth(plumbed, ThingKind.Barrel);

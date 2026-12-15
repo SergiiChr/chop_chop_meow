@@ -146,10 +146,10 @@ Simulation and data:
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
 | `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee, cross and elbow shapes, and tile rotation |
 | `src/pipes/Plumbing.cs` | Connected pipes, standing water and how buildings share and store the supply |
-| `src/pipes/WaterPumps.cs` | Player and worker pump strokes, pressure loss and flow per simulation tick |
+| `src/pipes/WaterPumps.cs` | Hand strokes, the Steam engine slot, pressure and flow per simulation tick |
 | `src/pipes/display/PipeLayerView.cs`, `src/pipes/display/PipeGround.cs` | Underground view and placement preview |
 | `src/pipes/display/PipePanel.cs` | A laid pipe's standing liquid and available flow rate |
-| `src/pipes/display/WaterPumpPanel.cs`, `src/pipes/display/PressureGauge.cs` | Pump control, job assignment and dial |
+| `src/pipes/display/WaterPumpPanel.cs`, `src/pipes/display/PressureGauge.cs` | Hand lever, Steam engine supplies, job assignment and dial |
 | `src/pipes/display/WaterPumpProp.cs` | The pump handle's movement in the world |
 | `src/pipes/display/SteelPipeShape.cs`, `src/pipes/display/WaterPumpShape.cs` | Steel pipes, hand pump and lever |
 | `src/pipes/display/InstalledPlumbingShape.cs` | Plumbing on buildings and placed barrels |
@@ -2050,8 +2050,11 @@ Explored ground remembers the building's visible plumbing when it leaves sight.
 Space or Pump on a selected water pump walks the player to the bank-side handle if needed, then presses once.
 A worker finishes a round at the end of each pump stroke, then checks whether a higher-priority job is ready.
 A pump stroke holds pressure while the handle moves.
-Once it stops, pressure falls by ten percentage points per second.
-The simulation integrates flow over each tick, including the moment pressure reaches zero.
+The fitted Steam engine builds pressure by ten percentage points per second while it has manually loaded Coal and water, with one Coal lasting sixteen seconds and one liter of water lasting eight seconds.
+The Water pump's inventory holds these supplies and `Thing.PumpEngine` keeps the unused fractions of the charges when the engine stops or is removed.
+The lake supplies the pipe outlet. The steam supply is filled from the player's vessels or by moving water from storage.
+Once the engine and handle stop, pressure falls by ten percentage points per second.
+The simulation integrates flow as pressure rises, holds and falls, including reaching full pressure or running out of supplies partway through a tick.
 The pressure dial shows the pump's flow from 0 to 5 L/s, with half-liter ticks.
 `Plumbing` finds connected groups whenever the pipe layout changes.
 Each running pump fills its own pipe first, then the connected pipes outward from it, up to one liter per tile.
