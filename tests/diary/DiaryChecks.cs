@@ -34,8 +34,9 @@ public static class DiaryChecks {
         var tree = world.Add(ThingKind.Tree, Terrain.Spawn + new Vector2(10, -10), 1000);
         var guest = world.Arrive("guest", 2);
         var page = ChopUntilAPageFalls(world, tree);
-        var timber = world.Find(tree.Id) ?? world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == tree.Id);
-        float off = page.Pos.DistanceTo(timber.Pos);
+        var timber = world.Find(tree.Id) ?? world.ThingsOf(ThingKind.FallenTrunk).FirstOrDefault(t => t.OfTree == tree.Id)
+            ?? world.ThingsOf(ThingKind.Log).First(t => t.OfTree == tree.Id);
+        float off = page.Pos.DistanceTo(timber.Kind == ThingKind.Log ? timber.Pos : tree.Pos);
         Require(off >= Diary.FallNear - .01f && off <= Diary.FallFar + .01f && world.CanStand(page.Pos), $"a page should land on open ground beside the trunk: {off:0.00} m off");
         Require(Diary.ShowsTo(world.Me, page) && !Diary.ShowsTo(guest, page), "a page off a tree should show to the player who chopped and to nobody else");
         Require(world.Me.DiaryFinding == DiaryFind.None && !world.Occupied, "a page falling should leave the player free until they pick it up");

@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 internal readonly record struct CarryPose(Vector2 At, float Angle);
 
 /// <summary>Searches positions and turns for the two carriers and the entire load between them.</summary>
-internal sealed class HeavyCarryRoute(CarryClearance clearance, CarryPose start, Vector2 destination, float? destinationAngle = null) {
+internal sealed class HeavyCarryRoute(CarryClearance clearance, CarryPose start, Vector2 destination, float? destinationAngle = null, bool eitherEnd = false) {
     private const float Grid = .8f, Turn = Mathf.Pi / 4;
     private const int SearchLimit = 4096;
     private static readonly Vector2I[] Steps = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1), new(1, 1), new(1, -1), new(-1, 1), new(-1, -1)];
@@ -42,7 +42,9 @@ internal sealed class HeavyCarryRoute(CarryClearance clearance, CarryPose start,
     }
 
     private bool Finish(CarryPose from, List<CarryPose> route) {
-        var end = new CarryPose(destination, destinationAngle ?? from.Angle);
+        float turn = Mathf.AngleDifference(from.Angle, destinationAngle ?? from.Angle);
+        if (eitherEnd && Mathf.Abs(turn) > Mathf.Pi / 2) turn -= Mathf.Sign(turn) * Mathf.Pi;
+        var end = new CarryPose(destination, from.Angle + turn);
         if (Travel(clearance.Load, from, end) < .001f) return true;
         var across = new CarryPose(destination, from.Angle);
         if (clearance.Between(from, across) && (destinationAngle == null || clearance.Between(across, end))) {

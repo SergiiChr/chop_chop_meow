@@ -137,7 +137,8 @@ public sealed partial class World {
         var w = S.Workers.Find(w => w.Id == c.Other);
         switch (c.Verb) {
             case Verb.StartHeavyCarry:
-                if (t != null && (c.Other == 0 || Find(c.Other) != null)) HeavyCarry.Start(t, c.At, c.Count == 1, Find(c.Other));
+                var targetStation = Find(c.Other);
+                if (t != null && (c.Other == 0 || targetStation != null)) HeavyCarry.Start(t, c.At, c.Count == 1, targetStation);
                 break;
             case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
@@ -220,6 +221,7 @@ public sealed partial class World {
             case Verb.OperateWorkshop: Workshops.Operate(t, c.Item, c.Count); break;
             case Verb.MoveAutomaton: Automatons.OrderMove(t, c.At); break;
             case Verb.FitSteamPressEngine: if (c.Count is 0 or 1) SteamPresses.SetEngine(t, c.Count == 1); break;
+            case Verb.FitSawmillEngine: if (c.Count is 0 or 1) Sawmill.FitEngine(t, c.Count == 1); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
@@ -456,6 +458,7 @@ public sealed partial class World {
         Forget(p);
         p.SleepingAt = 0;
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
+        p.Sawing = default;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
         S.Players.Add(p);
         // A packed crate's own name is no item, so it leaves no mark.

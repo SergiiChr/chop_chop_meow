@@ -103,6 +103,11 @@ The Industrial coke furnace uses six Steel bars and one Coke for one Steel beam,
 A Steam cylinder or Steam flywheel takes two Steel bars and one Coke with 10 seconds to melt.
 Remelting a defective casting spends one Coke and keeps the steel. Cast parts and Steel waste have no Town price.
 A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop spends 18 base seconds fitting them plus 3 seconds for checkout.
+The Sawmill's starting plan costs 32 Wood, 24 Stone and four Steel parts, with a separate Steam engine to fit.
+A full Log makes 20 Wood planks. The feed lever takes 1.4 base seconds and the powered cut takes four base seconds, using one Coal and two liters of water.
+The handheld saw does the cut in eight seconds. A Sawmill also needs two carriers' time to deliver the Log, so cut time alone does not measure output per worker-day.
+The final Sawmill rates, supply cost and throughput across the three saw paths are open for tuning.
+
 
 The Steam press costs 10 Stone bricks, 4 Steel bars and 4 Steel sheets. The Steam engine fits separately.
 One Coal and one liter of water cover six seconds of powered operation. A partial charge stays available for the next batch.
@@ -135,3 +140,4 @@ Tools bring in most of a day's basket, food somewhat less and the crates a littl
 - Buying costs 1.25 times the base price, crate included for boxed goods. Sale prices never exceed the base, so buying to resell always loses.
 - A sale pays back each crate's price. Count crates as packaging that pays for itself, not as profit.
 - The cheapest way to recover a lost axe is berries: a steel axe costs about four crates of berries.
+- The handheld saw costs 49 coins. One person takes 8 seconds of sawing to turn a full Log into 20 Wood planks, before walking to the Log or picking up the boards. Smaller or partly split Logs give their share of 20, rounded up.

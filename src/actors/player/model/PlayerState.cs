@@ -178,6 +178,7 @@ public sealed class PlayerState {
     [JsonIgnore] public Vector2 Pos { get => new(PlayerX, PlayerY); set { PlayerX = value.X; PlayerY = value.Y; } }
     // Only the host's simulation uses these.
     internal float GatherClock, AttackClock, DigWork, PourClock;
+    internal (int Log, float Seconds) Sawing;
     /// <summary>Seconds until the shotgun can fire again, and until a reload starts by itself after its last shell.</summary>
     internal float ShotClock, ReloadIn;
     /// <summary>The shotgun being reloaded, or about to be, by its key.</summary>

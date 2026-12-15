@@ -8,6 +8,7 @@ public static class SimulationChecks {
         AutomatonChecks.Run(data);
         SteamPressChecks.Run(data);
         SteamEngineChecks.Run(data);
+        SawmillChecks.Run(data);
         HeavyCarryChecks.Run(data);
         MangroveChecks.Run();
         CaveChecks.Run(data);
@@ -55,6 +56,7 @@ public static class SimulationChecks {
         StorageChecks.Run(data);
         HaulingChecks.Run(data);
         GatheringChecks.Run(data);
+        HandheldSawChecks.Run(data);
         ReplantingChecks.Run(data);
         NettleChecks.Run(data);
         NettleRopeChecks.Run(data);

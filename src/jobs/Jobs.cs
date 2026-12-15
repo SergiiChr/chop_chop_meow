@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 /// <summary>The kinds of work a worker can be given at a place, in the order the job buttons show them.</summary>
 [JsonConverter(typeof(JobConverter))]
-public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, LoadCokeOven, OperateCokeFurnace, AssembleSteamEngine, AssembleAutomaton }
+public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, LoadCokeOven, OperateCokeFurnace, AssembleSteamEngine, AssembleAutomaton, OperateSawmill }
 
 /// <summary>Reads and writes a job as its id, such as "haul".</summary>
 public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNamingPolicy.SnakeCaseLower);
@@ -103,6 +103,8 @@ public sealed partial class World {
     private static readonly JobDef[] JobDefs = ByKind(
         new(JobKind.AssembleAutomaton, "Assemble Automaton", "Builds the Automaton at the Workshop and moves it out of the bay.", true, true, [],
             static (world, worker, _, place, dt) => world.Workshops.Work(worker, place!, Automatons.Project, dt), static _ => true),
+        new(JobKind.OperateSawmill, "Work", "Moves the Log onto the carriage and runs the saw.", true, true, [],
+            static (world, worker, _, place, dt) => world.Sawmill.Work(worker, place!, dt)),
         new(JobKind.AssembleSteamEngine, "Assemble Steam engine", "Fits Steam engine components and moves the finished engine out of the bay.", true, true, [],
             static (world, worker, _, place, dt) => world.Workshops.Work(worker, place!, SteamEngines.Item, dt), static _ => true),
         new(JobKind.OperateCokeFurnace, "Work", "Refills the furnace, pours the mold and remelts defective castings.", true, true, [],
@@ -147,6 +149,7 @@ public sealed partial class World {
         ThingKind.Reinforced => BellowsJobs,
         ThingKind.BeehiveCokeOven => CokeOvenJobs,
         ThingKind.IndustrialCokeFurnace => CokeFurnaceJobs,
+        ThingKind.Sawmill => SawmillJobs,
         ThingKind.Pump => PumpJobs,
         ThingKind.Bench or ThingKind.Anvil or ThingKind.SteamPress or ThingKind.Cooktable or ThingKind.Packer or ThingKind.WeaponStation => ProduceJobs,
         ThingKind.Furnace or ThingKind.Cannery or ThingKind.Barrel or ThingKind.Chest or ThingKind.Crate => HaulJobs,
@@ -170,6 +173,7 @@ public sealed partial class World {
     private static readonly JobKind[] AutomatonJobs = [JobKind.AssembleAutomaton, JobKind.Haul];
     private static readonly JobKind[] SteamEngineJobs = [JobKind.AssembleSteamEngine, JobKind.Haul];
     private static readonly JobKind[] CokeOvenJobs = [JobKind.LoadCokeOven, JobKind.Haul];
+    private static readonly JobKind[] SawmillJobs = [JobKind.OperateSawmill, JobKind.Haul];
     private static readonly JobKind[] CokeFurnaceJobs = [JobKind.OperateCokeFurnace, JobKind.Haul];
     private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], ProduceJobs = [JobKind.Produce, JobKind.Haul], HaulJobs = [JobKind.Haul],
         DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], StockJobs = [JobKind.Stock],

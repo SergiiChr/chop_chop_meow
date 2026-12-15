@@ -698,7 +698,7 @@ public partial class Game {
         int count = world.Carried("wood");
         await Click(BagCellOf("wood"), alt: true);
         await Until(() => recipeMap.Visible && recipeMap.Chosen == "wood", "the backpack's wood highlighted on the recipe map", 2);
-        Require(HasLabel((Node)recipeMap.FindChild("map_details", true, false), "Cut a felled Log with an axe, pick up sticks, or dig up stumps") && cursor.Empty && world.Carried("wood") == count,
+        Require(HasLabel((Node)recipeMap.FindChild("map_details", true, false), "Cut a fallen trunk into Logs and split a grounded Log with an axe") && cursor.Empty && world.Carried("wood") == count,
             "The map should explain how to get wood without picking up or moving the stack.");
         await KeyStroke(Key.Escape);
         Require(!recipeMap.Visible && bag.Visible, "Escape should return to the open backpack.");

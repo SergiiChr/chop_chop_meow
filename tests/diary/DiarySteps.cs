@@ -22,7 +22,8 @@ internal static class DiarySteps {
     public static Thing ChopUntilAPageFalls(World world, Thing tree) {
         world.Player = tree.Pos + Vector2.Right;
         for (int tries = 0; tries < Tries && world.ThingsOf(ThingKind.FallenPage).Count == 0; tries++) {
-            var wood = world.Find(tree.Id) ?? world.ThingsOf(ThingKind.Log).First(log => log.OfTree == tree.Id);
+            var wood = world.Find(tree.Id) ?? world.ThingsOf(ThingKind.FallenTrunk).FirstOrDefault(t => t.OfTree == tree.Id)
+                ?? world.ThingsOf(ThingKind.Log).First(log => log.OfTree == tree.Id);
             world.Player = wood.Pos + Vector2.Right;
             world.Gather(wood, world.Data.GatherSeconds);
         }

@@ -76,6 +76,8 @@ Models are assembled from code-built or baked Godot meshes.
   Wood in Supply uses the mine’s existing pile of logs beside the entrance. Steel beams are set down in front of the portal.
   The cave-in face uses the rolling-stone meshes, and a board at the portal reads out the days since the last incident.
 - `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
+- `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
+- `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -245,6 +247,9 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
+- `src/buildings/sawmill/display/SawmillProp.cs` — timber trestles support steel rails, two loading skids and a plank outfeed.
+  The carriage uses the full heavy-carry Log, with the same dimensions as the grounded and carried model.
+  The fitted Steam engine, saw, Sawmill feed lever and outfeed stack have separate moving or visible parts.
 - `src/buildings/industrial_coke_furnace/display/` — brick furnace, load pan, pivoting ladle, open mold, broken casting and Steel waste. The operating poses follow the pan and handles. A spill shows hot droplets followed by cooled Steel waste.
 - `src/buildings/coke_oven/display/` — a low brick dome with staggered joints, a soot-lined hatch, loading treads and an iron raking door. The Coal pan is held by both hands and tips over the hatch. Coke uses a small cluster of faceted pieces in the icon and in piles.
 - `src/buildings/display/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
@@ -293,7 +298,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   Each supply comes up through the middle of the building's base.
   `FarmSpray` draws a low crown at each head and loose drops that fall onto the tilled rows.
   The spray follows the Water / Splash effect in [Patch Pixel Effects](https://patch.gg/patch/pixel-effects).
-- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split logs with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
+- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split Wood with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
 
 ### Carried and dropped goods
 
@@ -357,12 +362,12 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 The hotbar prefers them over everything else.
 Rerun the command after changing a model.
 
-They cover every item, every building, the Boat, the workers' hard hat and the loose diary page the Diary's cells show.
+They cover every item, every building, the Boat, the fallen trunk, the Log, the workers' hard hat and the loose diary page the Diary's cells show.
 
 How they are framed:
 
-- Items show the part of a model that shows them in the world, such as a storage pile's logs.
-- Wood shows as a pair of logs and planks as three boards; wood parts as a handle, a grip and two pegs.
+- Items show the part of a model that shows them in the world, such as a storage pile's split Wood.
+- Wood shows as a short split wedge with bark and pale grain, Wood planks as three boards, and Wood parts as a handle, a grip and two pegs.
 - Goods that no world model shows have a model of their own in `ItemShape`, and show one of it.
 - The hard hat is the one workers wear, seen from nearly level so its rounded crown, low ridge and short peak show apart.
 - Berries show as a small heap of the bush's berries.
@@ -450,7 +455,7 @@ Both are normalised to -18 LUFS integrated loudness.
 
 ### Sound effects
 
-`sounds/` holds the sound effects as 320 kbps MP3, apart from the WAV of `sting_groan`, converted from the supplied files
+`sounds/` holds the sound effects as 320 kbps MP3, apart from the looping WAVs, converted from the supplied files
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
 
@@ -458,6 +463,8 @@ The anvil and weapon station play three `anvil_work` variants.
 The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
 Each is mixed to mono, softened in the ringing frequencies, faded out over its decay and matched in loudness.
 The supplied metal strikes play as `flint_strike` when lighting a torch or fuse.
+The Sawmill's cut plays a synthesized loop that layers saw harmonics and belt rumble with filtered, pulsed noise.
+Its kickback uses an existing anvil strike.
 
 The campfire's solo sounds are mono MP3s with the leading silence cut and short fades at the ends.
 The loudest 400 ms of each cut is brought to -22 LUFS.
