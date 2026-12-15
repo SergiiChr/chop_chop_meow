@@ -253,7 +253,7 @@ public sealed class Worker : ITraveller {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MedicalLeaveReturnDay { get; set; }
     [JsonIgnore] public bool OnMedicalLeave => MedicalLeaveReturnDay != 0;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool MedicalDuty { get; set; }
-    internal float MedicalRetry;
+    internal float RescueRetry;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>

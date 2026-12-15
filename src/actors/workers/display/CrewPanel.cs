@@ -177,8 +177,11 @@ public partial class WorkerPanel(PageTools tools, Worker? w, PageHeader? header 
         var status = Style.Text("", 15, Style.Ink, wrap: true); well.AddChild(status);
         ShowMedicalLeave(w, well, "medical_leave");
         var medical = new CheckBox {
-            Name = "medical_duty", Text = TemperatureRescue.MedicalDuty, ButtonPressed = w.MedicalDuty,
-            FocusMode = FocusModeEnum.None, TooltipText = "Carry a player who collapses from heat or cold to safety."
+            Name = "medical_duty",
+            Text = TemperatureRescue.MedicalDuty,
+            ButtonPressed = w.MedicalDuty,
+            FocusMode = FocusModeEnum.None,
+            TooltipText = "Carry a player who collapses from heat or cold to safety."
         };
         Style.InkCheck(medical);
         well.AddChild(medical);

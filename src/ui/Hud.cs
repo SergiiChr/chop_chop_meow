@@ -78,7 +78,9 @@ public partial class ModeLabel : VBoxContainer {
     private ClickMode shown = new ClickMode.Normal();
     private (bool Hover, bool Carrying) rescueShown;
     private readonly HBoxContainer rescueShortcut = new() {
-        SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false
+        SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+        MouseFilter = MouseFilterEnum.Ignore,
+        Visible = false
     };
     private readonly Label rescueAction = Style.Outlined(Style.Text("", 15, Style.Rim));
     internal bool HoveringPatient { get; set; }

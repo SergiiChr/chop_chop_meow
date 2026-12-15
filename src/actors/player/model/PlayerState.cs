@@ -18,7 +18,7 @@ public sealed class PlayerState {
     /// <summary>Who is currently carrying this player: a positive player id or a negated worker id.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RescueCarrier { get; set; }
     internal Vector2 RescueDirection;
-    internal float RescueIntentFor, MedicalRetry;
+    internal float RescueIntentFor, RescueRetry;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Id { get; set; } = 1;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerX { get; set; } = Terrain.Spawn.X;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerY { get; set; } = Terrain.Spawn.Y;
