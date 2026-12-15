@@ -1178,6 +1178,29 @@ public partial class WorldView : Node3D {
         return best;
     }
 
+    internal PlayerState? PickCollapsedPlayer(Vector2 screen, float nearest) {
+        if (belowShown || tunnelShown || World.Occupied) return null;
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        PlayerState? found = null;
+        foreach (var p in World.Players) {
+            if (p == World.Me || p.RescueCarrier != 0 || !TemperatureRescue.CanBeLifted(p) ||
+                !others.TryGetValue(p.Id, out var entry) || !entry.Rig.Root.Visible) continue;
+            var chest = entry.Rig.Chest.GlobalPosition;
+            var head = entry.Rig.Head.GlobalPosition;
+            Point(chest, .42f, p);
+            Point(head, .28f, p);
+        }
+        return found;
+
+        void Point(Vector3 at, float radius, PlayerState p) {
+            float distance = (at - origin).Dot(direction);
+            if (distance < 0 || distance >= nearest || (origin + direction * distance).DistanceSquaredTo(at) > radius * radius) return;
+            nearest = distance;
+            found = p;
+        }
+    }
+
     /// <summary>How near the pointer's line of sight has to pass the drawn wolf to be on it, in metres: a finger's width of forgiveness.</summary>
     private const float PointerOnWolf = .06f;
 
@@ -1296,7 +1319,7 @@ public partial class WorldView : Node3D {
             ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
             owlView.Sync(World, scene, dt, worldReplaced, drawsAt);
         }
-        if (moved) ShowHeavyCarryHands(dt);
+        if (moved) { ShowHeavyCarryHands(dt); ShowRescueCarry(); }
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
             To3(player.Position, player.Ground), Elapsed, this);
@@ -1471,7 +1494,7 @@ public partial class WorldView : Node3D {
         action = WorkPose(action, subject);
         if (World.Me.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; pulseRemaining = 0; }
         if (heavy == null && !World.Me.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
-        bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
+        bool aims = heavy == null && World.Rescue.PatientOf(World.Me) == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         var split = heavy == null && door == null && !World.Downed && !World.Me.BoarHit.HasValue
             ? FinishLogSwing(World.Me.Id, at, ref action, ref target, ref subject) : null;
@@ -1806,7 +1829,7 @@ public partial class WorldView : Node3D {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
                 facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
             }
-            bool aims = heavy == null && AimsShotgun(p, action, state, door != null);
+            bool aims = heavy == null && World.Rescue.PatientOf(p) == null && AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
             var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.BoarHit.HasValue
                 ? FinishLogSwing(p.Id, at, ref action, ref facing, ref subject) : null;
@@ -2413,6 +2436,21 @@ public partial class WorldView : Node3D {
             foreach (int id in gone) { props[id].Root.QueueFree(); props.Remove(id); }
         }
         FadeCanopies(dt);
+    }
+
+    private void ShowRescueCarry() {
+        foreach (var p in World.Players) {
+            if (p.RescueCarrier == 0 || RigOf(p.Id) is not { Root.Visible: true } patient) continue;
+            ActorRig carrier;
+            ActorState state;
+            if (p.RescueCarrier < 0) {
+                if (!crew.TryGetValue(-p.RescueCarrier, out var worker)) continue;
+                (carrier, state) = (worker.Rig, worker.State);
+            } else if (p.RescueCarrier == World.Me.Id) (carrier, state) = (playerRig, player);
+            else if (others.TryGetValue(p.RescueCarrier, out var other)) (carrier, state) = (other.Rig, other.State);
+            else continue;
+            if (carrier.Root.Visible) RescueCarryView.Show(carrier, state, patient);
+        }
     }
 
     private void ShowHeavyCarryHands(float dt) {

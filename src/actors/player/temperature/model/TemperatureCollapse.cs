@@ -61,6 +61,11 @@ public sealed class TemperatureCollapse {
         return season == Season.Summer && sun == SunExposure.DirectSun ? TemperatureExposure.Hot : TemperatureExposure.Comfortable;
     }
 
+    /// <summary>Whether setting this player down here offers recovery under the current sun and fire.</summary>
+    internal bool SafeOnGround(PlayerState player, Vector2 at) =>
+        player.TemperatureCollapse == TemperatureCollapseCause.Cold ? world.Protected(at)
+        : world.Season != Season.Summer || shade.AtGround(at, SkyLight.At(world.DayPhase, world.Data.Sunset)) != SunExposure.DirectSun;
+
     private (double CollapseHours, double DeathHours)? TimingFor(TemperatureExposure exposure) => exposure switch {
         TemperatureExposure.Hot => (PlayerTemperature.PeakHeatHours, HeatDeathHours),
         TemperatureExposure.Cold => ColdTiming,
@@ -85,8 +90,8 @@ public sealed class TemperatureCollapse {
         && (player.TemperatureCollapsed ? player.RespawnIn == 0 && player.UninterruptedTemperatureExposure == 0 : player.TemperatureExposureAfterCollapse == 0);
 
     /// <summary>Moves a temperature-collapsed player during rescue, using the same exposure at the new position on the next world tick.</summary>
-    public bool TryMove(int playerId, Vector2 at, int cabinId = 0) {
-        if (world.Remote || world.PlayerById(playerId) is not { TemperatureCollapsed: true, Mauled: false, BoarHit: null, RespawnIn: 0, BoatId: 0, CaveFloor: null } player) return false;
+    public bool TryMove(int playerId, Vector2 at, int cabinId = 0, bool carried = false) {
+        if (world.Remote || world.PlayerById(playerId) is not { TemperatureCollapsed: true, Health: > 0, Mauled: false, BoarHit: null, RespawnIn: 0, BoatId: 0, CaveFloor: null } player) return false;
         if (cabinId != 0) {
             if (world.Find(cabinId) is not { Kind: ThingKind.Hut, Locked: false } cabin || !world.Doorways.HasPlace(cabinId, player)) return false;
             at = world.Doorways.Doorstep(cabin);
@@ -97,7 +102,7 @@ public sealed class TemperatureCollapse {
         if (player.Pos == at && previousCabin == cabinId) return true;
         player.Pos = at;
         player.Sheltered = cabinId;
-        player.Warp++;
+        if (!carried) player.Warp++;
         if (previousCabin != 0 && previousCabin != cabinId) world.Doorways.UnlockEmpty(previousCabin);
         return true;
     }

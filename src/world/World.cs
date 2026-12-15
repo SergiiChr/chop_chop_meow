@@ -285,6 +285,8 @@ public sealed class Worker : ITraveller {
     /// <summary>The day they can take the ferry back from medical leave, or zero while not on leave.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MedicalLeaveReturnDay { get; set; }
     [JsonIgnore] public bool OnMedicalLeave => MedicalLeaveReturnDay != 0;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool MedicalDuty { get; set; }
+    internal float MedicalRetry;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
@@ -618,6 +620,7 @@ public sealed partial class World {
         barrels = new Barrels(this); plumbing = new Plumbing(this, barrels); tunnelJobs = new TunnelJobs(this);
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
         HeavyCarry = new HeavyCarry(this); Replaced += HeavyCarry.Reset;
+        Rescue = new TemperatureRescue(this); Replaced += Rescue.Reset;
         hauling = new Hauling(this, barrelHaul); takeBack = new TakeBack(this); gathering = new Gathering(this); waterGathering = new WaterGathering(this); crafting = new Crafting(this); packCraft = new PackCraft(this);
         stationKinds = Data.Recipes.Values.Select(r => r.Station).OfType<ThingKind>().Distinct().ToArray();
         isStation = Array.ConvertAll(Kinds.All, kind => Array.IndexOf(stationKinds, kind) >= 0);
@@ -636,6 +639,7 @@ public sealed partial class World {
     public Construction Construction { get; }
     public LandClaims LandClaims { get; }
     public HeavyCarry HeavyCarry { get; }
+    public TemperatureRescue Rescue { get; }
     public Explosives Explosives { get; }
     internal CombatCorpses CombatCorpses { get; }
     /// <summary>Wolves eating the bodies left by combat.</summary>
@@ -782,7 +786,7 @@ public sealed partial class World {
     /// <summary>Whether the acting player is taken up by something else, downed or at a cabin door, so they can do nothing else.</summary>
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
-    public bool Occupied => S.Actor.HeavyCarryId != 0 || S.Actor.BoatId != 0 || Downed || S.Actor.BoarHit.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0 || Workshops.Building(S.Actor);
+    public bool Occupied => S.Actor.HeavyCarryId != 0 || Rescue.PatientOf(S.Actor) != null || S.Actor.BoatId != 0 || Downed || S.Actor.BoarHit.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0 || Workshops.Building(S.Actor);
     public bool Sees(Vector2 p) => !Caves.Underground && p.DistanceTo(Player) <= Data.SightRadius;
     /// <summary>Whether no player in the valley can see a spot.</summary>
     internal bool Unseen(Vector2 p) {
@@ -1342,7 +1346,7 @@ public sealed partial class World {
     }
     /// <summary>The player hammers an anvil while standing by it with nothing else to do.</summary>
     /// <remarks>Input calls <see cref="MovePlayer"/> and <see cref="Gather"/> before each tick, so a tick without them counts as standing still.</remarks>
-    public bool PlayerHammers(Thing anvil) => S.Actor.HeavyCarryId == 0 && !playerBusy && AtStation(anvil);
+    public bool PlayerHammers(Thing anvil) => S.Actor.HeavyCarryId == 0 && Rescue.PatientOf(S.Actor) == null && !playerBusy && AtStation(anvil);
     /// <summary>How far, in metres from a station's edge, the player stands to work it: hammering, crafting or packing at it, or pumping its bellows.</summary>
     public const float WorkReach = 1;
     /// <summary>Whether the player stands within <see cref="WorkReach"/> of a station's edge.</summary>
@@ -2577,7 +2581,7 @@ public sealed partial class World {
     /// <summary>The hand recipe being made, else the first waiting, or null.</summary>
     private RecipeDef? NextCraft => S.Making != "" ? Data.Recipes[S.Making] : S.Crafting.Count > 0 ? Data.Recipes[S.Crafting[0].Recipe] : null;
     /// <summary>How fast hand crafting progresses: the carried tool's speed, or zero while its tool is missing or nothing is queued.</summary>
-    public float CraftRate => NextCraft is not RecipeDef r || S.Actor.HeavyCarryId != 0 || Downed || S.Actor.BoarHit.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 || Workshops.Building(S.Actor) ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
+    public float CraftRate => NextCraft is not RecipeDef r || S.Actor.HeavyCarryId != 0 || Rescue.PatientOf(S.Actor) != null || Downed || S.Actor.BoarHit.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 || Workshops.Building(S.Actor) ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
     /// <summary>Seconds a player stands still before hand crafting goes on, so walking never crafts between steps.</summary>
     public const float CraftSettle = .25f;
     private void CraftTick(float dt) {
@@ -2728,6 +2732,7 @@ public sealed partial class World {
     }
 
     private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {
+        Rescue.Release(w);
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (leavesItems && (w.Bag.Count > 0 || w.Tool != "")) {
             // What a dismissed worker in Town, aboard a ferry or wading to one carried is left by the nearest trading post
@@ -3037,7 +3042,7 @@ public sealed partial class World {
 
     private void WorkerTick(Worker w, float dt) {
         w.JobsBlocked = false;
-        if (w.HeavyCarryId != 0) return;
+        if (w.HeavyCarryId != 0 || Rescue.IsRescuing(w)) return;
         w.WorkState = WorkerWorkState.Idle;
         w.LunchHeading = 0;
         if (w.SurfaceCrossing.Crossing != null) {
@@ -3190,7 +3195,7 @@ public sealed partial class World {
         foreach (var duty in w.Duties) if (duty.Thing == spent) duty.Thing = next.Id;
         w.Assignment = next.Id; w.Timer = 0; w.Exhausted = null;
     }
-    private static bool Crowds(Worker w) => w.HeavyCarryId == 0 && w.Passage is (Passage.None or Passage.ToLanding) && w.WorkState is not (WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
+    private bool Crowds(Worker w) => w.HeavyCarryId == 0 && !Rescue.IsRescuing(w) && w.Passage is (Passage.None or Passage.ToLanding) && w.WorkState is not (WorkerWorkState.Resting or WorkerWorkState.Perching or WorkerWorkState.Boatbuilding);
     private void WaitAtPost(Worker w, float dt) => Walk(w, Nearest(ThingKind.Signpost, w.Pos)?.Pos + Vector2.One ?? Terrain.Spawn, dt);
     /// <summary>Walks a tool the job no longer needs to the nearest tool station with room, and reports when it is put back; with no such station the worker keeps it.</summary>
     private bool ReturnTool(Worker w, float dt) {
@@ -3476,6 +3481,7 @@ public sealed partial class World {
         breakSeats.Prepare();
         CampfireMusic.Begin();
         HeavyCarry.Tick(dt);
+        Rescue.Tick(dt);
         crew.Clear(); crew.AddRange(S.Workers);
         // An incident in one job can kill a worker whose turn in this copy of the crew is still ahead.
         foreach (var w in crew) if (w.Health > 0) WorkerTick(w, dt);
@@ -3628,7 +3634,7 @@ public sealed partial class World {
         if (!Dead && S.Health > 0) {
             switch (TemperatureCollapse.Tick(S.Actor, dt)) {
                 case TemperatureCollapse.Change.Collapsed: FallFromTemperature(); break;
-                case TemperatureCollapse.Change.Recovered: Say("You regain consciousness."); break;
+                case TemperatureCollapse.Change.Recovered: Rescue.Release(S.Actor); Say("You regain consciousness."); break;
                 case TemperatureCollapse.Change.Died:
                     S.Health = 0;
                     Deaths.Die(DeathCause.Temperature);
@@ -3642,6 +3648,7 @@ public sealed partial class World {
     private void FallFromTemperature() {
         var p = S.Actor;
         var at = BodyOf(p);
+        Rescue.Release(p);
         p.Warp++;
         p.Door = Doorway.None;
         p.SteppingDown = 0;
@@ -3898,7 +3905,7 @@ public sealed partial class World {
             worker.HeavyCarryId = 0;
             SulfurQuarry.Resume(worker);
         }
-        foreach (var player in loaded.Absent.Values) player.HeavyCarryId = 0;
+        foreach (var player in loaded.Absent.Values) player.HeavyCarryId = player.RescueCarrier = 0;
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         Tunnel.ClearEmbeddedActors();

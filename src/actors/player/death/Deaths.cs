@@ -35,6 +35,7 @@ public sealed class Deaths(World world) {
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) world.Boats.FellOverboard(S.Actor);
         world.Piers.Release(S.Actor);
+        world.Rescue.Release(S.Actor);
         S.Actor.SleepingAt = 0;
         TemperatureCollapse.Clear(S.Actor);
         world.FoodEffects.Clear();

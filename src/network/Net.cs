@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 112;
+    private const int Protocol = 116;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -460,7 +460,7 @@ public partial class Net : Node {
             // Godot copies a call of more than ten values, the peer and method included, to the heap.
             // So the report sent many times a second packs its numbers into vectors, which keeps walking within its allocation budget.
             else RpcId(ServerId, MethodName.Walked, ++stamp, appliedSequence, me.Pos, new Vector4I(me.Warp, me.GatherTarget, (int)me.Step, me.HeavyCarryId),
-                me.Selected, me.Sprinting, new Vector4(me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch), me.HeavyCarryDirection);
+                me.Selected, me.Sprinting, new Vector4(me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch), me.CarryDirection);
         }
     }
 
@@ -516,6 +516,10 @@ public partial class Net : Node {
         heard[p.Id] = order;
         if (p.HeavyCarryId != 0) {
             if (p.Warp == warp) World.HeavyCarry.Intent(p, carry, direction);
+            return;
+        }
+        if (World.Rescue.PatientOf(p) != null) {
+            if (p.Warp == warp) TemperatureRescue.Steer(p, direction);
             return;
         }
         if (!Stand(p, at, warp) || p.SleepingAt != 0) return;
@@ -596,7 +600,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.TemperatureCollapsed || p.BoarHit.HasValue || p.HeavyCarryId != 0 || World.Workshops.Building(p)) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.TemperatureCollapsed || p.BoarHit.HasValue || p.HeavyCarryId != 0 || World.Workshops.Building(p) || World.Rescue.PatientOf(p) != null) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -880,7 +884,7 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.Warp == own.Warp && !me.TemperatureCollapsed && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0 && !World.Workshops.Building(me)) {
+        if (!joining && me.Warp == own.Warp && !me.TemperatureCollapsed && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0 && !World.Workshops.Building(me) && World.Rescue.PatientOf(me) == null) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }

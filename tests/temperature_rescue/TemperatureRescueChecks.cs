@@ -1,0 +1,73 @@
+using ChopChopMeow;
+using Godot;
+using static Checks;
+using static PlayerTemperatureSteps;
+using static SetupSteps;
+using static WorldSteps;
+
+public static class TemperatureRescueChecks {
+    public static void Run(GameData data) {
+        Test(CheckMedicalDutyCarriesTheSoloPlayerIntoMovingShade, data);
+        Test(CheckMedicalDutyBringsAColdPlayerInside, data);
+        Test(CheckAnotherPlayerCanSetDownAndCarryTheSamePlayerToWarmth, data);
+    }
+
+    private static void CheckMedicalDutyCarriesTheSoloPlayerIntoMovingShade(GameData data) {
+        var sunny = CabinShadow + Vector2.Right * 4;
+        var world = BeforePeakSun(data, sunny);
+        world.Add(ThingKind.Hut, CabinSite);
+        SafeTick(world, data.HourSeconds * 3 - .5f, step: .25f);
+        var worker = AddWorker(world, sunny + Vector2.Right * 3);
+        world.Rescue.SetMedicalDuty(worker, true);
+        SafeTick(world, .75f, step: .25f);
+        Require(world.Temperature.Collapse == TemperatureCollapseCause.Heat, "the solo player should collapse in direct sun");
+        SafeTick(world, 12, step: .1f, until: () => world.Me.RescueCarrier == -worker.Id);
+        Require(world.Me.RescueCarrier == -worker.Id, $"a worker on Medical duty should pick up the solo player, got {worker.Status} at {worker.Pos}, patient at {world.Player} and {world.Temperature}");
+        SafeTick(world, 12, step: .1f, until: () => world.Me.RescueCarrier == 0);
+        world.Tick(.1f);
+        Require(world.Player != sunny && world.Temperature is { SunExposure: SunExposure.Shade, Recovering: true },
+            $"the worker should set the player down in the cabin's moving shadow, got {world.Player} and {world.Temperature}");
+        SafeTick(world, data.HourSeconds * 3, step: .25f, until: () => !world.Downed);
+        Require(!world.Downed && worker.MedicalDuty, "the same player should wake and the worker should keep Medical duty");
+    }
+
+    private static void CheckMedicalDutyBringsAColdPlayerInside(GameData data) {
+        var world = WithDangerousCold(data);
+        var cabin = world.Add(ThingKind.Hut, CabinSite);
+        SafeTick(world, data.HourSeconds * .24f, step: .25f);
+        var worker = AddWorker(world, world.Player + Vector2.Right * 2);
+        world.Rescue.SetMedicalDuty(worker, true);
+        SafeTick(world, 12, step: .1f, until: () => world.Sheltered == cabin.Id);
+        world.Tick(.1f);
+        Require(world.Me.RescueCarrier == 0 && world.Sheltered == cabin.Id &&
+            world.Temperature is { Collapse: TemperatureCollapseCause.Cold, Recovering: true },
+            $"the worker should bring the unconscious player inside to warm up, got {worker.Status} and {world.Temperature}");
+    }
+
+    private static void CheckAnotherPlayerCanSetDownAndCarryTheSamePlayerToWarmth(GameData data) {
+        var world = WithDangerousCold(data);
+        var patient = world.Me;
+        SafeTick(world, data.HourSeconds * .3f, step: .25f);
+        var carrier = world.Arrive("temperature-rescuer", 7);
+        var cabin = world.Add(ThingKind.Hut, CabinSite);
+        var door = Doorways.DoorPoint(cabin);
+        var at = door + Vector2.Down * .8f;
+        world.TemperatureCollapse.TryMove(patient.Id, at);
+        Warp(carrier, at + Vector2.Down * .3f);
+        world.As(carrier, () => Require(world.Rescue.Lift(patient.Id), "the neighbor should lift the living unconscious player"));
+        world.As(carrier, () => world.Rescue.SetDown());
+        Require(patient.RescueCarrier == 0 && patient.TemperatureReading.Collapse == TemperatureCollapseCause.Cold,
+            "setting down in the cold should leave the same player unconscious");
+        world.As(carrier, () => Require(world.Rescue.Lift(patient.Id), "the neighbor should be able to pick the player up again"));
+        string inArms = world.Serialize();
+        world.As(carrier, () => {
+            for (int step = 0; step < 5; step++) { world.Rescue.Steer(Vector2.Up); world.Tick(.1f); }
+            world.Rescue.SetDown(cabin.Id);
+        });
+        world.Tick(.1f);
+        Require(patient.Sheltered == cabin.Id && patient.TemperatureReading.Recovering, "bringing the player through the door should warm them");
+        world.Deserialize(inArms);
+        Require(world.Me.RescueCarrier == 0 && world.Me.Pos.DistanceTo(at) <= .5f && world.Temperature.Collapse == TemperatureCollapseCause.Cold,
+            "a save in transit should restore the same player unconscious on the ground where the carry stopped");
+    }
+}

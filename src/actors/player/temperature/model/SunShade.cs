@@ -32,15 +32,21 @@ internal sealed class SunShade(World world) {
 
     internal SunExposure At(PlayerState player, SkyLight light) {
         var at = world.BodyPart(player, World.BodyParts / 2);
-        if (player.Sheltered != 0 || player.CaveFloor != null || world.Tunnel.HasRoofAt(at)
-            || world.Mines.PassageAt(at) is MinePassage mine && mine.Depth(at) >= 0) return SunExposure.Sheltered;
-        if (light.Moon || light.Height <= 0) return SunExposure.Night;
-        float height = world.WalkingHeight(at) + (player.Prone ? ProneHeight : ChestHeight);
+        if (player.Sheltered != 0 || player.CaveFloor != null) return SunExposure.Sheltered;
+        float bodyHeight = player.RescueCarrier == 0 && player.Prone ? ProneHeight : ChestHeight;
         if (player.BoatId != 0) {
-            float seated = Beach.LevelAtTide(world.Beach.Tide) + SeatedChestHeight;
-            height = player.BoatStep == BoatStep.None ? seated
-                : Mathf.Lerp(height, seated, Boats.AcrossGunwale(Boats.SeatShare(player, world.Time)));
+            bodyHeight = Mathf.Lerp(bodyHeight, Beach.LevelAtTide(world.Beach.Tide) + SeatedChestHeight - world.WalkingHeight(at),
+                player.BoatStep == BoatStep.None ? 1 : Boats.AcrossGunwale(Boats.SeatShare(player, world.Time)));
         }
+        return At(at, light, bodyHeight);
+    }
+
+    internal SunExposure AtGround(Vector2 at, SkyLight light) => At(at, light, ProneHeight);
+
+    private SunExposure At(Vector2 at, SkyLight light, float bodyHeight) {
+        if (world.Tunnel.HasRoofAt(at) || world.Mines.PassageAt(at) is MinePassage mine && mine.Depth(at) >= 0) return SunExposure.Sheltered;
+        if (light.Moon || light.Height <= 0) return SunExposure.Night;
+        float height = world.WalkingHeight(at) + bodyHeight;
         ShadeRay ray = new(new Vector3(at.X, height, at.Y), light.Direction);
         bool badlands = BadlandsTerrain.Contains(at);
         return terrain.Blocks(ray, badlands) || !badlands && RockBlocks(ray)
