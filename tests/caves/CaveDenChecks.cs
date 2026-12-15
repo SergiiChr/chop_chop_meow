@@ -36,6 +36,9 @@ public static class CaveDenChecks {
         Until(world, 15, () => wolf.CaveFloor != null, "the wolf should run to X1 and go in after the player");
         float health = world.Health;
         Until(world, 15, () => world.Health < health, "the wolf should come at the player in the caves and bite");
+        // A game saved with it fighting in the caves loads again.
+        world.Deserialize(world.Serialize());
+        Require(world.Wolves.Any(copy => copy.Id == wolf.Id && copy.CaveFloor != null && copy.DenHunt != null), "a save with a wolf after a player in the caves should load with it there");
     }
 
     /// <summary>

@@ -1082,7 +1082,7 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Each den holds its wolves in `SaveState.DenWolves`: `WolfPatrols.PackPerDen` of its pack lying at its back, and its guard (`Wolf.Guard`), which stays at the den's end of its crawl. A new world fills them (`WolfPatrols.Stock`).
   From `GameData.DuskStarts` (20:24), each den first raises one new wolf, its guard if that was killed, else one more of its pack up to `PackPerDen`, then lets out `WolvesPerDen` of its pack at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
   After each further hour one den, picked at random among those with one of its pack inside and whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
-  A wolf that comes home goes back into its den (`WolfPatrols.GoInside`), and by day every wolf still out is put in its nearest one, except a guard still chasing a player it followed out of the caves.
+  A wolf that comes home goes back into its den (`WolfPatrols.GoInside`), and by day every wolf still out is put in its own, or the nearest standing one once its own is down, except a guard still chasing a player it followed out of the caves.
 - **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it has 160 health, stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
 - **Patrol.** A wolf hunting nobody (`Wolf.Target` zero, `WolfMode.Patrol`) walks its `Wolf.Heading` at `PatrolPace` (half) of the trot it stalks at, a walk, and picks a new random heading it can take when the ground ahead is blocked or in campfire light.
 - **Smell and howl.** A patrolling or called wolf within `SmellRadius` of a player out in the open takes them as its target.
@@ -1128,7 +1128,7 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Shelter and bodies that enter the route can cut the move short. A torch burn sends the wolf running off as soon as the recoil ends.
   A struck wolf runs thereafter (`Wolf.Aggressive`) and neither torch waves nor campfire light scare it.
   After a missed bite it holds for the usual recovery, then runs out and around the player (`Wolf.Circle`, `WolfHunt.CircleOnMiss`).
-- **Home.** From `WolfRetreatStarts`, `WolfRetreatHours` before dawn, every wolf drops its hunt and runs to the nearest den's door (`WolfMode.Home`), where it goes in; dawn clears any still out.
+- **Home.** From `WolfRetreatStarts`, `WolfRetreatHours` before dawn, every wolf drops its hunt and runs to its own den's door, or the nearest standing den's once its own is down (`WolfMode.Home`), where it goes in; at dawn any still out are put in their den.
   A player a wolf had pinned goes free as it leaves.
   Patrolling, going home or losing its player (who sheltered or left the game) clears the wolf’s current attack, stance and repositioning (`WolfPatrols.Calm`). It still runs if it has been hit.
 

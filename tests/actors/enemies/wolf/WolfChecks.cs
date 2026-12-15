@@ -382,12 +382,14 @@ public static class WolfChecks {
     private static void CheckWolvesGoHomeBeforeDawn(GameData data) {
         var world = NightWorld(data);
         world.Player = Terrain.Point(120, 0);
-        var hunter = PlaceWolf(world, new Wolf { Pos = world.Player + Terrain.Seaward * 5 });
+        // One of the nearest den's pack, which it goes back into.
+        int den = Enumerable.Range(0, WolfPatrols.Dens.Length).MinBy(i => WolfPatrols.Dens[i].Door.DistanceTo(world.Player));
+        var hunter = PlaceWolf(world, new Wolf { Pos = world.Player + Terrain.Seaward * 5, Den = den });
         RunUntil(world, (world.Day - 1 + data.WolfRetreatStarts) * data.DaySeconds + .1f);
         SafeTick(world, .1f);
         Require(hunter.Target == 0 && hunter.Mode == WolfMode.Home, "an hour before dawn every wolf should give up its hunt and head home");
         for (int i = 0; i < 600 && world.Wolves.Contains(hunter); i++) SafeTick(world, .1f);
-        Require(!world.Wolves.Contains(hunter) && world.Dusk, "a wolf should go back into the nearest den before dawn");
+        Require(!world.Wolves.Contains(hunter) && world.DenWolves.Contains(hunter) && hunter.Den == den && world.Dusk, "a wolf should go back into its own den before dawn");
     }
 
     private static void CheckDensStayOpen(GameData data) {

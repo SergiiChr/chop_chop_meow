@@ -1724,7 +1724,7 @@ A wolf that misses is carried on past you in one more bound, then stands stagger
 A wolf you have hit then runs in an arc away from you and back in for another bite.
 In a cabin's doorway the same snap is how a wolf takes hold of you: only a bite that lands starts a tug.
 
-An hour before dawn every wolf gives up and heads back to the nearest den, and lies there through the day.
+An hour before dawn every wolf gives up and heads back to its own den, and lies there through the day.
 
 ### Fire
 

@@ -105,6 +105,8 @@ public sealed class CaveDens(World world) {
         fighting.Clear();
         foreach (var wolf in world.S.Wolves) if (wolf.CaveFloor != null) fighting.Add(wolf);
         foreach (var wolf in fighting) {
+            // One already sent back into its den this tick, or killed, is gone.
+            if (!world.S.Wolves.Contains(wolf)) continue;
             if (wolf.DenHunt is { } hunt) Fight(wolf, hunt, dt);
             else if (!FeedsWithItsGuard(wolf)) Rouse(wolf);
             // One struck while it feeds reels where it is, and feeds on.

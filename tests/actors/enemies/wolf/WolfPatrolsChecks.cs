@@ -30,6 +30,9 @@ public static class WolfPatrolsChecks {
         RunUntilMorning(world);
         Require(world.Wolves.Count == 0 && world.DenWolves.Count == full - 1 && !world.DenWolves.Contains(killed),
             $"by morning every wolf left alive should be back in a den, but {world.DenWolves.Count} are in and {world.Wolves.Count} out");
+        for (int den = 0; den < dens; den++)
+            Require(world.DenWolves.Count(wolf => wolf.Den == den) == WolfPatrols.PackPerDen + 1 - (killed.Den == den ? 1 : 0),
+                $"each wolf should go back into its own den, but den {den + 1} holds {world.DenWolves.Count(wolf => wolf.Den == den)}");
     }
 
     /// <summary>A wolf walking straight away from a player it smells has half a turn to make, which takes it 1.3 seconds.</summary>
