@@ -1486,12 +1486,16 @@ Buying costs a fixed 1.25× the base price, so a buy-and-resell loop never profi
 
 ## Workers
 
-The Workers tab at the trading post offers several hiring deals: a larger downpayment means a lower daily wage.
-Under the heading Hire a worker, each deal shows its daily wage on one line and its downpayment on the next.
+Open the Workers tab at the trading post and choose a tier under **Hire a worker**.
+**Base** workers walk and work at the standard pace. **Faster** workers walk and work 25% faster. **Skilled** workers have the Base pace and can do jobs that require specialist knowledge.
+Every tier can do the settlement's current jobs.
+The worker keeps their tier from the moment you hire them, and their page shows it beside their wage.
+Every tier offers the same pay deals. Each offer shows the tier, daily wage and downpayment on separate lines, with a larger downpayment giving a lower daily wage.
 Workers are individual entities with assignments, wages, cargo and visible work status.
 There are at most forty workers.
 
-A worker gathers as fast as the player does with the same tool, 4 pieces a time, until their hands hold 12, then carries the load off.
+A Base or Skilled worker gathers as fast as the player does with the same tool. A Faster worker gathers 25% faster.
+Each gathers 4 pieces a time until their hands hold 12, then carries the load off.
 A worker gathering a resource moves on to the next nearest spot of the same kind once theirs is spent, such as the next tree after felling one, and goes on filling their hands there.
 They only go to spots a player has seen, even if fog hides them now.
 With no other spot known they say so and go on to their other jobs, or wait by a campfire.
@@ -1539,6 +1543,12 @@ The crew overview shows each worker's jobs as numbered chips in that order, with
 - What a dismissed worker carried is left in a recovery box where they stand, or by the nearest trading post when they
   are in Town, on the ferry or wading to it.
 - While they are away a forge cools and an anvil stops.
+
+At the end of their shift, a worker gets one full day of medical leave for each 10 percentage points of missing health, whatever the cause.
+A worker at 70% health takes three full days off. Minor injuries under 10 percentage points heal overnight.
+They recover in Town, receive their full daily wage, and take the morning ferry back at full health to pick up their jobs in the same order.
+Their card in **Your crew** and their worker page show **Medical leave** and the expected return day.
+If they reach Town after dawn, the full days of recovery start the next morning and the expected return moves back.
 
 An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wages stop growing until the strike is settled.
 

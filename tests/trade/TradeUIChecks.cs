@@ -91,8 +91,8 @@ public partial class Game {
         await Click("hardhat");
         Require(ShowsChild(panel, "buy_water"), "The price sheet must stay visible while hiring.");
         Require(OnPage("hire_heading") is Label { Text: "Hire a worker" }, "The Workers tab must head its offers with Hire a worker.");
-        Require(Named("hire_60")?.Text == "18 coins/day.\n60 coins downpayment.",
-            "A hiring offer must state its daily wage on one line, then its downpayment on the next.");
+        Require(Named("hire_60")?.Text.EndsWith("\n18 coins/day.\n60 coins downpayment.") == true,
+            "A hiring offer must keep its daily wage and downpayment on separate lines below its tier.");
         var dear = world.Data.HireOffers.OrderBy(o => o.Upfront).Last();
         await Click($"hire_{dear.Upfront:0}");
         var hired = Hosted.Workers.LastOrDefault();
