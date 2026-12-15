@@ -156,7 +156,7 @@ public sealed class Wolf : IWalker {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Guard { get; set; }
     /// <summary>How high the cave floor under the wolf is while it is underground; null in the valley.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public float? CaveFloor { get; set; }
-    /// <summary>A guard's fight with the player it came out at, in and near its den's crawl; null for any other wolf.</summary>
+    /// <summary>The fight of a wolf in the caves with the player it is after: a den's guard, or a wolf that followed its player in; null otherwise.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CaveHunt? DenHunt { get; set; }
     /// <summary>Tells wolves apart for other machines; zero until <see cref="World.NumberWolvesAndOrders"/>.</summary>
     public int Id { get; set; }

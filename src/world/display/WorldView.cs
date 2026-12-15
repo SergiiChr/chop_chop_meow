@@ -981,8 +981,8 @@ public partial class WorldView : Node3D {
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
         Wolf? best = null; float nearest = float.MaxValue;
         foreach (var wolf in World.Wolves) {
-            if (!World.Sees(wolf.Pos)) continue;
-            float ground = World.WalkingHeight(wolf.Pos);
+            if (!Shotguns.Level(World.Me.CaveFloor, wolf.CaveFloor) || wolf.CaveFloor == null && !World.Sees(wolf.Pos)) continue;
+            float ground = World.Footing.Of(wolf);
             // Along the line of sight where it passes the wolf, a few centimetres at a time.
             float middle = (To3(wolf.Pos, ground + .5f) - origin).Dot(direction);
             for (float along = middle - 1.6f; along <= middle + 1.6f; along += .04f) {
@@ -1093,7 +1093,7 @@ public partial class WorldView : Node3D {
         }
         pipeLayer.Update(World, known, surfacePeople, camera, Layer == Layer.Underground, PipePreviewTile,
             PlacingRotation, PlacingPipeShape, removalMark.Shown.Pipe);
-        // The sun and the light move every frame by the window's own clock, which each server update corrects.
+        // The sun and the light follow the game's own time.
         UpdateLighting(LitAt ?? World.Time);
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
@@ -2561,8 +2561,6 @@ public partial class WorldView : Node3D {
         else forge.Blowing.Unattended(thing);
     }
 
-    /// <summary>A count the server keeps as a motion shows it: run on by the window's clock in sight, as it is out of sight.</summary>
-
     /// <summary>Metres a crate rises as it is lifted.</summary>
     private const float CrateLift = .35f;
     /// <summary>Seconds a chest's or crate's lid takes to open or shut.</summary>
@@ -2698,6 +2696,8 @@ public partial class WorldView : Node3D {
             if (model.Root.GetParent() != region) {
                 model.Root.GetParent()?.RemoveChild(model.Root);
                 region.AddChild(model.Root);
+                // Out of a crawl it stands its full height.
+                model.Root.Scale = Vector3.One;
             }
             if (wolf.CaveFloor is float floor) {
                 model.Root.Visible = World.Caves.Sees(wolf.Pos, floor);
@@ -3086,7 +3086,6 @@ public partial class WorldView : Node3D {
     /// <summary>The sky light last written.</summary>
     private Color skyAmbient;
 
-    /// <summary>The world's time of day as the sun and light show it; a sleep that skips the night jumps it.</summary>
     /// <summary>
     /// A review scene's own time on the world's clock to light the world for, so wolves, which are out only from dusk, can be
     /// looked at in daylight.

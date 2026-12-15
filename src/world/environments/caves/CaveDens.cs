@@ -103,13 +103,36 @@ public sealed class CaveDens(World world) {
                 && (world.PlayerById(guard.Target) is not { } current || left < FromDenOf(current, den))) guard.Target = nearest.Id;
         }
         fighting.Clear();
-        foreach (var wolf in world.S.Wolves) if (wolf.DenHunt != null) fighting.Add(wolf);
-        foreach (var wolf in fighting) Fight(wolf, wolf.DenHunt!, dt);
+        foreach (var wolf in world.S.Wolves) if (wolf.CaveFloor != null) fighting.Add(wolf);
+        foreach (var wolf in fighting) {
+            if (wolf.DenHunt is { } hunt) Fight(wolf, hunt, dt);
+            else if (!FeedsWithItsGuard(wolf)) Rouse(wolf);
+            // One struck while it feeds reels where it is, and feeds on.
+            else wolf.Stagger = Math.Max(0, wolf.Stagger - dt);
+        }
         for (int i = world.S.Wolves.Count - 1; i >= 0; i--)
             if (world.S.Wolves[i] is { CaveFloor: null, DenHunt: null } wolf && wolf.Target != 0
                 && world.PlayerById(wolf.Target) is { CaveFloor: not null, RespawnIn: <= 0 }) GoIn(wolf, dt);
     }
     private readonly System.Collections.Generic.List<Wolf> fighting = new();
+
+    /// <summary>Whether a wolf of a den's pack feeds on a player beside its den's guard, which is still feeding on them.</summary>
+    private bool FeedsWithItsGuard(Wolf wolf) {
+        if (!wolf.Feeding || wolf.Guard) return false;
+        foreach (var other in world.S.Wolves)
+            if (other.Guard && other.Den == wolf.Den && other.DenHunt is { Stage: CaveDenStage.Feeding } && other.Target == wolf.Target) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// A wolf in the caves with no fight of its own, such as one left feeding after its guard was killed, or one struck
+    /// while it fed: it turns on a living player in the caves it is after, else goes back into its den.
+    /// </summary>
+    private void Rouse(Wolf wolf) {
+        wolf.Feeding = false;
+        if (world.PlayerById(wolf.Target) is { CaveFloor: not null, RespawnIn: <= 0 }) wolf.DenHunt = new CaveHunt { Stage = CaveDenStage.Standing };
+        else world.WolfPatrols.GoInside(wolf, wolf.Den);
+    }
 
     /// <summary>Takes a wolf fighting a player in the caves a moment on, after its player wherever they are.</summary>
     private void Fight(Wolf wolf, CaveHunt hunt, float dt) {
@@ -228,8 +251,6 @@ public sealed class CaveDens(World world) {
     /// <summary>Takes a guard a moment on against the acting player, its prey, who stands at a spot in the caves.</summary>
     private void Tick(Wolf guard, CaveHunt hunt, float dt) {
         if (world.Caves.Spot is not { } spot) return;
-        var person = world.S.Actor;
-        int den = guard.Den;
         var from = guard.Pos;
         Fight(guard, hunt, spot, dt);
         // It faces the player it is after, and going home the way it goes; holding or feeding on them it faces as it holds them.

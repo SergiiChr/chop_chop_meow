@@ -18,6 +18,9 @@ public sealed class WolfPatrols(World world) {
     /// <summary>Whether a blast has brought a den down.</summary>
     public bool Destroyed(int den) => (world.S.DensDestroyed >> den & 1) != 0;
 
+    /// <summary>The den a wolf goes home to: its own while it stands, else the nearest that does.</summary>
+    private int HomeOf(Wolf wolf) => Destroyed(wolf.Den) ? Home(wolf.Pos) : wolf.Den;
+
     /// <summary>The den a wolf at a place goes home to: the nearest that stands, or the nearest of all once none does.</summary>
     private int Home(Vector2 p) {
         int nearest = -1;
@@ -140,7 +143,7 @@ public sealed class WolfPatrols(World world) {
                     world.WolfMeals.Tick(wolf, step);
                     break;
                 case WolfMode.Home:
-                    int home = wolf.Guard && !Destroyed(wolf.Den) ? wolf.Den : Home(wolf.Pos);
+                    int home = HomeOf(wolf);
                     world.Travel(wolf, Dens[home].Door, step, step);
                     if (wolf.Pos.DistanceTo(Dens[home].Door) < 1) GoInside(wolf, home);
                     break;
@@ -221,7 +224,7 @@ public sealed class WolfPatrols(World world) {
     /// </summary>
     internal void InsideForTheDay() {
         for (int i = world.S.Wolves.Count - 1; i >= 0; i--)
-            if (world.S.Wolves[i] is { CaveFloor: null } wolf && !(wolf.Guard && wolf.Target != 0)) GoInside(wolf, wolf.Guard && !Destroyed(wolf.Den) ? wolf.Den : Home(wolf.Pos));
+            if (world.S.Wolves[i] is { CaveFloor: null } wolf && !(wolf.Guard && wolf.Target != 0)) GoInside(wolf, HomeOf(wolf));
     }
 
     /// <summary>
@@ -230,7 +233,7 @@ public sealed class WolfPatrols(World world) {
     /// </summary>
     internal void SendHome(int player) {
         for (int i = world.S.Wolves.Count - 1; i >= 0; i--)
-            if (world.S.Wolves[i] is { CaveFloor: null } wolf && wolf.Target == player) GoInside(wolf, wolf.Guard && !Destroyed(wolf.Den) ? wolf.Den : Home(wolf.Pos));
+            if (world.S.Wolves[i] is { CaveFloor: null } wolf && wolf.Target == player) GoInside(wolf, HomeOf(wolf));
     }
 
     /// <summary>Whether any wolf is out in the valley, which only a den's guard chasing a player is by day.</summary>
