@@ -3164,9 +3164,9 @@ public sealed partial class World {
 
     /// <summary>The wolves hunting the acting player.</summary>
     internal IEnumerable<Wolf> Hunters => S.Wolves.Where(w => w.Target == S.Actor.Id);
+    private readonly SunShade sunShade;
     // Reused copies of lists the tick walks while it may change them, so ticking allocates nothing.
     private readonly List<Thing> ticking = new();
-    private readonly SunShade sunShade;
     private readonly List<PlayerState> acting = new();
     private readonly List<Worker> crew = new();
     private readonly List<Wolf> hunting = new();

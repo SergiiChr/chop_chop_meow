@@ -31,8 +31,15 @@ internal sealed class TerrainShade {
             if (Math.Max(Math.Max(a, b), Math.Max(c, d)) >= origin.Y + enter * dir.Y &&
                 (ray.Crosses(new Vector3(x, a, z), new Vector3(x + 1, b, z), new Vector3(x + 1, d, z + 1), out _, out _)
                 || ray.Crosses(new Vector3(x, a, z), new Vector3(x, c, z + 1), new Vector3(x + 1, d, z + 1), out _, out _))) return true;
-            if (nextX < nextZ) { enter = nextX; nextX += stepX; x += dx; }
-            else { enter = nextZ; nextZ += stepZ; z += dz; }
+            if (nextX < nextZ) {
+                enter = nextX;
+                nextX += stepX;
+                x += dx;
+            } else {
+                enter = nextZ;
+                nextZ += stepZ;
+                z += dz;
+            }
         }
         return false;
     }
