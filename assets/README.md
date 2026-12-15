@@ -357,6 +357,8 @@ How they are framed:
 - `fresh_water.svg` and `berry_jam.svg`, the loose liquids stations hold.
   Fresh water is a blue droplet like the thirst icon, and Berry jam is a rounder drop with a berry mark.
 
+The Craft button uses a dark tint on `craft_button.png`. Its hammer shape comes from the Crafting menu icon (`menu_crafting.svg`).
+
 `ui/` also holds two pictures drawn by an image generator from the explosive charge's icon, for the fuse in a charge's panel:
 
 - `fuse_cord.png`, a straight length of twisted nettle rope, which `src/explosives/display/FuseGauge.cs` draws pale where
@@ -415,6 +417,11 @@ Both are normalised to -18 LUFS integrated loudness.
 `sounds/` holds the sound effects as 320 kbps MP3, apart from the WAV of `sting_groan`, converted from the supplied files
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
+
+The anvil and weapon station play three `anvil_work` variants.
+The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
+Each is mixed to mono, softened in the ringing frequencies, faded out over its decay and matched in loudness.
+The supplied metal strikes play as `flint_strike` when lighting a torch or fuse.
 
 The campfire's solo sounds are mono MP3s with the leading silence cut and short fades at the ends.
 The loudest 400 ms of each cut is brought to -22 LUFS.

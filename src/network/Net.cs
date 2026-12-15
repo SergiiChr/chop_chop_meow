@@ -129,6 +129,8 @@ public partial class Net : Node {
     private Snapshot applied;
     private int appliedSequence;
     private int torchCancelOrder, torchCanceledThrough;
+    private int recipePickOrder;
+    private (int Station, int LastUpdate, bool Blocked)? recipePickReply;
     private Dictionary<int, WorkerWorkState> work = new();
     private readonly WorldUpdates updates = new();
     // Reused while a guest merges an update into its copy.
@@ -266,6 +268,7 @@ public partial class Net : Node {
         welcomed = farewell = open = false; Owning = Opened = false; owner = ""; ownerId = 0; connectTimer = null; stamp = 0; goals.Clear(); walks.Clear(); heard.Clear(); holding.Clear(); windows.Clear();
         sequence = 0; acked.Clear(); appliedSequence = 0; work = new(); World.ReportedCrossings.Clear();
         torchCancelOrder = torchCanceledThrough = 0;
+        recipePickOrder = 0; recipePickReply = null; World.PendingRecipePick = null;
         foreach (var snapshot in sent.Values) updates.Release(snapshot);
         foreach (var snapshot in received.Values) updates.Release(snapshot);
         sent.Clear(); received.Clear(); applied = updates.Empty();
@@ -462,6 +465,11 @@ public partial class Net : Node {
             torchCancelOrder = order; torchCanceledThrough = int.MaxValue;
             me.TorchKindling = 0;
         }
+        if (c.Verb == Verb.PickRecipe) {
+            recipePickOrder = order; recipePickReply = null;
+            World.PendingRecipePick = World.Find(c.Target) is Thing station && !World.PickRecipeBlocked(station, c.Item)
+                ? (c.Target, c.Item) : null;
+        }
         bool windup = c.Verb == Verb.Attack || c.Verb == Verb.Torch && me.TorchLit;
         if (windup) {
             pendingWindups.Add(order);
@@ -532,6 +540,10 @@ public partial class Net : Node {
             rejected = answeringWindup.Player != 0;
         } finally { answeringWindup = default; }
         if (rejected) RpcId(p.Id, MethodName.RejectWindup, order);
+        if (command.Verb == Verb.PickRecipe) {
+            bool blocked = World.Find(command.Target) is Thing station && World.PickRecipeBlocked(station, command.Item);
+            RpcId(p.Id, MethodName.ConfirmRecipePick, order, command.Target, sequence, blocked);
+        }
         // Only moving items by hand sounds like them: not what placing things spends, or picking them up off the ground gives.
         bool placing = (Verb)verb is Verb.Build or Verb.PlaceCrate or Verb.PickUp or Verb.PickUpCrate or Verb.PlaceBarrel or Verb.PickUpBarrel or Verb.PlaceLantern or Verb.PickUpLantern or Verb.PlaceCharge or Verb.PickUpCharge;
         if (!placing && echoes == made && MostMoved(before, p.Backpack) is string moved) RpcId(p.Id, MethodName.Hear, Sounds.ForItem(moved), p.Pos);
@@ -541,6 +553,21 @@ public partial class Net : Node {
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void ConfirmTorchCancellation(int order, int lastUpdate) {
         if (welcomed && order == torchCancelOrder) torchCanceledThrough = lastUpdate;
+    }
+
+    /// <summary>Releases the guest's recipe pick once its world shows an update made after the server handled that click.</summary>
+    [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void ConfirmRecipePick(int order, int station, int lastUpdate, bool blocked) {
+        if (!welcomed || order != recipePickOrder) return;
+        recipePickReply = (station, lastUpdate, blocked);
+        FinishRecipePick();
+    }
+
+    private void FinishRecipePick() {
+        if (recipePickReply is not { } reply || appliedSequence <= reply.LastUpdate) return;
+        recipePickReply = null;
+        World.PendingRecipePick = null;
+        if (reply.Blocked) World.RecipePickRefused?.Invoke(reply.Station);
     }
 
     /// <summary>The item a backpack changed by most, whose sound an action gets when it made none of its own; null when it did not change.</summary>
@@ -709,6 +736,7 @@ public partial class Net : Node {
         if (update <= torchCanceledThrough) World.Me.TorchKindling = 0;
         var was = applied;
         applied = entries; appliedSequence = update;
+        FinishRecipePick();
         if (!received.ContainsValue(was)) updates.Release(was);
     }
 

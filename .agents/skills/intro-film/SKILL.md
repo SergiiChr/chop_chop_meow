@@ -51,8 +51,9 @@ They are not part of this project and nothing in it may call them: only `assets/
 
 ```sh
 T=~/projects/agents/skills
-$T/shot-review/contact_sheet.py build/intro/stills sheet.png --cols 3                       # every still, named
-$T/shot-review/contact_sheet.py build/intro/frames strip.png --from 12 --to 17 --count 12   # a shot as a strip, timed
+mkdir -p tmp
+$T/shot-review/contact_sheet.py build/intro/stills tmp/sheet.png --cols 3                       # every still, named
+$T/shot-review/contact_sheet.py build/intro/frames tmp/strip.png --from 12 --to 17 --count 12   # a shot as a strip, timed
 $T/sound-cues/loudness.py assets/intro/bag.mp3 --from 5.4 --length 1.6 --step 0.02         # where a sound's parts are
 ```
 
@@ -91,7 +92,7 @@ Times are from the film's start; a change to a shot's length moves every later s
   turns the upper arm too, as the crossed arms by the fire do.
 - **Only the cue sheet changed.** A stills run writes the whole `cues.tsv` too: copy `build/intro/stills/cues.tsv` over
   `build/intro/frames/cues.tsv` and make the movie again, without drawing the frames again.
-- **Sound cannot be heard from here.** Place sounds by measuring them (`$T/loudness.py`) and check the mix by its loudness
+- **Sound cannot be heard from here.** Place sounds by measuring them (`$T/sound-cues/loudness.py`) and check the mix by its loudness
   per shot; say that it was measured, not heard, and what to check by ear.
 - **The film is drawn by its own clock.** Anything that moves by real time, such as a shader's `TIME`, runs at the wrong
   speed in the frames; give it the film's time, as the sea's waves get.

@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 /// <summary>
 /// Sound effects from <c>assets/sounds</c>.
 /// A sound named <c>x</c> is <c>x.mp3</c>, <c>x.wav</c> for a held sound, or the variants <c>x_1.mp3</c>, <c>x_2.mp3</c> and so on.
-/// Each play picks a variant other than the previous one and nudges its pitch and volume, so repeated actions do not sound mechanical.
+/// Each play picks a variant other than the previous one and nudges its volume. Most sounds also vary in pitch.
 /// A held sound loops for as long as its source keeps holding it (<see cref="Hold"/>).
 /// Music crossfades when the time of day or the cave music cue changes, and each playlist resumes where it paused.
 /// </summary>
@@ -33,6 +33,7 @@ public partial class Sounds : Node {
         ["bench_work"] = -3.5f,
         ["rail_clink"] = -13,
         ["anvil_work"] = -2,
+        ["flint_strike"] = -2,
         ["mine_ore"] = -8,
         ["dig_earth"] = -8,
         ["dig_toss"] = -11,
@@ -235,7 +236,8 @@ public partial class Sounds : Node {
     };
     // A howl keeps its pitch, so it lasts exactly as long as the wolf holds its howl, and the mortar's, so its tap lands as the pestle comes down.
     // The goal popups' chimes keep theirs, since they are short tunes.
-    private static bool KeepsPitch(string name) => IsHowl(name) || name is "grind_mortar" or GoalPopup.NewSound or GoalPopup.CompletedSound;
+    // Anvil strikes play at their recorded pitch.
+    private static bool KeepsPitch(string name) => IsHowl(name) || name is "anvil_work" or "grind_mortar" or GoalPopup.NewSound or GoalPopup.CompletedSound;
     /// <summary>The volume scale of the last sound started, from one at full volume.</summary>
     public float LastFade { get; private set; }
     /// <summary>Whether the last sound started plays from a place in the world, panning with it.</summary>

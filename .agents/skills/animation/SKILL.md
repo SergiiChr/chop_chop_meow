@@ -106,7 +106,8 @@ git fetch origin
   The first recording after a game source change exports the game.
   Later recordings reuse that export while the game sources match.
   Save recordings in `build/`, where there is space for large movies.
-  If space in `/tmp` is tight, set `TMPDIR` to an existing directory on disk for the base checkout.
+  Before running the review tool, create the worktree's `tmp/` and set `TMPDIR` to its absolute path.
+  The tool puts its temporary base checkout there.
 
 Use the shared `frame-compare` skill to make small sheets that show every frame.
 Advance the starting frame by 12 for each sheet.

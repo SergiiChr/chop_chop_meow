@@ -7,10 +7,10 @@ namespace ChopChopMeow;
 /// <summary>
 /// The process row every station shares: inputs with what one batch takes under each, the batch time over the progress bar,
 /// the fuel under it with how long it lasts, and the main output with its side outputs in a second row.
-/// A recipe station also puts its X beside the batch time.
+/// Crafting puts a Craft button above the batch time, and a recipe station puts its X beside the batch time.
 /// </summary>
 public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, string time, Func<float> progress,
-        Control? fuel, Control? main, IEnumerable<Control> side, Button? cancel = null) : PanelContainer {
+        Control? fuel, Control? main, IEnumerable<Control> side, Button? cancel = null, Button? craft = null) : PanelContainer {
     // The input slots and the output slots, each group in a box of its own.
     private HBoxContainer left = null!;
     private VBoxContainer right = null!;
@@ -36,7 +36,7 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); AddChild(row);
         left = new HBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; left.AddThemeConstantOverride("separation", 12); row.AddChild(left);
         foreach (var input in inputs) left.AddChild(input);
-        var middle = ProgressColumn(live, time, progress, cancel); row.AddChild(middle);
+        var middle = ProgressColumn(live, time, progress, cancel, craft: craft); row.AddChild(middle);
         if (fuel != null) { fuel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; middle.AddChild(fuel); }
         right = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkBegin }; right.AddThemeConstantOverride("separation", 10); row.AddChild(right);
         if (main != null) right.AddChild(main);
@@ -46,8 +46,9 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
     }
 
     /// <summary>The total time above the live progress bar for one batch or construction stage.</summary>
-    internal static VBoxContainer ProgressColumn(LiveUpdates live, string time, Func<float> progress, Button? cancel = null, string barName = "progress") {
+    internal static VBoxContainer ProgressColumn(LiveUpdates live, string time, Func<float> progress, Button? cancel = null, string barName = "progress", Button? craft = null) {
         var middle = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; middle.AddThemeConstantOverride("separation", 8);
+        if (craft != null) middle.AddChild(craft);
         var clock = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; clock.AddThemeConstantOverride("separation", 4);
         var timeLabel = Style.Text(time, 14, Style.Ink); timeLabel.Name = "batch_time";
         clock.AddChild(Style.Glyph("line_clock", 16, Style.Ink)); clock.AddChild(timeLabel);

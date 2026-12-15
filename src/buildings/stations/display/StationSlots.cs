@@ -49,7 +49,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
     }
 
     /// <summary>A station's work: what one batch takes, how long it runs, what it burns and what it makes.</summary>
-    public ProcessRow Machine() {
+    public ProcessRow Machine(Action<string> walkToWork) {
         string selected = world.Selected(t);
         var recipe = world.Data.Recipes[selected];
         float seconds = recipe.Seconds / Math.Max(.01f, Rate(recipe));
@@ -57,9 +57,21 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         // Leftovers and inputs loaded for the kept recipe stay reachable as side outputs.
         var side = t.Inventory.Items.Keys.Where(item => Leftover(recipe, item)).Select(item => (Control)StationSlot(item, false, "", 44));
         if (recipe.Byproduct is { } extra) side = side.Prepend(StationSlot(extra.Item, false, PerBatch(extra.Item, extra.Count), 44));
-        return new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, seconds)), () => t.Processing ? t.Progress / recipe.Seconds : 0,
-            recipe.Burns && t.Burner != null ? FuelSlot(recipe, seconds) : null,
-            StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray(), CancelButton(selected));
+        var craft = CraftButton.Create(live, () => world.Waiting(t, selected));
+        var work = new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, seconds)), () => t.Making == selected ? t.Progress / recipe.Seconds : 0,
+            ShowsFuel() ? FuelSlot(recipe, seconds) : null,
+            StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray(), CancelButton(selected), craft);
+        craft.Pressed += () => {
+            if (world.Selected(t) != selected) return;
+            int batches = RecipeBoard.Step;
+            if (world.BatchShort(t, selected) != null) work.Shake();
+            kit.Run(() => world.QueueBatch(t, selected, batches, selectedOnly: true));
+            if (batches == 1 && world.TooHardBlock(t, recipe) == null) walkToWork(selected);
+        };
+        craft.RightClicked = () => {
+            if (world.Selected(t) == selected) kit.Run(() => world.Unqueue(t, selected, RecipeBoard.Step));
+        };
+        return work;
     }
 
     /// <summary>
@@ -100,17 +112,20 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         return code;
     }
 
+    /// <summary>Shows a fuel slot for a recipe that burns fuel, or so the player can take out fuel still in it.</summary>
+    public bool ShowsFuel() => t.Burner is Inventory burner && (burner.Count > 0 || world.SelectedRecipe(t)?.Burns == true);
+
     /// <summary>The fuel slot under the bar: a flame, its slot, how long the fuel in it lasts at one per batch, and the fuels the recipe burns.</summary>
     private FuelRow FuelSlot(RecipeDef recipe, float batchSeconds) {
         var burner = t.Burner!;
         var (cell, count) = ItemSlot.Create("fuel");
         cell.AddThemeStyleboxOverride("normal", Style.SlotFuel);
-        string ShownFuel() => World.ShownFuel(t, world.Data);
+        string ShownFuel() => burner.First() ?? (recipe.Burns ? recipe.Fuels[0] : World.ShownFuel(t, world.Data));
         moves.TakeCell(cell, burner, burner.First, t, held => held.Stack is { Box: 0 } stack && world.FuelFits(t, stack.Item),
             (item, units) => world.LoadFuel(t, item, units), shown: ShownFuel);
         var lasts = Style.Text("", 14, Style.Ink);
         string burns = world.FuelWords(recipe.Fuels);
-        var accepted = new HBoxContainer { Name = "burns", TooltipText = $"The {recipe.Name} recipe burns {burns}", MouseFilter = Control.MouseFilterEnum.Stop };
+        var accepted = new HBoxContainer { Name = "burns", TooltipText = $"The {recipe.Name} recipe burns {burns}", MouseFilter = Control.MouseFilterEnum.Stop, Visible = recipe.Burns };
         accepted.AddThemeConstantOverride("separation", 2);
         foreach (string fuel in recipe.Fuels) {
             var icon = new ItemTooltipIcon(Icons.Of(fuel), 22);
@@ -125,7 +140,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
             count.SetStack(held, -1);
             if (held > 0) {
                 string status = burnable ? $"{held}/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch" : $"The {recipe.Name} recipe cannot use it as fuel";
-                string load = burnable ? $"Put {burns} here" : $"Take it out and load {burns}";
+                string load = burnable ? $"Put {burns} here" : recipe.Burns ? $"Take it out and load {burns}" : "Take it out";
                 ItemTooltip.Set(cell, world, fuel, status: status, controls: $"{SlotHint} · {load} · {RecipeMap.AltClickHint}");
             } else ItemTooltip.SetPreview(cell, world.Data, fuel, $"0/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch",
                 $"Put {burns} here · {RecipeMap.AltClickHint}");
