@@ -108,6 +108,8 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PipeBalanceTarget { get; set; }
     /// <summary>The work remaining on a thing that offers Repair duty.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RepairWork? Repair { get; set; }
+    /// <summary>How wet the machine is, from dry at zero to saturated at one.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double Wetness { get; set; }
     public float Burn { get; set; }
     /// <summary>World time when continuous exposed heavy rain puts this campfire out. Zero while no exposure is being timed.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float RainDousesAt { get; set; }
@@ -3336,6 +3338,7 @@ public sealed partial class World {
             t.Burn = Math.Max(0, t.Burn - dt);
             if (t.Burn < 30 && t.Inventory.Remove("wood", 1) > 0) { if (t.Burn <= 0) Play("start_fire", t.Pos); t.Burn += Data.CampfireSeconds; }
         }
+        Sawmill.TickWeather(dt);
         // Once a working crew has the forge hot, they keep it at or above the clear bar between strokes.
         // A crew that is striking or stuck on a blocked path is not working, so the forge cools.
         // So is a crew that has signed out or is at lunch.
@@ -3615,7 +3618,7 @@ public sealed partial class World {
             if (!(t.Pressure >= 0 && t.Pressure <= 100 && t.PumpStrokeLeft >= 0 && t.PumpStrokeLeft <= WaterPumps.StrokeSeconds)
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
-            if (t.Repair is { } repair && (!repair.Valid || !Data.Buildings.ContainsKey(t.Kind))) return false;
+            if (!MachineryCondition.ValidWetness(t) || t.Repair is { } repair && (!repair.Valid || !Data.Buildings.ContainsKey(t.Kind))) return false;
             if (!Sawmill.Valid(t) || !Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !BeehiveCokeOven.Valid(t) || !CokeFurnace.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
             // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
             if (!Enum.IsDefined(t.Wound) || t.Wound == Wound.BothHands || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;

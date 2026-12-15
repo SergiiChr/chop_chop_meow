@@ -1,3 +1,4 @@
+using System;
 using Godot;
 
 namespace ChopChopMeow;
@@ -25,8 +26,12 @@ internal sealed partial class SawmillPanel(PageTools tools, Thing mill) : ThingP
 
         var status = Style.Wrapped("", 14, Style.Beige);
         status.Name = "sawmill_status";
-        live.Watch(() => Sawmill.Status(thing), text => status.Text = text);
+        live.Watch(() => (Sawmill.Status(thing), MachineryCondition.Broken(thing)), state => {
+            status.Text = state.Item1;
+            status.Visible = !state.Item2;
+        });
         AddChild(status);
+        Condition();
         AddChild(new ProcessRow(live, [
                 StationSlots.Labelled(Input(Sawmill.Coal), "Coal"),
                 StationSlots.Labelled(Input(Water.Liquid), "Water")
@@ -39,6 +44,31 @@ internal sealed partial class SawmillPanel(PageTools tools, Thing mill) : ThingP
         AddChild(loading);
         LoadBagGrid(item => world.Takes(thing, item));
         JobButtons();
+    }
+
+    private void Condition() {
+        var wetness = Style.Text("", 14, Style.Beige);
+        wetness.Name = "sawmill_wetness";
+        live.Bind(wetness, text => text.Append("Wetness ").Append((int)Math.Floor(thing.Wetness * 100)).Append('%'));
+        AddChild(wetness);
+        var bar = new ProgressBar { MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 12), MouseFilter = MouseFilterEnum.Ignore };
+        live.Watch(() => thing.Wetness, value => bar.Value = value);
+        AddChild(bar);
+        var blade = Style.Text("", 14, Style.Beige);
+        blade.Name = "sawmill_blade_cover";
+        live.Watch(() => world.Weather.IsExposed(thing, SawmillSite.Blade), exposed => {
+            blade.Text = exposed ? "Saw blade exposed" : "Saw blade covered";
+            blade.AddThemeColorOverride("font_color", exposed ? Style.Warn : Style.Beige);
+        });
+        AddChild(blade);
+        var engine = Style.Text("", 14, Style.Beige);
+        engine.Name = "sawmill_engine_cover";
+        live.Watch(() => (thing.Sawmill!.Engine.Installed, world.Weather.IsExposed(thing, SawmillSite.Drive)), state => {
+            engine.Visible = state.Installed;
+            engine.Text = state.Item2 ? "Steam engine exposed" : "Steam engine covered";
+            engine.AddThemeColorOverride("font_color", state.Item2 ? Style.Warn : Style.Beige);
+        });
+        AddChild(engine);
     }
 
     private ItemSlot Input(string item) => stationSlots.Slot(thing.Inventory, item, true,

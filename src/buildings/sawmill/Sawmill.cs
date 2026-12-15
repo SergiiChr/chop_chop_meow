@@ -10,7 +10,7 @@ internal sealed class Sawmill(World world) {
     internal const string KickbackCue = "sawmill_kickback", KickbackSound = "anvil_work";
     internal const float FeedSeconds = 1.4f, SawSeconds = 4f, HaltSeconds = .95f;
     private const float CoalRate = .25f, WaterRate = .5f, CatchAt = .27f, Injury = 30;
-    private const float StandReach = .10f;
+    internal const float StandReach = .10f;
 
     internal void RegisterWarning() => world.WorkerSafety.RegisterWarning(ThingKind.Sawmill, new(
         "A Log can kick back when it catches the saw and injure an ordinary worker at the feed lever.",
@@ -58,6 +58,7 @@ internal sealed class Sawmill(World world) {
 
     private static string? Blocked(Thing mill) {
         var state = mill.Sawmill!;
+        if (MachineryCondition.Broken(mill)) return "Stopped for repair";
         if (state.KickbackLeft > 0) return "Stopped after Log kickback";
         if (state.LogWood == 0) return "Waiting for a Log";
         if (mill.Inventory.SlotRoom(Planks) < state.Planks) return "Clear the Wood planks from the outfeed";
@@ -66,6 +67,20 @@ internal sealed class Sawmill(World world) {
         if (state.Engine.CoalLeft <= 0 && mill.Inventory.Free(Coal) == 0) return "Needs Coal";
         if (state.Engine.WaterLeft <= 0 && mill.Inventory.Free(Water.Liquid) == 0) return "Needs water";
         return null;
+    }
+
+    internal void TickWeather(float dt) {
+        var mills = world.ThingsOf(ThingKind.Sawmill);
+        if (mills.Count == 0 || dt <= 0) return;
+        var rain = world.Weather.Rain;
+        double hours = dt / (double)world.Data.HourSeconds;
+        foreach (var mill in mills) {
+            if (rain == Precipitation.None && mill.Wetness == 0) continue;
+            var atEquipment = world.Weather.RainAt(mill, SawmillSite.Blade);
+            if (atEquipment == Precipitation.None && mill.Sawmill!.Engine.Installed)
+                atEquipment = world.Weather.RainAt(mill, SawmillSite.Drive);
+            MachineryCondition.UpdateWetness(mill, rain, atEquipment, hours);
+        }
     }
 
     internal void Tick(float dt) {
@@ -125,6 +140,7 @@ internal sealed class Sawmill(World world) {
             && Enum.IsDefined(state.Motion) && (state.Motion == SawmillMotion.Idle ? state.Operator == 0 : state.Operator > 0)
             && (state.Sawed == 0 || state.Fed == 1) && (state.KickbackLeft == 0 || state.Sawed == CatchAt && state.Motion == SawmillMotion.Idle)
             && (state.LogWood > 0 || state.LogWood == 0 && state.Fed == 0 && state.Sawed == 0 && state.Motion == SawmillMotion.Idle)
+            && (!MachineryCondition.Broken(mill) || state.Motion == SawmillMotion.Idle)
             && (state.Motion != SawmillMotion.Sawing || state.Engine.Installed && state.Fed == 1 && state.Sawed > 0);
     }
 

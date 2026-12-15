@@ -75,6 +75,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
         Reach();
         if (thing.Repair != null) {
             var status = Style.Text("Needs repair", 15, Style.Warn);
+            status.Name = "repair_status";
             AddChild(status);
             live.Watch(() => thing.Repair is { Needed: true }, needed => status.Visible = needed);
         }

@@ -210,6 +210,7 @@ public sealed class Construction(World world) {
     }
 
     private static bool TentOverlap(Vector2 tent, ThingKind kind, Vector2 at, float rotation, float resourceRoom = 0) {
+        if (kind == ThingKind.Sawmill) return SawmillSite.ConflictsWithTent(at, rotation, tent);
         var offset = at - tent;
         float extent = World.Footprint(kind);
         if (kind is ThingKind.Hut or ThingKind.Mine or ThingKind.Tree or ThingKind.Tent)

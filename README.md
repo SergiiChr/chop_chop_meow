@@ -81,6 +81,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --workshop open` | Show the Workshop and its receiving shelf. Use `site` to start with the building plans, or `frame`, `fitting`, `checkout`, `outside` or `run` to see a clearance gauge at the corresponding step. Use `--workshop-turn 0` through `3` to turn the site and `--workshop-pitch` to look from above or from the side. |
 | `--showcase --sawmill normal` | Follow a full Log from two carriers to the loading skids, through a powered cut and onto the outfeed as Wood planks. Use `kickback` to see an ordinary operator injured or `skilled` to see a Skilled operator prevent that same kickback. |
+| `--showcase --sawmill-weather covered` | Inspect three fitted Sawmills under their Tents in heavy rain. Use `rain` to watch Wetness rise to a breakdown and assign Repair, or `drying` to watch an exposed Sawmill dry after the shower. |
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
@@ -475,7 +476,8 @@ Under these controls is a job button for each kind of work there, with how many 
 | --- | --- |
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
-| Beehive coke oven, Industrial coke furnace, Sawmill | Work, Haul |
+| Beehive coke oven, Industrial coke furnace | Work, Haul |
+| Sawmill | Repair, Work, Haul |
 | Workshop | Assemble Steam engine (Skilled), Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
@@ -1709,6 +1711,13 @@ The carriers turn the whole Log to line up with the loading skids. The operator 
 In the Worker assignment window, give a worker **Work** to feed the Log and run the saw.
 An ordinary worker can be injured if a Log kicks back. A Skilled operator prevents this.
 The cut pauses if the operator leaves or the engine runs out of Coal or water, and picks up from the same place once work resumes.
+
+The Sawmill panel shows **Wetness** and whether rain can reach the saw blade and the fitted Steam engine.
+One 4 × 4 m Tent can cover both components on a Sawmill. Line up the roof over the blade and engine and leave the posts clear of the loading skids, feed lever and outfeed.
+Rain reaching any exposed working component increases Wetness. Heavy rain soaks it faster than light rain.
+Covered equipment stays at its current Wetness during rain. Clear skies dry the Sawmill gradually.
+At 100% Wetness the Sawmill breaks and stops with its Log, cut and supplies still in place.
+Assign a worker to **Repair** and stock a hammer at a Tool station. The cut can resume after that worker fixes the machine.
 
 A full Log makes 20 Wood planks on the outfeed. Take them through the Sawmill panel or give another worker **Haul** to move them to storage.
 Haulers can bring Coal and vessels of water from storage. The two carriers still deliver the Logs.

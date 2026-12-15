@@ -54,7 +54,7 @@ internal sealed class SawmillProp : Prop {
 
         Box(Body, new(.31f, .34f, .70f), new(0, .48f, 0), Iron);
         blade = Pivot(Body, new(0, .74f, 0));
-        const float radius = .36f;
+        const float radius = SawmillSite.BladeRadius;
         Cylinder(blade, radius, radius, .044f, Vector3.Zero, SawSteel, new(90, 0, 0), sides: 24);
         Cylinder(blade, .093f, .093f, .12f, Vector3.Zero, Iron, new(90, 0, 0), sides: 9);
         for (int i = 0; i < 24; i++) {

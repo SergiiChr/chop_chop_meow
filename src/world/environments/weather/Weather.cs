@@ -20,6 +20,12 @@ public sealed class Weather(World world) {
     /// <summary>The rain that reaches this thing on its own floor.</summary>
     public Precipitation RainAt(Thing thing) => RainAt(thing.Pos, thing.CaveFloor);
 
+    /// <summary>The rain reaching any part of a component's footprint in the thing's own coordinates.</summary>
+    internal Precipitation RainAt(Thing thing, Rect2 footprint) {
+        var rain = Rain;
+        return rain != Precipitation.None && IsExposed(thing, footprint) ? rain : Precipitation.None;
+    }
+
     internal float? HeavyRainStartedAt {
         get {
             var rain = Current();
@@ -77,4 +83,15 @@ public sealed class Weather(World world) {
 
     /// <summary>Whether rain can reach this thing's position on its own floor.</summary>
     public bool IsExposed(Thing thing) => IsExposed(thing.Pos, thing.CaveFloor);
+
+    /// <summary>Whether the roof leaves any corner or the center of the component exposed.</summary>
+    internal bool IsExposed(Thing thing, Rect2 footprint) {
+        var start = footprint.Position;
+        var end = footprint.End;
+        return IsExposed(thing.ToWorld(start), thing.CaveFloor)
+            || IsExposed(thing.ToWorld(new Vector2(start.X, end.Y)), thing.CaveFloor)
+            || IsExposed(thing.ToWorld(new Vector2(end.X, start.Y)), thing.CaveFloor)
+            || IsExposed(thing.ToWorld(end), thing.CaveFloor)
+            || IsExposed(thing.ToWorld(footprint.GetCenter()), thing.CaveFloor);
+    }
 }

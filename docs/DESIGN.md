@@ -143,6 +143,8 @@ Simulation and data:
 | `src/buildings/tent/Tent.cs`, `src/buildings/tent/display/TentProp.cs` | The 4 × 4 m roof, walkable area between the posts, model and roof cutaway |
 | `src/buildings/tent/TentReview.cs` | The Tent's rain comparison and the isolated Repair duty fixture |
 | `src/jobs/repair/Repairs.cs`, `src/jobs/repair/model/RepairWork.cs` | Repair duty, and the work left on a damaged target |
+| `src/buildings/machinery/MachineryCondition.cs` | Machine Wetness, breakdowns and the repair work a breakdown adds |
+| `src/buildings/sawmill/model/SawmillSite.cs`, `src/buildings/sawmill/display/SawmillWeatherReview.cs` | Sawmill component footprints, Tent placement and the rain, drying and coverage showcase |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
@@ -1108,11 +1110,25 @@ The overhead view lifts the roof when the player goes under it. Rain still stays
 An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
 Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
 
-A place with repair work offers **Repair** in the Worker assignment window.
+A place with repair work offers **Repair** in the Worker assignment window. The Sawmill also offers it before the machine breaks.
 An assigned worker gets a hammer from a tool station, walks to the place and works until its remaining work reaches zero.
 The assignment stays on their list and waits for more work. The place saves its outstanding work alongside the worker's saved job list.
 Each damage producer supplies the work its target needs and owns the conditions for using that target.
 The showcase's damaged Anvil supplies repair work directly for reviewing the duty.
+
+#### Sawmill weather damage
+
+The Sawmill checks the corners and center of the saw blade and fitted Steam engine footprints after rotating them into the world.
+`Weather.IsExposed` gives the panel's coverage for each component, and `Weather.RainAt` gives the rain reaching the equipment.
+One Tent can shelter the blade and Steam engine of one Sawmill while the ends of its track extend beyond the roof.
+Placement keeps the Tent posts clear of the track, drive, loading skids, outfeed and standing room for operating and repairing the machine in either build order.
+The complete Sawmill sites need room of their own, so the three fitted Sawmills in the coverage showcase have one Tent each.
+
+Starting balance for a dry Sawmill is two in-game hours of exposure to heavy rain or four in light rain to reach 100% Wetness.
+Drying from 100% takes two clear in-game hours, and Wetness holds steady under cover during rain.
+Saturation gives the Sawmill six simulation seconds of Repair work from the other side of the saw blade from the feed lever.
+Drying alone leaves that work outstanding. Finishing the repair also clears any water still saturating the machine.
+The host saves and sends the machine's Wetness and Repair work. A break holds the Log, the cut and the Steam engine's supplies in place until work resumes.
 
 ### Night and wolves
 
