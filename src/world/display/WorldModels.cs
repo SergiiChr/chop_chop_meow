@@ -1024,7 +1024,9 @@ public static class WorldModels {
         prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
         body.AddChild(prop.Crop);
         prop.Hoofprints = new MeshInstance3D {
-            MaterialOverride = FarmShape.Foliage, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false
+            MaterialOverride = FarmShape.Foliage,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false
         };
         body.AddChild(prop.Hoofprints);
         prop.Soil = new FarmSoil(pad, prop.Rows);
