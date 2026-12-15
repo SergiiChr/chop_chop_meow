@@ -14,7 +14,11 @@ public sealed class PlayerState {
     /// <summary>Network peer id while playing on a server; 1 in a world this machine runs itself.</summary>
     [JsonIgnore] public Strength Strength => Strength.Ordinary;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int HeavyCarryId { get; set; }
-    [JsonIgnore] internal Vector2 HeavyCarryDirection { get; set; }
+    [JsonIgnore] internal Vector2 CarryDirection { get; set; }
+    /// <summary>Who is currently carrying this player: a positive player id or a negated worker id.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RescueCarrier { get; set; }
+    internal Vector2 RescueDirection;
+    internal float RescueIntentFor, MedicalRetry;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Id { get; set; } = 1;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerX { get; set; } = Terrain.Spawn.X;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerY { get; set; } = Terrain.Spawn.Y;

@@ -141,6 +141,9 @@ public sealed partial class World {
         switch (c.Verb) {
             case Verb.StartHeavyCarry: if (t != null) HeavyCarry.Start(t, c.At, c.Count == 1); break;
             case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;
+            case Verb.MedicalDuty: if (w != null) Rescue.SetMedicalDuty(w, c.Count == 1); break;
+            case Verb.LiftPatient: Rescue.Lift(c.Target); break;
+            case Verb.SetDownPatient: Rescue.SetDown(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;
@@ -467,6 +470,7 @@ public sealed partial class World {
         if (PlayerById(id) is not PlayerState p) return;
         ReleaseFor(p);
         HeavyCarry.Release(p);
+        Rescue.Release(p);
         Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);

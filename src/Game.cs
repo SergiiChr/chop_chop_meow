@@ -523,6 +523,8 @@ public partial class Game : Node, IGameFlow {
         view.PointedPipe = pointing && !overInterface && view.Layer == Layer.Underground && player.Mode is ClickMode.Normal ? view.PickPipe(view.Mouse) : null;
         view.Hover = worker != null && view.FirstPerson ? 0 : hover?.Id ?? 0;
         view.HoverWorker = worker?.Id ?? 0;
+        modeLabel.HoveringPatient = pointing && !overInterface && !kit.Paused && view.Layer == Layer.Surface &&
+            player.Mode is ClickMode.Normal && cursor.Empty && view.PickCollapsedPlayer(view.Mouse, thingDistance) != null;
         view.Removal = overInterface ? Removal.None : player.RemovalAt(hover, view.Mouse);
         view.PipePreviewTile = view.Placing == ThingKind.SteelPiping && !overInterface
             ? Terrain.TileAt(view.ToWorld(view.Mouse, PipeGround.FloorY)) : null;

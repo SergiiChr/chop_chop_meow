@@ -188,7 +188,7 @@ internal sealed class TunnelJobs(World world) {
         return (crew, index, w.Tool == "steel_shovel" ? equippedBefore < shovels : equipped == 0 && index == 0, crewHasShovel);
     }
 
-    private bool CanClearNow(Worker worker, Thing site) => world.OnDuty(worker) && worker.WageDebt <= 0
+    private bool CanClearNow(Worker worker, Thing site) => world.OnDuty(worker) && worker.WageDebt <= 0 && !world.Rescue.IsRescuing(worker)
         && worker.Passage == Passage.None && World.HasDuty(worker, site.Id, JobKind.TunnelWork)
         && worker.InHand is not (HaulGroup or Duty { Job: not JobKind.TunnelWork });
 

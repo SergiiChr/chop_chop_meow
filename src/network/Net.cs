@@ -47,7 +47,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 72;
+    private const int Protocol = 73;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -448,7 +448,7 @@ public partial class Net : Node {
                     me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
                     crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
             else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence, me.HeavyCarryId, me.HeavyCarryDirection);
+                me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence, me.HeavyCarryId, me.CarryDirection);
         }
     }
 
@@ -502,6 +502,10 @@ public partial class Net : Node {
         heard[p.Id] = order;
         if (p.HeavyCarryId != 0) {
             if (p.Warp == warp) World.HeavyCarry.Intent(p, carry, direction);
+            return;
+        }
+        if (World.Rescue.PatientOf(p) != null) {
+            if (p.Warp == warp) TemperatureRescue.Steer(p, direction);
             return;
         }
         if (!Stand(p, at, warp) || p.SleepingAt != 0) return;
@@ -581,7 +585,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.HeavyCarryId != 0 || p.TemperatureCollapsed) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.HeavyCarryId != 0 || p.TemperatureCollapsed || World.Rescue.PatientOf(p) != null) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -802,7 +806,7 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && me.HeavyCarryId == 0 && !me.TemperatureCollapsed) {
+        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && me.HeavyCarryId == 0 && !me.TemperatureCollapsed && World.Rescue.PatientOf(me) == null) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }

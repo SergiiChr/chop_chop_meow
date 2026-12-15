@@ -93,6 +93,10 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         var (tool, _) = ItemSlot.Create($"tool_{w.Id}", KitSlot); tool.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(tool);
         var wage = Style.Pill($"{w.Wage} /day", Style.BeigePill, Style.Ink, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; top.AddChild(wage);
         ShowMedicalLeave(w, column, $"medical_leave_{w.Id}");
+        var medical = Style.Pill(TemperatureRescue.MedicalDuty, Style.BlueTag, Style.Rim, 12);
+        medical.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        column.AddChild(medical);
+        live.Watch(() => w.MedicalDuty, assigned => medical.Visible = assigned);
         var chips = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; chips.AddThemeConstantOverride("h_separation", 6); chips.AddThemeConstantOverride("v_separation", 6); column.AddChild(chips);
         int number = 0;
         foreach (var entry in w.Jobs) {
@@ -172,6 +176,13 @@ public partial class WorkerPanel(PageTools tools, Worker? w, PageHeader? header 
         hands.AddChild(carryingGrid);
         var status = Style.Text("", 15, Style.Ink, wrap: true); well.AddChild(status);
         ShowMedicalLeave(w, well, "medical_leave");
+        var medical = new CheckBox {
+            Name = "medical_duty", Text = TemperatureRescue.MedicalDuty, ButtonPressed = w.MedicalDuty,
+            FocusMode = FocusModeEnum.None, TooltipText = "Carry a player who collapses from heat or cold to safety."
+        };
+        Style.InkCheck(medical);
+        well.AddChild(medical);
+        live.Tick(medical, () => w.MedicalDuty, assigned => world.Rescue.SetMedicalDuty(w, assigned));
         var owed = Style.Text("", 13, Style.Brick, Style.Bold); well.AddChild(owed);
         live.Watch(() => w.Status, shown => status.Text = shown);
         live.Watch(() => (int)w.WageDebt, debt => { owed.Text = debt > 0 ? $"Owed {debt} coins · on strike" : ""; owed.Visible = debt > 0; });

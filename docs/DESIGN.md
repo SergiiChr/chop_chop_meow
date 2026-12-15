@@ -121,6 +121,9 @@ The post-collapse exposure clock pauses in shade, shelter or night. Body tempera
 Winter outdoor exposure cools the player. Cold collapse uses the same recovery, with a burning campfire or cabin as the source of warmth. The cold onset and lethal durations are only set in test fixtures.
 The save and the player update carry the exposure times and cause of temperature collapse. Movement, world actions and prediction stop while the player is unconscious.
 `TemperatureCollapse.TryMove` lets a rescue move the same unconscious player onto walkable ground or into a cabin with room. Exposure is sampled again at the new position on the next tick.
+`TemperatureRescue` reserves a single carrier for a living, unconscious player. A worker with Medical duty walks to the player and looks for reachable shade or suitable warmth. Another player steers their own carry and can set the player down outdoors or through a cabin door.
+The simulation moves the player and the carrier together and accounts for the height the body is carried at when it samples shade.
+The player update holds the carrier while a carry is in progress. Loading a save puts the unconscious player down at the saved position and retains the worker's Medical duty assignment.
 
 `SkyLight` gives the sun's direction to both the window and the server.
 `SunShade` casts toward the sun from the player's torso. The ray tests metre-spaced ground triangles and the shadow-casting parts of standing trees and buildings, including seasonal leaf cover.
@@ -219,6 +222,7 @@ Simulation and data:
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
+| `src/actors/player/temperature/rescue/TemperatureRescue.cs`, `src/actors/player/temperature/rescue/RescueCarryView.cs` | Carries the same unconscious player to shade or warmth and draws them in the carrier's arms |
 | `src/actors/workers/medical_leave/MedicalLeave.cs` | Schedules paid days of recovery in Town from a worker's missing health |
 | `src/jobs/heavy_carry/HeavyCarry.cs`, `src/jobs/heavy_carry/HeavyCarryRoute.cs` | Reserve both ends of a heavy load, join the carry, then route and move the load and carriers as one. |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
