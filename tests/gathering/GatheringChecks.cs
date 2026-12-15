@@ -333,11 +333,17 @@ public static class GatheringChecks {
         Require(bushes.All(b => b.Remaining == 24), "every bush should start with 24 berries, as many as it regrows");
         var bush = bushes[0];
         world.Player = bush.Pos;
+        float pickedAt = world.Time;
         world.Gather(bush, data.GatherSeconds);
         Require(bush.Remaining == 20, "one gather should pick 4 berries");
-        RunUntil(world, world.Time + data.BerryRegrowSeconds - 2);
-        Require(bush.Remaining == 20, "a bush should not fruit again before its hours have passed");
-        RunUntil(world, world.Time + 4);
+        RunUntil(world, pickedAt + 1);
+        float regrows = bush.Regrow;
+        Require(regrows >= pickedAt + data.BerryRegrowSeconds && regrows <= world.Time + data.BerryRegrowSeconds,
+            "picking should start the bush's usual regrowth time");
+        RunUntil(world, regrows - 2);
+        Require(bush.Remaining <= 20 && bush.Regrow == regrows,
+            "a bush should not fruit early or change its deadline if deer eat more berries");
+        RunUntil(world, regrows + 1);
         Require(bush.Remaining == 24, "a bush picked only in part should be full again once its hours have passed");
     }
 

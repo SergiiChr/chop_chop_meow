@@ -5,7 +5,7 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>Coloured meshes for a slim deer and a heavier boar, each with its head attached at the neck.</summary>
-internal static class BadlandsWildlifeShape {
+internal static class WildlifeShape {
     private readonly record struct Ring(Vector3 At, float Width, float Depth);
     private delegate Color Coat(int ring, float around, float above);
 
