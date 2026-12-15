@@ -22,8 +22,8 @@ internal sealed class SteamEngineShape {
         mount?.AddChild(Root);
         bed = Pivot(Root, Vector3.Zero);
         Box(bed, new(.72f, .13f, 1.28f), new(0, .125f, 0), frame);
-        foreach (float x in (System.ReadOnlySpan<float>)[-.31f, .31f])
-            Box(bed, new(.16f, .10f, 1.34f), new(x, .055f, 0), cast);
+        foreach (float x in (System.ReadOnlySpan<float>)[-SteamEngines.FootOffset, SteamEngines.FootOffset])
+            Box(bed, new(SteamEngines.FootWidth, .10f, SteamEngines.FootLength), new(x, .055f, 0), cast);
         Box(bed, new(.44f, .20f, .41f), new(0, .27f, -.30f), frame);
         Box(bed, new(.24f, .28f, .23f), new(0, .30f, .29f), frame);
         cylinder = BuildCylinder();

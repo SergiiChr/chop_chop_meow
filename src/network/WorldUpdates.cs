@@ -379,7 +379,7 @@ public sealed class WorldUpdates {
         if (!SameOrderedFields(now, then)) return false;
         changedNumbers.Clear();
         Range? boatMotion = null;
-        double? sawmillWetness = null;
+        double? machineWetness = null;
         for (int i = 0; i < nowFields.Count; i++) {
             var field = nowFields[i];
             var previous = Value(then, thenFields[i]);
@@ -387,9 +387,10 @@ public sealed class WorldUpdates {
             if (previous.SequenceEqual(current)) continue;
             var name = Name(now, field);
             if (target is Thing { Boat: not null } && name.SequenceEqual("Boat"u8)) { boatMotion = field; continue; }
-            if (target is Thing { Sawmill: not null } && name.SequenceEqual("Sawmill"u8)
+            if (target is Thing machine
+                && (machine.Sawmill != null && name.SequenceEqual("Sawmill"u8) || machine.SteamPress != null && name.SequenceEqual("SteamPress"u8))
                 && TryReadNumberChange(previous, current, "Wetness"u8, out double wetness)) {
-                sawmillWetness = wetness;
+                machineWetness = wetness;
                 continue;
             }
             int number = Numbers<T>.Of(name);
@@ -408,7 +409,10 @@ public sealed class WorldUpdates {
                 Numbers<BoatState>.All[number].Set(boat, ref reader);
             }
         }
-        if (sawmillWetness is double changedWetness && target is Thing { Sawmill: { } mill }) mill.Wetness = changedWetness;
+        if (machineWetness is double changedWetness && target is Thing wetMachine) {
+            if (wetMachine.Sawmill is { } mill) mill.Wetness = changedWetness;
+            if (wetMachine.SteamPress is { } press) press.Wetness = changedWetness;
+        }
         foreach (var (field, number) in changedNumbers) {
             var reader = new Utf8JsonReader(Value(now, field));
             reader.Read();

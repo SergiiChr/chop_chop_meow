@@ -1,4 +1,3 @@
-using System;
 using Godot;
 
 namespace ChopChopMeow;
@@ -47,13 +46,7 @@ internal sealed partial class SawmillPanel(PageTools tools, Thing mill) : ThingP
     }
 
     private void Condition() {
-        var wetness = Style.Text("", 14, Style.Beige);
-        wetness.Name = "sawmill_wetness";
-        live.Bind(wetness, text => text.Append("Wetness ").Append((int)Math.Floor(thing.Wetness * 100)).Append('%'));
-        AddChild(wetness);
-        var bar = new ProgressBar { MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 12), MouseFilter = MouseFilterEnum.Ignore };
-        live.Watch(() => thing.Wetness, value => bar.Value = value);
-        AddChild(bar);
+        AddChild(new MachineryConditionPanel(world, thing, kit, live));
         var blade = Style.Text("", 14, Style.Beige);
         blade.Name = "sawmill_blade_cover";
         live.Watch(() => world.Weather.IsExposed(thing, SawmillSite.Blade), exposed => {

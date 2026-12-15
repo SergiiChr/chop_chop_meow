@@ -77,6 +77,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// </summary>
     private void Stage() {
         if (Launch.Value("--sawmill-weather") is string sawmillWeather) { new SawmillWeatherReview(world, view, panel).Show(sawmillWeather); return; }
+        if (Launch.Value("--machinery-temperature") is string machinery) { new MachineryTemperatureReview(world, view, panel).Show(machinery); return; }
         if (Launch.Value("--sawmill") is string sawmill) { view.AddChild(new SawmillReview(world, view, panel, ui, sawmill)); return; }
         if (Launch.Value("--coke-oven") is string oven) { CokeOvenReview.Stage(world, view, panel, ui, oven); return; }
         if (Launch.Value("--industrial-coke-furnace") is string furnace) { view.AddChild(new IndustrialCokeFurnaceReview(world, view, panel, ui, furnace)); return; }

@@ -58,7 +58,7 @@ internal sealed class Sawmill(World world) {
 
     private static string? Blocked(Thing mill) {
         var state = mill.Sawmill!;
-        if (MachineryCondition.Broken(mill)) return "Stopped for repair";
+        if (MachineryCondition.StopReason(mill) is string stop) return stop;
         if (state.KickbackLeft > 0) return "Stopped after Log kickback";
         if (state.LogWood == 0) return "Waiting for a Log";
         if (mill.Inventory.SlotRoom(Planks) < state.Planks) return "Clear the Wood planks from the outfeed";
@@ -93,35 +93,37 @@ internal sealed class Sawmill(World world) {
             state.Motion = SawmillMotion.Idle;
             state.Operator = 0;
             if (state.KickbackLeft > 0) state.KickbackLeft = Math.Max(0, state.KickbackLeft - dt);
-            if (worker == null || worker.Health <= 0 || Blocked(mill) != null) continue;
-            if (state.Fed < 1) {
-                state.Fed = Math.Min(1, state.Fed + dt * worker.WorkRate / FeedSeconds);
-                state.Motion = SawmillMotion.Feeding;
-                state.Operator = worker.Id;
-                continue;
-            }
-            Saw(mill, state, worker, dt);
+            float powered = worker is { Health: > 0 } && Blocked(mill) == null ? Run(mill, state, worker, dt) : 0;
+            if (MachineryCondition.UpdateTemperature(mill, powered, dt)) ResetCrew(mill);
         }
     }
 
-    private void Saw(Thing mill, SawmillState state, Worker worker, float dt) {
+    private float Run(Thing mill, SawmillState state, Worker worker, float dt) {
+        if (state.Fed < 1) {
+            state.Fed = Math.Min(1, state.Fed + dt * worker.WorkRate / FeedSeconds);
+            state.Motion = SawmillMotion.Feeding;
+            state.Operator = worker.Id;
+            return 0;
+        }
+
         bool kickback = worker.Tier != WorkerTier.Skilled && state.Sawed < CatchAt && RisksKickback(mill.Id, mill.BatchNumber);
         float limit = kickback ? CatchAt : 1;
         float remaining = (float)((limit - state.Sawed) * SawSeconds);
-        float requested = Math.Min(dt * worker.WorkRate, remaining);
+        float requested = Math.Min(MachineryCondition.PowerTime(mill, dt) * worker.WorkRate, remaining);
         float powered = state.Engine.Run(mill.Inventory, requested, CoalRate, WaterRate);
-        if (powered <= 0) return;
+        if (powered <= 0) return 0;
+        float seconds = powered / worker.WorkRate;
         state.Motion = SawmillMotion.Sawing;
         state.Operator = worker.Id;
         state.Sawed = remaining - powered < .00001f ? limit : state.Sawed + powered / SawSeconds;
-        if (state.Sawed < limit) return;
+        if (state.Sawed < limit) return seconds;
         if (kickback) {
             state.KickbackLeft = HaltSeconds;
             state.Motion = SawmillMotion.Idle;
             state.Operator = 0;
             world.WorkerSafety.Report(mill, mill.Pos, worker, "The Log caught on the blade and kicked the feed lever back.",
                 KickbackCue, KickbackSound, [new(worker, Injury, WorkerSafetyReaction.Blood, Wound.Torso)]);
-            return;
+            return seconds;
         }
         mill.Inventory.Add(Planks, state.Planks);
         world.Got(Planks);
@@ -131,6 +133,7 @@ internal sealed class Sawmill(World world) {
         state.Sawed = 0;
         state.Motion = SawmillMotion.Idle;
         mill.Rounds++;
+        return seconds;
     }
 
     internal static bool RisksKickback(int id, int load) => Thing.Variation(id, load) < .04f;
@@ -143,7 +146,7 @@ internal sealed class Sawmill(World world) {
             && Enum.IsDefined(state.Motion) && (state.Motion == SawmillMotion.Idle ? state.Operator == 0 : state.Operator > 0)
             && (state.Sawed == 0 || state.Fed == 1) && (state.KickbackLeft == 0 || state.Sawed == CatchAt && state.Motion == SawmillMotion.Idle)
             && (state.LogWood > 0 || state.LogWood == 0 && state.Fed == 0 && state.Sawed == 0 && state.Motion == SawmillMotion.Idle)
-            && (!MachineryCondition.Broken(mill) || state.Motion == SawmillMotion.Idle)
+            && (MachineryCondition.StopReason(mill) == null || state.Motion == SawmillMotion.Idle)
             && (state.Motion != SawmillMotion.Sawing || state.Engine.Installed && state.Fed == 1 && state.Sawed > 0);
     }
 

@@ -147,7 +147,7 @@ public sealed partial class World {
     /// <summary>The jobs a place offers workers, in the order the panel shows them.</summary>
     public JobKind[] Jobs(Thing t) {
         var jobs = JobsAt(t);
-        return t.Repair != null || MachineryCondition.CanGetWet(t.Kind) ? jobs.WithRepair : jobs.Usual;
+        return t.Repair != null || MachineryCondition.AppliesTo(t.Kind) ? jobs.WithRepair : jobs.Usual;
     }
 
     private PlaceJobs JobsAt(Thing t) => t.IsResource ? (TreePlanting.IsYoung(t) || GatherRules.Of(t.Kind)?.PlayersOnly == true ? NoJobs : GatherJobs) : t.Kind switch {

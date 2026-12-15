@@ -42,7 +42,7 @@ internal sealed class SteamPressProp : HearthProp {
             Box(handles, new(.035f, .038f, .27f), new(x, .155f, .115f), Iron, new(-10, 0, 0));
             Cylinder(handles, .034f, .034f, .11f, new(x, .18f, .24f), Brass, Crosswise, 8);
         }
-        engine = new SteamEngineShape(Pivot(Body, new(.48f, .31f, -.07f)));
+        engine = new SteamEngineShape(Pivot(Body, SteamPresses.EngineMount));
         engine.Root.Visible = installed;
         Vent = new(.31f, 1.21f, -.34f);
     }

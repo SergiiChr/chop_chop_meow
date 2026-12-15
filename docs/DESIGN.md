@@ -143,7 +143,8 @@ Simulation and data:
 | `src/buildings/tent/Tent.cs`, `src/buildings/tent/display/TentProp.cs` | The 4 × 4 m roof, walkable area between the posts, model and roof cutaway |
 | `src/buildings/tent/TentReview.cs` | The Tent's rain comparison and the isolated Repair duty fixture |
 | `src/jobs/repair/Repairs.cs`, `src/jobs/repair/model/RepairWork.cs` | Repair duty, and the work left on a damaged target |
-| `src/buildings/machinery/MachineryCondition.cs` | Machine Wetness, breakdowns and the repair work a breakdown adds |
+| `src/buildings/machinery/MachineryCondition.cs` | Machine Wetness, temperature, manual stop and the repair work a breakdown adds |
+| `src/buildings/machinery/display/` | Shared machine condition controls and an export showcase of heat and rain exposure |
 | `src/buildings/sawmill/model/SawmillSite.cs`, `src/buildings/sawmill/display/SawmillWeatherReview.cs` | Sawmill component footprints, Tent placement and the rain, drying and coverage showcase |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
@@ -1110,7 +1111,7 @@ The overhead view lifts the roof when the player goes under it. Rain still stays
 An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
 Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
 
-A place with repair work offers **Repair** in the Worker assignment window. The Sawmill also offers it before the machine breaks.
+A place with repair work offers **Repair** in the Worker assignment window. The Sawmill and Steam press also offer it before they break.
 An assigned worker gets a hammer from a tool station, walks to the place and works until its remaining work reaches zero.
 The assignment stays on their list and waits for more work. The place saves its outstanding work alongside the worker's saved job list.
 Each damage producer supplies the work its target needs and owns the conditions for using that target.
@@ -1129,7 +1130,26 @@ Drying from 100% takes two clear in-game hours, and Wetness holds steady under c
 Saturation gives the Sawmill six simulation seconds of Repair work from the other side of the saw blade from the feed lever.
 Drying alone leaves that work outstanding. Finishing the repair also clears any water still saturating the machine.
 The host saves and sends the machine's Wetness and Repair work. A break holds the Log, the cut and the Steam engine's supplies in place until work resumes.
-Wetness is stored with the Sawmill state. A guest updates it in place when it is the only change to that state.
+Wetness is stored with the Sawmill state. A guest updates it in place while the rest of that state stays the same.
+
+#### Steam press weather damage
+
+The fitted Steam engine sits outside the press frame with exposed drive parts.
+Its footprint follows the model's mounting point and the engine's feet. Rain reaching any corner or the center counts as exposure, including after the station turns.
+One Tent can cover more than one press if it shelters their fitted engines while leaving the posts clear of the presses and their operating positions.
+The bare press is rain-safe. A fitted engine uses the same Wetness, drying and breakdown rates as the Sawmill.
+Finishing Repair clears any water still saturating the press. The press saves and replicates its Wetness with its engine and supplies.
+
+#### Machinery temperature
+
+The Sawmill and Steam press share `MachineryCondition` and use **Temperature**, **Stop** and **Resume** on their normal panels.
+The host heats the machine only for the time its engine powers a cut or a batch. Hand-feeding a Log and idle time cool the machine.
+The starting balance is 20 °C at rest, an 8 °C rise per powered simulation second, and a 2 °C drop per idle simulation second.
+The panels warn at 70 °C. At 100 °C, the machine stops and needs six simulation seconds of Repair work.
+The engine spends supplies only up to the moment the machine breaks. An unfinished cut or batch stays in place for the next operator.
+Stopping holds the same work and supplies with the job or queue still assigned. Only **Resume** clears a manual stop.
+The host saves and sends the temperature and manual stop with the machine so a guest and a loaded settlement respect both.
+The starting temperatures and rates are provisional.
 
 ### Night and wolves
 

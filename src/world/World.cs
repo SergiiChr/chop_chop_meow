@@ -51,7 +51,11 @@ public sealed class Thing {
     public Inventory Inventory { get; set; }
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal SawmillState? Sawmill { get; set; }
     /// <summary>How wet the machine is, from dry at zero to saturated at one.</summary>
-    [JsonIgnore] public double Wetness => Sawmill?.Wetness ?? 0;
+    [JsonIgnore] public double Wetness => Sawmill?.Wetness ?? SteamPress?.Wetness ?? 0;
+    /// <summary>The machine's temperature in degrees Celsius. A cold machine starts at the ambient temperature.</summary>
+    [JsonIgnore] public float Temperature => MachineryCondition.AmbientTemperature + TemperatureRise;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float TemperatureRise { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool StoppedForCooling { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WorkshopWork? WorkshopWork { get; set; }
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal SteamPressState? SteamPress { get; set; }
     /// <summary>A station's recipe now: the batch in progress, else <see cref="Asked"/> while batches of it wait, else <see cref="Keep"/>; empty when it has nothing to make.</summary>
@@ -3346,6 +3350,7 @@ public sealed partial class World {
             if (t.Burn < 30 && t.Inventory.Remove("wood", 1) > 0) { if (t.Burn <= 0) Play("start_fire", t.Pos); t.Burn += Data.CampfireSeconds; }
         }
         Sawmill.TickWeather(dt);
+        SteamPresses.TickWeather(dt);
         // Once a working crew has the forge hot, they keep it at or above the clear bar between strokes.
         // A crew that is striking or stuck on a blocked path is not working, so the forge cools.
         // So is a crew that has signed out or is at lunch.
@@ -3628,7 +3633,7 @@ public sealed partial class World {
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
             if (t.Repair is { } repair && (!repair.Valid || !Data.Buildings.ContainsKey(t.Kind))) return false;
-            if (t.Kind == ThingKind.SteamPress ? t.SteamPress?.Valid() != true : t.SteamPress != null) return false;
+            if (!MachineryCondition.ValidTemperature(t) || (t.Kind == ThingKind.SteamPress ? t.SteamPress?.Valid(t) != true : t.SteamPress != null)) return false;
             if (!Sawmill.Valid(t) || !Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !BeehiveCokeOven.Valid(t) || !CokeFurnace.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
             // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
             if (!Enum.IsDefined(t.Wound) || t.Wound == Wound.BothHands || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;

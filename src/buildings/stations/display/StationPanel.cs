@@ -103,6 +103,16 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         controls.AddChild(SteamSupplySlot(Water.Liquid, "Water", " L"));
         AddChild(Style.InWell(controls));
 
+        AddChild(new MachineryConditionPanel(world, thing, kit, live));
+        var cover = Style.Text("", 14, Style.Beige);
+        cover.Name = "steam_press_drive_cover";
+        live.Watch(() => (state.Engine.Installed, Exposed: world.Weather.IsExposed(thing, SteamPresses.Drive)), shown => {
+            cover.Visible = shown.Installed;
+            cover.Text = shown.Exposed ? "Steam engine exposed to rain" : "Steam engine covered";
+            cover.AddThemeColorOverride("font_color", shown.Exposed ? Style.Warn : Style.Beige);
+        });
+        AddChild(cover);
+
         var line = Row();
         var status = Style.Wrapped("", 14, Style.Beige);
         status.Name = "steam_press_status";
@@ -112,10 +122,10 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         line.AddChild(status);
         line.AddChild(operate);
         live.Watch(() => {
-            string? shortOfPower = SteamPresses.Short(thing, free: false);
             bool waiting = thing.Processing || thing.Batches > 0;
-            string? blocked = world.Data.Recipes.TryGetValue(thing.Making, out var recipe) && World.Stalled(thing, recipe) ? "Output slot is full"
-                : waiting && !thing.Processing && !world.Stocked(thing) ? "Waiting for materials" : shortOfPower;
+            string? blocked = MachineryCondition.StopReason(thing) ?? (
+                world.Data.Recipes.TryGetValue(thing.Making, out var recipe) && World.Stalled(thing, recipe) ? "Output slot is full"
+                : waiting && !thing.Processing && !world.Stocked(thing) ? "Waiting for materials" : SteamPresses.Short(thing, free: false));
             return (Text: blocked ?? (state.Operator != 0 ? "Pressing" : waiting ? "Waiting for operator" : "Ready"),
                 CanOperate: waiting && state.Operator == 0 && blocked == null);
         }, shown => {

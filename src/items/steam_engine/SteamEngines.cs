@@ -7,6 +7,8 @@ namespace ChopChopMeow;
 internal sealed class SteamEngines(World world) {
     internal const string Item = "steam_engine", Cylinder = "steam_cylinder", Flywheel = "steam_flywheel";
     internal const float StandReach = .32f;
+    internal const float FootWidth = .16f, FootOffset = .31f, FootLength = 1.34f;
+    internal const float HalfFootprintWidth = FootOffset + FootWidth / 2, HalfFootprintLength = FootLength / 2;
     internal static readonly Vector3 CylinderAt = new(0, .34f, -.30f), FlywheelAt = new(.22f, .14f, .29f);
     private readonly Dictionary<int, PlayerWork> players = new();
     private readonly HashSet<int> worked = new();

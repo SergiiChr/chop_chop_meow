@@ -82,6 +82,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --workshop open` | Show the Workshop and its receiving shelf. Use `site` to start with the building plans, or `frame`, `fitting`, `checkout`, `outside` or `run` to see a clearance gauge at the corresponding step. Use `--workshop-turn 0` through `3` to turn the site and `--workshop-pitch` to look from above or from the side. |
 | `--showcase --sawmill normal` | Follow a full Log from two carriers to the loading skids, through a powered cut and onto the outfeed as Wood planks. Use `kickback` to see an ordinary operator injured or `skilled` to see a Skilled operator prevent that same kickback. |
 | `--showcase --sawmill-weather covered` | Inspect three fitted Sawmills under their Tents in heavy rain. Use `rain` to watch Wetness rise to a breakdown and assign Repair, or `drying` to watch an exposed Sawmill dry after the shower. |
+| `--showcase --machinery-temperature press` | Open a working Steam press at its temperature warning. Use `sawmill` to inspect the Sawmill warning, or `rain` and `covered` to compare exposed and sheltered Steam presses in heavy rain. Add `--slow 10` for more time to try Stop. |
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
@@ -479,6 +480,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | Stone furnace, canning station | Haul |
 | Beehive coke oven, Industrial coke furnace | Work, Haul |
 | Sawmill | Repair, Work, Haul |
+| Steam press | Repair, Produce, Haul |
 | Workshop | Assemble Steam engine (Skilled), Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
@@ -1709,6 +1711,11 @@ Open its recipe panel, choose **Fit engine**, and load Coal and fresh water into
 Queue a batch as at the Anvil. **Operate** walks you back to the handles when a batch is waiting. A worker assigned to **Produce** can also run it. **Haul** brings the ingredients and engine supplies and takes away finished goods.
 The press makes Steel parts, Steel sheets, Tin sheets and Steel pipe with its built-in die. A player or a base worker finishes each in half the manual Anvil time with a Steel hammer.
 Progress and any fuel already charged are held while the operator leaves or a supply runs out. **Remove engine** returns the Steam engine to the backpack.
+The fitted engine is exposed to rain. Place a Tent over its whole footprint to keep the press dry.
+The panel shows **Wetness** and whether the fitted engine is exposed or covered. If Wetness reaches 100%, the press stops and needs **Repair**.
+The press also gets hot while it works. Its panel shows the current temperature and the maximum operating temperature.
+When it warns that it is getting too hot, choose **Stop** to hold the batch and its supplies while the press cools, then **Resume** to carry on.
+Operating up to the maximum temperature causes a breakdown. Give a worker **Repair** and stock a hammer at a Tool station before trying to finish the batch.
 
 ## Sawmill
 
@@ -1727,6 +1734,9 @@ One 4 × 4 m Tent can cover both components on a Sawmill. Line up the roof over 
 Rain reaching any exposed working component increases Wetness. Heavy rain soaks it faster than light rain.
 Covered equipment stays at its current Wetness during rain. Clear skies dry the Sawmill gradually.
 At 100% Wetness the Sawmill breaks and stops with its Log, cut and supplies still in place.
+The Sawmill panel also shows its current and maximum operating temperatures. The powered cut heats it up.
+Choose **Stop** when the warning appears and **Resume** after it cools. The Log, cut and supplies stay in place while it is stopped.
+If you keep cutting until the Sawmill reaches its maximum temperature, it breaks and needs **Repair**.
 Assign a worker to **Repair** and stock a hammer at a Tool station. The cut can resume after that worker fixes the machine.
 
 A full Log makes 20 Wood planks on the outfeed. Take them through the Sawmill panel or give another worker **Haul** to move them to storage.
