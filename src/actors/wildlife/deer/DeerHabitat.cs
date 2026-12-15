@@ -159,6 +159,7 @@ public sealed class DeerHabitat(World world) {
     }
 
     private void FindBush(ValleyDeer deer, Vector2 valley) {
+        if (!world.BerriesAvailable) return;
         float best = ForageRadius * ForageRadius;
         foreach (var bush in world.ThingsOf(ThingKind.Berries)) {
             float distance = deer.Pos.DistanceSquaredTo(bush.Pos);
@@ -184,7 +185,7 @@ public sealed class DeerHabitat(World world) {
         return false;
     }
     private bool CanBrowse(ValleyDeer deer, Thing bush) =>
-        HasBerries(bush) && deer.Pos.DistanceSquaredTo(bush.Pos) <= BrowseReach * BrowseReach && !RecentlyBrowsed(bush.Id);
+        world.BerriesAvailable && HasBerries(bush) && deer.Pos.DistanceSquaredTo(bush.Pos) <= BrowseReach * BrowseReach && !RecentlyBrowsed(bush.Id);
 
     /// <summary>Takes berries from the bush the deer has reached, whether grown wild or planted, and leaves hoofprints there.</summary>
     internal bool Browse(ValleyDeer deer, Thing bush) {

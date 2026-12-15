@@ -15,10 +15,14 @@ internal static class ReplantingSteps {
 
     public static Thing DigHole(World world) {
         EquipShovel(world);
-        Require(world.Holes.Begin(PlantingGround, 1), "the selected shovel should begin digging open ground in reach");
+        return DigHole(world, PlantingGround);
+    }
+
+    public static Thing DigHole(World world, Vector2 at) {
+        Require(world.Holes.Begin(at, 1), "the selected shovel should begin digging open ground in reach");
         world.Tick(6);
         Require(world.Holes.Finish(1), "holding the dig to completion should leave a hole");
-        return world.ThingsOf(ThingKind.Hole).Single();
+        return world.ThingsOf(ThingKind.Hole).Single(t => t.Pos == at);
     }
 
     public static Thing PlantAnAcorn(World world) {

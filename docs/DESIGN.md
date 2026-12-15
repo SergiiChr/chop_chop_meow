@@ -110,7 +110,7 @@ When a world is started, loaded or received from the server, its current season 
 The window reads that season for the clock and landscape.
 At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.Damage` before anyone can harvest them.
 The same rule applies when an authoritative world loads a winter save.
-`World.BerriesAvailable` keeps berries out of gathering during winter. The resource count and the bush's visible fruit follow `World.ResourceStock`.
+`World.BerriesAvailable` keeps berries out of player gathering, worker gathering and deer browsing during winter. The resource count and visible fruit follow `World.ResourceStock`.
 
 ### Interface parts
 
@@ -167,6 +167,7 @@ Simulation and data:
 | `src/paths/GravelOutline.cs` | The outline gravel is drawn with and walked by, from the tiles laid |
 | `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
+| `src/world/environments/terrain/plants/berries/BerryPlanting.cs` | Berry planting, first fruit and mature harvests |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
 | `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline and the clearance checks for rowing, turning and visual prediction against Pier decks |
@@ -1461,6 +1462,8 @@ Leaf spots show a second slot for acorns, and the lake shows a water droplet in 
 - A stump or a bush is dug up whole (`GatherShape.Dug`, `Thing.IsDug`): digging adds to `Thing.Progress` at the shovel's speed until `GatherRules.DigSeconds`, then `World.Unearth` moves all it holds to the digger and removes it with a `dig_up` sound. The player's backpack must have room for all of it (`World.GatherBlock`), and a worker's hands are sized for it.
 - Stumps and bushes never block building (`World.BuiltOver`): a new building, yard or crate clears away those on the ground it keeps clear of other resources (`World.ClearGround`).
 - A berry bush holds `World.BushBerries` at the start and each time it fruits again, which is `BerryRegrowHours` after the first berry was picked from it, picked clean or not.
+- The berry planting fixture replaces a dug hole with a growing bush using 10 berries, 1 fertilizer and an initial watering. After two in-game days it joins the mature berry cycle. Its fruit is available outside winter.
+- `Thing.FirstBerryFruitAt` saves and sends the first-fruit time while the bush is growing. Mature bushes use the same `ThingKind.Berries` as wild bushes, so the player, Gather workers and deer harvest them through the usual paths.
 - Tin sits at the foot of a third cliff further inland. Like iron, it needs a pickaxe.
 - Tin ore smelts into tin bars at the stone furnace, the anvil hammers a tin bar into 2 tin sheets, and a tin sheet
   makes 4 cans at the bench.
