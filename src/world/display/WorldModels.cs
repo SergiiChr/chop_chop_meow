@@ -236,7 +236,10 @@ public sealed class FarmProp(int variant) : Prop {
     }
 
     internal void ShowHoofprints(bool visible, float facing) {
-        if (Hoofprints.Visible != visible) Hoofprints.Visible = visible;
+        if (Hoofprints.Visible != visible) {
+            Hoofprints.Mesh = visible ? FarmShape.Hoofprints : null;
+            Hoofprints.Visible = visible;
+        }
         if (visible && Hoofprints.Rotation.Y != -facing) Hoofprints.Rotation = new Vector3(0, -facing, 0);
     }
 }
@@ -1034,9 +1037,10 @@ public static class WorldModels {
         prop.Rows.Visible = false;
         prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
         body.AddChild(prop.Crop);
-        prop.Hoofprints = Add(body, FarmShape.Hoofprints, FarmShape.Foliage, Vector3.Zero);
-        prop.Hoofprints.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        prop.Hoofprints.Visible = false;
+        prop.Hoofprints = new MeshInstance3D {
+            MaterialOverride = FarmShape.Foliage, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false
+        };
+        body.AddChild(prop.Hoofprints);
         prop.Soil = new FarmSoil(body, pad, prop.Rows);
         return prop;
     }
