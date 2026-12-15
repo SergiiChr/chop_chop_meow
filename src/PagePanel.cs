@@ -75,6 +75,17 @@ public abstract partial class PagePanel : VBoxContainer {
         return button;
     }
 
+    /// <summary>Opens the shared assignment window from the page's hard hat button.</summary>
+    protected void WorkerAssignment(JobChoice choice, Action<WorkerWindow> fill) {
+        void Toggle() { choice.Open = !choice.Open; choice.Search = ""; Redraw(); }
+        var button = kit.HeaderButton(Icons.Of("hardhat"), "Worker assignment", Toggle, Style.FilterRound, "workers", null);
+        button.AddThemeConstantOverride("icon_max_width", 26);
+        panel.AddToHeader(button);
+        if (!choice.Open) return;
+        Style.Skin(button, Style.Round(Style.Mustard, 18).Item1, Style.FilterRound.Hover);
+        fill(panel.ShowWorkers(Toggle));
+    }
+
     /// <summary>A beige well inside the panel, holding a row or column of things.</summary>
     protected T Well<T>(T inner) where T : Control {
         AddChild(Style.InWell(inner));

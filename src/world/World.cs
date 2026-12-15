@@ -247,6 +247,8 @@ public sealed class Worker : ITraveller {
     [JsonIgnore] public float Health => FullHealth - HealthLost;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
+    /// <summary>The map index of the pipe the worker is hammering.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RepairPipeIndex { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
     [JsonIgnore] public JobKind? Doing { get; set; }
     /// <summary>The worker's jobs and haul groups in the order they come first: the first that can be done is the one in hand.</summary>
@@ -460,7 +462,7 @@ public sealed class SaveState {
     public List<int> GravelPaths { get; set; } = new();
     /// <summary>Beach squares whose sand was dug up, keyed by their tile index.</summary>
     public HashSet<int> StrippedSand { get; set; } = new();
-    /// <summary>The shape and rotation of each steel pipe, keyed by the tile's place in the map's rows.</summary>
+    /// <summary>The shape, rotation and condition of each steel pipe, keyed by the tile's place in the map's rows.</summary>
     public Dictionary<int, PipeTile> SteelPipes { get; set; } = new();
     /// <summary>Liters in each wet steel pipe, keyed by its index in the map's rows.</summary>
     public Dictionary<int, double> PipeWater { get; set; } = new();
@@ -2826,6 +2828,7 @@ public sealed partial class World {
 
     private void WorkerTick(Worker w, float dt) {
         w.WorkState = WorkerWorkState.Idle;
+        w.RepairPipeIndex = null;
         w.LunchHeading = 0;
         if (w.SurfaceCrossing.Crossing != null) {
             w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, SurfaceCrossing.LedgesFor(w.Bag),

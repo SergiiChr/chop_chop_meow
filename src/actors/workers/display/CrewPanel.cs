@@ -15,6 +15,7 @@ public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
             if (entry is Duty duty) {
                 int boats = duty.Job == JobKind.Build && JobRow.BuildsBoats(duty.Job, world.Find(duty.Thing)) ? 1 : 0;
                 code = (code * 31 + duty.Thing * 32 + (int)duty.Job * 2 + boats) * 31 + duty.GatherOrderId;
+                if (duty.PipeIndex is int pipe) code = code * 31 + pipe;
                 if (duty.Job == JobKind.TunnelWork) code = code * 31 + (int)world.Tunnel.Stage;
                 continue;
             }
@@ -86,7 +87,12 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         int number = 0;
         foreach (var entry in w.Jobs) {
             if (entry is HaulGroup group) chips.AddChild(GroupChip(++number, w, group));
-            else if (world.DutyPlace(w, ((Duty)entry).Thing) is Thing at) chips.AddChild(DutyChip(++number, at, ((Duty)entry).Job));
+            else if (entry is Duty { PipeIndex: not null }) {
+                var row = Chip(++number, Style.Chip);
+                row.AddChild(Style.Icon(Icons.Of("steel_pipe"), 20));
+                row.AddChild(Style.Text(World.Def(JobKind.Repair).Title, 13, Style.Ink, Style.Bold));
+                chips.AddChild(row.GetParent<Control>());
+            } else if (entry is Duty duty && world.DutyPlace(w, duty.Thing) is Thing at) chips.AddChild(DutyChip(++number, at, duty.Job));
         }
         if (number == 0) chips.AddChild(Style.Pill("No jobs", Style.Tag(Style.Tan), Style.Rim, 12));
         // A flat button over the whole card takes the click and rings it on hover.

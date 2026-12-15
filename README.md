@@ -90,6 +90,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
+| `--showcase --winter-pipes-review winter --cave-map` | Inspect an ordinary lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run. The fixture fits insulation on one run. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -1234,6 +1235,13 @@ Each wolf den's mouth has an orange dot, joined by a dashed line to the end of t
 A passage that crosses over another without joining it is drawn across it.
 Click a laid pipe underground to see what it holds and its available flow rate in L/s.
 The remove tool still switches layers with right-click and takes up a pipe or a surface object with left-click.
+
+In winter, water in an uninsulated steel pipe freezes and bursts that section.
+It spills its water and stops flow through that tile until repaired. Empty pipes, insulated pipes and pipes holding jam stay intact.
+Burst sections show in orange underground. Insulated sections carrying water show in teal.
+Select a burst section and open **Worker assignment** to give a worker **Repair** duty there.
+The worker brings a hammer and repairs that section from above. Once every burst in a run is repaired, the run can carry water again.
+A bare section bursts again if it takes on water in winter. The winter pipe showcase supplies insulation for its protected run.
 
 ## Caves
 

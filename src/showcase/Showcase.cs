@@ -79,6 +79,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Value("--rain-review") is string rain) { RainReview(rain); return; }
         if (Launch.Value("--tent-review") is string tent) { new TentReview(world, view, panel, ui).Show(tent); return; }
+        if (Launch.Value("--winter-pipes-review") is string pipes) { new WinterPipeReview(world, view, panel).Show(pipes); return; }
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }

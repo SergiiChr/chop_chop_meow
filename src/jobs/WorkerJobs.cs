@@ -54,8 +54,8 @@ public sealed partial class World {
         if (entry is HaulGroup group) return hauling.Haul(w, group, dt);
         var duty = (Duty)entry;
         var place = Find(duty.Thing);
-        // Only a gatherer goes on without their place: on to the next spot of the same kind.
-        return (place != null || duty.Job == JobKind.Gather) && Def(duty.Job).Do(this, w, duty, place, dt);
+        // Gather orders can move to another spot, and a pipe stays in its own layer.
+        return (place != null || duty.Job == JobKind.Gather || duty.PipeIndex != null) && Def(duty.Job).Do(this, w, duty, place, dt);
     }
 
     /// <summary>

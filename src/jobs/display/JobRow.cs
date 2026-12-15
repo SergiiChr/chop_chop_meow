@@ -17,18 +17,19 @@ public sealed class JobChoice {
 /// Each worker shows how many jobs they have elsewhere, listed on hover.
 /// </summary>
 /// <param name="redraw">Draws the page again after a job's list opens or closes.</param>
-public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, Thing t, JobChoice choice, Action redraw) : VBoxContainer {
+public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, Thing? t, JobChoice choice, Action redraw, Vector2I? pipe = null) : VBoxContainer {
 
     private static readonly StyleBoxFlat SearchField = Style.Flat(Style.SlotFill, 14, 6, Style.Line, 2, horizontal: 12);
+    private static readonly JobKind[] PipeJobs = [JobKind.Repair];
 
     public override void _Ready() {
-        var jobs = world.Jobs(t);
+        var jobs = t != null ? world.Jobs(t) : PipeJobs;
         AddThemeConstantOverride("separation", 8);
         var counts = new Label[jobs.Length];
         for (int i = 0; i < jobs.Length; i++) {
             var job = jobs[i];
             var button = new Button { Name = $"job_{job.Id()}", CustomMinimumSize = new Vector2(0, 48), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, ToggleMode = true, ButtonPressed = choice.Job == job };
-            Style.SkinPill(button, JobColor(world, t, job));
+            Style.SkinPill(button, t == null ? Style.JobColors[0] : JobColor(world, t, job));
             button.TooltipText = Hint(job);
             var inner = new HBoxContainer { Alignment = AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore }; inner.AddThemeConstantOverride("separation", 8);
             inner.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); button.AddChild(inner);
@@ -47,7 +48,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         live.Add(() => {
             Array.Clear(now);
             foreach (var w in world.Workers)
-                for (int i = 0; i < jobs.Length; i++) if (World.HasDuty(w, t.Id, jobs[i])) now[i]++;
+                for (int i = 0; i < jobs.Length; i++) if (Assigned(w, jobs[i])) now[i]++;
             for (int i = 0; i < jobs.Length; i++) {
                 if (now[i] == shown[i]) continue;
                 shown[i] = now[i]; counts[i].Text = now[i].ToString();
@@ -70,7 +71,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
     }
 
     /// <summary>What a job does here: the table's words, with a haul's goods and a mine's crew named for the place.</summary>
-    private string Hint(JobKind job) => job switch {
+    private string Hint(JobKind job) => t == null ? "Brings a hammer and repairs this steel pipe when it has burst." : job switch {
         JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters wheat with a steel bucket and carries the harvest to storage.",
         JobKind.Build when BuildsBoats(job, t) => "Finishes boats in the shed. Starts new boats when the Pier is producing Boat and a berth is free.",
         JobKind.Build when t.Kind == ThingKind.Pier => "Builds the supplied Pier with a hammer, then works on boats in the shed.",
@@ -88,6 +89,9 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         JobKind.Mine => $"{World.Def(job).Hint} Up to {world.Data.Mine.Workers} workers.",
         _ => World.Def(job).Hint
     };
+
+    private bool Assigned(Worker worker, JobKind job) => pipe is Vector2I tile
+        ? World.HasPipeRepairDuty(worker, tile) : World.HasDuty(worker, t!.Id, job);
 
     /// <summary>The crew sorted by job count, with a name search above the scrollable rows.</summary>
     private void WorkerList(JobKind job) {
@@ -148,18 +152,25 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
     /// <summary>A worker ticked when assigned to this job, with their jobs elsewhere beside their name.</summary>
     private HBoxContainer WorkerLine(Worker worker, JobKind job, LiveUpdates ticks) {
         var line = new HBoxContainer(); line.AddThemeConstantOverride("separation", 8);
-        var tick = new CheckBox { Text = worker.Name, ButtonPressed = World.HasDuty(worker, t.Id, job), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, Name = $"duty_{worker.Id}" };
+        var tick = new CheckBox { Text = worker.Name, ButtonPressed = Assigned(worker, job), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, Name = $"duty_{worker.Id}" };
         Style.InkCheck(tick);
         tick.AddThemeFontOverride("font", Style.Bold);
         // A full mine refuses the worker, so the box shows what actually happened.
-        ticks.Tick(tick, () => World.HasDuty(worker, t.Id, job), on => world.SetDuty(worker, t, job, on));
+        ticks.Tick(tick, () => Assigned(worker, job), on => {
+            if (pipe is Vector2I at) world.SetPipeRepairDuty(worker, at, on);
+            else world.SetDuty(worker, t!, job, on);
+        });
         line.AddChild(tick);
         var elsewhere = new List<Duty>();
-        foreach (var duty in worker.Duties) if (duty.Thing != t.Id) elsewhere.Add(duty);
+        foreach (var duty in worker.Duties) {
+            bool here = pipe is Vector2I at ? duty.PipeIndex == Terrain.TileIndex(at) : duty.PipeIndex == null && duty.Thing == t!.Id;
+            if (!here) elsewhere.Add(duty);
+        }
         if (elsewhere.Count == 0) return line;
         var circle = Style.Pill(elsewhere.Count.ToString(), Style.Round(Style.Enamel, 11).Item1, Style.Rim, 12);
         circle.CustomMinimumSize = new Vector2(22, 22); circle.MouseFilter = MouseFilterEnum.Pass;
         circle.TooltipText = string.Join("\n", elsewhere.Select(duty => {
+            if (duty.PipeIndex is int index) return $"{PipePanel.PipeName(index)} · repair";
             var at = world.DutyPlace(worker, duty.Thing);
             return $"{(at == null ? "?" : world.Data.Name(at.Kind))} · {JobTitle(duty.Job, at).ToLowerInvariant()}";
         }));

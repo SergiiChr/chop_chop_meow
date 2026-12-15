@@ -33,6 +33,8 @@ public abstract class JobEntry;
 public sealed class Duty : JobEntry {
     public int Thing { get; set; }
     public JobKind Job { get; set; }
+    /// <summary>The map index of a pipe given Repair duty.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? PipeIndex { get; init; }
     /// <summary>The command id of a resource-menu order, which does not change when the order moves to another spot.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int GatherOrderId { get; init; }
     /// <summary>For a gather job, the kind of resource it keeps gathering once its spot is spent or gone.</summary>
@@ -111,7 +113,7 @@ public sealed partial class World {
         new(JobKind.Fuel, "Tend fire", "Keeps the fire fed with wood from storage.", false, true, [], static (world, w, _, place, dt) => world.TendFire(w, place!, dt)),
         new(JobKind.Stock, "Stock", "Brings tools from storage to the rack.", false, true, [], static (world, w, _, place, dt) => world.StockTools(w, place!, dt)),
         new(JobKind.Repair, "Repair", "Brings a hammer and repairs this place when it is damaged.", false, true, [ChopChopMeow.Repairs.Tool],
-            static (world, w, _, place, dt) => world.Repairs.Work(w, place!, dt)),
+            static (world, w, duty, place, dt) => duty.PipeIndex is int index ? world.SteelPipes.Repair(w, index, dt) : world.Repairs.Work(w, place!, dt)),
         new(JobKind.Tend, "Tend", "Brings what the compost takes from storage and carries fertilizer back.", false, true, [], static (world, w, _, place, dt) => world.TendCompost(w, place!, dt))
     );
 
@@ -168,8 +170,41 @@ public sealed partial class World {
 
     /// <summary>Whether the worker has a job at a place, or the given job there, on its own or in a haul group.</summary>
     public static bool HasDuty(Worker w, int place, JobKind? job = null) {
-        foreach (var d in w.Duties) if (d.Thing == place && (job == null || d.Job == job)) return true;
+        foreach (var d in w.Duties) if (d.PipeIndex == null && d.Thing == place && (job == null || d.Job == job)) return true;
         return false;
+    }
+
+    public static bool HasPipeRepairDuty(Worker worker, Vector2I tile) {
+        if (!Terrain.OnMap(tile)) return false;
+        int index = Terrain.TileIndex(tile);
+        foreach (var duty in worker.Duties) if (duty.PipeIndex == index) return true;
+        return false;
+    }
+
+    /// <summary>Gives or takes away Repair duty on one underground pipe, keeping the worker's other jobs.</summary>
+    public void SetPipeRepairDuty(Worker worker, Vector2I tile, bool on) {
+        if (!Terrain.OnMap(tile) || on == HasPipeRepairDuty(worker, tile) || on && (!Explored(tile) || SteelPipes.PipeAt(tile) is not { Broken: true })) return;
+        int index = Terrain.TileIndex(tile);
+        if (Busy() || Forwarded(Verb.PipeRepairDuty, target: index, other: worker.Id, count: on ? 1 : 0)) return;
+        if (on) {
+            worker.Jobs.Add(new Duty { Job = JobKind.Repair, PipeIndex = index });
+            S.Milestones.Add("assigned");
+            ListChanged(worker);
+            if (worker.Jobs.Count == 1) Started(worker, null);
+        } else DropPipeRepairDuty(worker, index);
+    }
+
+    internal void DropPipeRepairDuties(int index) {
+        foreach (var worker in S.Workers) DropPipeRepairDuty(worker, index);
+    }
+
+    private static void DropPipeRepairDuty(Worker worker, int index) {
+        for (int i = 0; i < worker.Jobs.Count; i++) {
+            if (worker.Jobs[i] is not Duty duty || duty.PipeIndex != index) continue;
+            worker.Jobs.RemoveAt(i);
+            ListChanged(worker);
+            return;
+        }
     }
 
     private static Duty NewDuty(Thing place, JobKind job) => new() { Thing = place.Id, Job = job, Kind = job == JobKind.Gather ? place.Kind : null };
@@ -250,6 +285,7 @@ public sealed partial class World {
 
     /// <summary>Takes a job away by its order id if it has one, or its place otherwise.</summary>
     internal void RemoveDuty(Worker w, Duty duty) {
+        if (duty.PipeIndex is int index) { SetPipeRepairDuty(w, SteelPipes.Tile(index), false); return; }
         if (duty.GatherOrderId != 0 && (Busy() || Forwarded(Verb.Duty, duty.GatherOrderId, w.Id, duty.Job.Id()))) return;
         if (DutyPlace(w, duty.Thing) is Thing place) SetDuty(w, place, duty.Job, false);
     }
@@ -309,6 +345,7 @@ public sealed partial class World {
     public static string JobKey(JobEntry entry) {
         if (entry is HaulGroup group) return $"group#{group.Id}";
         var duty = (Duty)entry;
+        if (duty.PipeIndex is int index) return $"repair@pipe:{index}";
         return $"{duty.Job.Id()}@{(duty.GatherOrderId != 0 ? duty.GatherOrderId : duty.Thing)}";
     }
 
@@ -348,7 +385,7 @@ public sealed partial class World {
         if (had > 0) Say($"{w.Name} without a job.");
         w.Assignment = 0; w.Doing = null;
 
-        bool Gone(Duty d) => d.Kind == null && Find(d.Thing) == null;
+        bool Gone(Duty d) => d.PipeIndex is int index ? !SteelPipes.Laid(SteelPipes.Tile(index)) : d.Kind == null && Find(d.Thing) == null;
     }
 
     /// <summary>Whether a worker's job list from a save holds only known jobs, and haul groups of hauls with numbers of their own.</summary>
@@ -360,6 +397,10 @@ public sealed partial class World {
             // The job converter also reads a number, which may name no job.
             if (entry is Duty duty) {
                 if (!Enum.IsDefined(duty.Job)) return false;
+                if (duty.PipeIndex is int index) {
+                    if ((uint)index >= Terrain.Size * Terrain.Size || duty is not { Job: JobKind.Repair, Thing: 0, GatherOrderId: 0, Kind: null }) return false;
+                    continue;
+                }
                 if (duty.Thing < 0 && duty.Thing != duty.GatherOrderId) return false;
                 if (duty.GatherOrderId != 0 && (duty.GatherOrderId > 0 || duty.Thing == 0 || duty.Job != JobKind.Gather
                     || duty.Kind is not ThingKind kind || !GatherRules.IsWorkOrderKind(kind)
@@ -367,7 +408,7 @@ public sealed partial class World {
                 continue;
             }
             if (entry is not HaulGroup { Hauls: not null } group || group.Id <= 0 || !groups.Add(group.Id)) return false;
-            foreach (var haul in group.Hauls) if (haul?.Job != JobKind.Haul) return false;
+            foreach (var haul in group.Hauls) if (haul is not { Job: JobKind.Haul, PipeIndex: null }) return false;
         }
         return true;
     }

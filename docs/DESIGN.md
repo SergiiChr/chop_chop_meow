@@ -155,11 +155,12 @@ Simulation and data:
 | `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
 | `src/glass/GlassBlowing.cs` | Glass batches, worker readiness, temperature, and melting |
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
-| `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee, cross and elbow shapes, and tile rotation |
+| `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Pipe shape, rotation, insulation and repair work |
 | `src/pipes/Plumbing.cs` | Connected pipes, standing water and how buildings share and store the supply |
 | `src/pipes/WaterPumps.cs` | Player and worker pump strokes, pressure loss and flow per simulation tick |
 | `src/pipes/display/PipeLayerView.cs`, `src/pipes/display/PipeGround.cs` | Underground view and placement preview |
-| `src/pipes/display/PipePanel.cs` | A laid pipe's standing liquid and available flow rate |
+| `src/pipes/display/PipePanel.cs` | A laid pipe's condition, standing liquid, available flow and Repair duty |
+| `src/pipes/display/WinterPipeReview.cs` | A lake pump and two runs for reviewing frost damage and Repair duty in the exported game |
 | `src/pipes/display/WaterPumpPanel.cs`, `src/pipes/display/PressureGauge.cs` | Pump control, job assignment and dial |
 | `src/pipes/display/WaterPumpProp.cs` | The pump handle's movement in the world |
 | `src/pipes/display/SteelPipeShape.cs`, `src/pipes/display/WaterPumpShape.cs` | Steel pipes, hand pump and lever |
@@ -2003,7 +2004,8 @@ ground match.
 ### Steel pipes
 
 `World.SteelPipes` keeps the underground pipe tiles apart from things on the ground and gravel paths.
-`SaveState.SteelPipes` records each occupied tile's place in the map's rows, pipe shape and rotation in radians.
+`SaveState.SteelPipes` records each occupied tile's place in the map's rows, pipe shape, rotation in radians, insulation and unfinished repair work.
+Older pipe tiles load as intact and uninsulated.
 The tiles have a network update entry of their own (`EntryKey.Pipes`), so the guest receives them on joining and when
 they change.
 `SteelPipes.ConnectionMask` marks tiles that share a side and have pipe ends pointing toward each other.
@@ -2040,6 +2042,11 @@ When pumps stop supplying water, consumers can still draw the water left in the 
 Each pipe's liquid is saved and sent to guests separately from its shape and rotation.
 Taking out a pipe spills the liquid it held, while the two sides keep theirs.
 Building a link between lines that contain different liquids is refused.
+`SteelPipes.BurstWetPipes` checks for uninsulated pipes holding water during winter before plumbing runs and after it moves liquids.
+A burst spills the section's water, removes its connections and highlights the pipe orange in the underground view.
+Empty, insulated and jam-filled sections stay intact. The showcase can fit insulation to verify the protected run.
+Repair duty uses the map index of the damaged pipe as its target. Workers fetch a hammer and do the shared Repair work from the surface.
+Completing the repair restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.
 A barrel supplies 1 L/s plus 0.1 L/s per liter it holds, filling its pipe line even without a receiver.
 A supply barrel keeps its liquid in the line rather than taking it back when the barrel empties.

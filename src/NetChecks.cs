@@ -21,6 +21,7 @@ public partial class Game {
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
         DiaryNetScene, TunnelNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, SeasonCalendarNetScene, RainNetScene, TentNetScene,
+        WinterPipeNetScene,
     ];
 
     private async void RunNetCheck(bool hosting) {
