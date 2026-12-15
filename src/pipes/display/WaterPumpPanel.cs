@@ -44,7 +44,8 @@ public partial class WaterPumpPanel(PageTools tools, Thing subject) : ThingPage(
             else world.SlotTool(thing, item);
         });
         engine.Controls = new SlotInput(cursor) {
-            Click = FitOrRemove, Batch = FitOrRemove,
+            Click = FitOrRemove,
+            Batch = FitOrRemove,
             Takes = held => held.Stack is { Box: 0 } stack && stack.Item == item && thing.PumpEngine is not { Installed: true },
             Put = (_, _) => kit.Run(() => world.FromHeldStack(() => world.SlotTool(thing, item)))
         };
