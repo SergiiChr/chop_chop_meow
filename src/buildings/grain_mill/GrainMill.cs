@@ -8,7 +8,8 @@ internal sealed class GrainMill(World world) {
     internal const int BatchSize = 16, Slots = 4;
     internal const float BatchSeconds = 32, Footprint = 1.32f;
     internal const float CoalPerSecond = .125f, WaterPerSecond = .25f;
-    // Batch progress is stored as a float, while the engine accounts for fractions of supply in doubles.
+    // Progress is stored as a float, while the engine keeps its charges in doubles.
+    // A remainder within the rounding tolerance cannot start a new load on its own.
     private const float CompletionTolerance = .001f;
 
     private RecipeDef Batch => world.Data.Recipes[Recipe];
@@ -23,8 +24,8 @@ internal sealed class GrainMill(World world) {
 
     internal static bool Takes(string item) => item is Wheat or SteamEngineSlot.Coal or Water.Liquid;
 
-    private static bool HasCoal(Thing mill) => mill.GrainMillEngine!.CoalLeft > 0 || mill.Inventory.Free(SteamEngineSlot.Coal) > 0;
-    private static bool HasWater(Thing mill) => mill.GrainMillEngine!.WaterLeft > 0 || mill.Inventory.Free(Water.Liquid) > 0;
+    private static bool HasCoal(Thing mill) => mill.GrainMillEngine!.CoalLeft > CompletionTolerance * CoalPerSecond || mill.Inventory.Free(SteamEngineSlot.Coal) > 0;
+    private static bool HasWater(Thing mill) => mill.GrainMillEngine!.WaterLeft > CompletionTolerance * WaterPerSecond || mill.Inventory.Free(Water.Liquid) > 0;
 
     internal static bool Running(Thing mill) => mill.Processing && mill.Progress < BatchSeconds
         && mill.GrainMillEngine is { Installed: true } && HasCoal(mill) && HasWater(mill);
@@ -43,11 +44,12 @@ internal sealed class GrainMill(World world) {
     internal void Tick(Thing mill, float seconds) {
         var batch = Batch;
         var engine = mill.GrainMillEngine!;
-        if (!mill.Processing) {
-            if (!engine.Installed || !HasCoal(mill) || !HasWater(mill) || mill.Inventory.Free(Wheat) < BatchSize || !batch.OutputFits(mill.Inventory)) return;
-            world.StartStationBatch(mill, batch, wasBurning: false);
-        }
         if (mill.Progress < batch.Seconds) {
+            if (!engine.Installed || !HasCoal(mill) || !HasWater(mill)) return;
+            if (!mill.Processing) {
+                if (mill.Inventory.Free(Wheat) < BatchSize || !batch.OutputFits(mill.Inventory)) return;
+                world.StartStationBatch(mill, batch, wasBurning: false);
+            }
             float powered = engine.Run(mill.Inventory, Math.Min(seconds, batch.Seconds - mill.Progress), CoalPerSecond, WaterPerSecond);
             if (powered <= 0) return;
             float progress = mill.Progress + powered;
