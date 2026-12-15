@@ -247,6 +247,11 @@ internal static class SetupSteps {
     /// <summary>Moves the clock without running the settlement, so a check can start at a chosen time.</summary>
     public static void SkipClock(World world, float seconds) => world.S.Time += seconds;
 
+    /// <summary>Breaks continuous temperature exposure while a fixture ticks an unplayed part of the day.</summary>
+    public static void BreakTemperatureExposureDuringClockSkip(World world) {
+        foreach (var player in world.Players) player.UninterruptedTemperatureExposure = 0;
+    }
+
     /// <summary>Eats or drinks an item from one backpack cell, as a hotbar slot bound to that stack does.</summary>
     public static void EatFrom(World world, int cell, string item) {
         world.S.Backpack.PreferredSlot = cell;

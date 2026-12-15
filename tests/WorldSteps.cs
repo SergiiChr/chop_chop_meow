@@ -202,13 +202,15 @@ internal static class WorldSteps {
         return known;
     }
 
-    /// <summary>Ticks to a moment on the clock with the player fed; sleeping ticks bring no wolves, so a check meets only the ones it places.</summary>
+    /// <summary>Ticks to a moment on the clock with the player fed and without continuous temperature exposure. Sleeping ticks bring no wolves.</summary>
     public static void RunUntil(World world, float time) {
         while (world.Time < time) {
             Nourished(world);
+            BreakTemperatureExposureDuringClockSkip(world);
             world.Tick(Math.Min(1, time - world.Time), true);
         }
         Nourished(world);
+        BreakTemperatureExposureDuringClockSkip(world);
     }
 
     /// <summary>Ticks to the next time this fraction of a day comes round.</summary>
