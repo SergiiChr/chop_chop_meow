@@ -31,6 +31,7 @@ public partial class Game {
         Require(mill.Inventory["flour"] == 16 && !mill.Processing,
             $"Expected one batch after the refill. Progress {mill.Progress:R}, CoalLeft {mill.GrainMillEngine!.CoalLeft:R}, WaterLeft {mill.GrainMillEngine.WaterLeft:R}, Coal {mill.Inventory["coal"]}, water {mill.Inventory[Water.Liquid]}, Flour {mill.Inventory["flour"]}.");
         await Signaled("grain-mill-flour-seen");
+        Drop(guest, Bucket.Item, 2);
         RemoveThings(Hosted, t => t == mill);
         Warp(guest, home);
         Signal("grain-mill-return", GD.VarToStr(home));
