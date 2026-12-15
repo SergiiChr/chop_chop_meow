@@ -6,6 +6,7 @@ using static Checks;
 public static class SimulationChecks {
     public static void Run(GameData data) {
         PlayerTemperatureChecks.Run(data);
+        HeavyCarryChecks.Run(data);
         MangroveChecks.Run();
         CaveChecks.Run(data);
         CaveDenChecks.Run(data);

@@ -233,7 +233,7 @@ public sealed partial class World {
     }
 
     /// <summary>How many pieces one gather cycle yields, for the player and a worker alike.</summary>
-    internal static int GatherYield(ThingKind kind) => kind == ThingKind.WolfCorpse ? 2 : 4;
+    internal static int GatherYield(ThingKind kind) => kind switch { ThingKind.WolfCorpse => 2, ThingKind.Log => 8, _ => 4 };
 
     private bool Reap(Worker w, Thing farm, float dt) {
         if (farm.FarmStage != FarmStage.Ripe) {
@@ -269,7 +269,7 @@ public sealed partial class World {
 
     /// <summary>Whether a worker has a furnace's bellows in hand, on duty and not carrying a load somewhere first; a load nothing takes stays in hand while they pump.</summary>
     private bool AtBellows(Worker w, Thing forge) =>
-        w.Assignment == forge.Id && w.Doing == JobKind.Bellows && (w.Bag.Count == 0 || w.Destination == 0) && w.WageDebt <= 0 && w.WorkState != WorkerWorkState.Blocked && OnDuty(w);
+        w.HeavyCarryId == 0 && w.Assignment == forge.Id && w.Doing == JobKind.Bellows && (w.Bag.Count == 0 || w.Destination == 0) && w.WageDebt <= 0 && w.WorkState != WorkerWorkState.Blocked && OnDuty(w);
 
     /// <summary>A campfire's keeper brings wood from storage once the fire runs low.</summary>
     private bool TendFire(Worker w, Thing fire, float dt) {
