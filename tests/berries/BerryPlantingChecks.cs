@@ -37,7 +37,11 @@ public static class BerryPlantingChecks {
             world.Find(hole.Id) == null && world.Backpack["berries"] == 0 && world.Backpack["fertilizer"] == 0 &&
             Vessels.LitersIn(world.Backpack, bucket) == 2,
             "planting with every supply should replace the hole with a fruitless bush and consume the exact quantities");
-        Require(BerryPlanting.Plant(world, hole, bucket, 5) == null, "the same hole should only be planted once");
+        Give(world, "berries", 10); Give(world, "fertilizer");
+        string secondBucket = GiveVessel(world, Bucket.Item, Water.Liquid, 5);
+        Require(BerryPlanting.Plant(world, hole, secondBucket, 5) == null && world.Backpack["berries"] == 10 &&
+            world.Backpack["fertilizer"] == 1 && Vessels.LitersIn(world.Backpack, secondBucket) == 5,
+            "retrying a used hole with fresh supplies should spend nothing");
     }
 
     private static void CheckFirstFruitSurvivesLoadingAndUsesTheMatureHarvestCycle(GameData data) {
@@ -96,10 +100,16 @@ public static class BerryPlantingChecks {
         var trail = UntilHoofprints(world, bush);
         Require(bush.Remaining == 21 && trail.Pos.DistanceTo(bush.Pos) <= 1.25f,
             "a deer should take three berries from a mature planted bush and leave hoofprints within reach");
+        var visitor = world.Deer.Herd.Find(deer => deer.Pos == trail.Pos);
+        Require(visitor != null, "the deer should still stand where it left the hoofprints");
 
         SkipClock(world, 3 * data.DaySeconds + data.HourSeconds * 5 - world.Time);
         world.Tick(0);
         Require(world.Deer.Hoofprints.Contains(trail), "the hoofprints should still be visible the following morning");
+
+        SkipClock(world, 90 * data.DaySeconds - world.Time);
+        Require(!world.Deer.Browse(visitor!, bush) && bush.Remaining == 21,
+            "a deer already within reach should take no berries if winter begins before it finishes browsing");
     }
 
     private static void CheckWinterHidesFirstFruitAndStopsBrowsing(GameData data) {

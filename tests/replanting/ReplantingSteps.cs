@@ -22,7 +22,7 @@ internal static class ReplantingSteps {
         Require(world.Holes.Begin(at, 1), "the selected shovel should begin digging open ground in reach");
         world.Tick(6);
         Require(world.Holes.Finish(1), "holding the dig to completion should leave a hole");
-        return world.ThingsOf(ThingKind.Hole).Single(t => t.Pos == at);
+        return world.ThingsOf(ThingKind.Hole).Single();
     }
 
     public static Thing PlantAnAcorn(World world) {
