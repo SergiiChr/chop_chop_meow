@@ -175,9 +175,8 @@ internal partial class PipeLayerView : Node3D {
     }
 
     private static void ShowContents(MeshInstance3D pipe, SteelPipes pipes, int index, Material empty) {
-        var condition = pipes.PipeAt(SteelPipes.Tile(index));
-        bool insulated = condition is { Insulated: true };
-        var finish = condition is { Broken: true } ? BurstSteel : pipes.LiquidAt(index) switch {
+        bool insulated = pipes.Insulated(SteelPipes.Tile(index));
+        var finish = pipes.Broken(index) ? BurstSteel : pipes.LiquidAt(index) switch {
             BerryJam.Liquid => JamSteel,
             Water.Liquid => insulated ? InsulatedWater : WetSteel,
             _ => insulated ? InsulatedSteel : empty

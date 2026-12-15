@@ -33,18 +33,18 @@ internal static class WinterPipeChecks {
         Require(world.Season == Season.Winter && world.SteelPipes.Laid(JunctionTile) && world.PipeReading(JunctionTile).Liters == 0
             && world.PipeReading(EastTankTile).Liters == 0 && world.SteelPipes.ConnectionMask(JunctionTile) == 0,
             "the first winter dawn should burst and disconnect wet pipes while leaving them in the ground");
-        Require(world.SteelPipes.PipeAt(dry) is { Broken: false, Insulated: false } && world.PipeReading(dry).Liters == 0,
+        Require(world.SteelPipes.Laid(dry) && !world.SteelPipes.Broken(dry) && !world.SteelPipes.Insulated(dry) && world.PipeReading(dry).Liters == 0,
             "an empty bare pipe should stay intact");
-        Require(world.SteelPipes.PipeAt(PumpTile) is { Broken: false, Insulated: true } && world.PipeReading(PumpTile).Liters == 1,
+        Require(world.SteelPipes.Insulated(PumpTile) && !world.SteelPipes.Broken(PumpTile) && world.PipeReading(PumpTile).Liters == 1,
             "the insulated inlet should stay intact and full");
-        Require(world.SteelPipes.PipeAt(jam) is { Broken: false } && world.PipeLiquid(jam) == BerryJam.Liquid,
+        Require(!world.SteelPipes.Broken(jam) && world.PipeLiquid(jam) == BerryJam.Liquid,
             "a pipe containing jam should stay intact and keep its jam");
 
         var extension = PumpTile + Vector2I.Left;
         LayPipe(world, extension);
         PumpFully(world, pump);
         world.Tick(.1f);
-        Require(world.SteelPipes.PipeAt(extension) is { Broken: true } && world.PipeReading(extension) == (0, 0),
+        Require(world.SteelPipes.Broken(extension) && world.PipeReading(extension) == (0, 0),
             "even the part of a liter from the first winter pump stroke should burst a bare pipe");
     }
 
@@ -64,7 +64,7 @@ internal static class WinterPipeChecks {
         Require(received > 0, "the pump should deliver actual water to the barrel before winter");
         SkipClock(world, 90 * data.DaySeconds - world.Time);
         world.Tick(.1f);
-        Require(world.SteelPipes.PipeAt(JunctionTile) is { Broken: true } && world.SteelPipes.PipeAt(second) is { Broken: true },
+        Require(world.SteelPipes.Broken(JunctionTile) && world.SteelPipes.Broken(second),
             "both bare pipe sections should rupture on entering winter");
 
         world.Player = JunctionTile + Vector2.Down;
@@ -74,23 +74,23 @@ internal static class WinterPipeChecks {
         Require(World.HasPipeRepairDuty(worker, JunctionTile) && World.HasPipeRepairDuty(worker, second),
             "the same worker should keep two separate Repair duties for nearby pipe tiles");
         Work(world, 1);
-        Require(world.SteelPipes.PipeAt(JunctionTile) is { Broken: true } && worker.Tool == "", "without a hammer the worker should wait");
+        Require(world.SteelPipes.Broken(JunctionTile) && worker.Tool == "", "without a hammer the worker should wait");
 
         rack.Inventory.Add("steel_hammer", 1);
         SkipClock(world, 120 * data.DaySeconds - world.Time);
         Work(world, 12, () => worker.WorkState == WorkerWorkState.Repairing);
         Require(worker.Tool == "steel_hammer" && worker.WorkState == WorkerWorkState.Repairing,
             "the worker should fetch a hammer and reach the first pipe");
-        float remaining = world.SteelPipes.PipeAt(JunctionTile)!.Value.Repair!.SecondsLeft;
-        Require(remaining < world.SteelPipes.PipeAt(second)!.Value.Repair!.SecondsLeft, "the worker should do some work on the first pipe before saving");
+        float remaining = world.SteelPipes.RepairSecondsLeft(JunctionTile);
+        Require(remaining > 0 && remaining < world.SteelPipes.RepairSecondsLeft(second), "the worker should do some work on the first pipe before saving");
         var saved = world.Serialize();
         world.Deserialize(saved);
         var loadedWorker = world.Workers.Single(w => w.Id == worker.Id);
-        Require(world.SteelPipes.PipeAt(PumpTile) is { Insulated: true } && world.SteelPipes.PipeAt(JunctionTile)?.Repair?.SecondsLeft == remaining
+        Require(world.SteelPipes.Insulated(PumpTile) && world.SteelPipes.RepairSecondsLeft(JunctionTile) == remaining
             && World.HasPipeRepairDuty(loadedWorker, JunctionTile) && World.HasPipeRepairDuty(loadedWorker, second),
             "loading should restore the insulated pipe, unfinished repair, and both Repair duties");
-        Work(world, 20, () => world.SteelPipes.PipeAt(second) is { Broken: false });
-        Require(world.SteelPipes.PipeAt(JunctionTile) is { Broken: false } && world.SteelPipes.PipeAt(second) is { Broken: false },
+        Work(world, 20, () => !world.SteelPipes.Broken(second));
+        Require(!world.SteelPipes.Broken(JunctionTile) && !world.SteelPipes.Broken(second),
             "a restored worker should finish repairs on both tiles in order");
 
         var loadedBarrel = world.Find(barrel.Id)!;

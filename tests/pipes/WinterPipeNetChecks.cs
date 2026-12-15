@@ -38,7 +38,7 @@ public partial class Game {
         await Until(() => World.HasPipeRepairDuty(worker, NetWinterPipe), "the guest assigning Repair on the pipe tile", 6);
         SkipClock(host, (120.12f * host.Data.DaySeconds) - host.Time);
         await Signaled("guest-saw-pipe-repaired");
-        Require(host.SteelPipes.PipeAt(NetWinterPipe) is { Broken: false } && host.SteelPipes.ConnectionMask(NetWinterPipe) != 0,
+        Require(!host.SteelPipes.Broken(NetWinterPipe) && host.SteelPipes.ConnectionMask(NetWinterPipe) != 0,
             "the guest should see the same repaired pipe and connected run as the host");
 
         worker.Tool = "";
@@ -53,12 +53,15 @@ public partial class Game {
 
     private async Task GuestAssignsRepairOnTheBurstPipe() {
         int workerId = int.Parse(await Signaled("burst-pipe-worker"), CultureInfo.InvariantCulture);
-        await Until(() => world.Season == Season.Winter && world.SteelPipes.PipeAt(NetWinterPipe) is { Broken: true }
-            && world.SteelPipes.PipeAt(NetWinterInlet) is { Insulated: true, Broken: false }
+        await Until(() => world.Season == Season.Winter && world.SteelPipes.Broken(NetWinterPipe)
+            && world.SteelPipes.Insulated(NetWinterInlet) && !world.SteelPipes.Broken(NetWinterInlet)
             && world.PipeReading(NetWinterPipe) == (0, 0) && world.Workers.Any(w => w.Id == workerId),
             "the host's burst, insulated inlet and worker reaching the guest", 7);
+        float initial = world.SteelPipes.RepairSecondsLeft(NetWinterPipe);
         world.SetPipeRepairDuty(world.Workers.Single(w => w.Id == workerId), NetWinterPipe, true);
-        await Until(() => world.SteelPipes.PipeAt(NetWinterPipe) is { Broken: false }
+        await Until(() => world.SteelPipes.RepairSecondsLeft(NetWinterPipe) > 0 && world.SteelPipes.RepairSecondsLeft(NetWinterPipe) < initial,
+            "progress on the host's pipe repair reaching the guest", 9);
+        await Until(() => !world.SteelPipes.Broken(NetWinterPipe)
             && world.SteelPipes.ConnectionMask(NetWinterPipe) != 0
             && world.Workers.Any(w => w.Id == workerId && World.HasPipeRepairDuty(w, NetWinterPipe)),
             "the guest seeing the restored connection and the worker's tile duty", 13);
