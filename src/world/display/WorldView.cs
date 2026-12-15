@@ -1418,7 +1418,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>The flame of a torch in hand, fanned by a swing, and the sparks of each strike while it is being lit.</summary>
     private void Torch(ActorRig rig, ActorState state, PlayerState who, Vector2? at) {
-        rig.LightTorch(who.TorchLit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, who.TorchFlare, night);
+        rig.LightTorch(who.TorchLit && (!state.Surface.Crossing || rig.TorchShown), World.Time, who.TorchFlare, night);
         // Each strike of steel on flint throws a few sparks from the torch head.
         if (state.Action != ActorAction.Kindle || !(state.Struck(.1875f) || state.Struck(.4375f)
             || state.Struck(.6875f) || state.Struck(.9375f))) return;
@@ -2210,7 +2210,7 @@ public partial class WorldView : Node3D {
         prop.Seen = true;
         prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
         float wobble = prop.Shake * MathF.Sin(Elapsed * 34);
-        float flicker = MathF.Sin(Elapsed * 13 + t.Id) * .5f + MathF.Sin(Elapsed * 7.3f + t.Id * 3) * .5f;
+        float flicker = MathF.Sin(World.Time * 13 + t.Id) * .5f + MathF.Sin(World.Time * 7.3f + t.Id * 3) * .5f;
         switch (prop) {
             case CaveBlockageProp blockage:
                 blockage.Pose(t, dt, watched, World.Time);
@@ -2386,7 +2386,7 @@ public partial class WorldView : Node3D {
                 // Out of fuel, the flames sink and shrink as the fire dies down.
                 float flames = campfire.Burning(burning, dt);
                 campfire.Fire.Visible = flames > 0;
-                campfire.Fire.Scale = new Vector3(1 + flicker * .08f, .85f + Rising(Elapsed * 9 + t.Id) * .3f, 1 - flicker * .08f) * flames;
+                campfire.Fire.Scale = new Vector3(1 + flicker * .08f, .85f + Rising(World.Time * 9 + t.Id) * .3f, 1 - flicker * .08f) * flames;
                 campfire.Fire.RotationDegrees = new Vector3(0, Elapsed * 40, 0);
                 campfire.Light.LightEnergy = flames * (1.2f + flicker * .3f) * (.35f + night * 1.4f);
                 if (burning && dt > 0 && Jitter() < dt * 3) Burst(RestsAt(t) + Vector3.Up * .55f, Cinders, 1, .5f, 1.1f, -1.4f, .025f);
