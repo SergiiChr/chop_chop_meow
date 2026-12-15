@@ -74,7 +74,7 @@ internal static class AutomatonExcavationChecks {
         restored.Deserialize(world.Serialize());
         var loaded = restored.Find(actor.Id)!;
         var loadedMine = restored.Find(mine.Id)!;
-        Require(loaded.Automaton?.Excavation?.Mine == loadedMine.Id && loadedMine.Progress == mine.Progress && loaded.Pos == actor.Pos,
+        Require(loaded.Automaton?.Excavation?.Site == loadedMine.Id && loadedMine.Progress == mine.Progress && loaded.Pos == actor.Pos,
             "Loading should restore the active order, position and partial excavation.");
         SafeTick(restored, 35, step: .1f, until: () => loaded.Automaton!.Excavation == null);
         Require(loaded.Automaton!.Excavation == null && loaded.Automaton.Supplies[SteamEngineSlot.Coal] > 0

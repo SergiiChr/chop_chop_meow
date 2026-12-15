@@ -2102,8 +2102,11 @@ public partial class WorldView : Node3D {
             if (PropOf(actor.Id) is not AutomatonProp { Shown: true } machine) continue;
             var state = actor.Automaton!;
             machine.Hold(PropOf(state.CarryLoad) as HeavyCarryProp, dt);
-            Vector3? face = state.Excavation is { Stage: ExcavationStage.Working } order && World.Find(order.Mine) is { } mine
-                ? To3(new MinePassage(mine).Face) : null;
+            Vector3? face = state.Excavation is { Stage: ExcavationStage.Working } order ? World.Find(order.Site) switch {
+                { Kind: ThingKind.Mine } mine => To3(new MinePassage(mine).Face),
+                { Kind: ThingKind.Tunnel } => To3(World.Tunnel.DigFace),
+                _ => null
+            } : null;
             if (machine.Excavate(face, dt) is not Vector3 strike) continue;
             var at = new Vector2(strike.X, strike.Z);
             Sounds?.Play("mine_ore", at);

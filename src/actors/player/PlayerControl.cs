@@ -16,7 +16,7 @@ public abstract record ClickMode {
     public sealed record Dig : ClickMode;
     public sealed record AutomatonDestination(int Actor, bool RestingPoint) : ClickMode;
     public sealed record AutomatonWorkshop(int Actor) : ClickMode;
-    public sealed record AutomatonMine(int Actor) : ClickMode;
+    public sealed record AutomatonExcavation(int Actor) : ClickMode;
     public sealed record AutomatonCarry(int Actor) : ClickMode;
     public sealed record AutomatonCarryDestination(int Actor, int Load) : ClickMode;
     public sealed record CarryDestination(int Load, bool WithPlayer) : ClickMode;
@@ -132,11 +132,11 @@ public sealed class PlayerControl {
         Mode = new ClickMode.AutomatonWorkshop(actor.Id);
     }
 
-    internal void ChooseAutomatonMine(Thing actor) {
+    internal void ChooseAutomatonExcavation(Thing actor) {
         Stop();
         panel.Close();
-        Mode = new ClickMode.AutomatonMine(actor.Id);
-        kit.Notify("Choose a fitted mine for the Automaton.");
+        Mode = new ClickMode.AutomatonExcavation(actor.Id);
+        kit.Notify("Choose a fitted mine or the utility tunnel's rock face.");
     }
 
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>
@@ -689,7 +689,7 @@ public sealed class PlayerControl {
             return;
         }
         if (Mode is ClickMode.Remove) { ToggleLayer(); return; }
-        if (Mode is ClickMode.CarryDestination or ClickMode.AutomatonDestination or ClickMode.AutomatonWorkshop or ClickMode.AutomatonMine
+        if (Mode is ClickMode.CarryDestination or ClickMode.AutomatonDestination or ClickMode.AutomatonWorkshop or ClickMode.AutomatonExcavation
             or ClickMode.AutomatonCarry or ClickMode.AutomatonCarryDestination || world.Me.HeavyCarryId != 0) return;
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
@@ -774,11 +774,13 @@ public sealed class PlayerControl {
             panel.Select(workshop);
             return;
         }
-        if (Mode is ClickMode.AutomatonMine excavation) {
-            if ((view.PickMineFace(at) ?? view.Pick(at)) is not { Kind: ThingKind.Mine } mine) return;
+        if (Mode is ClickMode.AutomatonExcavation excavation) {
+            var site = view.PickMineFace(at) ?? view.PickTunnelFace(at);
+            if (site == null && view.Pick(at) is { Kind: ThingKind.Mine } mine) site = mine;
+            if (site == null) return;
             Mode = new ClickMode.Normal();
             if (world.Find(excavation.Actor) is Thing actor) {
-                world.AutomatonExcavation.Start(actor, mine);
+                world.AutomatonExcavation.Start(actor, site);
                 panel.Select(actor);
             }
             return;

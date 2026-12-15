@@ -30,7 +30,14 @@ internal sealed class TunnelReview(World world, WorldView view, SidePanel panel,
             if (Launch.Has("--tunnel-crew")) Crew(site, stage);
             if (Launch.Has("--panel")) panel.Select(site);
         }
-        world.Player = TunnelTerrain.At(Launch.Number("--tunnel-distance", -5), Launch.Number("--tunnel-side", 0));
+        float distance = Launch.Number("--tunnel-distance", -5);
+        world.Player = TunnelTerrain.At(distance, Launch.Number("--tunnel-side", 0));
+        if (stage == TunnelStage.UtilityTunnel && Launch.Has("--tunnel-automaton")) {
+            var actor = world.Add(ThingKind.Automaton, TunnelTerrain.At(distance - 1.35f), rotation: AutomatonUtilityTunnel.Heading);
+            actor.Automaton!.Supplies.Add(SteamEngineSlot.Coal, 2);
+            actor.Automaton.Supplies.Add(Water.Liquid, 2);
+            if (Launch.Has("--panel")) panel.Select(actor);
+        }
         if (Launch.Has("--tunnel-torch")) {
             world.S.Backpack.Add("torch", 1);
             world.UseTorch(Vector2.Zero);

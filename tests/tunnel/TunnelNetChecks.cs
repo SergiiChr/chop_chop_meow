@@ -24,6 +24,7 @@ public partial class Game {
         var home = Hosted.Player;
         var guestHome = guest.Pos;
         await Signaled("tunnel-joined");
+        await HostRunsTheGuestsUtilityTunnelOrder(guest, site);
         site.Progress = Hosted.Tunnel.StageSeconds - 1.5f;
         Give(guest, "steel_pick");
         Warp(guest, Hosted.Tunnel.DigStand);
@@ -91,6 +92,7 @@ public partial class Game {
             && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Active,
             "joining should bring the marked utility tunnel and its active goal to the guest");
         Signal("tunnel-joined");
+        await GuestOrdersUtilityTunnelExcavation();
         await Signaled("tunnel-dig");
         await Until(() => world.Backpack["steel_pick"] > 0 && world.Tunnel.AtDigFace(world.Player),
             "the guest reaching the advancing rock face with a pickaxe", 16);

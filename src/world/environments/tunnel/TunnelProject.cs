@@ -53,6 +53,7 @@ public sealed partial class TunnelProject(World world) {
             world.Say("The stone-lined tunnel is complete.");
         } else {
             site.TunnelStage = TunnelStage.RigExplosives;
+            world.AutomatonExcavation.UtilityTunnelFinished(site);
             for (int i = 0; i < SpotCount; i++) world.Add(ThingKind.TunnelSpot, Spot(i));
             world.Say("The utility tunnel breaks through. Lodge one charge in each marked spot in the wall.");
         }

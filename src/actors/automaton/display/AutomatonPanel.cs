@@ -33,7 +33,7 @@ internal sealed partial class AutomatonPanel(PageTools tools, Thing actor) : Thi
         var move = Action("Move", "move_automaton", () => panel.Player.ChooseAutomatonDestination(thing));
         var carry = Action("Carry a Log or Steel beam", "automaton_heavy_carry", () => panel.Player.ChooseAutomatonCarry(thing));
         var cancel = Action("Cancel carry", "automaton_stop_heavy_carry", () => world.HeavyCarry.Stop(thing.Automaton!.CarryLoad));
-        var excavate = Action("Excavate a mine", "automaton_excavate", () => panel.Player.ChooseAutomatonMine(thing));
+        var excavate = Action("Excavate", "automaton_excavate", () => panel.Player.ChooseAutomatonExcavation(thing));
         var stopExcavation = Action("Stop excavating", "automaton_stop_excavation", () => world.AutomatonExcavation.Stop(thing));
         var rest = Action("Set resting point", "set_automaton_resting_point", () => panel.Player.ChooseAutomatonDestination(thing, restingPoint: true));
         var go = Action("Go to resting point", "go_to_automaton_resting_point", () => {
@@ -45,14 +45,15 @@ internal sealed partial class AutomatonPanel(PageTools tools, Thing actor) : Thi
             var load = world.Find(state.CarryLoad);
             return (state.CarryLoad, Holding: load?.HeavyCarried == true, Ordered: load?.HeavyOrderBy == world.Me.Id,
                 Moving: state.Move != null, state.Service?.Parking, Excavation: state.Excavation?.Stage, HasRest: state.RestingPoint != null,
+                UtilityTunnel: world.Find(state.Excavation?.Site ?? 0)?.Kind == ThingKind.Tunnel,
                 AtRest: Automatons.AtRest(thing), Reached: world.Reaches(thing), Worn: state.ActiveSeconds > 0);
         }, state => {
             status.Text = state.Parking == AutomatonParking.Parked ? "Parked for service"
                 : state.Parking != null ? "Moving to the Workshop"
                 : state.CarryLoad != 0 ? state.Holding ? "Carrying the load" : "Going to the load"
-                : state.Excavation == ExcavationStage.Working ? "Excavating the mine face"
+                : state.Excavation == ExcavationStage.Working ? state.UtilityTunnel ? "Excavating the utility tunnel" : "Excavating the mine face"
                 : state.Excavation == ExcavationStage.WaitingForOutput ? "Waiting for space in the stone output"
-                : state.Excavation != null ? "Going to the mine face"
+                : state.Excavation != null ? state.UtilityTunnel ? "Going to the utility tunnel face" : "Going to the mine face"
                 : state.Moving ? "Moving" : state.AtRest ? "At resting point" : state.HasRest ? "Away from resting point" : "No resting point assigned";
             move.Disabled = !state.Reached || state.Parking != null || state.CarryLoad != 0 || state.Excavation != null;
             carry.Disabled = move.Disabled || state.Moving;

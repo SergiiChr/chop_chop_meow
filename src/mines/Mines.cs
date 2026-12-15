@@ -239,7 +239,7 @@ public sealed class Mines(World world) {
         foreach (var player in world.S.Absent.Values) if (player.CaveFloor == null && passage.Contains(player.Pos)) return "Someone signed out inside this mine.";
         foreach (var worker in world.Workers) if (passage.Contains(worker.Pos)) return "Wait for everyone to leave the mine.";
         foreach (var actor in world.ThingsOf(ThingKind.Automaton)) {
-            if (actor.Automaton?.Excavation?.Mine == mine.Id || passage.Contains(actor.Pos))
+            if (actor.Automaton?.Excavation?.Site == mine.Id || passage.Contains(actor.Pos))
                 return "Wait for the Automaton to leave the mine.";
         }
         return null;

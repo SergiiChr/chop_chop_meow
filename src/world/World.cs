@@ -1011,7 +1011,7 @@ public sealed partial class World {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
         if (t.Kind == ThingKind.IndustrialCokeFurnace) return IndustrialCokeFurnace.Blocks(t, p);
         if (t.Kind == ThingKind.Automaton && t.Pos.DistanceSquaredTo(p) < ChopChopMeow.Automatons.Clearance * ChopChopMeow.Automatons.Clearance
-            && AutomatonExcavation.ExitLane(t) != null) {
+            && (AutomatonExcavation.ExitLane(t) != null || AutomatonUtilityTunnel.InLane(Tunnel, t.Pos))) {
             var local = (p - t.Pos).Rotated(-t.Rotation);
             return Math.Abs(local.X) < ChopChopMeow.Automatons.Width / 2 && Math.Abs(local.Y) < ChopChopMeow.Automatons.Length / 2;
         }
@@ -3602,7 +3602,7 @@ public sealed partial class World {
     /// </summary>
     private bool ValidSettlement(SaveState save) {
         if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
-            || !ChopChopMeow.AutomatonService.Valid(save) || !ChopChopMeow.AutomatonExcavation.Valid(save)) return false;
+            || !ChopChopMeow.AutomatonService.Valid(save) || !ChopChopMeow.AutomatonExcavation.Valid(save, Tunnel.StageSeconds)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !Automatons.Valid(t) || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;

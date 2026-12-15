@@ -62,6 +62,10 @@ internal sealed class Automatons(World world) {
                 var apron = AutomatonExcavation.Apron(passage);
                 clear = InOrderRange(apron, at) && ClearLeg(actor, actor.Pos, apron, heading) && ClearLeg(actor, apron, at);
             }
+        } else if (AutomatonUtilityTunnel.MoveLeg(world.Tunnel, actor.Pos, at) is { } leg) {
+            clear = ClearLeg(actor, actor.Pos, leg.End, AutomatonUtilityTunnel.Heading)
+                && (!leg.Exits || InOrderRange(leg.End, at) && ClearLeg(actor, leg.End, at));
+            if (!leg.Exits) at = leg.End;
         } else clear = ClearLeg(actor, actor.Pos, at);
         if (!clear) { world.Say("The Automaton needs a clear path over dry ground."); return; }
         state.Move = actor.Pos.DistanceSquaredTo(at) <= .01f * .01f ? null : new AutomatonMove(at.X, at.Y);
@@ -83,13 +87,16 @@ internal sealed class Automatons(World world) {
         if (world.AutomatonExcavation.ExitLane(actor) is { } passage) {
             bool inside = AutomatonExcavation.AtMouthOrInside(passage, move.Destination);
             var to = inside ? move.Destination : AutomatonExcavation.Apron(passage);
-            var result = Travel(actor, to, dt, AutomatonExcavation.Heading(passage), acrossMine: true);
+            var result = Travel(actor, to, dt, AutomatonExcavation.Heading(passage), alongPassage: true);
             if (result == AutomatonTravel.Blocked || inside && result == AutomatonTravel.Arrived) actor.Automaton!.Move = null;
+        } else if (AutomatonUtilityTunnel.MoveLeg(world.Tunnel, actor.Pos, move.Destination) is { } leg) {
+            var result = Travel(actor, leg.End, dt, AutomatonUtilityTunnel.Heading, alongPassage: true);
+            if (result == AutomatonTravel.Blocked || !leg.Exits && result == AutomatonTravel.Arrived) actor.Automaton!.Move = null;
         } else if (Travel(actor, move.Destination, dt) != AutomatonTravel.Moving) actor.Automaton!.Move = null;
     }
 
     /// <summary>Moves along a straight leg and reports whether it is moving, arrived or blocked.</summary>
-    internal AutomatonTravel Travel(Thing actor, Vector2 at, float dt, float? facing = null, bool acrossMine = false) {
+    internal AutomatonTravel Travel(Thing actor, Vector2 at, float dt, float? facing = null, bool alongPassage = false) {
         if (world.Remote || actor.Automaton is null or { Service.Parking: AutomatonParking.Parked } || world.Find(actor.Id) != actor || !at.IsFinite()) return AutomatonTravel.Blocked;
         float arrival = facing.HasValue ? .00001f : .005f;
         var heading = at - actor.Pos;
@@ -100,7 +107,7 @@ internal sealed class Automatons(World world) {
         while (advance > 0) {
             float stride = Math.Min(advance, StepLength);
             var next = actor.Pos + direction * stride;
-            if (!Fits(next, actor, acrossMine ? facing : null)) return AutomatonTravel.Blocked;
+            if (!Fits(next, actor, alongPassage ? facing : null)) return AutomatonTravel.Blocked;
             actor.Pos = next;
             actor.Rotation = facing ?? Vector2.Down.AngleTo(direction);
             advance -= stride;
@@ -110,19 +117,20 @@ internal sealed class Automatons(World world) {
 
     internal static bool InOrderRange(Vector2 from, Vector2 to) => from.DistanceSquaredTo(to) <= OrderRange * OrderRange;
 
-    internal bool ClearLeg(Thing actor, Vector2 from, Vector2 to, float? mineHeading = null) {
+    internal bool ClearLeg(Thing actor, Vector2 from, Vector2 to, float? passageHeading = null) {
         int steps = (int)MathF.Ceiling(from.DistanceTo(to) / StepLength);
         for (int step = 1; step <= steps; step++)
-            if (!Fits(from.Lerp(to, step / (float)steps), actor, mineHeading)) return false;
+            if (!Fits(from.Lerp(to, step / (float)steps), actor, passageHeading)) return false;
         return true;
     }
 
-    private static bool MapPoint(Vector2 point) => point.IsFinite() && Terrain.OnMap(Terrain.TileAt(point));
+    private static bool MapPoint(Vector2 point) => point.IsFinite()
+        && (Terrain.OnMap(Terrain.TileAt(point)) || BadlandsTerrain.Contains(point) || AutomatonUtilityTunnel.Contains(point));
 
-    private bool Fits(Vector2 at, Thing? actor = null, float? mineHeading = null) {
+    private bool Fits(Vector2 at, Thing? actor = null, float? passageHeading = null) {
         if (!Dry(at, actor)) return false;
-        // The machine drives straight through a mine, with its tracks aligned before entering the mouth.
-        if (mineHeading is float heading) {
+        // The machine lines up its tracks before entering a narrow passage.
+        if (passageHeading is float heading) {
             for (int x = -1; x <= 1; x++)
                 for (int z = -1; z <= 1; z++)
                     if ((x != 0 || z != 0) && !Dry(at + new Vector2(x * Width / 2, z * Length / 2).Rotated(heading), actor)) return false;

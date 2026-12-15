@@ -217,7 +217,7 @@ public sealed partial class World {
             case Verb.StartWorkshopOrder: Workshops.StartOrder(t, c.Item); break;
             case Verb.OperateWorkshop: Workshops.Operate(t, c.Item, c.Count); break;
             case Verb.StartAutomatonCarry: if (Find(c.Other) is Thing load) AutomatonHeavyCarry.Start(t, load, c.At); break;
-            case Verb.StartAutomatonExcavation: if (Find(c.Other) is Thing mine) AutomatonExcavation.Start(t, mine); break;
+            case Verb.StartAutomatonExcavation: if (Find(c.Other) is Thing site) AutomatonExcavation.Start(t, site); break;
             case Verb.StopAutomatonExcavation: AutomatonExcavation.Stop(t); break;
             case Verb.MoveAutomaton: Automatons.OrderMove(t, c.At); break;
             case Verb.SetAutomatonRestingPoint: Automatons.SetRestingPoint(t, c.At); break;

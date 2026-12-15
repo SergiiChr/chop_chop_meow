@@ -134,6 +134,7 @@ Use `--automaton skilled` to watch a Skilled worker assemble the same parts, or 
 Use `--showcase --automaton-service` for a playable fixture with a service-due Automaton, a Workshop, a worker, and Coal and filled water bottles in a chest.
 Use `--showcase --automaton-excavation automaton` or `--automaton-excavation worker` to compare four layers at the same fitted iron mine.
 Use `--automaton-excavation manual` to give the order yourself. These fixtures start with a fitted mine and supply the actor.
+Use `--showcase --tunnel UtilityTunnel --tunnel-automaton --tunnel-distance -2 --panel` to give the order yourself at the utility tunnel. Add `--tunnel-work` with a fraction of the initial excavation already done.
 
 ### Intro film
 
@@ -1395,6 +1396,8 @@ Each hat shows one crew place. A filled hat names its worker when you hover over
    A single worker needs three working days. To join the crew or dig on your own, carry a pickaxe and hold the right
    mouse button on the rock face. You can walk the excavated length as it grows. At breakthrough the passage
    is wide enough for two people to pass. Outside, the natural cave has its own mouth ten metres along the bluff.
+   To send an Automaton, choose **Excavate** on its panel and select the rock face. It follows the center of the passage and digs twice as fast as one ordinary worker on the same progress bar.
+   Choose **Stop excavating** and **Move** to bring it back out. After breakthrough, it can also leave through the Badlands mouth. Bring it outside before lighting the fuse.
 2. **Lodge charges in marked spots along the tunnel and light the fuse.** The marked recesses along the wall are two metres apart. Select each one and put a charge
    from your backpack into the **Supply explosives.** slot, or assign **Haul** at the tunnel. Workers fetch charges
    from storage and plant one in each empty spot. Once they are all supplied, a long fuse extends outside
@@ -1711,10 +1714,11 @@ The book is a separate Town order under **Schematics** at the Trading post once 
 
 Use **Carry a Log or Steel beam** to send it alone to a [heavy load](#heavy-carrying).
 
-Choose **Excavate a mine** and select a fitted mine near the Automaton. Leave the approach clear so it can line up and drive through the entrance.
+Choose **Excavate** and select a fitted mine near the Automaton. Leave the approach clear so it can line up and drive through the entrance.
 At the face it digs at twice the rate of an ordinary worker, using Coal, water and condition on the approach and while digging.
 The stone goes into the mine's output. Take stone from the mine panel or let miners carry it out to make room for more excavation.
 Choose **Stop excavating**, then **Move** toward the entrance to back it out.
+The same order works on the rock face of the [utility tunnel](#build-a-tunnel) and contributes to the crew's excavation progress.
 
 Choose **Set resting point**, then select clear, dry ground. In **Worker assignment**, choose **Assign maintainer** and select a worker. Choosing another worker transfers the job.
 Leave Coal and filled water vessels in storage that workers can take from. When the Automaton stands at its resting point, the maintainer brings Coal and water to it.
