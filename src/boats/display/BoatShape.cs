@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 /// <summary>A plank-built boat with a narrow bow and a flat transom. Its builder works on the same ribs the hull uses.</summary>
 internal static class BoatShape {
     internal const float Stern = BoatHullPlan.Stern, Bow = BoatHullPlan.Bow, SeatTop = .375f, FloorTop = BoatHullPlan.FloorTop;
-    internal const float RowerZ = -.25f, PassengerZ = .75f;
+    internal const float RowerZ = BoatHullPlan.RowerZ, PassengerZ = BoatHullPlan.PassengerZ;
     internal const float Freeboard = BoatHullPlan.Freeboard;
     internal const float GunwaleX = BoatHullPlan.Gunwale, OarlockZ = BoatHullPlan.OarlockZ, OarlockY = .49f;
     internal static float[] Stations => BoatHullPlan.Stations;

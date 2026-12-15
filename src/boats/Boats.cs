@@ -26,15 +26,20 @@ public sealed class Boats(World world) {
     internal static float StepHeight(float shore, float floor, float across) =>
         Mathf.Lerp(shore, floor, across) + StepLift * Mathf.Sin(Mathf.Pi * across);
 
-    /// <summary>How high the floor of a boat is, over still water at the tide's level.</summary>
-    internal float FloorHeight => Beach.LevelAtTide(world.Beach.Tide) + BoatHullPlan.Freeboard + BoatHullPlan.FloorTop;
+    /// <summary>How high the floor of a boat is under a bench, the rower's or the passenger's, as it floats on the waves now.</summary>
+    internal float FloorHeight(Thing boat, int seat) =>
+        (BoatHullPlan.FloatingPose(boat.Pos, boat.Boat!.Heading, Beach.LevelAtTide(world.Beach.Tide), world.Time)
+            * new Vector3(0, BoatHullPlan.FloorTop, seat == 0 ? BoatHullPlan.RowerZ : BoatHullPlan.PassengerZ)).Y;
 
     /// <summary>How high the ground or Pier's deck is where a rider steps aboard from or ashore to.</summary>
     internal float ShoreHeight(Vector2 shore) => world.Piers.Height(shore) ?? -Terrain.BedDepth(shore);
 
     /// <summary>How high a player aboard has their feet: on the boat's floor, or partway over its side.</summary>
-    internal float RiderFeet(PlayerState rider) => rider.BoatStep == BoatStep.None ? FloorHeight
-        : StepHeight(ShoreHeight(rider.BoatShore), FloorHeight, AcrossGunwale(SeatShare(rider, world.Time)));
+    internal float RiderFeet(PlayerState rider) {
+        if (world.Find(rider.BoatId) is not { Boat: not null } boat) return world.WalkingHeight(rider.Pos);
+        float floor = FloorHeight(boat, rider.BoatSeat);
+        return rider.BoatStep == BoatStep.None ? floor : StepHeight(ShoreHeight(rider.BoatShore), floor, AcrossGunwale(SeatShare(rider, world.Time)));
+    }
 
     /// <summary>Walks an end-on approach along the near gunwale, leaving room for the rider on the other bench.</summary>
     internal static Vector2 CrossingPoint(PlayerState rider, Vector2 seat, Vector2 otherSeat, float across) {

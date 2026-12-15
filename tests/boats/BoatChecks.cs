@@ -12,6 +12,7 @@ internal static class BoatChecks {
         Test(CheckPassengerStepsOffWhileRowerCastsOff, data);
         Test(CheckPassengerPassesBesideTheRower, data);
         Test(CheckARiderStandsAsHighAsTheBoatFloor, data);
+        Test(CheckARiderRidesTheWavesTheWindowDraws, data);
         Test(CheckADistantDeckKeepsTheRowerAboard, data);
         Test(CheckAngledBoatTiesUpWhereTheRowerStepsOff, data);
         Test(CheckLoadingWhileTheRowerStepsOffKeepsTheAngledBerth, data);
@@ -105,10 +106,31 @@ internal static class BoatChecks {
             highest = Math.Max(highest, world.Footing.Of(world.Me));
         }
         world.Tick(.05f);
-        float floor = world.Boats.FloorHeight;
+        float floor = world.Boats.FloorHeight(boat, world.Me.BoatSeat);
         Require(highest > Math.Max(deck, floor) + .15f, $"stepping over the side must lift the player's feet over the gunwale, rose to {highest:F2} m from a {deck:F2} m deck to a {floor:F2} m floor");
         Require(Mathf.Abs(world.Footing.Of(world.Me) - floor) < .001f && floor > world.WalkingHeight(world.Player) + .2f,
             $"a seated rider's feet must be on the boat's floor at {floor:F2} m, not the sea bed at {world.WalkingHeight(world.Player):F2} m: the game had them at {world.Footing.Of(world.Me):F2} m");
+    }
+
+    /// <summary>A seated rider rises and falls with the waves under the hull, as the window floats the hull at the game's time.</summary>
+    private static void CheckARiderRidesTheWavesTheWindowDraws(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 2);
+        world.Player = pier.ToWorld(new Vector2(1, 10.95f));
+        Require(world.Boats.Board(boat), "the player must step aboard from the Pier");
+        world.Tick(Boats.StepSeconds + .05f);
+        float lowest = float.PositiveInfinity, highest = float.NegativeInfinity, worst = 0;
+        for (int step = 0; step < 40; step++) {
+            world.Tick(.1f);
+            LakeAppearance.Advance(world.Time);
+            var hull = BoatModel.FloatingPose(boat.Pos, boat.Boat!.Heading, Beach.LevelAtTide(world.Beach.Tide), false);
+            float drawn = (hull * new Vector3(0, BoatShape.FloorTop, BoatShape.RowerZ)).Y, feet = world.Footing.Of(world.Me);
+            worst = Math.Max(worst, Math.Abs(drawn - feet));
+            (lowest, highest) = (Math.Min(lowest, feet), Math.Max(highest, feet));
+        }
+        Require(worst < .001f, $"the game must have the rider's feet on the floor the window draws, not {worst:0.000} m off it");
+        Require(highest - lowest > .005f, $"the rider must rise and fall with the waves, moved {highest - lowest:0.000} m");
     }
 
     private static void CheckPassengerPassesBesideTheRower(GameData data) {

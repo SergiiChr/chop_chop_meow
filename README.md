@@ -1288,7 +1288,7 @@ Every wolf den is reached only by a crawl.
 Each den holds its wolves by day: two of its pack lying at the back, and a guard that always stays at the den.
 Six metres from a den you hear growls from it, and four metres from it its guard comes out after you, or after whoever crawls nearer.
 A window at the left of the screen shows it, the same window that shows a cabin's door from inside when a wolf forces it.
-Space strikes at it: a punch when you face the wolf, a kick back at it when you have your back to it.
+Space strikes at it: a punch at its muzzle when you face the wolf, a kick back at its chest when you have your back to it. A blow lands only if your fist or boot reaches it.
 A blow that lands stops its bite and hurts it, and the fourth sends it back to its den.
 With a lit torch or a lantern in hand you punch with it: a blow with a lit torch sends the wolf home at once, and one with a lantern counts like any punch.
 Below half health the wolf takes hold of you and drags you toward the den, biting once a second.
@@ -1297,6 +1297,7 @@ You can strike again after the first second.
 With one bite left in you, or at the den, it pulls you all the way in and the wolves lying there get up and eat you with it.
 If you get out of the crawl first, the wolf follows and fights you on your feet, where your weapons hit it and a torch swing sends it home.
 Get out of the caves and it comes out after you, by day as by night, until it loses you and goes back to its den.
+A wolf hunting you in the valley follows you into the caves as well.
 Beaten, it falls as any wolf does and leaves a carcass to butcher for meat. Its den gets a new guard at dusk.
 If you die underground, the recovery box stays where you fell, and one for what does not fit after taking a building down or stopping a craft there stays on the cave floor too.
 
@@ -1639,7 +1640,7 @@ Click a filled boat icon under **Docks**, or click a hull and choose **Board boa
 Outline icons show empty docks. Hover over one to see whether it is free, reserved for a hull under construction, or waiting for a boat already on its way.
 The first player takes the oars, and a second can ride on the other seat.
 Hold W to row ahead or S to back up. A and D turn the bow, even while the boat is stationary.
-Let go to coast to a stop. The hull and both seats rise and tip with the sea waves.
+Let go to coast to a stop. The hull and both seats rise and tip with the sea waves, and so do you.
 Choose **Get off** alongside a dock or within stepping distance of a shore. A passenger can step ashore while the rower keeps moving.
 When the rower steps off alongside a free berth, the boat stays where they tied it up. A passenger still aboard takes the oars.
 

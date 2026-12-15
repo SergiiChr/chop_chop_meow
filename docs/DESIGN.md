@@ -387,7 +387,6 @@ Rendering and sound:
 | --- | --- |
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
-| `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
@@ -577,7 +576,7 @@ The welcome is a guest's first update, with the fog uncovered so far.
 - An action's result comes back with a later update. A window checks what it can before sending, and `Net.Made` names a new mine or worker so the panel opens on it. Panels refresh with every update while `Net.AwaitingAnswer` holds, and a page draws itself again when what sets its layout changes (`PagePanel.RedrawOnChange`), since drawing it right after an action would show the world before the answer.
 - Leaving waits for the server to confirm before the line closes, so actions still in flight arrive; the owner's server closes instead, and the line going is the confirmation.
 - Joining another game from your own autosaves it and leaves with `Game.StepAway`, which keeps its server up: a failed or cancelled join goes back to it, and after a good one it ends with nobody in it, 30 seconds later.
-- A window applies updates thirty times a second and draws more often, so a motion the view drives from a count the server keeps runs on its own clock in between (`LocalClock`): a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a ferry's way along its lane and the time of day the sun and light show. The clock moves every drawn frame at the rate the count last ran at against the world's clock; an update makes up a small difference over the next frames without turning the motion back, and a big one, such as a pump of the bellows or skipping to dawn from the recovery screen, is taken at once.
+- Everything the view drives from a count the server keeps is drawn at the last value the window received, on the game's own time, never run on by a clock of the window's own: a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a ferry's way along its lane, a worker's water and tunnel work, a Pier's building, the time of day the sun and light show, and the sea's and lake's waves (`LakeAppearance.Advance`, `WaterBody.SeaRise`). On a guest's window such a motion moves with each update, thirty times a second.
 - A player whose line drops lets `Net.Retry` join the same address again until `Net.ReconnectLimit` runs out. A new connection gets a new id, and takes the machine's player over from the old line, which the server may not have noticed has gone. Only the same window can: each sends its process id, because two windows on one computer share a key. It goes on trying while the server says the game is not open yet, as after the host loads a save.
 - Until the owner opens the game, the server refuses peers that are not on this computer. Only the owner can save; any player can hold the world, and it stands still while all of them do.
 - The server's welcome says whether the player owns the game, from their machine's key, so an owner who types their own game's address into the join popup still owns it.
@@ -925,7 +924,7 @@ A cabin haul walks to the outside ladder, climbs, pours into the mounted barrel 
 The game moves the worker the way the view poses them (`CabinLadder.Feet`): onto the ladder's spot as the climb begins,
 up the rungs, across the roof to pour and back, feet height included, and the window draws the climb at the game's own
 progress. The cabin offers Haul only while a barrel is mounted.
-The window advances the visible phase of other hauls between server updates through `LocalClock`.
+Every haul is drawn at the game's own progress.
 Construction keeps the ladder approach on dry ground and clear of other buildings.
 
 A player who sleeps in a cabin drinks from the roof barrel, leaving water for earlier occupants who have not turned in.
@@ -2444,7 +2443,7 @@ onto the ramp's tip off the open shore, then the ramp and the deck.
 The first workers aboard take `FerryPlan.DeckSpots` and the rest a seat in the cabin, out of sight (`Ferries.Hides`).
 Carts take `FerryPlan.CartSpots`, two a ferry.
 
-A rider stands on a boat's floor over still water at the tide's level, and through a step aboard or ashore their feet
+A rider stands on a boat's floor as the hull floats on the waves at the game's time (`BoatHullPlan.FloatingPose`), and through a step aboard or ashore their feet
 rise over the side on the way between the shore and that floor (`Boats.RiderFeet`, `Boats.StepHeight`), which the view
 draws the step by. Every window draws the hull at the server's own place and heading and its crew at the server's time,
 so they sit where the game has them.
@@ -2759,7 +2758,7 @@ Their beds are part of the surveyed ground, so the water's surface is the ground
 `BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.
 The river is deeper than that all the way across the map, so nobody crosses it on foot.
 Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
-no animal is saved. A window runs that clock on between updates (`LocalClock`).
+no animal is saved.
 
 ### Saltpeter
 
@@ -2928,7 +2927,10 @@ den along the crawl, turns it on another who comes nearer unless it has one in i
 in `Wolf.DenHunt`. In the crawl the wolf moves along the crawl's middle line; out of it, it closes straight in along
 the player's own passage and runs the passages to them from another (`CaveMap.Walk`). A player who gets out of the
 caves has it after them: it runs to the nearer way out and comes out into the valley, where it hunts them as the pack
-does, by day as by night, and goes back into its den once it loses them.
+does, by day as by night, and goes back into its den once it loses them. A wolf of the pack whose player goes into the
+caves runs to X1 and in after them (`CaveDens.GoIn`), fights them as a guard does on their feet, and goes home through
+the passages to its den's crawl. A kick or punch reaches for the wolf, its chest or its muzzle, as far as the leg or arm
+stretches (`CrawlBlows`), the view drawing the limb there, and lands only where the limb meets the wolf's body as drawn.
 Valley wolf code leaves a wolf on another level alone, as blows, shots and blasts do.
 Beaten, it falls as any wolf does and leaves its carcass on the cave floor (`World.WolfFalls`).
 Dragging a player, the game stands it where its jaws, as drawn tugging, reach the boot or wrist the player is drawn held

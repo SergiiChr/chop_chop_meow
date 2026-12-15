@@ -19,7 +19,6 @@ public static class PropMotionChecks {
         Test(CheckADugOutStumpOrBushIsThrownUnderGravityAndStaysOutOfTheGround);
         Test(CheckAChipArcsUnderGravityAndSkidsToAStop);
         Test(CheckASlammedDoorSpeedsUpIntoItsFrame);
-        Test(CheckTheWindowsClockMovesEveryFrameBetweenUpdates);
         Test(CheckAFireThatGoesOutFadesOverHalfASecond);
     }
 
@@ -103,17 +102,5 @@ public static class PropMotionChecks {
         var speeds = SlamDoor(Frame);
         for (int i = 1; i < speeds.Length - 1; i++) Require(speeds[i] > speeds[i - 1], $"a slammed door should speed up until it hits its frame, but frame {i} turned {speeds[i]:0}°/s after {speeds[i - 1]:0}°/s");
         Require(speeds.Length * Frame <= DoorwayView.SlamSeconds + Frame, $"a slam should shut the door within {DoorwayView.SlamSeconds} s, not {speeds.Length * Frame:0.000}");
-    }
-
-    /// <summary>A count the server moves 30 times a second, drawn at 60 frames a second, moves on every frame, never back, and keeps up with the count.</summary>
-    private static void CheckTheWindowsClockMovesEveryFrameBetweenUpdates() {
-        var (steps, lead) = FollowCount(Frame, 1 / 30f, 3);
-        Require(steps.All(step => step > .8f * Frame && step < 1.2f * Frame), $"a count running at one a second should move by a frame's worth each frame, give or take a fifth: {steps.Min() / Frame:0.00} to {steps.Max() / Frame:0.00}");
-        Require(Math.Abs(lead) < LocalClock.MaxAhead, $"the clock should keep within {LocalClock.MaxAhead} of the count, not {lead:0.000}");
-        var clock = new LocalClock(1);
-        clock.Follow(5, 1, Frame); clock.Follow(5.03f, 1.03f, Frame);
-        Require(clock.Follow(20, 1.06f, Frame) == 20, "a big change of the count, such as a new stage, should be taken at once");
-        float after = clock.Follow(20, 1.06f, Frame);
-        Require(Math.Abs(after - 20) < .01f, $"a count taken at once should hold there until the next update, not run on to {after:0.00}");
     }
 }

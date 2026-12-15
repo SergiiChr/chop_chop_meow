@@ -15,7 +15,7 @@ public sealed class CaveDens(World world) {
     public const float GrowlDistance = 6, ChaseDistance = 4;
     public const float KickSeconds = .55f, BiteSeconds = .52f;
     public const int KicksToRepel = 4;
-    private const float BiteReach = 1.22f, KickReach = 1.48f, KickLands = .18f;
+    private const float BiteReach = 1.22f, KickLands = .18f;
     /// <summary>
     /// Metres a player on hands and knees has their head ahead of the place the game has them at.
     /// A wolf in front of them keeps that much further off than one at their heels.
@@ -84,7 +84,11 @@ public sealed class CaveDens(World world) {
         hunt.KickTime = .001f;
     }
 
-    /// <summary>Takes every den's guard a moment on: at home, coming out at the nearest player crawling toward it, or after them.</summary>
+    /// <summary>
+    /// Takes the wolves of the caves a moment on: each den's guard at home comes out at the nearest player crawling toward
+    /// it, every wolf fighting a player underground goes on after them, and a wolf in the valley whose player has gone
+    /// into the caves runs to the way in and follows them.
+    /// </summary>
     internal void Tick(float dt) {
         for (int den = 0; den < WolfPatrols.Dens.Length; den++) {
             if (world.WolfPatrols.Destroyed(den) || GuardOf(den) is not { } guard) continue;
@@ -97,26 +101,55 @@ public sealed class CaveDens(World world) {
             // It goes after whoever is nearest along the crawl, but keeps hold of one it has in its jaws.
             if (nearest != null && nearest.Id != guard.Target && !hunt.Held && hunt.Stage is not (CaveDenStage.Standing or CaveDenStage.Retreat)
                 && (world.PlayerById(guard.Target) is not { } current || left < FromDenOf(current, den))) guard.Target = nearest.Id;
-            if (world.PlayerById(guard.Target) is not { } prey) {
-                SendFeedersIn(den);
-                GoBack(guard, hunt, dt);
-                continue;
-            }
-            // A player who got out of the caves alive has it after them out into the valley.
-            if (prey.CaveFloor == null) {
-                SendFeedersIn(den);
-                // One it killed and fed on is up again elsewhere, not got away.
-                if (prey.RespawnIn > 0 || !hunt.WolfOut || hunt.Stage is CaveDenStage.Retreat or CaveDenStage.Feeding) GoBack(guard, hunt, dt);
-                else FollowOut(guard, dt);
-                continue;
-            }
-            // The wolves feed on a player they have killed until the player is back on their feet elsewhere.
-            if (prey.RespawnIn > 0) {
-                if (hunt.Stage != CaveDenStage.Feeding) GoBack(guard, hunt, dt);
-                continue;
-            }
-            using (world.ActAs(prey)) Tick(guard, hunt, dt);
         }
+        fighting.Clear();
+        foreach (var wolf in world.S.Wolves) if (wolf.DenHunt != null) fighting.Add(wolf);
+        foreach (var wolf in fighting) Fight(wolf, wolf.DenHunt!, dt);
+        for (int i = world.S.Wolves.Count - 1; i >= 0; i--)
+            if (world.S.Wolves[i] is { CaveFloor: null, DenHunt: null } wolf && wolf.Target != 0
+                && world.PlayerById(wolf.Target) is { CaveFloor: not null, RespawnIn: <= 0 }) GoIn(wolf, dt);
+    }
+    private readonly System.Collections.Generic.List<Wolf> fighting = new();
+
+    /// <summary>Takes a wolf fighting a player in the caves a moment on, after its player wherever they are.</summary>
+    private void Fight(Wolf wolf, CaveHunt hunt, float dt) {
+        int den = wolf.Den;
+        if (world.PlayerById(wolf.Target) is not { } prey) {
+            if (wolf.Guard) SendFeedersIn(den);
+            GoBack(wolf, hunt, dt);
+            return;
+        }
+        // A player who got out of the caves alive has it after them out into the valley.
+        if (prey.CaveFloor == null) {
+            if (wolf.Guard) SendFeedersIn(den);
+            // One it killed and fed on is up again elsewhere, not got away.
+            if (prey.RespawnIn > 0 || !hunt.WolfOut || hunt.Stage is CaveDenStage.Retreat or CaveDenStage.Feeding) GoBack(wolf, hunt, dt);
+            else FollowOut(wolf, dt);
+            return;
+        }
+        // The wolves feed on a player they have killed until the player is back on their feet elsewhere.
+        if (prey.RespawnIn > 0) {
+            if (hunt.Stage != CaveDenStage.Feeding) GoBack(wolf, hunt, dt);
+            return;
+        }
+        using (world.ActAs(prey)) Tick(wolf, hunt, dt);
+    }
+
+    /// <summary>
+    /// A wolf of the pack whose player has gone into the caves runs to X1 and in after them, where it fights them as a
+    /// den's guard does on their feet.
+    /// </summary>
+    private void GoIn(Wolf wolf, float dt) {
+        var outside = ValleyCaves.Entrance - ValleyCaves.Inward * OutOfMouth;
+        float step = world.WolfHunt.RunSpeed * dt;
+        var from = wolf.Pos;
+        world.Travel(wolf, outside, step, step);
+        if (wolf.Pos != from) wolf.Heading = wolf.Facing = (wolf.Pos - from).Angle();
+        if (wolf.Pos.DistanceTo(outside) > 1) return;
+        wolf.Jump = null;
+        wolf.Route.Clear();
+        Put(wolf, ValleyCaves.Mouth);
+        wolf.DenHunt = new CaveHunt { Stage = CaveDenStage.Standing };
     }
 
     /// <summary>A den's guard, at home or out, or null once it has been killed and not yet replaced.</summary>
@@ -222,7 +255,7 @@ public sealed class CaveDens(World world) {
         if (hunt.KickTime > 0) {
             float before = hunt.KickTime;
             hunt.KickTime += dt;
-            if (before < KickLands && hunt.KickTime >= KickLands && gap <= KickReach) {
+            if (before < KickLands && hunt.KickTime >= KickLands && BlowTouches(guard, hunt)) {
                 hunt.Kicks++;
                 float health = guard.Health;
                 guard.Health -= world.Data.WolfHealth / 5;
@@ -309,6 +342,30 @@ public sealed class CaveDens(World world) {
         // In the crawl it backs down the middle; from outside it runs the passages to the crawl first.
         if (float.IsFinite(FromDen(den, at))) Put(guard, CrawlAt(den, Math.Max(0, FromDen(den, at) - RetreatSpeed * dt)));
         else if (Map.Spot(OnCrawl(den, Crawl(den).Length), CrawlAt(den, Crawl(den).Length).Y, out var crawl)) Put(guard, Map.Walk(at, crawl, RetreatSpeed * dt));
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the acting player's kick or punch reaches the guard through its stroke up to the moment it lands: where
+    /// their boot or fist is drawn meets the wolf's body as drawn (<see cref="WolfBodies.GapTo"/>), as a weapon's blade does.
+    /// </summary>
+    private bool BlowTouches(Wolf guard, CaveHunt hunt) {
+        float feet = world.Footing.Of(world.S.Actor), wolfFeet = world.Footing.Of(guard);
+        bool held = hunt.Stage is CaveDenStage.Pull or CaveDenStage.DragIn;
+        // Held, the player lies along the pull; on hands and knees they face the way they crawl.
+        var ahead = held ? -Vector2.FromAngle(guard.Facing) : world.Caves.Heading;
+        var left = BodySide.Out(ahead, BodySide.Left);
+        var target = CrawlBlows.Target(guard, world.Player, ahead, feet, wolfFeet, hunt.Front);
+        int steps = (int)MathF.Ceiling(KickLands * 120);
+        for (int step = 0; step <= steps; step++) {
+            float time = KickLands * step / steps, progress = time / KickSeconds;
+            float blow = Mathf.SmoothStep(.02f, .33f, progress) * (1 - Mathf.SmoothStep(.37f, .95f, progress));
+            Vector3 limb = held ? hunt.Front ? CrawlBlows.HeldPunch(blow) : DenDrag.Grip(false, hunt.PullDistance, blow)
+                : hunt.Front ? CrawlBlows.Fist(blow, world.TorchLit, target) : CrawlBlows.Boot(blow, target);
+            float radius = hunt.Front ? CrawlBlows.FistRadius : CrawlBlows.BootRadius;
+            var at = world.Player + left * limb.X + ahead * limb.Z;
+            if (WolfBodies.GapTo(guard, at, feet + limb.Y - wolfFeet) - radius - Swings.NearMiss <= 0) return true;
+        }
         return false;
     }
 

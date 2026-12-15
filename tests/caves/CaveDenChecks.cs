@@ -23,6 +23,43 @@ public static class CaveDenChecks {
         Test(CheckTheDensPackFeedsOnAPlayerDraggedIn, data);
         Test(CheckAGuardFollowsAPlayerOutOfTheCaves, data);
         Test(CheckADraggingGuardIsDrawnWithItsJawsOnTheGrip);
+        Test(CheckAWolfFollowsItsPlayerIntoTheCaves, data);
+        Test(CheckABlowLandsOnlyWhereTheLimbReachesTheWolf, data);
+    }
+
+    /// <summary>A wolf of the pack hunting a player who goes into the caves runs in after them and bites them there.</summary>
+    private static void CheckAWolfFollowsItsPlayerIntoTheCaves(GameData data) {
+        var world = NightWorld(data);
+        var wayIn = ValleyCaves.Map.Tunnels[0];
+        PutInCave(world, wayIn.At(5));
+        var wolf = PlaceWolf(world, new Wolf { Pos = ValleyCaves.Entrance - ValleyCaves.Inward * 6, Target = world.Me.Id, Aggressive = true });
+        Until(world, 15, () => wolf.CaveFloor != null, "the wolf should run to X1 and go in after the player");
+        float health = world.Health;
+        Until(world, 15, () => world.Health < health, "the wolf should come at the player in the caves and bite");
+    }
+
+    /// <summary>
+    /// A kick reaches for the wolf as far as the leg stretches, and lands only when the drawn boot meets its body: on a
+    /// wolf at its heels, not on one that keeps further off than a leg reaches.
+    /// </summary>
+    private static void CheckABlowLandsOnlyWhereTheLimbReachesTheWolf(GameData data) {
+        foreach (var (apart, lands) in new[] { (1.1f, true), (1.9f, false) }) {
+            var world = EmptyWorld(data);
+            var guard = RouseDen(world, 1);
+            var hunt = guard.DenHunt!;
+            TurnBackOn(world, guard);
+            var away = (guard.Pos - world.Player).Normalized();
+            // Held where it stands, reeling, at the distance tried.
+            guard.Pos = world.Player + away * apart;
+            guard.Facing = (-away).Angle();
+            guard.Stagger = 1;
+            world.Tick(.05f);
+            Require(!hunt.Front, "a player with their back to the wolf should kick at it");
+            world.CaveDens.Kick();
+            int before = hunt.Kicks;
+            for (float t = 0; t < CaveDens.KickSeconds; t += .02f) { guard.Pos = world.Player + away * apart; guard.Stagger = 1; world.Tick(.02f); }
+            Require((hunt.Kicks > before) == lands, $"a kick at a wolf {apart:0.0} m off should {(lands ? "" : "not ")}land, as far as the leg reaches");
+        }
     }
 
     /// <summary>One guard serves a den, and it goes after whichever player crawls nearer to it.</summary>

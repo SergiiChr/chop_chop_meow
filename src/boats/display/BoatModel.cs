@@ -69,17 +69,8 @@ internal sealed partial class BoatModel : Node3D {
         } else StowOars();
     }
 
-    internal static Transform3D FloatingPose(Vector2 at, float heading, float seaLevel, bool still) {
-        var forward = Vector2.FromAngle(heading);
-        var lateral = new Vector2(forward.Y, -forward.X);
-        float bow = LakeAppearance.SeaHeight(at + forward * 1.1f, still);
-        float stern = LakeAppearance.SeaHeight(at - forward * 1.1f, still);
-        float right = LakeAppearance.SeaHeight(at + lateral * .56f, still);
-        float left = LakeAppearance.SeaHeight(at - lateral * .56f, still);
-        var position = Vector3.Up * (seaLevel - LakeAppearance.Level + BoatShape.Freeboard + (bow + stern + left + right) / 4);
-        var rotation = new Vector3(MathF.Atan2(stern - bow, 2.2f), 0, MathF.Atan2(right - left, 1.12f));
-        return new Transform3D(Basis.FromEuler(rotation), position);
-    }
+    internal static Transform3D FloatingPose(Vector2 at, float heading, float seaLevel, bool still) =>
+        BoatHullPlan.FloatingPose(at, heading, seaLevel, LakeAppearance.WaveTime(still));
 
     private static Transform3D Stowed(float side) => new(new Basis(Vector3.Up, -Mathf.Pi / 2), new(side * .35f, .255f, -.40f));
 
