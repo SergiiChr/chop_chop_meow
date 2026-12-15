@@ -15,6 +15,7 @@ public static class PlayerTemperatureChecks {
         Test(CheckShadeBreaksUninterruptedExposure, data);
         Test(CheckOneMoreHourOfSunKillsAfterRepeatedLoads, data);
         Test(CheckAMovingShadowRecoversACollapsedPlayer, data);
+        Test(CheckAutumnSunLetsAReturningPlayerRecover, data);
         Test(CheckDangerousColdRecoversBesideABurningFire, data);
         Test(CheckDangerousColdRecoversInsideACabin, data);
         Test(CheckHostAndGuestKeepTheirOwnTemperatureAfterLoading, data);
@@ -118,6 +119,21 @@ public static class PlayerTemperatureChecks {
             $"the mountain's moving shadow should reach the unconscious player before they die, got {world.Temperature} at {world.Hour:0.00}");
         SafeTick(world, data.HourSeconds * 3.1f, step: .25f, until: () => !world.Downed);
         Require(!world.Downed && world.Player == MountainShadow, "the player should regain consciousness without being moved");
+    }
+
+    private static void CheckAutumnSunLetsAReturningPlayerRecover(GameData data) {
+        var world = BeforePeakSun(data, CabinShadow);
+        world.Vacate();
+        var guest = world.Arrive("heat-guest", 2);
+        world.Arrive("heat-host", 1);
+        SafeTick(world, data.HourSeconds * 3, step: .25f);
+        Require(guest.TemperatureReading.Collapse == TemperatureCollapseCause.Heat, "the player should collapse in summer before leaving");
+        world.Depart(guest.Id);
+        SkipClock(world, (60 + .5f * data.Sunset) * data.DaySeconds - world.Time);
+        var returned = world.Arrive("heat-guest", 3);
+        world.Tick(.25f);
+        Require(returned.TemperatureReading is { SunExposure: SunExposure.DirectSun, Recovering: true },
+            "the player should still be down after rejoining and the autumn sun should let them cool");
     }
 
     private static void CheckDangerousColdRecoversBesideABurningFire(GameData data) {

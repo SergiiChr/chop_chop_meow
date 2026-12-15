@@ -46,19 +46,19 @@ public sealed class TemperatureCollapse {
         if (player.Mauled) return Change.None;
         player.UninterruptedTemperatureExposure = 0;
         player.TemperatureCollapse = exposure == TemperatureExposure.Hot ? TemperatureCollapseCause.Heat : TemperatureCollapseCause.Cold;
-        return AfterCollapse(player, Math.Max(0, dt - remaining / rate)) == Change.Died ? Change.Died : Change.Collapsed;
+        double secondsAfterCollapse = dt - Math.Clamp(remaining / rate, 0, dt);
+        return AfterCollapse(player, secondsAfterCollapse) == Change.Died ? Change.Died : Change.Collapsed;
     }
 
     private TemperatureExposure ExposureAt(PlayerState player, SunExposure sun) {
-        if (player.TemperatureCollapse == TemperatureCollapseCause.Heat)
-            return sun == SunExposure.DirectSun ? TemperatureExposure.Hot : TemperatureExposure.Comfortable;
-        if (player.TemperatureCollapse == TemperatureCollapseCause.Cold || world.Season == Season.Winter) {
+        var season = world.Season;
+        bool coldCollapse = player.TemperatureCollapse == TemperatureCollapseCause.Cold;
+        if (coldCollapse || season == Season.Winter && player.TemperatureCollapse == TemperatureCollapseCause.None) {
             bool warm = world.Find(player.Sheltered)?.Kind == ThingKind.Hut || player.CaveFloor == null && world.Protected(player.Pos);
             if (warm) return TemperatureExposure.Comfortable;
-            if (player.TemperatureCollapse == TemperatureCollapseCause.Cold || sun != SunExposure.Sheltered)
-                return TemperatureExposure.Cold;
+            if (coldCollapse || sun != SunExposure.Sheltered) return TemperatureExposure.Cold;
         }
-        return world.Season == Season.Summer && sun == SunExposure.DirectSun ? TemperatureExposure.Hot : TemperatureExposure.Comfortable;
+        return season == Season.Summer && sun == SunExposure.DirectSun ? TemperatureExposure.Hot : TemperatureExposure.Comfortable;
     }
 
     private (double CollapseHours, double DeathHours)? TimingFor(TemperatureExposure exposure) => exposure switch {

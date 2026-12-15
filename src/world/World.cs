@@ -1028,7 +1028,7 @@ public sealed partial class World {
     /// <summary>How many times faster than a recipe's own seconds work goes: a bench's speed, or 1 elsewhere and by hand, times the tool's.</summary>
     public float WorkRate(ThingKind? station, string? tool) => (station == ThingKind.Bench ? Data.BenchSpeed : 1) * Speed(tool);
     public bool CanSprint => Barrel.In(S.Backpack) == null && !Caves.Low;
-    private bool Sprinting => S.Actor.Sprinting && !Downed && CanSprint;
+    private bool Sprinting => S.Actor.Sprinting && CanSprint;
     internal float NeedsDrain => Sleep.SleepingAt == 0 && Sprinting ? Data.SprintDrain : 1;
     /// <summary>Tiles a second the acting player moves where they stand: walking or sprinting, faster on gravel and slower in water.</summary>
     public float PlayerSpeed => Caves.Underground ? DryPlayerSpeed : DryPlayerSpeed * WadingPace(Player);
