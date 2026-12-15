@@ -462,8 +462,10 @@ public sealed class SaveState {
     public List<int> GravelPaths { get; set; } = new();
     /// <summary>Beach squares whose sand was dug up, keyed by their tile index.</summary>
     public HashSet<int> StrippedSand { get; set; } = new();
-    /// <summary>The shape, rotation and condition of each steel pipe, keyed by the tile's place in the map's rows.</summary>
+    /// <summary>The shape, rotation and insulation of each steel pipe, keyed by the tile's place in the map's rows.</summary>
     public Dictionary<int, PipeTile> SteelPipes { get; set; } = new();
+    /// <summary>The repair work remaining on burst steel pipes, keyed by tile index.</summary>
+    public Dictionary<int, RepairWork> PipeRepairs { get; set; } = new();
     /// <summary>Liters in each wet steel pipe, keyed by its index in the map's rows.</summary>
     public Dictionary<int, double> PipeWater { get; set; } = new();
     public Dictionary<int, double> PipeJam { get; set; } = new();
@@ -3563,7 +3565,9 @@ public sealed partial class World {
         var loaded = JsonSerializer.Deserialize<SaveState>(json, GameData.Json) ?? throw new InvalidOperationException("Invalid save.");
         if (loaded.Version != new SaveState().Version) throw new InvalidOperationException("This save is from another version of the game and cannot be loaded. Start a new game.");
         if (loaded.Things == null || loaded.Workers == null || loaded.Orders == null || loaded.Ferries == null || loaded.Wolves == null || loaded.Demand == null || loaded.Milestones == null || loaded.Obtained == null || loaded.Prices == null
-            || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand) || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes) || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.Absent.Count == 0)
+            || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand)
+            || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes, loaded.PipeRepairs)
+            || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.Absent.Count == 0)
             throw new InvalidOperationException("Unsupported or incomplete save.");
         loaded.Players = new();
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.

@@ -155,7 +155,7 @@ Simulation and data:
 | `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
 | `src/glass/GlassBlowing.cs` | Glass batches, worker readiness, temperature, and melting |
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
-| `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Pipe shape, rotation, insulation and repair work |
+| `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Pipe shape, rotation and insulation |
 | `src/pipes/Plumbing.cs` | Connected pipes, standing water and how buildings share and store the supply |
 | `src/pipes/WaterPumps.cs` | Player and worker pump strokes, pressure loss and flow per simulation tick |
 | `src/pipes/display/PipeLayerView.cs`, `src/pipes/display/PipeGround.cs` | Underground view and placement preview |
@@ -2004,7 +2004,8 @@ ground match.
 ### Steel pipes
 
 `World.SteelPipes` keeps the underground pipe tiles apart from things on the ground and gravel paths.
-`SaveState.SteelPipes` records each occupied tile's place in the map's rows, pipe shape, rotation in radians, insulation and unfinished repair work.
+`SaveState.SteelPipes` records each occupied tile's place in the map's rows, pipe shape, rotation in radians and insulation.
+`SaveState.PipeRepairs` keeps the remaining work for each burst tile and travels in a separate network entry.
 Older pipe tiles load as intact and uninsulated.
 The tiles have a network update entry of their own (`EntryKey.Pipes`), so the guest receives them on joining and when
 they change.
@@ -2039,7 +2040,7 @@ Each running pump fills its own pipe first, then the connected pipes outward fro
 Connected buildings share the remaining water evenly.
 When a tank or recipe fills, its excess goes to other buildings that can take water.
 When pumps stop supplying water, consumers can still draw the water left in the pipes.
-Each pipe's liquid is saved and sent to guests separately from its shape and rotation.
+Each pipe's liquid is saved and sent to guests separately from its shape, rotation and insulation.
 Taking out a pipe spills the liquid it held, while the two sides keep theirs.
 Building a link between lines that contain different liquids is refused.
 `SteelPipes.BurstWetPipes` checks for uninsulated pipes holding water during winter before plumbing runs and after it moves liquids.

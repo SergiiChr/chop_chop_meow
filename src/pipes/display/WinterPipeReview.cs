@@ -50,7 +50,7 @@ internal sealed class WinterPipeReview(World world, WorldView view, SidePanel pa
         if (world.PipeReading(west).Liters != 1 || westTank.Inventory[Water.Liquid] == 0 || eastTank.Inventory[Water.Liquid] == 0)
             throw new InvalidOperationException("The hand pump should fill both pipe runs and deliver water before winter.");
         world.Tick(3, sleeping: true);
-        if (world.SteelPipes.PipeAt(west) is not { Broken: true } || world.SteelPipes.PipeAt(east) is not { Broken: false })
+        if (!world.SteelPipes.Broken(west) || world.SteelPipes.Broken(east))
             throw new InvalidOperationException("The winter dawn should burst the bare run and leave the insulated run working.");
         world.S.Time = (mode == "spring" ? 120.16f : 90.16f) * world.Data.DaySeconds;
         world.S.Workers.Add(new Worker { Id = world.S.NextId++, Name = "Milo", Pos = fork + Vector2I.Up });

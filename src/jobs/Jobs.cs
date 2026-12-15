@@ -183,7 +183,7 @@ public sealed partial class World {
 
     /// <summary>Gives or takes away Repair duty on one underground pipe, keeping the worker's other jobs.</summary>
     public void SetPipeRepairDuty(Worker worker, Vector2I tile, bool on) {
-        if (!Terrain.OnMap(tile) || on == HasPipeRepairDuty(worker, tile) || on && (!Explored(tile) || SteelPipes.PipeAt(tile) is not { Broken: true })) return;
+        if (!Terrain.OnMap(tile) || on == HasPipeRepairDuty(worker, tile) || on && (!Explored(tile) || !SteelPipes.Broken(tile))) return;
         int index = Terrain.TileIndex(tile);
         if (Busy() || Forwarded(Verb.PipeRepairDuty, target: index, other: worker.Id, count: on ? 1 : 0)) return;
         if (on) {

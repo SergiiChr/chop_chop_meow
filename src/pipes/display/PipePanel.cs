@@ -26,14 +26,10 @@ public partial class PipePanel(PageTools tools, Vector2I tile) : PagePanel(tools
         AddChild(condition);
         AddChild(water);
         AddChild(flow);
-        bool damaged = world.SteelPipes.PipeAt(tile) is { Broken: true };
-        if (damaged || HasRepairDuty())
+        if (world.SteelPipes.Broken(tile) || HasRepairDuty())
             WorkerAssignment(job, window => window.Content.AddChild(new JobRow(world, live, window, null, job, Redraw, tile)));
-        RedrawOnChange(() => world.SteelPipes.PipeAt(tile) is { Broken: true } || HasRepairDuty());
-        live.Watch(() => {
-            var pipe = world.SteelPipes.PipeAt(tile);
-            return (broken: pipe is { Broken: true }, insulated: pipe is { Insulated: true });
-        }, value => {
+        RedrawOnChange(() => world.SteelPipes.Broken(tile) || HasRepairDuty());
+        live.Watch(() => (broken: world.SteelPipes.Broken(tile), insulated: world.SteelPipes.Insulated(tile)), value => {
             condition.Text = value.broken ? "Burst · Repair needed" : value.insulated ? "Insulated" : "Uninsulated";
             condition.AddThemeColorOverride("font_color", value.broken ? new Color("ffb263") : Style.Rim);
         });
