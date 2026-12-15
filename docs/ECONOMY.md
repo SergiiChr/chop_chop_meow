@@ -102,6 +102,10 @@ The Industrial coke furnace uses six Steel bars and one Coke for one Steel beam,
 A Steam cylinder or Steam flywheel takes two Steel bars and one Coke with 10 seconds to melt.
 Remelting a defective casting spends one Coke and keeps the steel. Cast parts and Steel waste have no Town price.
 A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop spends 18 base seconds fitting them plus 3 seconds for checkout.
+A Steam car frame takes six Steel parts and four Steel sheets. The wheels and equipment take four Steel parts and eight Wood planks.
+Fitting uses one Steam engine. Starting work times are 8, 8 and 6 seconds for the three steps, plus 3 seconds for checkout.
+Starting driving values are 5.5 m/s forward, 2.2 m/s in reverse and 1.15 radians per second of steering while moving.
+The bunker holds eight Coal and the tank holds 16 L. Twelve seconds of powered movement uses one Coal and 2 L.
 
 ## 3. Demand
 

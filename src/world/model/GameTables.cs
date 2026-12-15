@@ -16,6 +16,11 @@ public sealed partial class GameData {
             new("Fit the Steam cylinder", 5, new() { [SteamEngines.Cylinder] = 1 }, SteamEngines.Cylinder, SteamEngines.CylinderAt),
             new("Fit the Steam flywheel", 5, new() { [SteamEngines.Flywheel] = 1 }, SteamEngines.Flywheel, SteamEngines.FlywheelAt),
             new("Connect the Steel fittings", 4, new() { ["steel_parts"] = 2 }, "steel_parts", new(-.20f, .43f, .12f))
+        ]),
+        [SteamCarAssembly.Project] = new("Steam car", [
+            new("Assemble frame", 8, new() { ["steel_parts"] = 6, ["steel_sheet"] = 4 }, "steel_sheet", new(0, .42f, 0)),
+            new("Fit wheels and equipment", 8, new() { ["steel_parts"] = 4, ["planks"] = 8 }, "planks", new(0, .72f, -.97f)),
+            new("Fit Steam engine", 6, new() { [SteamEngines.Item] = 1 }, SteamEngines.Item, SteamCarAssembly.EngineMount)
         ])
     };
     public List<HireOffer> HireOffers { get; } = new() { new() { Upfront = 60, Wage = 18 }, new() { Upfront = 30, Wage = 22 }, new() { Upfront = 0, Wage = 26 } };

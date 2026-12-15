@@ -186,6 +186,8 @@ public sealed partial class World {
             case Verb.EndingShown: MarkEndingShown(); break;
             case Verb.SkipMorning: SkipMorning(); break;
             case Verb.LeaveBoat: Boats.Leave(); break;
+            case Verb.LeaveSteamCar: if (c.Target == S.Actor.SteamCarId) SteamCars.Leave(); break;
+            case Verb.DriveSteamCar: SteamCars.Drive(c.Target, c.Count, c.Other); break;
             case Verb.RowBoat: if (c.Target == S.Actor.BoatId) Boats.Row(c.Count, c.Other); break;
             case Verb.Wake: Sleep.Wake(); break;
             case Verb.Assign: if (w != null) Assign(w, t); break;
@@ -216,6 +218,10 @@ public sealed partial class World {
             case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
             case Verb.StartSteamEngine: SteamEngines.Start(t); break;
             case Verb.AssembleSteamEngine: SteamEngines.Operate(t, c.Count); break;
+            case Verb.StartSteamCar: SteamCarAssembly.Start(t); break;
+            case Verb.AssembleSteamCar: SteamCarAssembly.Operate(t, c.Count); break;
+            case Verb.BoardSteamCar: SteamCars.Board(t); break;
+            case Verb.FitSteamCarEngine: if (c.Count is 0 or 1) SteamCars.SetEngine(t, c.Count == 1); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
@@ -270,7 +276,7 @@ public sealed partial class World {
     public const int BoxCodes = 9;
     /// <summary>What <see cref="Locate"/> takes the number of a packed crate in the backpack from, to name its contents.</summary>
     private const int CrateCode = -2;
-    internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.Tools, t.Wages, t.Burner, t.PlumbingSlot, t.WeaponService?.Input, t.WeaponService?.Output, t.WeaponService?.Working];
+    internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.Tools, t.Wages, t.Burner, t.PlumbingSlot, Box(t, 6), Box(t, 7), t.WeaponService?.Working];
     /// <summary>One of a thing's boxes that can be used directly, looked up without building the array, as ticks do.</summary>
     private static Inventory? Box(Thing t, int index) => index switch {
         0 => t.Inventory,
@@ -279,8 +285,8 @@ public sealed partial class World {
         3 => t.Wages,
         4 => t.Burner,
         5 => t.PlumbingSlot,
-        6 => t.WeaponService?.Input,
-        7 => t.WeaponService?.Output,
+        6 => t.SteamCar?.CoalBunker ?? t.WeaponService?.Input,
+        7 => t.SteamCar?.WaterTank ?? t.WeaponService?.Output,
         _ => null
     };
     /// <summary>Which of a thing's boxes an inventory is, or -1.</summary>
@@ -446,7 +452,8 @@ public sealed partial class World {
         p.Door = Doorway.None;
         Boats.Rejoin(p);
         if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor)) Caves.Leave(p);
-        if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
+        if (p.SteamCarId != 0 && Find(p.SteamCarId) is Thing car && SteamCars.Driver(car) != null) SteamCars.Release(p);
+        if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && p.SteamCarId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
         Forget(p);
         p.SleepingAt = 0;
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
@@ -475,6 +482,7 @@ public sealed partial class World {
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
         Boats.Disconnect(p);
+        SteamCars.Release(p);
         S.Players.Remove(p); S.Absent[p.Key] = p;
         Doorways.UnlockEmpty(p.Sheltered);
         if (S.Actor == p) S.Actor = S.Players.FirstOrDefault() ?? new PlayerState();

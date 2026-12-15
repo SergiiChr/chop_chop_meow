@@ -47,7 +47,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 77;
+    private const int Protocol = 78;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -582,7 +582,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.HeavyCarryId != 0) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.SteamCarId != 0 || p.PierShed != 0 || p.HeavyCarryId != 0) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -818,7 +818,7 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && me.HeavyCarryId == 0) {
+        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.SteamCarId == 0 && me.PierShed == 0 && me.HeavyCarryId == 0) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
@@ -891,6 +891,7 @@ public partial class Net : Node {
             if (skip?.Contains(property.Name) == true) continue;
             var value = property.GetValue(source);
             if (value is Inventory inventory && property.GetValue(target) is Inventory existing) CopyExcept(existing, inventory, null);
+            else if (value is SteamCarState car && property.GetValue(target) is SteamCarState existingCar) CopyExcept(existingCar, car, null);
             else if (value is WeaponServiceState service && property.GetValue(target) is WeaponServiceState existingService) CopyExcept(existingService, service, null);
             else property.SetValue(target, value);
         }

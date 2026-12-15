@@ -30,6 +30,7 @@ public static class InspectPage {
             { Kind: ThingKind.BeehiveCokeOven } t => new BeehiveCokeOvenPanel(tools, t),
             { Kind: ThingKind.Campfire } t => new CampfirePanel(tools, t),
             { Kind: ThingKind.Boat } t => new BoatPanel(tools, t),
+            { Kind: ThingKind.SteamCar } t => new SteamCarPanel(tools, t),
             { Kind: ThingKind.Pump } t => new WaterPumpPanel(tools, t),
             { Kind: ThingKind.Packer } t => new PackerPanel(tools, t),
             { Kind: ThingKind.Crate } t => new CratePanel(tools, t),

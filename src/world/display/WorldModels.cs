@@ -264,6 +264,7 @@ public static class WorldModels {
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind });
                 if (prop is PierProp pier) pier.WarmConstruction();
+                if (prop is SteamCarProp car) car.Shape.Stage(SteamCarAssembly.EngineFitted, true, SteamCars.CargoSlots, true);
                 if (prop is BenchProp bench) StoneBrickCutting.Warm(bench.Body);
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
@@ -507,6 +508,7 @@ public static class WorldModels {
             case ThingKind.Pier: prop = new PierProp(); break;
             case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
+            case ThingKind.SteamCar: prop = new SteamCarProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(Cliff.Nearest(t.Pos).Ore); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");

@@ -228,6 +228,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 - `src/buildings/workshop/display/WorkshopProp.cs` — timber posts and low walls, concrete joints and lane markings, a corrugated canopy and a receiving shelf.
 - `src/items/steam_engine/display/SteamEngineShape.cs` — a steel base with mounting feet, a cast cylinder, a spoked flywheel and a copper valve on the fittings. The engine's completed pieces appear as the Workshop fits them. The same cylinder, flywheel and engine supply the inventory icons.
+- `src/vehicles/steam_car/display/SteamCarShape.cs` — an open steel frame about 1.9 × 3.1 m with four rolling wheels, a driver's seat and steering wheel, the front engine mount, independent Coal bunker and water tank, and a timber cargo bed. The Workshop shows these parts as they are fitted.
   The shelf displays the actual stock. The assembly mount follows the checkout route and the current step's visible component travels from its shelf cell to its fitting point.
 
 - `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and

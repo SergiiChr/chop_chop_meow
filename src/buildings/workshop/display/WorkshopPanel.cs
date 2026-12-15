@@ -19,19 +19,21 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : ThingPag
                 string requirements = $"Needs {world.Goods(step.Materials)} on the receiving shelf.";
                 live.Watch(() => thing.WorkshopWork?.Progress == 0 && !thing.Inventory.Has(step.Materials),
                     waiting => { needs.Text = waiting ? requirements : ""; needs.Visible = waiting; });
-            } else if (!SteamEngines.Active(thing)) {
+            } else if (!SteamEngines.Active(thing) && !SteamCarAssembly.Active(thing)) {
                 var blocked = Style.Wrapped("Clear the Workshop’s exit.", 14, Style.Beige);
                 AddChild(blocked);
                 live.Watch(() => !world.Workshops.ExitClear(thing), value => blocked.Visible = value);
             }
-            if (SteamEngines.Active(thing)) {
+            bool car = SteamCarAssembly.Active(thing);
+            if (car || SteamEngines.Active(thing)) {
                 int index = thing.WorkshopWork!.Step;
-                var work = kit.Button(step == null ? "Move engine out" : "Assemble", () => panel.Player.AssembleSteamEngine(thing, index));
-                work.Name = "assemble_steam_engine";
+                var work = kit.Button(step != null ? "Assemble" : car ? "Move car out" : "Move engine out",
+                    car ? () => panel.Player.AssembleSteamCar(thing, index) : () => panel.Player.AssembleSteamEngine(thing, index));
+                work.Name = car ? "assemble_steam_car" : "assemble_steam_engine";
                 AddChild(work);
                 var blocked = step == null ? Style.Wrapped("", 14, Style.Beige) : null;
                 if (blocked != null) AddChild(blocked);
-                live.Watch(() => world.SteamEngines.Blocked(thing), reason => {
+                live.Watch(() => car ? world.SteamCarAssembly.Blocked(thing) : world.SteamEngines.Blocked(thing), reason => {
                     work.Disabled = reason != null;
                     work.TooltipText = reason ?? "";
                     if (blocked == null) return;
@@ -45,6 +47,9 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : ThingPag
                 var start = kit.Button("Build Steam engine", () => world.SteamEngines.Start(thing));
                 start.Name = "start_steam_engine";
                 AddChild(start);
+                var car = kit.Button("Build Steam car", () => world.SteamCarAssembly.Start(thing));
+                car.Name = "start_steam_car";
+                AddChild(car);
             }
         }
         AddLabel("Receiving shelf", 16);

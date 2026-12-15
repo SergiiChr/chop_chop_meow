@@ -62,6 +62,7 @@ public sealed class PlayerControl {
     private float blowerIdle;
     private Momentum momentum;
     private (int Boat, int Thrust, int Helm) rowing;
+    private (int Car, int Throttle, int Steering) driving;
     /// <summary>The way the player last walked, which their body turns to and they face underground.</summary>
     private Vector2 walked;
     /// <summary>Seconds since the player last walked, and the seconds their body takes to finish turning the way they did.</summary>
@@ -183,6 +184,21 @@ public sealed class PlayerControl {
         interactionApproach.Start(charge, stand, false, target => world.Explosives.Light(target), "No clear path to the explosive charge.");
     }
 
+    internal void AssembleSteamCar(Thing workshop, int step) {
+        if (kit.Paused) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(workshop, SteamEngines.Stand(workshop), world.SteamEngines.AtStand(workshop),
+            place => world.SteamCarAssembly.Operate(place, step), "No clear path to the Workshop work spot.");
+    }
+
+    internal void BoardSteamCar(Thing car) {
+        if (kit.Paused || world.Occupied || world.Sheltered != 0) return;
+        cabinApproach.Cancel();
+        if (world.SteamCars.InReach(car)) { interactionApproach.Cancel(); world.SteamCars.Board(car); return; }
+        if (world.SteamCars.StepBeside(car, world.Player) is not Vector2 stand) { kit.Notify("There is no room beside the Steam car."); return; }
+        interactionApproach.Start(car, stand, false, world.SteamCars.Board, "No clear path to the Steam car.");
+    }
+
     internal void BoardBoat(Thing boat) {
         if (kit.Paused) { kit.Notify("Resume before boarding."); return; }
         if (world.Occupied || world.Sheltered != 0) return;
@@ -227,6 +243,16 @@ public sealed class PlayerControl {
             return;
         }
         rowing = default;
+        if (world.Me.SteamCarId != 0) {
+            var keys = !editingText && !kit.Paused && !panel.Map.Visible ? MovementKeys() : Vector2.Zero;
+            (int Car, int Throttle, int Steering) input = (world.Me.SteamCarId, -(int)keys.Y, (int)keys.X);
+            if (input != driving) world.SteamCars.Drive(input.Car, input.Throttle, input.Steering);
+            driving = input;
+            Stop(); momentum = default; world.Me.Step = MoveStep.None;
+            view.Gathering = false; view.GatheringTarget = null;
+            return;
+        }
+        driving = default;
         PlaceHeld(overPanel);
         UpdateDigMode();
         // The recipe map covers the world, so nothing held over it walks or gathers.
@@ -553,7 +579,7 @@ public sealed class PlayerControl {
     /// The shotgun the player holds ready: the one selected, while nothing is on the cursor or being placed and the
     /// surface shows.
     /// </summary>
-    public string? ArmedWith => Mode is ClickMode.Normal && Layer == Layer.Surface && cursor.Empty && world.Me.BoatId == 0
+    public string? ArmedWith => Mode is ClickMode.Normal && Layer == Layer.Surface && cursor.Empty && world.Me.BoatId == 0 && world.Me.SteamCarId == 0
         && hotbar.ActiveItem() is string gun && Shotguns.Is(gun) && world.Backpack[gun] > 0 ? gun : null;
 
     /// <summary>

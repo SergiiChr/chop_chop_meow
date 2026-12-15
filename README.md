@@ -80,6 +80,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. `--bench-recipe black_powder` or `--bench-recipe explosive_charge` has the worker make that at the bench instead, with a mortar slotted. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --workshop open` | Show the Workshop and its receiving shelf. Use `site` to start with the building plans, or `frame`, `fitting`, `checkout`, `outside` or `run` to see a clearance gauge at the corresponding step. Use `--workshop-turn 0` through `3` to turn the site and `--workshop-pitch` to look from above or from the side. |
+| `--showcase --steam-car work` | Start at a Workshop with the parts to assemble a Steam car. Use `parked` to see the finished car beside the Workshop, `engine-out` to see the empty engine mount, or `run` to watch it drive. Add `--panel` to see the car's supplies and cargo. |
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
@@ -1685,6 +1686,21 @@ Put them on the receiving shelf. Choose **Assemble** for each step or assign a S
 You can return to a partly finished step and keep working from where you left off.
 After fitting the parts, choose **Move engine out** and pick it up at the end of the clear apron. A Skilled worker can move it out too.
 It is a part for machines fitted to take a Steam engine. It runs on Coal and water.
+
+### Steam car
+
+After reading the **Steam technology book**, choose **Build Steam car** at the Workshop.
+Bring 10 Steel parts, 4 Steel sheets, 8 Wood planks and a Steam engine.
+Use the receiving shelf and **Assemble** to build the frame, fit the wheels and equipment, and fit the Steam engine.
+Once the exit is clear, choose **Move car out**.
+
+Select the parked car to load up to five stacks of ordinary cargo.
+Put Coal in the Coal bunker and pour water from a filled bottle or bucket into the water tank.
+Choose **Drive**, hold W/S to drive forward or backward and use A/D while moving to steer.
+The car uses supplies as it moves and stops when either runs dry.
+Choose **Get out** where there is room beside the car.
+With the car empty of drivers, **Remove Steam engine** returns the engine to your backpack, and **Install Steam engine** fits one from the backpack.
+The car keeps its frame, cargo and supplies through the swap.
 
 ## Pier
 

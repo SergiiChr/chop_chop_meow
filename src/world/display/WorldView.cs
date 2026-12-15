@@ -591,6 +591,11 @@ public partial class WorldView : Node3D {
             if (World.Me.BoatStep != BoatStep.None)
                 seated = Mathf.SmoothStep(.69f, 1, Boats.SeatShare(World.Me, World.Time));
         }
+        bool driving = World.Me.SteamCarId != 0 && PropOf(World.Me.SteamCarId) is SteamCarProp;
+        if (driving) {
+            var feet = playerRig.Root.GlobalPosition;
+            followed = new Vector2(feet.X, feet.Z);
+        }
         if (World.Me.PierShed == 0) outsideShed = followed;
         else if (World.Find(World.Me.PierShed) is Thing pier) {
             followed = outsideShed ?? PierSite.Door(pier);
@@ -609,7 +614,7 @@ public partial class WorldView : Node3D {
                     tree.Fade = 0; SetFade(tree.SwayParts, 0);
                 }
             }
-            if (belowShown) {
+            if (belowShown || driving) {
                 firstPerson.Frame(camera, playerRig.EyePosition);
                 return;
             }
@@ -948,6 +953,7 @@ public partial class WorldView : Node3D {
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is IndustrialCokeFurnaceProp furnace ? furnace.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
+                    : PropOf(drawn.Id) is SteamCarProp car ? car.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
                         ? marker.Pick(origin, direction, out d)
@@ -1096,7 +1102,7 @@ public partial class WorldView : Node3D {
         SyncThings(dt);
         cokeOvens.Tick(dt, worldReplaced);
         if (moved) ShowHeavyCarryHands(dt);
-        if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
+        if (World.Me.BoatId != 0 || World.Me.SteamCarId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         playerRig.Lanterns?.FollowHand(playerRig, player);
@@ -2008,7 +2014,7 @@ public partial class WorldView : Node3D {
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
             if (prop is HeavyCarryProp carried) carried.Place(World, t, live, dt);
-            else if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
+            else if (prop is not (BoatProp or SteamCarProp) && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
             // A change plays out only where the player was already watching, not on a thing first seen or seen again this frame.
             bool watched = live && prop.Seen && prop.Look.Live;
             // Preview distant shapes and positions without replacing the small details the overhead view remembers.
@@ -2282,6 +2288,11 @@ public partial class WorldView : Node3D {
                 break;
             case BoatProp boat:
                 PoseBoat(boat, t, dt);
+                break;
+            case SteamCarProp car:
+                car.Sync(World, t, dt, watched);
+                if (World.SteamCars.Driver(t) is PlayerState driver && RigOf(driver.Id) is { Root.Visible: true } driverRig)
+                    car.Shape.SeatDriver(car.Body, driverRig);
                 break;
             case LanternProp lantern:
                 lantern.Model.Sync(live ? Lanterns.BugCount(t.Lantern) : 0, ActorRig.TorchLightEnergy(night));
@@ -3083,7 +3094,7 @@ public partial class WorldView : Node3D {
             playerRing.Visible = placeTile.Visible = tunnelOutline.Visible = false;
             return;
         }
-        playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown && !tunnelShown && World.Me.BoatId == 0 && World.Me.PierShed == 0;
+        playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown && !tunnelShown && World.Me.BoatId == 0 && World.Me.SteamCarId == 0 && World.Me.PierShed == 0;
         playerRing.Position = To3(World.Player + player.Surface.Offset, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
         bool showTunnel = Placing == ThingKind.Tunnel && Layer == Layer.Surface && !belowShown && World.Tunnel.Stage == TunnelStage.Unmarked;
         if (tunnelOutline.Visible != showTunnel) tunnelOutline.Visible = showTunnel;
