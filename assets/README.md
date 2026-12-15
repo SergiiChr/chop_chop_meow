@@ -21,6 +21,7 @@ Buildings are DIY:
 - a market post with a mailbox
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
+- an open timber Tent with rope lashings and a pitched roof of overlapping leaf shingles
 
 Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 
@@ -42,6 +43,23 @@ Keep each model under its triangle ceiling, counting everything visible:
 | Carried or dropped item, icon-only model | 1,000 |
 
 Detail past these does not show at the game's camera distance and costs frame time across many instances.
+
+### Station scale and work areas
+
+Use these small stations alongside a standing player about 1.65 m tall when laying out new buildings.
+Measurements are in metres. Work spots are measured from the station's center to where the operator plants their feet.
+
+| Station | Model at work height | Parts and working space |
+| --- | --- | --- |
+| Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
+| Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
+| Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
+
+Lay out each new station with its largest input, tool, mold and finished part at their in-game size.
+Place the standing operators with their hands on the controls or part, and check the tool swing, lift or pour through its full motion.
+Allow for about 0.44 m across a standing body at floor level, then use the loaded person's or crew's full width at turns and exits.
+Check the path from outside to each work spot and out with the finished part, including when another operator is at work.
+Turn the station through every allowed placement angle and compare the walking footprint with the visible equipment from above and at the gameplay camera angle.
 
 ### Assembly and shared helpers
 
@@ -120,6 +138,7 @@ Models are assembled from code-built or baked Godot meshes.
   bushes by their own shader (`NatureShape.ScrubMaterials`). Skin, hair, fur, glass, leaf cards and flames stay flat.
   The surfaces' grain and bump textures and the scans' colour, bump and height maps are in `models/surfaces/`, packed
   by `tools/surface_textures.py`.
+- `src/buildings/tent/display/TentProp.cs` — the Tent assembled from four lashed timber posts, roof beams and a mesh of overlapping leaf shingles. The overhead cutaway keeps the roof shadow when the player stands underneath.
 - `src/buildings/sleep/straw_bed/display/StrawBedModel.cs` — a shallow leaf bed with a folded-leaf rim. Its model and sleep pose references are in [straw_bed/references](models/straw_bed/references/).
 - `src/items/containers/bottles/display/BottleShape.cs` — refillable steel flask with a wood stopper. Icons, heaps, the tool rack and actors' hands use this model. The gauge uses blue for water and #9b2f4f for jam and stays dark when empty.
 - `src/items/containers/barrel/display/VesselShape.cs` — a ribbed 50 L steel barrel with a tap and a movable bung in its recessed lid,

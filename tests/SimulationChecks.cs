@@ -71,6 +71,9 @@ public static class SimulationChecks {
         BuildingChecks.Run(data);
         NeedsChecks.Run(data);
         FoodEffectChecks.Run(data);
+        RainChecks.Run(data);
+        TentChecks.Run(data);
+        RepairChecks.Run(data);
         CampfireChecks.Run(data);
         HiringChecks.Run(data);
         WageChecks.Run(data);

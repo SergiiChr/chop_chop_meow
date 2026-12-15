@@ -35,10 +35,13 @@ public static class PierSite {
     private static readonly Rect2 Site = new Rect2(MainDeck.Position.X, -1.7f, MainDeck.Size.X, Finger.End.Y + 1.7f).Grow(.4f);
 
     /// <summary>The room the Pier leaves around another structure, whichever site is marked first.</summary>
-    internal static bool OverlapsSite(Vector2 anchor, float rotation, Vector2 at, ThingKind kind) {
+    internal static bool OverlapsSite(Vector2 anchor, float rotation, Vector2 at, ThingKind kind, float structureRotation) {
         float extent = World.Footprint(kind);
-        if (Construction.IsZone(kind)) return SquareOverlaps(anchor, rotation, Site, at, extent);
-        return Site.Grow(extent).HasPoint((at - anchor).Rotated(-rotation));
+        if (Construction.IsZone(kind) || kind == ThingKind.Tent) return SquareOverlaps(anchor, rotation, Site, at, extent);
+        if (Site.Grow(extent).HasPoint((at - anchor).Rotated(-rotation))) return true;
+        if (kind != ThingKind.Reinforced) return false;
+        var bellows = at + World.BellowsFootprintOffset.Rotated(structureRotation);
+        return Site.Grow(World.BellowsFootprintRadius).HasPoint((bellows - anchor).Rotated(-rotation));
     }
 
     public static Vector2 Seaward(Thing pier) => new Vector2(0, 1).Rotated(pier.Rotation);

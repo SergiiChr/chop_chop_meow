@@ -77,6 +77,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// </summary>
     private void Stage() {
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
+        if (Launch.Value("--rain-review") is string rain) { RainReview(rain); return; }
+        if (Launch.Value("--tent-review") is string tent) { new TentReview(world, view, panel, ui).Show(tent); return; }
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
@@ -104,6 +106,25 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
         if (Launch.Value("--shotgun-scene") is string shotgun) view.AddChild(new ShotgunReview { World = world, View = view, Panel = panel, Scene = shotgun });
+    }
+
+    /// <summary>Shows the same outdoor campfire under clear skies, in light rain or at the start of heavy rain.</summary>
+    private void RainReview(string rain) {
+        world.S.WeatherSeed = 17;
+        float start = world.Weather.RainWindow(1).Start;
+        world.S.Time = start - 1;
+        world.S.WeatherSeed = rain switch { "clear" => 0, "light" => 253, "heavy" => 17, _ => throw new ArgumentException("Use clear, light or heavy for --rain-review.") };
+        var at = Terrain.Spawn;
+        world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Pos.DistanceTo(at) < 7);
+        var fire = world.Add(ThingKind.Campfire, at + new Vector2(-1, -1.7f));
+        fire.Burn = world.Data.CampfireSeconds;
+        fire.Inventory.Add("wood", 2);
+        world.Add(ThingKind.Hut, at + new Vector2(-3.4f, -3.8f));
+        world.Player = at;
+        world.Tick(0);
+        view.Zoom = Launch.Number("--zoom", 1.25f);
+        if (Launch.Has("--panel")) panel.Select(fire); else panel.Close();
+        if (Launch.Has("--hide-ui")) ui.Hide();
     }
 
     /// <summary>Playable mining at the blocked exit, with optional automatic mining for a recording.</summary>

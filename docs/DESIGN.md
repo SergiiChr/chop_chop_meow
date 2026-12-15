@@ -144,6 +144,11 @@ Simulation and data:
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
+| `src/world/environments/weather/Weather.cs`, `src/world/environments/weather/model/Precipitation.cs` | Daily rain, ground exposure and the time exposed campfires stay lit in heavy rain |
+| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground and outside tent roofs |
+| `src/buildings/tent/Tent.cs`, `src/buildings/tent/display/TentProp.cs` | The 4 × 4 m roof, walkable area between the posts, model and roof cutaway |
+| `src/buildings/tent/TentReview.cs` | The Tent's rain comparison and the isolated Repair duty fixture |
+| `src/jobs/repair/Repairs.cs`, `src/jobs/repair/model/RepairWork.cs` | Repair duty, and the work left on a damaged target |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
@@ -1064,6 +1069,28 @@ It is silent too, since `SightRadius` (20 metres) lies beyond the 16 metres a so
 `WorldView` hides wolves, workers and carts outside sight.
 It draws one screen-wide quad after everything else, placing each pixel in the world from the depth buffer: black on unexplored tiles, a grey wash on explored ones, clear inside the sight circle.
 
+### Rain and exposure
+
+Each day has a 10% chance of rain. Of the rainy days, 70% have light rain and 30% have heavy rain.
+Light rain lasts between one and three in-game hours. Heavy rain lasts between two and four.
+The start time is chosen from the hours that let the shower finish by the next dawn.
+The saved settlement seed and world clock give the server, a reloaded save and every connected player the same rain.
+`Weather.RainAt` gives the rain reaching a point or a thing at ground level.
+It uses the same roof check as `Weather.IsExposed`, which also works in clear weather.
+Caves, the tunnel between its mouths, cabin roofs and Tents keep rain off the ground they cover. The surface above a cave remains exposed.
+A Tent covers the whole 4 × 4 m square within its eaves and blocks walking only at its posts.
+Building a Tent leaves room for usable stations under it. A new station must leave the posts and any fixed work spots clear.
+The overhead view lifts the roof when the player goes under it. Rain still stays outside the roof.
+
+An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
+Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
+
+A place with repair work offers **Repair** in the Worker assignment window.
+An assigned worker gets a hammer from a tool station, walks to the place and works until its remaining work reaches zero.
+The assignment stays on their list and waits for more work. The place saves its outstanding work alongside the worker's saved job list.
+Each damage producer supplies the work its target needs and owns the conditions for using that target.
+The showcase's damaged Anvil supplies repair work directly for reviewing the duty.
+
 ### Night and wolves
 
 `WolfPatrols` (`src/actors/enemies/wolf/WolfPatrols.cs`) runs the wolves that hunt nobody; `WolfHunt.TickWolves` runs each player's hunters.
@@ -1143,7 +1170,8 @@ A second press or Escape cancels the approach, and an unreachable door ends it.
 On arrival, `Doorways.Enter` starts the doorway animation.
 What a player does at a door is a `Doorway` stage on `PlayerState.Door`, timed by `PlayerState.DoorTime`; while it lasts they are occupied (`World.Occupied`), as when downed, and any action they try is refused with "You are busy." (`World.Busy`); inside a cabin they are not.
 Picking a hotbar slot, putting a held stack back, marking the ending seen and skipping to morning are not refused.
-Building keeps `Construction.DoorRoom` clear round every cabin's door spot, and a cabin needs dry, open ground there; stepping out and waking in a cabin put the player on it, or, for a cabin from an older save with it blocked, on the first open ground round the cabin (`Doorways.Doorstep`).
+Building keeps `Construction.ApproachRoom` clear round every cabin's door spot, which needs dry, open ground.
+Stepping out or waking in a cabin puts the player there. If a cabin from an older save has a blocked door spot, the player steps onto the first open ground round it (`Doorways.Doorstep`).
 
 - `Entering` takes `Doorways.EnterSeconds`, or `Doorways.RushSeconds` for a player who sprinted there (`PlayerState.DoorRush`), then shelters them.
 - A player who arrives while someone else steps in is `Following` until that one is inside, then steps in themselves (`Doorways.Ahead`).
@@ -1879,6 +1907,10 @@ A smith stays with a running batch and fetches the next load once it is done.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.
+Its walking footprint extends 1.75 m behind the chamber center to cover the bellows.
+The bellows footprint turns with the furnace, leaving room to approach the bellows 2.1 m behind center and the glass blower's work spot 1.7 m in front.
+Placement requires dry, open ground for the bellows and keeps solid objects clear of both work spots when the furnace or an adjacent building goes up.
+A walkable yard or straw bed can reach a work spot if it stays outside the bellows footprint.
 
 Steel recipes consume iron bars and coal.
 Steel only progresses while the heat is at or above the clear bar (`World.SteelHeat`, shown as 1450 °C through `World.Celsius`).

@@ -88,6 +88,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
+| `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
+| `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -687,12 +689,16 @@ The placement preview stays visible over the shoreline, water and existing build
 A building, yard or crate goes up over stumps and plain bushes and clears them away, giving nothing for them.
 A cabin needs dry, open ground at its door and at the foot of its ladder.
 Those spots stay clear of other buildings.
+The Tent has a 4 × 4 m timber-and-leaf roof supported by four corner posts.
+Put one over small stations already on the ground, or build the stations under it. Leave the posts and station work spots clear.
+The overhead camera lifts the roof while you stand under it so you can see and select the stations.
 
 | Building | Cost |
 | --- | --- |
 | Storage chest | 8 wood |
 | Campfire | 6 wood, 4 stone |
 | Cabin | 20 wood, 8 stone |
+| Tent | 8 wood, 12 leaves |
 | Pile | 12 planks |
 | Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
@@ -905,6 +911,7 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.
 - The reinforced furnace smelts 2 iron bars and 2 coal into 2 steel bars, burns only coal from its fuel slot, and needs heat from manual or worker-operated bellows. Steel forms from 1450 °C; below that it keeps burning coal without making steel.
+- Walk around the reinforced furnace's bellows. When building, leave dry ground underneath them, room to work them behind the furnace, and room for the glass blower at the front.
 
 ### Glass jars
 
@@ -1733,6 +1740,9 @@ Once five or more wolves are near the fire, they attack through its light just a
 A wolf that you hit or that has already turned on you ignores both kinds of light and keeps attacking, even on its own.
 One log burns about 4 in-game hours.
 A campfire with no wood left burns anyway while workers sit at it.
+Heavy rain puts out an exposed campfire after 15 continuous in-game minutes.
+It stays out until the heavy rain lets up, then stored wood or seated workers can relight it.
+Campfires under a Tent or inside a cave stay dry.
 Cabin windows glow but do not deter wolves; a campfire whose light reaches a cabin's door keeps them off the door.
 
 ### Torch
@@ -2046,6 +2056,7 @@ The sun crosses the sky from dawn to nightfall, so shadows swing round through t
 Daylight shadows meet the ground at boots, tree trunks and the feet of buildings.
 The moon takes the same path at night and waxes and wanes over a cycle of `MoonCycleDays` (8): a full moon casts a faint blue light, while a new moon leaves only firelight, torches, lanterns and cabin windows to see by.
 Night is lit by the moon, ambient light and real fire light from campfires, furnaces and cabin windows.
+Light rain falls in sparse streaks. Heavy rain is denser.
 Trees in front of the player, a worker or a structure turn see-through.
 
 ### Animation
