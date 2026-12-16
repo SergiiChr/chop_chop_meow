@@ -383,13 +383,18 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 37;
+    public int Version { get; set; } = 38;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
+    /// <summary>
+    /// The wolves inside the dens: each den's pack lying at its back by day, and its guard, which always stays at the den.
+    /// A wolf leaves this list as it comes out and joins it again as it goes back in.
+    /// </summary>
+    public List<Wolf> DenWolves { get; set; } = new();
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> whose wolves are out tonight.</summary>
@@ -498,7 +503,7 @@ public sealed partial class World {
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
-        CombatCorpses = new CombatCorpses(this);
+        CombatCorpses = new CombatCorpses(this); Footing = new Footing(this);
         Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
         WalkingSurfaces.Add(Piers);
@@ -522,7 +527,8 @@ public sealed partial class World {
         stationKinds = Data.Recipes.Values.Select(r => r.Station).OfType<ThingKind>().Distinct().ToArray();
         isStation = Array.ConvertAll(Kinds.All, kind => Array.IndexOf(stationKinds, kind) >= 0);
         MapDiscovery = new MapDiscovery(this);
-        if (generate) NewGame();
+        // A world made without a map still has the wolves in its dens.
+        if (generate) NewGame(); else WolfPatrols.Stock();
     }
     /// <summary>The kinds of station some recipe is made at.</summary>
     private readonly ThingKind[] stationKinds;
@@ -603,6 +609,8 @@ public sealed partial class World {
     /// <summary>How wolves at a player keep their distance from them and from each other.</summary>
     public WolfBodies WolfBodies { get; }
     public WolfJumps WolfJumps { get; }
+    /// <summary>How high each actor's feet are, where blows, shots and bites meet it.</summary>
+    public Footing Footing { get; }
     public WolfTurns WolfTurns { get; }
     public WolfFeeding WolfFeeding { get; }
     /// <summary>Wolves coming out of their dens at dusk, patrolling, smelling players and going home before dawn.</summary>
@@ -739,6 +747,8 @@ public sealed partial class World {
     public ListView<Thing> ThingsOf(ThingKind kind) => S.Things.Of(kind);
     public ListView<Worker> Workers => new(S.Workers);
     public ListView<Wolf> Wolves => new(S.Wolves);
+    /// <summary>The wolves inside the dens.</summary>
+    public ListView<Wolf> DenWolves => new(S.DenWolves);
     public ListView<TradeOrder> Orders => new(S.Orders);
     public ListView<PlayerState> Players => new(S.Players);
     public bool Reached(string milestone) => S.Milestones.Contains(milestone);
@@ -837,6 +847,7 @@ public sealed partial class World {
         // Last, so every other thing keeps the id its look comes from.
         Diary.Float();
         Caves.Furnish();
+        WolfPatrols.Stock();
         BadlandsGrowth.Sow(this);
         Look();
         Replaced?.Invoke();
@@ -1642,7 +1653,7 @@ public sealed partial class World {
         const float range = StalkDistance * 2;
         int around = 0;
         foreach (var w in S.Wolves)
-            if (w.Pos.DistanceSquaredTo(at) < range * range && ++around == PackSize) return true;
+            if (w.CaveFloor == null && w.Pos.DistanceSquaredTo(at) < range * range && ++around == PackSize) return true;
         return false;
     }
     /// <summary>Campfire light deters a wary hunter until enough wolves are near its prey.</summary>
@@ -1734,7 +1745,14 @@ public sealed partial class World {
         float health = wolf.Health;
         wolf.Health -= damage;
         ReportCombatImpact(CombatantKind.Wolf, wolf.Id, wolf.Pos, Math.Max(.22f, WolfBodies.Top(wolf) - .18f),
-            null, Player, health, wolf.Health, wound: wound);
+            wolf.CaveFloor, Player, health, wolf.Health, wound: wound);
+        // A den's guard fighting in the caves reels where it stands, and keeps to its fight.
+        if (wolf.DenHunt != null) {
+            wolf.Stagger = CaveDens.StaggerSeconds;
+            Play("wolf_hit", wolf.Pos);
+            if (wolf.Health <= 0) KillWolf(wolf, wound);
+            return;
+        }
         wolf.Jump = null;
         wolf.Snap = wolf.Leap = wolf.Recover = wolf.Skid = wolf.Threaten = wolf.Circle = 0;
         wolf.Route.Clear(); WolfCounter.Clear(wolf);
@@ -1756,7 +1774,9 @@ public sealed partial class World {
     /// <summary>Leaves a carcass where a struck wolf fell, with the wound a shot from close by left.</summary>
     private void KillWolf(Wolf wolf, Wound wound) {
         S.Wolves.Remove(wolf);
-        Add(ThingKind.WolfCorpse, wolf.Pos, WolfMeat).Wound = wound;
+        var carcass = Add(ThingKind.WolfCorpse, wolf.Pos, WolfMeat);
+        carcass.Wound = wound;
+        if (wolf.CaveFloor is float floor) Caves.Rest(carcass, floor);
         Say(WolfFalls);
     }
     internal const string WolfFalls = "The wolf falls. Butcher the carcass for meat and cook it in a furnace.";
@@ -1927,7 +1947,7 @@ public sealed partial class World {
         var cabin = Doorways.NearestFreeCabin(Player);
         if (cabin != null) S.Actor.CabinEntry = S.Actor.DoorQueued = ++S.DoorArrivals;
         Caves.Leave(S.Actor);
-        S.Health = 100; S.Hunger = 65; S.Thirst = 65; Player = cabin == null ? Terrain.Spawn : Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Actor.DownedToward = Vector2.Zero; S.Sheltered = cabin?.Id ?? 0; S.Wolves.RemoveAll(w => w.Target == S.Actor.Id);
+        S.Health = 100; S.Hunger = 65; S.Thirst = 65; Player = cabin == null ? Terrain.Spawn : Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Actor.DownedToward = Vector2.Zero; S.Sheltered = cabin?.Id ?? 0; WolfPatrols.SendHome(S.Actor.Id);
         string where = cabin == null ? "You wake in the clearing." : "You wake in the cabin.";
         Say(S.Actor.Blown ? where : $"{where} Recover your belongings from the box.");
         S.Actor.Blown = false;
@@ -3047,6 +3067,12 @@ public sealed partial class World {
         return false;
     }
 
+    /// <summary>Whether a wolf out in the valley hunts a player, as only a den's guard that chased them out of the caves does by day.</summary>
+    private bool HuntedOutside(PlayerState player) {
+        foreach (var wolf in S.Wolves) if (wolf.Target == player.Id && wolf.CaveFloor == null) return true;
+        return false;
+    }
+
     /// <summary>The wolves hunting the acting player.</summary>
     internal IEnumerable<Wolf> Hunters => S.Wolves.Where(w => w.Target == S.Actor.Id);
     // Reused copies of lists the tick walks while it may change them, so ticking allocates nothing.
@@ -3146,7 +3172,7 @@ public sealed partial class World {
         tunnelJobs.FinishClearing();
         if (!sleeping && !Sleep.AdvancingTime) S.PlaySeconds += dt;
         // A wolf whose player left the game goes back to patrolling.
-        foreach (var wolf in S.Wolves) if (wolf.Target != 0 && PlayerById(wolf.Target) == null) WolfPatrols.Patrol(wolf, wolf.Heading);
+        foreach (var wolf in S.Wolves) if (wolf.Target != 0 && wolf.CaveFloor == null && PlayerById(wolf.Target) == null) WolfPatrols.Patrol(wolf, wolf.Heading);
         acting.Clear(); acting.AddRange(S.Players);
         foreach (var p in acting) using (ActAs(p)) NeedsTick(dt);
         KeepHolds();
@@ -3224,21 +3250,23 @@ public sealed partial class World {
             }
         }
         // Wolves still hunt and check doors during sleep. A test tick that only skips ahead leaves them where they are.
-        bool wolvesMove = Dusk && (!sleeping || Sleep.Recovering);
-        if (wolvesMove) WolfJumps.Begin(dt);
-        if (!Dusk) { S.Wolves.Clear(); S.DensOut = 0; S.DenHours = 0; S.Howled = false; } else if (wolvesMove) WolfPatrols.TickDens(dt);
+        if (!Dusk) { WolfPatrols.InsideForTheDay(); S.DensOut = 0; S.DenHours = 0; S.Howled = false; }
+        // By day only a den's guard that chased a player out of the caves is out, and it moves as a wolf at night does.
+        bool wolvesMove = (Dusk || WolfPatrols.AnyOut()) && (!sleeping || Sleep.Recovering);
+        if (wolvesMove) { WolfJumps.Begin(dt); WolfPatrols.TickDens(dt); }
+        if (!sleeping || Sleep.Recovering) CaveDens.Tick(dt);
         acting.Clear(); acting.AddRange(S.Players);
         foreach (var p in acting)
             using (ActAs(p)) {
                 if (!sleeping) Doorways.Tick(dt);
                 if (p.CaveFloor != null) {
                     // Valley wolves cannot reach a player in the caves.
-                } else if (!Dusk) {
+                } else if (!Dusk && !HuntedOutside(p)) {
                     if (!Dead) S.Mauled = false;
                 } else if (!sleeping || Sleep.Recovering && (p.SleepingAt != 0 || Doorways.Indoors(p))) {
                     float health = S.Health;
                     hunting.Clear();
-                    foreach (var w in S.Wolves) if (w.Target == p.Id) hunting.Add(w);
+                    foreach (var w in S.Wolves) if (w.Target == p.Id && w.CaveFloor == null) hunting.Add(w);
                     WolfHunt.TickWolves(dt, hunting);
                     if (Sleep.SleepingAt != 0 && (S.Health < health || S.Mauled)) Sleep.WakeActor("A wolf wakes you!");
                 }
@@ -3443,8 +3471,7 @@ public sealed partial class World {
         if (p.HotbarSlots == null || p.Crafting == null || p.Making == null || !ValidInventory(p.Backpack, true) || !p.Backpack.ValidFor(Inventory.Carrier.Player)) return false;
         foreach (var q in p.Crafting) if (q == null || !Hand(q.Recipe) || q.Count is <= 0 or > MaxQueued) return false;
         if (p.Making != "" && !Hand(p.Making)) return false;
-        if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor) || !float.IsFinite(p.CaveYaw) || p.CaveBurns < 0
-            || p.CaveHunt is { } hunt && (p.CaveFloor == null || !hunt.Valid)) return false;
+        if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor) || !float.IsFinite(p.CaveYaw) || p.CaveBurns < 0) return false;
         if (!float.IsFinite(p.DoorTime) || p.DoorTime < 0 || !p.DoorFrom.IsFinite()
             || !p.DoorBody.IsFinite()) return false;
         // A player who left while dead comes back still waiting to respawn.
@@ -3537,6 +3564,10 @@ public sealed partial class World {
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
+        if (loaded.DenWolves == null || loaded.DenWolves.Any(w => w == null || w.CaveFloor == null || w.DenHunt != null)
+            || loaded.Wolves.Concat(loaded.DenWolves).Any(w => (uint)w.Den >= (uint)WolfPatrols.Dens.Length || w.CaveFloor is float floor && !float.IsFinite(floor)
+                || w.DenHunt is { Valid: false } || w.DenHunt != null && w.CaveFloor == null))
+            throw new InvalidOperationException("This save holds an invalid wolf in a den.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;

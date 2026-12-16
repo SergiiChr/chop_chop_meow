@@ -53,22 +53,22 @@ internal static class ShotgunMisfireChecks {
         var (world, gun) = ArmedInACave(data);
         Give(world, Shotguns.Shell, 512);
         var hunted = world.Arrive("cave-misfire-guest", 7);
-        var hunt = world.As(hunted, () => CaveSteps.OutOfTheCrawl(world, 1));
+        var guard = world.As(hunted, () => CaveSteps.OutOfTheCrawl(world, 1));
         var from = world.Player;
         var huntedAt = from + Vector2.Left * 1.6f;
         Require(ValleyCaves.Map.Stand(huntedAt, world.Caves.Floor, out var huntedSpot), "the other player should have a spot to stand on the same floor");
         WarpIntoCave(hunted, new Vector3(huntedAt.X, huntedSpot.Floor, huntedAt.Y), 0);
         var wolfAt = from + Vector2.Left * .75f;
         CombatImpact? impact = null;
-        world.CombatImpacted = hit => { if (hit.Kind == CombatantKind.DenWolf) impact = hit; };
+        world.CombatImpacted = hit => { if (hit.Kind == CombatantKind.Wolf) impact = hit; };
 
         FireUntilMisfire(world, gun, () => {
-            hunt.Wolf = wolfAt;
-            hunt.Stagger = 5;
-            hunt.Health = 70;
+            guard.Pos = wolfAt;
+            guard.Stagger = 5;
+            guard.Health = 70;
         });
 
-        Require(hunted.CaveHunt == null && hunt.Health == -10, "a misfire should kill an injured den wolf hunting someone else");
+        Require(!world.Wolves.Contains(guard) && guard.Health == -10, "a misfire should kill an injured den wolf hunting someone else");
         Require(impact is { Fatal: true } hit && hit.Direction.Dot(Vector2.Left) > .99f, "the wolf should reel away from the shotgun, not away from the player it hunted");
         Require(CarcassNear(world, wolfAt).CaveFloor is not null, "the wolf should leave its body on the cave floor");
         int casings = CasingsOnTheGround(world);

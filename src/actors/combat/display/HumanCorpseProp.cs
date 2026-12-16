@@ -55,7 +55,6 @@ internal sealed class HumanCorpseProp : Prop {
     private Handoff? handoff;
     internal readonly record struct Handoff(Pose Pose, Transform3D Frame);
     private float posed = -1;
-    internal readonly LocalClock Age = new(.2f);
     internal bool Settled => posed >= 1;
     internal ActorRig Rig => rig;
 
