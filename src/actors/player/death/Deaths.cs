@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Godot;
 
@@ -66,7 +67,7 @@ public sealed class Deaths(World world) {
 
     /// <summary>Counts down the acting player's respawn and brings them back once it runs out.</summary>
     internal void CountDown(float dt) {
-        S.RespawnIn = System.Math.Max(0, S.RespawnIn - dt);
+        S.RespawnIn = Math.Max(0, S.RespawnIn - dt);
         if (!world.Dead) Respawn();
     }
 
