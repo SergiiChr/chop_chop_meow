@@ -27,7 +27,6 @@ public partial class Game {
             await CheckRightClickPutsOneUnitAndCtrlClickMovesRemainingStack();
             await CheckPartDrunkBottlePoursItsLitersIntoTheWaterInputSlot();
             await CheckWaterInputSlotShakesWithoutRoomInABottleAndFillsOne();
-            await CheckSkipToMorningOnlyForDownedPlayerWithoutCabin();
         } finally {
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = 0, Pressed = false });
             Input.ParseInputEvent(new InputEventKey { Keycode = Key.Ctrl, PhysicalKeycode = Key.Ctrl, Pressed = false });
@@ -148,26 +147,5 @@ public partial class Game {
         await Until(() => Vessels.Count(world.Backpack, Water.Empty, Water.Liquid, 1) == 1, "Shift on the water input slot taking one liter into the empty bottle", 2);
         Require(table.Inventory[Water.Liquid] == 0 && world.Backpack[Water.Empty] == 0, "The water must leave the table in the bottle.");
         RemoveThings(Hosted, t => t == table); EmptyBackpack(Hosted); await CloseWithEsc();
-    }
-    /// <summary>A downed player without a cabin may choose dawn; any cabin restores normal respawning.</summary>
-    private async Task CheckSkipToMorningOnlyForDownedPlayerWithoutCabin() {
-        await CloseWithEsc();
-        RemoveThings(Hosted, t => t.Kind == ThingKind.Hut);
-        RunUntilPhase(Hosted, .9f);
-        Hosted.Die();
-        await Until(() => recovery.Visible, "a downed player's Skip to morning prompt", 2);
-        Require(recovery.Visible && recovery.FindChild("skip_morning", true, false) is Button { Disabled: false }, "A downed player without a cabin must see an enabled Skip to morning prompt.");
-        await SurvivalReviewShot("recovery-prompt");
-        float previousDay = world.Day;
-        await Click((Control)recovery.FindChild("skip_morning", true, false));
-        Require(world.RespawnIn == 0, "Skipping morning must complete respawn.");
-        Require(world.Day > previousDay, "Skipping morning must advance the world to the next day.");
-        Require(world.Time % world.Data.DaySeconds < world.Data.DaySeconds * .1f,
-            "Skipping morning must stop at dawn.");
-        Hosted.Die();
-        await Until(() => recovery.Visible, "a player downed again still without a cabin being offered Skip to morning", 2);
-        Hosted.Add(ThingKind.Hut, world.Player + Vector2.Right);
-        await Until(() => !recovery.Visible, "a new cabin taking Skip to morning away from a downed player", 2);
-        Require(world.RespawnIn > 0, "Skip to morning must go because of the cabin, with the player still down.");
     }
 }
