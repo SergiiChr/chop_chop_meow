@@ -9,14 +9,11 @@ using static WorldSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    /// <summary>The save slot that keeps the game while the survival checks do what cannot be undone.</summary>
-    private const int SurvivalSlot = 3;
-
     private Task RunSurvivalUIChecks() => TestClean(CheckSurvivalActionsWorkThroughTheInventoryUI);
 
     /// <summary>Exercises survival interactions through the same UI and input path a player uses.</summary>
     private async Task CheckSurvivalActionsWorkThroughTheInventoryUI() {
-        Saves.Write(Hosted, SurvivalSlot);
+        Saves.Write(Hosted, UndoSlot);
         try {
             await CloseWithEsc();
             EmptyBackpack(Hosted);
@@ -30,7 +27,7 @@ public partial class Game {
         } finally {
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = 0, Pressed = false });
             Input.ParseInputEvent(new InputEventKey { Keycode = Key.Ctrl, PhysicalKeycode = Key.Ctrl, Pressed = false });
-            LoadSlot(SurvivalSlot);
+            LoadSlot(UndoSlot);
             await StartedGame();
             await CloseWithEsc();
         }

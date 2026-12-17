@@ -7,9 +7,6 @@ using static WorldSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    /// <summary>The save slot that keeps the game while skipping to morning moves it on to dawn.</summary>
-    private const int SkipToMorningSlot = 3;
-
     private async Task RunDeathUIChecks() {
         await TestClean(CheckPinnedPlayerStaysDownAndDeathCountsDown);
         await TestClean(CheckSkipToMorningOnlyForDownedPlayerWithoutCabin);
@@ -43,7 +40,7 @@ public partial class Game {
     /// <summary>A downed player without a cabin may choose dawn; any cabin restores normal respawning.</summary>
     private async Task CheckSkipToMorningOnlyForDownedPlayerWithoutCabin() {
         // Skipping moves the world on to dawn, which nothing undoes: a load puts the game back as it was.
-        Saves.Write(Hosted, SkipToMorningSlot);
+        Saves.Write(Hosted, UndoSlot);
         try {
             await CloseWithEsc();
             RemoveThings(Hosted, t => t.Kind == ThingKind.Hut);
@@ -64,7 +61,7 @@ public partial class Game {
             await Until(() => !recovery.Visible, "a new cabin taking Skip to morning away from a downed player", 2);
             Require(world.RespawnIn > 0, "Skip to morning must go because of the cabin, with the player still down.");
         } finally {
-            LoadSlot(SkipToMorningSlot);
+            LoadSlot(UndoSlot);
             await StartedGame();
             await CloseWithEsc();
         }
