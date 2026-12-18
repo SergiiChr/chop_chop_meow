@@ -504,7 +504,7 @@ public sealed partial class World {
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
         CombatCorpses = new CombatCorpses(this); Footing = new Footing(this);
-        Caves = new Caves(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
+        Caves = new Caves(this); Deaths = new Deaths(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
         WalkingSurfaces.Add(Piers);
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
@@ -627,6 +627,7 @@ public sealed partial class World {
     public Shotguns Shotguns { get; }
     public WeaponService WeaponService { get; }
     public Caves Caves { get; }
+    public Deaths Deaths { get; }
     public CaveDens CaveDens { get; }
     /// <summary>At this much health or less, a wolf's attack takes a player down rather than biting.</summary>
     public const float TakedownHealth = 50;
@@ -1270,12 +1271,6 @@ public sealed partial class World {
         else t.Heat = Math.Min(100, t.Heat + FurnaceHeat(145));
         PlayerActed?.Invoke(ActorAction.Pump, t.Pos);
     }
-    /// <summary>A recovery box for what the acting player cannot carry, on the ground they stand on: in the caves, on the cave floor there.</summary>
-    internal Thing RecoveryBox(Vector2 at) {
-        var box = Add(ThingKind.Grave, at);
-        if (Caves.Underground) Caves.Rest(box);
-        return box;
-    }
     internal const string CampfireFuel = "wood";
     public void FuelFire(Thing t) {
         if (Caves.PageOn(t) != null || !Reaches(t) || Busy() || Forwarded(Verb.FuelFire, t.Id)) return;
@@ -1874,7 +1869,7 @@ public sealed partial class World {
         float health = S.Health;
         HurtPlayer(damage);
         ReportCombatImpact(CombatantKind.Player, victim.Id, Player, HitHeight(victim), victim.CaveFloor, from, health, S.Health, wound: wound);
-        if (S.Health <= 0) Die(DeathCause.FriendlyFire, FallAway(from, Player), wound);
+        if (S.Health <= 0) Deaths.Die(DeathCause.FriendlyFire, FallAway(from, Player), wound);
         else if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
     }
 
@@ -1889,69 +1884,6 @@ public sealed partial class World {
             ReportCombatImpact(CombatantKind.Player, player.Id, contact, height, player.CaveFloor, from, health, S.Health);
     }
 
-    private enum DeathCause { Collapse, Blast, FriendlyFire }
-
-    /// <summary>
-    /// The acting player falls. What they carried waits in a recovery box where they fell, unless a blast tore them
-    /// apart (<paramref name="blown"/>), which leaves nothing of it.
-    /// </summary>
-    public void Die(bool blown = false) => Die(blown ? DeathCause.Blast : DeathCause.Collapse);
-
-    private void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
-        bool blown = cause == DeathCause.Blast;
-        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
-        if (cause == DeathCause.FriendlyFire) S.Mauled = false;
-        bool aboard = S.Actor.BoatId != 0;
-        if (aboard) Boats.FellOverboard(S.Actor);
-        Piers.Release(S.Actor);
-        S.Actor.SleepingAt = 0;
-        FoodEffects.Clear();
-        Release();
-        // A pinned player lies on their back the way they went over, facing the wolf that leapt, so the feet point back
-        // the way it came. After a mauling the box lands past the feet, so the feeding stays visible.
-        var killer = S.Mauled && !Caves.Underground && !blown ? Hunters.FirstOrDefault(w => w.Pinning) : null;
-        var downed = killer == null ? Vector2.Zero : S.Actor.DownedToward != Vector2.Zero ? S.Actor.DownedToward : (killer.Pos - Player).Normalized();
-        int corpseId = 0;
-        if (!blown && (cause == DeathCause.FriendlyFire || S.Actor.FatalWolfBlow != null || S.Mauled)) {
-            var toward = fallAway != Vector2.Zero ? fallAway
-                : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
-            corpseId = CombatCorpses.Leave(S.Actor, Player, toward, S.Mauled ? Data.RespawnSeconds : 0,
-                prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing, wound).Id;
-        }
-        S.Actor.FatalWolfBlow = null;
-        var box = blown ? null : RecoveryBox(Player + downed * 1.5f);
-        if (box != null) { box.Inventory = S.Backpack; box.Inventory.CarriedBy = Inventory.Carrier.None; box.HumanCorpseId = corpseId; }
-        int cabin = S.Sheltered;
-        S.Backpack = new Inventory { Slots = 24, CarriedBy = Inventory.Carrier.Player }; S.RespawnIn = Data.RespawnSeconds; S.Sheltered = 0; S.Torch = 0; PutOutTorch();
-        Doorways.UnlockEmpty(cabin);
-        if (box == null) {
-            S.Actor.Blown = true; S.Mauled = false;
-            S.Health = S.Actor.BonusHealth = 0;
-            WolfMeals.Release(S.Actor.Id);
-            Say($"{Explosives.Blown} Respawning in {Data.RespawnSeconds:0} seconds.");
-            return;
-        }
-        // A wolf that pinned the player, or bit them down without a leap, eats every scrap of food it can open: not canned food.
-        bool wolfKill = cause == DeathCause.Collapse
-            && (S.Mauled || Hunters.Any(w => w.Pos.DistanceTo(Player) < LeapRange));
-        if (wolfKill) foreach (var item in box.Inventory.Items.Keys.Where(id => IsFood(box.Inventory, id) && !Data.IsCanned(id)).ToArray()) SpendContents(box.Inventory, item, box.Inventory[item]);
-        const string ate = "Wolves ate food in your backpack.";
-        // The wolves that hunted the player stop hunting them and look for a body to eat: they go home only once fed.
-        if (corpseId != 0 || S.Players.Contains(S.Actor)) WolfMeals.Release(S.Actor.Id);
-        if (S.Mauled) { Say(ate); return; }
-        string location = aboard ? "where you boarded the boat" : "where you fell";
-        Say(wolfKill ? ate : $"You collapsed. Your belongings are in a recovery box {location}. Respawning in {Data.RespawnSeconds:0} seconds.");
-    }
-    private void Respawn() {
-        // The player wakes inside the cabin with a place left nearest to where they fell, the last one in, or in the clearing without one.
-        var cabin = Doorways.NearestFreeCabin(Player);
-        if (cabin != null) S.Actor.CabinEntry = S.Actor.DoorQueued = ++S.DoorArrivals;
-        Caves.Leave(S.Actor);
-        S.Health = 100; S.Hunger = 65; S.Thirst = 65; Player = cabin == null ? Terrain.Spawn : Doorways.Doorstep(cabin); S.Actor.Warp++; S.Mauled = false; S.Actor.DownedToward = Vector2.Zero; S.Sheltered = cabin?.Id ?? 0; WolfPatrols.SendHome(S.Actor.Id);
-        string where = cabin == null ? "You wake in the clearing." : "You wake in the cabin.";
-        Say(S.Actor.Blown ? where : $"{where} Recover your belongings from the box.");
-        S.Actor.Blown = false;
-    }
     // Only sales move demand, and purchases always cost more than the best sale price, so a buy-then-sell round trip never profits.
     public float UnitPrice(string item, bool buying) => Data.Market.Goods[item].Price * (buying ? 1.25f : Math.Min(1, Demand(item)));
     // Demand runs above 1 by the steady amount's worth, so those units sell at the full price; past it, each unit takes a share of a crate's drop.
@@ -2379,7 +2311,7 @@ public sealed partial class World {
     private void Give(string item, int quantity) {
         int left = quantity - S.Backpack.Add(item, quantity);
         if (left <= 0) return;
-        var box = RecoveryBox(Player); box.Inventory.Slots = left / box.Inventory.StackOf(item) + 1; box.Inventory.Add(item, left);
+        var box = Deaths.RecoveryBox(Player); box.Inventory.Slots = left / box.Inventory.StackOf(item) + 1; box.Inventory.Add(item, left);
     }
     /// <summary>The hand recipe being made, else the first waiting, or null.</summary>
     private RecipeDef? NextCraft => S.Making != "" ? Data.Recipes[S.Making] : S.Crafting.Count > 0 ? Data.Recipes[S.Crafting[0].Recipe] : null;
@@ -3197,7 +3129,7 @@ public sealed partial class World {
         }
         arriving.Clear(); arriving.AddRange(S.Orders);
         foreach (var order in arriving) Carts.Tick(order, dt);
-        S.Things.RemoveAll(ThingKind.Grave, t => t.Inventory.Count == 0);
+        Deaths.ClearEmptyBoxes();
         S.Things.RemoveAll(ThingKind.WolfCorpse, t => t.Remaining <= 0);
         CombatCorpses.Tick();
         Trees.Tick();
@@ -3270,7 +3202,7 @@ public sealed partial class World {
                     WolfHunt.TickWolves(dt, hunting);
                     if (Sleep.SleepingAt != 0 && (S.Health < health || S.Mauled)) Sleep.WakeActor("A wolf wakes you!");
                 }
-                if (!Dead && S.Health <= 0) Die();
+                if (!Dead && S.Health <= 0) Deaths.Die();
                 p.Still = playerBusy ? 0 : p.Still + dt;
                 playerBusy = false;
             }
@@ -3360,7 +3292,9 @@ public sealed partial class World {
         Holes.Work(dt);
         BucketPours.Work(dt);
         Piers.PlayerTick(dt);
-        if (Dead) { S.RespawnIn = Math.Max(0, S.RespawnIn - dt); if (!Dead) Respawn(); } else {
+        if (Dead) {
+            Deaths.CountDown(dt);
+        } else {
             float drain = NeedsDrain, fed = S.Hunger;
             FoodEffects.Tick(dt, Sleep.HealingSeconds(dt));
             S.Hunger = Math.Max(0, S.Hunger - dt * drain * Data.HungerPerSecond); S.Thirst = Math.Max(0, S.Thirst - dt * drain * Data.ThirstPerSecond);

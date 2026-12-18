@@ -90,7 +90,7 @@ public partial class Game {
         var at = TunnelTerrain.At(TunnelTerrain.Length - .65f);
         Require(BadlandsTerrain.Contains(at) && BadlandsTerrain.Height(at) > 1, "the bluff must cover the doorway here");
         Warp(Hosted, at - TunnelTerrain.Inward * 1.8f);
-        var box = Hosted.RecoveryBox(at);
+        var box = Hosted.Deaths.RecoveryBox(at);
         box.Inventory.Add("stone", 1);
         await CloseWithEsc();
         await Until(() => world.Player.DistanceTo(Hosted.Player) < .1f && view.PropOf(box.Id) is { Shown: true } prop
