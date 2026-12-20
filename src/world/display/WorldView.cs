@@ -1099,6 +1099,8 @@ public partial class WorldView : Node3D {
             PlacingRotation, PlacingPipeShape, removalMark.Shown.Pipe);
         // The sun and the light follow the game's own time.
         UpdateLighting(LitAt ?? World.Time);
+        lakeFish.Sync(World.FishSchools, World.Time);
+        coast.Fish.Sync(World.FishSchools, World.Time);
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);

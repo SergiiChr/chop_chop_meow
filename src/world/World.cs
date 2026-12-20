@@ -459,6 +459,8 @@ public sealed class SaveState {
     public List<int> GravelPaths { get; set; } = new();
     /// <summary>Beach squares whose sand was dug up, keyed by their tile index.</summary>
     public HashSet<int> StrippedSand { get; set; } = new();
+    /// <summary>The latest move of each disturbed fish school, keyed by its starting spot.</summary>
+    public Dictionary<int, FishSchoolRelocation> FishSchoolRelocations { get; set; } = new();
     /// <summary>The shape and rotation of each steel pipe, keyed by the tile's place in the map's rows.</summary>
     public Dictionary<int, PipeTile> SteelPipes { get; set; } = new();
     /// <summary>Liters in each wet steel pipe, keyed by its index in the map's rows.</summary>
@@ -512,6 +514,7 @@ public sealed partial class World {
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
         BucketPours = new BucketPouring(this); Replaced += BucketPours.Reset;
         Beach = new Beach(this);
+        FishSchools = new FishSchools(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
@@ -582,6 +585,7 @@ public sealed partial class World {
     public GravelPaths GravelPaths { get; }
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
     public Beach Beach { get; }
+    public FishSchools FishSchools { get; }
     public SteelPipes SteelPipes { get; }
     private readonly Plumbing plumbing;
     private readonly TunnelJobs tunnelJobs;
@@ -3117,6 +3121,7 @@ public sealed partial class World {
         Firebugs.Age();
         Beach.Tick(before);
         Boats.Tick(dt);
+        if (!sleeping && !Sleep.AdvancingTime && dt > 0) FishSchools.Tick();
         Explosives.Tick(dt);
         // After the blasts, so a ferry whose Pier one of them destroyed is gone within the same tick.
         Ferries.Tick(dt);
@@ -3437,7 +3442,8 @@ public sealed partial class World {
     /// every building has its boxes, and every station is marked with, makes and counts batches of only recipes it makes.
     /// </summary>
     private bool ValidSettlement(SaveState save) {
-        if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)) return false;
+        if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
+            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || t.CaveFloor is float floor && !Caves.Lies(t.Kind, t.Pos, floor)) return false;

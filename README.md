@@ -589,6 +589,8 @@ Explored ground and remembered things are kept in saves.
 The world is a fixed 216×216-tile valley.
 It opens onto the sea at the bottom of the screen, which cannot be drunk. Boats from a Pier can head out to sea.
 Impassable mountain ranges close in from the left and right toward the valley's inland end, and a lake lies in the middle.
+Look for groups of dark fish shadows circling just under the lake and sea surfaces. The sea has schools close to the beach and farther out toward the sand island.
+Wade close to a school and the fish turn away from you and swim to a new spot. They regroup there and stay until a player wades close again.
 You can wade 2 metres into the lake's shallows, and so can workers and wolves.
 Water slows whoever walks through it, you, workers and wolves alike, more the deeper it is: not at all at the water's
 edge and down to half speed knee-deep, walking or sprinting.
