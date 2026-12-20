@@ -80,10 +80,13 @@ public static class FarmChecks {
         Work(world, 2 * data.DaySeconds, () => worker.Status == "Cleanup waiting for room on the plot");
         Require(farm.FarmStage == FarmStage.Spoiled && farm.Output["organic_waste"] == 0,
             "the plot should keep its remains when Organic waste cannot fit");
+        float worked = farm.Progress;
+        Require(worked >= world.Farms.HarvestSeconds, "the worker should have finished the work and be waiting for room");
         var saved = world.Serialize();
         farm.Progress = 0;
         world.Deserialize(saved);
         farm = world.Find(farm.Id)!;
+        Require(farm.Progress == worked, "loading should restore the completed cleanup progress");
         Require(world.Transfer(farm.Output!, world.Backpack, "grass", 1) == 1, "taking grass should make room for Organic waste");
         Work(world, data.DaySeconds, () => farm.FarmStage == FarmStage.Fallow);
         Require(farm.FarmStage == FarmStage.Fallow && farm.Output!["organic_waste"] == 4 && farm.Output["wheat"] == 4 && farm.Output["wheat_seeds"] == 2,

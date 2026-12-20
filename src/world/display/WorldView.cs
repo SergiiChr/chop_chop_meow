@@ -1979,7 +1979,8 @@ public partial class WorldView : Node3D {
             // The look records details remembered in fog and whether a cabin's windows light up at night.
             float progress = t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : 0;
-            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.PierStage, t.FarmStage,
+            int crop = t.Kind == ThingKind.Farm ? World.Farms.CropLook(t) : 0;
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.PierStage, crop,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
@@ -2431,11 +2432,10 @@ public partial class WorldView : Node3D {
                 break;
             case FarmProp farm:
                 farm.Plumbing!.Water(live && t.PlumbingInstalled && t.ReceivingWater, Elapsed);
-                if (!live && !first) break;
-                // A plot first drawn after loading can still show the crop last seen there.
+                // In first person the distant thing is live, so look up its last seen crop separately.
                 var seenCrop = !live && SurfaceFirstPerson ? World.Remembered(t.Id) : t;
                 int look = seenCrop == null ? 0 : World.Farms.CropLook(seenCrop);
-                farm.ShowCrop(look, live ? World.Farms.WaterLevel(t) : 0);
+                farm.ShowCrop(look, live ? World.Farms.WaterLevel(t) : null);
                 break;
             case PackerProp packer:
                 // Remembered stations carry no inventory, so they keep the crates they had when last seen.

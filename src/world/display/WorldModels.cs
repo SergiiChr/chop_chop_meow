@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -220,9 +220,9 @@ public sealed class FarmProp(int variant) : Prop {
     internal MeshInstance3D Rows = null!, Crop = null!;
     private int cropLook;
 
-    /// <summary>Shows the soil or the one crop mesh that belongs to the plot's current stage.</summary>
-    public void ShowCrop(int look, float water = 0) {
-        Soil.Show(water, look > 0);
+    /// <summary>Shows the crop and soil. A remembered crop has no water reading and keeps the soil's look while its crop stays the same.</summary>
+    public void ShowCrop(int look, float? water = null) {
+        if (water.HasValue || cropLook != look) Soil.Show(water ?? 0, look > 0);
         if (cropLook == look) return;
         cropLook = look;
         Rows.Visible = look > 0;

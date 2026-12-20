@@ -278,7 +278,7 @@ UI and input:
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
-| `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
+| `src/farms/display/FarmPanel.cs` | The growing and cleanup views of a farm plot |
 | `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
 | `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges beside the Layer switch |
 | `src/food/display/FoodDescription.cs` | Hunger and food effects in item tooltips and the Recipe map sidebar |
@@ -2537,7 +2537,7 @@ Each liter in use grants a tenth of a day of growth and counts toward capacity u
 `Thing.FarmWaterLeft` counts the growth seconds still covered by that liter.
 `Thing.Progress` counts completed growth from whole liters, harvest work, or cleanup work on a damaged plot.
 `Farms.Growth` includes work from the liter in use and `Farms.CropLook` uses it to choose bare soil, tilled soil, straws,
-green plants or wheat. A damaged plot shows its kind of remains.
+green plants or wheat. A damaged plot shows its kind of remains. Outside direct sight, the plot shows the crop last seen by any player.
 
 The player harvests through `World.Gather` and assigned workers through `World.WorkFarm`, both adding to the one progress.
 The yield goes into the plot's `Thing.Output`; nothing moves seed back into the plot's input slots on its own.
