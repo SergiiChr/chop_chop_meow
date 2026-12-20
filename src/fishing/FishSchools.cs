@@ -138,8 +138,7 @@ public sealed class FishSchools(World world) {
         foreach (var (index, move) in relocations) {
             if ((uint)index >= starting.Length || !float.IsFinite(move.StartedAt) || move.StartedAt < 0 || move.StartedAt > time) return false;
             var school = starting[index];
-            if (!InWater(school.Water, move.From) || !InWater(school.Water, move.To) || move.From == move.To ||
-                move.BendX.HasValue != move.BendY.HasValue || move.BendX.HasValue && !InWater(school.Water, move.Bend)) return false;
+            if (!InWater(school.Water, move.From) || !InWater(school.Water, move.To) || move.From == move.To || !InWater(school.Water, move.Bend)) return false;
             var chord = move.To - move.From;
             float bendAlong = (move.Bend - move.From).Dot(chord);
             if (bendAlong <= 0 || bendAlong >= chord.LengthSquared()) return false;
