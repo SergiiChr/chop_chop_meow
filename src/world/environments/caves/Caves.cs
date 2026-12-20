@@ -73,8 +73,11 @@ public sealed class Caves(World world) {
     internal const string FirstBurnMessage = "Torch burns you in tight spaces";
 
     /// <summary>Whether the acting player, underground, is near enough to something lying in the caves to see it.</summary>
-    public bool Sees(Thing thing) => world.S.Actor.CaveFloor is float floor && thing.CaveFloor is float lies
-        && Math.Abs(lies - floor) < CaveMap.StepHeight && thing.Pos.DistanceTo(world.Player) <= world.Data.SightRadius;
+    public bool Sees(Thing thing) => thing.CaveFloor is float lies && Sees(thing.Pos, lies);
+
+    /// <summary>Whether the acting player, underground, is near enough to a spot on a cave floor to see it.</summary>
+    public bool Sees(Vector2 at, float floor) => world.S.Actor.CaveFloor is float here
+        && Math.Abs(floor - here) < CaveMap.StepHeight && at.DistanceTo(world.Player) <= world.Data.SightRadius;
 
     /// <summary>Whether stone or its falling final pieces still close the far exit.</summary>
     public bool ExitBlocked {
@@ -95,7 +98,6 @@ public sealed class Caves(World world) {
         if (Spot is not { } spot || world.Dead) return;
         person.CaveBurnAge = Math.Min(1, person.CaveBurnAge + dt);
         Saltpeter.Look(world);
-        world.CaveDens.Tick(dt, spot);
         bool atEnd = ValleyCaves.Ground(ValleyCaves.FarSide).DistanceTo(world.Player) <= FarEndReach;
         if (atEnd && ExitBlocked && !person.CaveFarMessage) world.Say(FarEndMessage);
         person.CaveFarMessage = atEnd;
@@ -193,12 +195,13 @@ public sealed class Caves(World world) {
     /// <summary>Moves the acting player along the cave floor, sliding on its walls, and up to the surface when they walk out of X1.</summary>
     internal void Move(Vector2 step) {
         var person = world.S.Actor;
-        if (person.CaveFloor is not float floor || person.CaveHunt is { Held: true }) return;
+        var hunter = world.CaveDens.Hunter;
+        if (person.CaveFloor is not float floor || hunter?.DenHunt is { Held: true }) return;
         var to = Map.Slide(world.Player, floor, step, out var spot);
         if (BlocksExit(world.Player, to) || world.WolfPatrols.Buries(spot) >= 0) return;
         // A wolf in a crawl fills it: there is no way past, only back.
-        if (person.CaveHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunt.Wolf) < WolfFills + CaveDens.Ahead(hunt)
-            && to.DistanceTo(hunt.Wolf) < world.Player.DistanceTo(hunt.Wolf)) return;
+        if (hunter?.DenHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunter.Pos) < WolfFills + CaveDens.Ahead(hunt)
+            && to.DistanceTo(hunter.Pos) < world.Player.DistanceTo(hunter.Pos)) return;
         // What stands on the cave floor is walked round, as it is outside.
         var from = world.Player;
         foreach (var kind in World.WalkBlockers)
@@ -247,7 +250,6 @@ public sealed class Caves(World world) {
         person.CaveYaw = 0;
         person.CaveHeat = default;
         person.CaveFarMessage = false;
-        person.CaveHunt = null;
         person.CaveBurnAge = 1;
     }
 
@@ -273,7 +275,7 @@ public sealed class Caves(World world) {
     internal bool MoveGuest(Vector2 at, float? floor, float yaw) {
         var person = world.S.Actor;
         if (person.CaveFloor == null && floor == null) return false;
-        if (world.Occupied || person.CaveHunt is { Held: true } || !float.IsFinite(yaw)) return true;
+        if (world.Occupied || world.CaveDens.Hunt is { Held: true } || !float.IsFinite(yaw)) return true;
         if (floor is float height) {
             // The guest's own window keeps them between the walls; here it is enough that a passage is there.
             if (!Map.Spot(at, height, out var spot) || BlocksExit(world.Player, at) || world.WolfPatrols.Buries(spot) >= 0) return true;

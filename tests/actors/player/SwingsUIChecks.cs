@@ -153,8 +153,9 @@ public partial class Game {
     private async Task CheckARightClickOnAWolfSwingsAtTheWolf() {
         var home = Hosted.Player;
         await CloseWithEsc();
-        // By day wolves are calmed and sent home at once.
+        // By day wolves are calmed and sent home at once. Only the check's wolf comes.
         float health = world.Health; RunUntilNight(Hosted);
+        RemoveWolves(Hosted, _ => true); ShutDens(Hosted);
         var toCamera = PlayerControl.KeyDirection(0, 1);
         // Side on to the player and held where it stands, as a howling wolf is.
         var wolf = PlaceWolf(Hosted, new Wolf { Pos = Hosted.Player + toCamera * .8f, Heading = toCamera.Angle() + Mathf.Pi / 2, Howl = 5, HowlLength = 5 });

@@ -27,6 +27,12 @@ internal sealed class BarrelHaul : PlaceHaul {
     /// <summary>The liters of water a worker's bucket or bottle holds: 0 for an empty one, -1 for one holding something else or no vessel.</summary>
     private static int WaterLiters(Worker w) => Vessels.LitersOf(w.ToolSlot, w.Tool, Bucket.Is(w.Tool) ? Bucket.Item : Water.Empty, Water.Liquid);
 
+    /// <summary>How high a worker's feet are on a cabin's ladder or roof, above the cabin's floor, or null for one who is not on either.</summary>
+    internal static float? HeightOnLadder(World world, Worker w) =>
+        world.Find(w.WaterTarget) is { } target && OnLadderOrRoof(w, target) ? CabinLadder.Feet(w.WaterAction, w.WaterProgress).Y : null;
+
+    private static Vector2 Flat(Vector3 at) => new(at.X, at.Z);
+
     public static bool OnLadderOrRoof(Worker w, Thing target) => target.Kind == ThingKind.Hut && w.WaterTarget == target.Id
         && w.WaterAction is WorkerWaterAction.ClimbUp or WorkerWaterAction.Pour or WorkerWaterAction.ClimbDown;
 
@@ -171,6 +177,8 @@ internal sealed class BarrelHaul : PlaceHaul {
             _ => "Climbing down"
         };
         w.WaterProgress = Math.Min(1, w.WaterProgress + dt / duration);
+        // On the ladder and the roof the worker is where their feet are: up the rungs, across the roof and at the barrel.
+        if (OnLadderOrRoof(w, target)) w.Pos = target.ToWorld(Flat(CabinLadder.Feet(w.WaterAction, w.WaterProgress)));
         if (w.WaterProgress < 1) return true;
         if (w.WaterAction == WorkerWaterAction.ClimbUp) { StartWater(w, WorkerWaterAction.Pour, target); return true; }
         if (w.WaterAction == WorkerWaterAction.Fill) FillTool(w, target);

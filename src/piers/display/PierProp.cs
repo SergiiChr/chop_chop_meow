@@ -21,8 +21,6 @@ internal sealed class PierProp : Prop {
     private readonly Node3D layingPlank, mallet;
     internal bool ShowsDeck => deck.Visible;
     internal bool ShowsShed => shed.Visible;
-    internal readonly LocalClock Building = new(1);
-    internal readonly LocalClock BoatWork = new(.10f);
     private PierStage shown = (PierStage)(-1);
     private float planHeight = float.NaN;
 

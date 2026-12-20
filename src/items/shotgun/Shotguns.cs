@@ -112,7 +112,7 @@ public sealed class Shotguns(World world) {
     public static float ReloadSeconds(int shells) => OpenSeconds + shells * ShellSeconds + CloseSeconds;
 
     /// <summary>How high the acting player holds a shotgun's muzzles.</summary>
-    public float Muzzles => Ground(world.Player) + MuzzleHeight;
+    public float Muzzles => world.Footing.Of(world.S.Actor) + MuzzleHeight;
 
     /// <summary>
     /// The way on the ground and the tilt, in radians up, from the acting player's muzzles to a spot
@@ -164,15 +164,10 @@ public sealed class Shotguns(World world) {
         ShotgunParts.Drop(world);
         world.Say("The Damaged shotgun misfired and broke apart.");
         // Hurt the wolves before a player's death sends the wolves hunting them back to their patrol.
-        if (shooter.CaveFloor is float floor) {
-            foreach (var hunted in world.Players)
-                if (hunted.CaveFloor is float level && hunted.CaveHunt is { WolfOut: true } hunt && InMisfireReach(from, hunt.Wolf)
-                    && ValleyCaves.Map.Spot(hunt.Wolf, level, out var spot) && Math.Abs(spot.Floor - floor) < CaveMap.StepHeight)
-                    world.CaveDens.HitByBlast(hunted, hunt, from, spot.Floor, world.Data.WolfHealth * MisfireDamageShare);
-        } else {
-            var wolves = world.Wolves;
-            for (int i = wolves.Count - 1; i >= 0; i--)
-                if (InMisfireReach(from, wolves[i].Pos)) world.Strike(wolves[i], world.Data.WolfHealth * MisfireDamageShare);
+        var wolves = world.Wolves;
+        for (int i = wolves.Count - 1; i >= 0; i--)
+            if (Level(shooter.CaveFloor, wolves[i].CaveFloor) && InMisfireReach(from, wolves[i].Pos)) world.Strike(wolves[i], world.Data.WolfHealth * MisfireDamageShare);
+        if (shooter.CaveFloor == null) {
             var workers = world.Workers;
             for (int i = workers.Count - 1; i >= 0; i--) {
                 var worker = workers[i];
@@ -310,7 +305,6 @@ public sealed class Shotguns(World world) {
             case Wolf wolf: world.Strike(wolf, damage, wound: Rolled(wolf.Pos)); break;
             case PlayerState player: world.HurtByPlayer(player, damage, Rolled(player.Pos)); break;
             case Worker worker: world.HurtWorker(worker, damage, Rolled(worker.Pos)); break;
-            case CaveHunt hunt: world.CaveDens.Shot(hunt, damage, Rolled(hunt.Wolf)); break;
         }
     }
 
@@ -324,39 +318,42 @@ public sealed class Shotguns(World world) {
         object? nearest = null;
         met = reach;
         float? floor = shooter.CaveFloor;
-        if (floor != null) {
-            if (world.CaveDens.Hunt is { Stage: CaveDenStage.Standing } hunt && Meets(flight, hunt.Wolf, WolfBodies.WolfNose, WolfTop, ref met)) nearest = hunt;
-        } else {
-            foreach (var wolf in world.S.Wolves) {
-                var (tail, nose) = WolfBodies.Body(wolf);
-                float top = WolfSnap.InAir(wolf) ? LeapTop : WolfTop;
-                for (int i = 0; i < WolfSections; i++)
-                    if (Meets(flight, tail.Lerp(nose, i / (WolfSections - 1f)), WolfBodies.WolfHalfWidth, top, ref met)) nearest = wolf;
-            }
+        foreach (var wolf in world.S.Wolves) {
+            if (!Level(floor, wolf.CaveFloor)) continue;
+            var (tail, nose) = WolfBodies.Body(wolf);
+            float top = WolfSnap.InAir(wolf) ? LeapTop : WolfTop, feet = world.Footing.Of(wolf);
+            for (int i = 0; i < WolfSections; i++)
+                if (Meets(flight, tail.Lerp(nose, i / (WolfSections - 1f)), WolfBodies.WolfHalfWidth, feet, top, ref met)) nearest = wolf;
+        }
+        if (floor == null) {
             foreach (var worker in world.Workers)
                 if (worker.Passage is Passage.None or Passage.ToLanding && worker.WorkState != WorkerWorkState.Underground
-                    && Meets(flight, worker.Pos, CaveMap.BodyRadius, Swings.TopOf(worker), ref met)) nearest = worker;
+                    && Meets(flight, worker.Pos, CaveMap.BodyRadius, world.Footing.Of(worker), Swings.TopOf(worker), ref met)) nearest = worker;
         }
         foreach (var player in world.Players) {
             if (player == shooter || player.RespawnIn > 0 || Doorways.Indoors(player)) continue;
             if (floor.HasValue != player.CaveFloor.HasValue ||
                 (floor, player.CaveFloor) is (float here, float there) && Math.Abs(here - there) >= CaveMap.StepHeight) continue;
             // A pellet meets a player's body where it is drawn: at a door, along a tug, or lying pinned from the feet to the head.
+            float feet = world.Footing.Of(player);
             for (int part = 0; part < (player.Mauled ? World.BodyParts : 1); part++)
-                if (Meets(flight, world.BodyPart(player, part), CaveMap.BodyRadius, Swings.TopOf(player), ref met)) nearest = player;
+                if (Meets(flight, world.BodyPart(player, part), CaveMap.BodyRadius, feet, Swings.TopOf(player), ref met)) nearest = player;
         }
         return nearest;
     }
+
+    /// <summary>Whether two levels are the same: both the valley, or cave floors less than a step apart.</summary>
+    internal static bool Level(float? here, float? there) => (here, there) is (float a, float b) ? Math.Abs(a - b) < CaveMap.StepHeight : here == null && there == null;
 
     /// <summary>How many round sections along a wolf's body, from the root of its tail to its nose, a pellet is tried against.</summary>
     private const int WolfSections = 7;
 
     /// <summary>
-    /// Whether a pellet meets something round standing <paramref name="height"/> high on the ground at
-    /// <paramref name="body"/>, nearer than <paramref name="met"/>, which then becomes that distance.
+    /// Whether a pellet meets something round standing <paramref name="height"/> high at <paramref name="body"/>, from
+    /// <paramref name="bottom"/> up, nearer than <paramref name="met"/>, which then becomes that distance.
     /// A pellet high enough flies over it, and one coming down can land on its top.
     /// </summary>
-    private bool Meets(in Flight flight, Vector2 body, float radius, float height, ref float met, bool solid = false) {
+    private static bool Meets(in Flight flight, Vector2 body, float radius, float bottom, float height, ref float met, bool solid = false) {
         var to = body - flight.From;
         float along = to.Dot(flight.Way), across = to.Cross(flight.Way);
         if (Math.Abs(across) > radius) return false;
@@ -364,7 +361,7 @@ public sealed class Shotguns(World world) {
         // A body the muzzle is already inside is met at once, one behind the shooter is not, and a shooter standing in something solid, such as a tree's trunk, shoots out of it.
         if (near < 0) { if (solid || to.LengthSquared() > radius * radius) return false; near = 0; }
         if (near >= met) return false;
-        float bottom = Ground(body), top = bottom + height, enters = flight.At(near), leaves = flight.At(far);
+        float top = bottom + height, enters = flight.At(near), leaves = flight.At(far);
         if (Math.Min(enters, leaves) > top || Math.Max(enters, leaves) < bottom) return false;
         // Through its side, or through its top or from under it part of the way across.
         if (enters > top) near = (top - flight.Height) / flight.Slope; else if (enters < bottom) near = (bottom - flight.Height) / flight.Slope;
@@ -392,7 +389,7 @@ public sealed class Shotguns(World world) {
             foreach (var thing in world.ThingsOf(kind)) {
                 // Only what stands on the shooter's own level: the valley's ground, or the same cave floor.
                 bool here = level is float floor ? thing.CaveFloor is float stood && Math.Abs(stood - floor) < CaveMap.StepHeight : thing.CaveFloor == null;
-                if (here && Radius(thing) is float radius and > 0 && Meets(flight, thing.Pos, radius, Height(thing), ref reach, solid: true))
+                if (here && Radius(thing) is float radius and > 0 && Meets(flight, thing.Pos, radius, Ground(thing.Pos), Height(thing), ref reach, solid: true))
                     end = PelletEnd.Cover;
             }
         float before = 0, over = MuzzleHeight;
