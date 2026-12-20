@@ -92,7 +92,7 @@ These came from the user; change them only after asking.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
 - **Workers:** hired individually, paid daily, assigned, reassigned and dismissed; they carry station inputs and outputs, preferring matching filtered storage.
-- **Hiring tiers:** every worker is Base, Faster or Skilled from hiring onward. The trading post shows one offer per tier, each with its own downpayment and daily wage. Faster workers walk and perform active work at 1.25 times Base pace. Skilled workers keep Base pace and can do jobs that require specialist knowledge, as can the player. All current jobs are open to every tier.
+- **Hiring tiers:** every worker is Base, Motivated or Skilled from hiring onward. The trading post shows one offer per tier, each with its own downpayment and daily wage. Motivated workers walk and perform active work at 1.25 times Base pace. Skilled workers keep Base pace and can do jobs that require specialist knowledge, as can the player. All current jobs are open to every tier.
 - **Pacing:** 10–15 minutes to the first goal is a target, not a measured playthrough.
 - **Out of scope:** pollution, vampires, terraforming and technology beyond steel.
 
@@ -277,7 +277,7 @@ UI and input:
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
 | `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's page, with their hands and tool slot |
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
-| `src/actors/workers/model/WorkerTier.cs` | Base, Faster and Skilled, a worker's tier from hiring onward |
+| `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |

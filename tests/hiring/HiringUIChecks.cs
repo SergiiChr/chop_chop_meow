@@ -14,11 +14,11 @@ public partial class Game {
         int before = Hosted.Coins;
         var existing = Hosted.Workers.Select(w => w.Id).ToHashSet();
         SetCoins(Hosted, before + 430);
-        foreach (var (tier, downpayment, wage) in new[] { ("Base", 60, 18), ("Faster", 120, 25), ("Skilled", 250, 50) }) {
+        foreach (var (tier, downpayment, wage) in new[] { ("Base", 60, 18), ("Motivated", 120, 25), ("Skilled", 250, 50) }) {
             await ClickOn(post);
             await Click("hardhat");
             Require(panel.FindChildren("hire_*", "Button", true, false).Select(node => node.Name.ToString())
-                .SequenceEqual(["hire_base", "hire_faster", "hire_skilled"]),
+                .SequenceEqual(["hire_base", "hire_motivated", "hire_skilled"]),
                 "The trading post should show one direct hire button for each tier, in tier order.");
             string offer = $"hire_{tier.ToLowerInvariant()}";
             Require(Named(offer)?.Text == $"{tier}\n{wage} coins/day.\n{downpayment} coins downpayment.",

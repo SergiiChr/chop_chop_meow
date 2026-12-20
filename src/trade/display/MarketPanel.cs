@@ -103,7 +103,7 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
             hire.CustomMinimumSize = new Vector2(0, 76); hire.Alignment = HorizontalAlignment.Left;
             hire.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             hire.TooltipText = tier switch {
-                WorkerTier.Faster => "Walks and works faster.",
+                WorkerTier.Motivated => "Walks and works faster.",
                 WorkerTier.Skilled => "Standard pace. Can do specialist jobs.",
                 _ => "Standard walking and working pace."
             };

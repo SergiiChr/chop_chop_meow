@@ -236,7 +236,7 @@ public sealed class Worker : ITraveller {
     public int Id { get; set; }
     public string Name { get; set; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public WorkerTier Tier { get; init; }
-    [JsonIgnore] public float WorkRate => Tier == WorkerTier.Faster ? 1.25f : 1f;
+    [JsonIgnore] public float WorkRate => Tier == WorkerTier.Motivated ? 1.25f : 1f;
     [JsonIgnore] public float WalkSpeed => World.WorkerSpeed * WorkRate;
     public float X { get; set; }
     public float Y { get; set; }

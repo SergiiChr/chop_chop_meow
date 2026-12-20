@@ -69,7 +69,7 @@ The `Economy:` lines print this table on every run.
 ### Cost
 
 The economy checks use the Base daily wage of 18 coins for one worker-day. The downpayment is excluded from that calculation.
-Base hires cost 60 coins up front, Faster hires cost 120 with a wage of 25 per day, and Skilled hires cost 250 with a wage of 50 per day.
+Base hires cost 60 coins up front, Motivated hires cost 120 with a wage of 25 per day, and Skilled hires cost 250 with a wage of 50 per day.
 
 Wages are paid at dawn from the trading posts' wage slots first, where sale coins land, and then from the backpack.
 The slot has no limit, so every sale coin lands there.

@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 public sealed partial class GameData {
     public IReadOnlyDictionary<WorkerTier, HireOffer> HireOffers { get; } = new Dictionary<WorkerTier, HireOffer> {
         [WorkerTier.Base] = new(60, 18),
-        [WorkerTier.Faster] = new(120, 25),
+        [WorkerTier.Motivated] = new(120, 25),
         [WorkerTier.Skilled] = new(250, 50)
     };
     public MarketDef Market { get; } = new() {

@@ -1475,15 +1475,15 @@ Buying costs a fixed 1.25× the base price, so a buy-and-resell loop never profi
 ## Workers
 
 Open the Workers tab at the trading post and choose a tier under **Hire a worker**.
-**Base** workers walk and work at the standard pace. **Faster** workers walk and work 25% faster. **Skilled** workers have the Base pace and can do jobs that require specialist knowledge.
+**Base** workers walk and work at the standard pace. **Motivated** workers walk and work 25% faster. **Skilled** workers have the Base pace and can do jobs that require specialist knowledge.
 Every tier can do the settlement's current jobs.
 The worker keeps their tier from the moment you hire them, and their page shows it beside their wage.
 Each tier has one hire button that shows its daily wage and downpayment.
-Base costs 60 coins up front and 18 per day, Faster costs 120 up front and 25 per day, and Skilled costs 250 up front and 50 per day.
+Base costs 60 coins up front and 18 per day, Motivated costs 120 up front and 25 per day, and Skilled costs 250 up front and 50 per day.
 Workers are individual entities with assignments, wages, cargo and visible work status.
 There are at most forty workers.
 
-A Base or Skilled worker gathers as fast as the player does with the same tool. A Faster worker gathers 25% faster.
+A Base or Skilled worker gathers as fast as the player does with the same tool. A Motivated worker gathers 25% faster.
 Each gathers 4 pieces a time until their hands hold 12, then carries the load off.
 A worker gathering a resource moves on to the next nearest spot of the same kind once theirs is spent, such as the next tree after felling one, and goes on filling their hands there.
 They only go to spots a player has seen, even if fog hides them now.
