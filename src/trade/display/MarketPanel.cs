@@ -96,27 +96,17 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
 
     private void HireOffers() {
         var heading = Style.Heading("Hire a worker", 19); heading.Name = "hire_heading"; AddChild(heading);
-        var tiers = Row(); tiers.AddThemeConstantOverride("separation", 6);
-        foreach (var choice in Enum.GetValues<WorkerTier>()) {
-            var tier = kit.Button(choice.ToString(), () => { memory.HiringTier = choice; Redraw(); });
-            tier.Name = $"hire_tier_{choice.ToString().ToLowerInvariant()}";
-            tier.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var look = choice == memory.HiringTier ? Style.SlateTabSelected : Style.SlateTab;
-            Style.Skin(tier, look.Normal, look.Hover);
-            tiers.AddChild(tier);
-        }
-        var selected = memory.HiringTier;
-        AddLabel(selected switch {
-            WorkerTier.Faster => "Walks and works faster.",
-            WorkerTier.Skilled => "Standard pace. Can do specialist jobs.",
-            _ => "Standard walking and working pace."
-        }, 13, Style.Beige);
-        foreach (var offer in world.Data.HireOffers) {
-            var hire = kit.Button($"{selected}\n{offer.Wage:0} coins/day.\n{offer.Upfront:0} coins downpayment.", () => world.Hire(thing, offer, selected));
-            hire.Name = $"hire_{offer.Upfront:0}"; hire.Icon = Icons.Of("hardhat"); hire.ExpandIcon = true; hire.AddThemeConstantOverride("icon_max_width", 28);
+        foreach (var tier in Enum.GetValues<WorkerTier>()) {
+            var offer = world.Data.HireOffers[tier];
+            var hire = kit.Button($"{tier}\n{offer.Wage:0} coins/day.\n{offer.Upfront:0} coins downpayment.", () => world.Hire(thing, tier));
+            hire.Name = $"hire_{tier.ToString().ToLowerInvariant()}"; hire.Icon = Icons.Of("hardhat"); hire.ExpandIcon = true; hire.AddThemeConstantOverride("icon_max_width", 28);
             hire.CustomMinimumSize = new Vector2(0, 76); hire.Alignment = HorizontalAlignment.Left;
             hire.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            hire.TooltipText = "Paid from the bank first, then your backpack.";
+            hire.TooltipText = tier switch {
+                WorkerTier.Faster => "Walks and works faster.",
+                WorkerTier.Skilled => "Standard pace. Can do specialist jobs.",
+                _ => "Standard walking and working pace."
+            };
             AddChild(hire);
         }
         AddLabel("Hiring and wages come out of the bank first, then your backpack. Wages are paid at dawn. Unpaid workers strike.", 13, Style.Beige);

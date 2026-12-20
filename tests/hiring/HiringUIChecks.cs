@@ -13,12 +13,14 @@ public partial class Game {
         var post = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         int before = Hosted.Coins;
         var existing = Hosted.Workers.Select(w => w.Id).ToHashSet();
-        SetCoins(Hosted, before + 90);
-        foreach (var (tier, downpayment, wage) in new[] { ("Base", 0, 26), ("Faster", 30, 22), ("Skilled", 60, 18) }) {
+        SetCoins(Hosted, before + 430);
+        foreach (var (tier, downpayment, wage) in new[] { ("Base", 60, 18), ("Faster", 120, 25), ("Skilled", 250, 50) }) {
             await ClickOn(post);
             await Click("hardhat");
-            await Click($"hire_tier_{tier.ToLowerInvariant()}");
-            string offer = $"hire_{downpayment}";
+            Require(panel.FindChildren("hire_*", "Button", true, false).Select(node => node.Name.ToString())
+                .SequenceEqual(["hire_base", "hire_faster", "hire_skilled"]),
+                "The trading post should show one direct hire button for each tier, in tier order.");
+            string offer = $"hire_{tier.ToLowerInvariant()}";
             Require(Named(offer)?.Text == $"{tier}\n{wage} coins/day.\n{downpayment} coins downpayment.",
                 $"The trading post should show {tier} and its separate pay terms on the offer.");
             await Click(offer);

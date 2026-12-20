@@ -62,7 +62,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         if (world.Workers.Count == 0) {
             var empty = Well(new HBoxContainer()); empty.AddThemeConstantOverride("separation", 14);
             empty.AddChild(Style.Icon(Hardhat, 40));
-            var hint = Style.Text("No crew yet. Hire townsfolk at a trading post: more coins up front means a lower daily wage.", 15, Style.Ink, wrap: true);
+            var hint = Style.Text("No crew yet. Hire townsfolk at a trading post.", 15, Style.Ink, wrap: true);
             hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; empty.AddChild(hint);
             return;
         }
@@ -84,9 +84,14 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         var wage = Style.Pill($"{w.Wage} /day", Style.BeigePill, Style.Ink, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; top.AddChild(wage);
         var chips = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; chips.AddThemeConstantOverride("h_separation", 6); chips.AddThemeConstantOverride("v_separation", 6); column.AddChild(chips);
         int number = 0;
+        bool showHaulGroups = JobList.ShowsHaulGroups(w);
         foreach (var entry in w.Jobs) {
-            if (entry is HaulGroup group) chips.AddChild(GroupChip(++number, w, group));
-            else if (world.DutyPlace(w, ((Duty)entry).Thing) is Thing at) chips.AddChild(DutyChip(++number, at, ((Duty)entry).Job));
+            if (entry is HaulGroup group) {
+                if (showHaulGroups) chips.AddChild(GroupChip(++number, w, group));
+                continue;
+            }
+            var duty = (Duty)entry;
+            if (world.DutyPlace(w, duty.Thing) is Thing at) chips.AddChild(DutyChip(++number, at, duty.Job));
         }
         if (number == 0) chips.AddChild(Style.Pill("No jobs", Style.Tag(Style.Tan), Style.Rim, 12));
         // A flat button over the whole card takes the click and rings it on hover.
@@ -164,7 +169,6 @@ public partial class WorkerPanel(PageTools tools, Worker? w, PageHeader? header 
         live.Watch(() => w.Status, shown => status.Text = shown);
         live.Watch(() => (int)w.WageDebt, debt => { owed.Text = debt > 0 ? $"Owed {debt} coins · on strike" : ""; owed.Visible = debt > 0; });
         var jobs = Well(new VBoxContainer()); jobs.AddThemeConstantOverride("separation", 6);
-        jobs.AddChild(Style.WellLabel("Jobs · first one first"));
         jobs.AddChild(new JobList(kit, live, w) { Name = "jobs" });
         RedrawOnChange(() => DutyCode(w));
         var buttons = Row(); buttons.AddThemeConstantOverride("separation", 12);

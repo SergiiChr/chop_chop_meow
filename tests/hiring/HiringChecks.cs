@@ -30,15 +30,17 @@ public static class HiringChecks {
         var world = FundedWorld(data);
         var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
-        foreach (var tier in Enum.GetValues<WorkerTier>()) world.Hire(sign, data.HireOffers[0], tier);
+        foreach (var tier in Enum.GetValues<WorkerTier>()) world.Hire(sign, tier);
         Require(world.Workers.Select(w => w.Tier).SequenceEqual([WorkerTier.Base, WorkerTier.Faster, WorkerTier.Skilled])
-            && world.Workers.All(w => w.Wage == 18) && world.Coins == 820, "Every tier should be available on the same 60-coin downpayment and 18-coin wage.");
+            && world.Workers.Select(w => w.Wage).SequenceEqual([18, 25, 50]) && world.Coins == 570,
+            "Each tier should set the worker's wage and charge its own downpayment.");
 
         var save = world.Serialize();
         foreach (var worker in world.Workers.ToArray()) world.Fire(worker);
         world.Deserialize(save);
         Require(world.Workers.Select(w => w.Tier).SequenceEqual([WorkerTier.Base, WorkerTier.Faster, WorkerTier.Skilled])
-            && world.Workers.All(w => w.Wage == 18) && world.Coins == 820, "Loading must restore every tier, its separate wage and the paid-down balance.");
+            && world.Workers.Select(w => w.Wage).SequenceEqual([18, 25, 50]) && world.Coins == 570,
+            "Loading must restore every tier, its wage and the paid-down balance.");
     }
 
     private static void CheckOnlyFasterWorkersWalkAndProduceFaster(GameData data) {
@@ -77,23 +79,22 @@ public static class HiringChecks {
     }
 
     /// <summary>
-    /// A hiring offer brings a worker on its wage for its payment up front, paid from the bank first and the backpack for
-    /// the rest; a smaller payment up front comes with a higher wage.
+    /// A hiring offer charges its payment up front from the bank first and the backpack for the rest.
     /// </summary>
     private static void CheckHiringOfferPaysUpFrontFromTheBankFirst(GameData data) {
         var world = EmptyWorld(data);
         var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
-        var cheap = data.HireOffers.OrderBy(o => o.Upfront).First(); var dear = data.HireOffers.OrderBy(o => o.Upfront).Last();
-        Require(cheap.Wage > dear.Wage, "a smaller payment up front must come with a higher wage");
-        SetCoins(world, (int)dear.Upfront);
-        var worker = world.Hire(sign, dear);
+        SetCoins(world, 249);
+        Require(world.Hire(sign, WorkerTier.Skilled) == null && world.Coins == 249, "hiring a Skilled worker should require its full downpayment");
+        SetCoins(world, 250);
+        var worker = world.Hire(sign, WorkerTier.Skilled);
         Require(worker != null, "a hiring offer should bring a worker");
-        Require(worker!.Wage == dear.Wage, "a hiring offer should fix the worker's wage");
+        Require(worker!.Wage == 50, "hiring a Skilled worker should fix the daily wage at 50 coins");
         Require(world.Coins == 0, "a hiring offer should charge its payment up front");
-        SetCoins(world, (int)dear.Upfront + 5);
-        world.Transfer(world.Backpack, sign.Wages!, Inventory.Coins, (int)dear.Upfront - 2);
-        Require(world.Hire(sign, dear) != null && sign.Wages![Inventory.Coins] == 0 && world.Coins == 5,
+        SetCoins(world, 255);
+        world.Transfer(world.Backpack, sign.Wages!, Inventory.Coins, 248);
+        Require(world.Hire(sign, WorkerTier.Skilled) != null && sign.Wages![Inventory.Coins] == 0 && world.Coins == 5,
             "hiring should be paid from the bank first and the backpack for the rest");
     }
 
@@ -103,7 +104,7 @@ public static class HiringChecks {
         var sign = world.Add(ThingKind.Signpost, new Vector2(20, 16));
         world.Player = sign.Pos;
         SetCoins(world, 100);
-        heard.Clear(); world.Hire(sign, data.HireOffers[0]);
+        heard.Clear(); world.Hire(sign);
         Require(heard.SequenceEqual(new[] { "hire_sign" }), "hiring a worker should sign them on");
     }
 }

@@ -138,12 +138,12 @@ internal static class ProgressionSteps {
         Require(world.Backpack["crate"] == 2, "the bench should craft crates from planks");
     }
 
-    /// <summary>A crate of the steel pickaxe and one of berries sell for enough to hire a worker and pay their first wage.</summary>
-    public static HireOffer SellSteelToolForTheFirstHire(World world, Thing sign) {
+    /// <summary>A crate of steel pickaxes and one of berries sell for enough to hire a Base worker and pay their first wage.</summary>
+    public static void SellSteelToolsForTheFirstHire(World world, Thing sign) {
         var data = world.Data;
         // The seventh crate of berries goes along, so the sale covers the hire and the worker's first wage.
         LoadCrate(world, sign, "berries", data.CrateCapacity);
-        LoadCrate(world, sign, "steel_pick", 1);
+        LoadCrate(world, sign, "steel_pick", 2);
         Require(world.Backpack["crate"] == 0, "both crates the bench made should be on the cart");
         Require(world.Sell(sign), "signpost should dispatch a crate of steel tools and one of berries");
         float beforeReturn = world.Coins;
@@ -152,19 +152,18 @@ internal static class ProgressionSteps {
                 "steel-tool payment should remain in transit until the cart is home from Town");
         UntilCartsReturn(world);
         CollectCoins(world, sign);
-        var offer = data.HireOffers[1];
-        Require(world.Coins >= offer.Upfront,
-                $"returned cart should fund hire: coins={world.Coins:0.0}, upfront={offer.Upfront:0.0}, health={world.Health:0.0}, time={world.Time:0.0}, backpackSteel={world.Backpack["steel_pick"]}");
-        return offer;
+        var offer = data.HireOffers[WorkerTier.Base];
+        Require(world.Coins >= offer.Upfront + offer.Wage,
+                $"returned cart should fund hire and first wage: coins={world.Coins}, upfront={offer.Upfront}, wage={offer.Wage}");
     }
 
     /// <summary>
     /// The hired worker, given the player's axe in a tool station, fells wood into a chest, which builds the opening
     /// cabin and campfire.
     /// </summary>
-    public static void SupplyOpeningCampWithHiredWorker(World world, Thing sign, HireOffer offer, Thing tree, Thing stone) {
+    public static void SupplyOpeningCampWithHiredWorker(World world, Thing sign, Thing tree, Thing stone) {
         var data = world.Data;
-        var worker = world.Hire(sign, offer);
+        var worker = world.Hire(sign);
         Require(worker != null, "sale proceeds should fund a new worker");
         // Selling for the first pickaxe takes the opening day, so a worker hired at night starts in the morning; the night's wolves are not what this checks.
         for (int i = 0; i < 4000 && !world.OnDuty(worker!); i++) { SafeTick(world, Step); RemoveWolves(world, _ => true); }

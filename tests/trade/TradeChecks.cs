@@ -70,9 +70,8 @@ public static class TradeChecks {
         // on the ferry and go to Town and back before lunch.
         SafeTick(world, 10);
         Require(world.FetchBlock(sign) == "No worker assigned." && !world.FetchPrices(sign), "fetching prices needs a worker assigned to the signpost");
-        var offer = data.HireOffers.OrderBy(o => o.Upfront).Last();
-        SetCoins(world, (int)offer.Upfront);
-        var runner = world.Hire(sign, offer);
+        SetCoins(world, data.HireOffers[WorkerTier.Base].Upfront);
+        var runner = world.Hire(sign);
         Require(runner != null, "a hiring offer should bring a worker");
         UntilAshore(world, runner!);
         world.Assign(runner!, sign);

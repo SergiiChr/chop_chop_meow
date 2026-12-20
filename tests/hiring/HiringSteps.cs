@@ -9,7 +9,7 @@ internal static class HiringSteps {
         var world = FundedWorld(data);
         var post = world.Add(ThingKind.Signpost, new Vector2(20, 16));
         world.Player = post.Pos;
-        var worker = world.Hire(post, data.HireOffers[0], tier);
+        var worker = world.Hire(post, tier);
         Require(worker != null, $"The trading post should hire a {tier} worker.");
         var anvil = world.Add(ThingKind.Anvil, new Vector2(10, 10));
         SlotPlainestTools(world, anvil);

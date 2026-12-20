@@ -2455,10 +2455,9 @@ public sealed partial class World {
         "Rowan", "Hazel", "Milo", "Fern", "Jasper", "Willow", "Clover", "Ash", "Bramble", "Linden", "Sorrel", "Tansy", "Alder", "Juniper",
         "Basil", "Briar", "Cedar", "Dahlia", "Elm", "Flint", "Heath", "Iris", "Laurel", "Moss", "Nettle", "Oakley", "Pip", "Quill",
         "Reed", "Sage", "Thistle", "Wren", "Yarrow", "Birch", "Cress", "Marigold", "Rue", "Teasel", "Holly", "Bryony" };
-    public Worker? Hire(Thing sign, HireOffer offer, WorkerTier tier = WorkerTier.Base) {
-        if (!Near(sign) || sign.Kind != ThingKind.Signpost || !Enum.IsDefined(tier) || Busy()) return null;
-        int offerIndex = Data.HireOffers.IndexOf(offer);
-        if (offerIndex < 0 || Forwarded(Verb.Hire, sign.Id, (int)tier, count: offerIndex)) return null;
+    public Worker? Hire(Thing sign, WorkerTier tier = WorkerTier.Base) {
+        if (!Near(sign) || sign.Kind != ThingKind.Signpost || !Data.HireOffers.TryGetValue(tier, out var offer) || Busy()
+            || Forwarded(Verb.Hire, sign.Id, (int)tier)) return null;
         if (S.Workers.Count >= MaxWorkers) { Say("The POC supports forty workers."); return null; }
         // Hiring is paid from the bank first, like wages; purchases stay paid from the backpack.
         if (!PayWage(offer.Upfront)) { Say($"This offer needs {offer.Upfront:0} coins up front from the bank or your backpack."); return null; }

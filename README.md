@@ -1478,7 +1478,8 @@ Open the Workers tab at the trading post and choose a tier under **Hire a worker
 **Base** workers walk and work at the standard pace. **Faster** workers walk and work 25% faster. **Skilled** workers have the Base pace and can do jobs that require specialist knowledge.
 Every tier can do the settlement's current jobs.
 The worker keeps their tier from the moment you hire them, and their page shows it beside their wage.
-Every tier offers the same pay deals. Each offer shows the tier, daily wage and downpayment on separate lines, with a larger downpayment giving a lower daily wage.
+Each tier has one hire button that shows its daily wage and downpayment.
+Base costs 60 coins up front and 18 per day, Faster costs 120 up front and 25 per day, and Skilled costs 250 up front and 50 per day.
 Workers are individual entities with assignments, wages, cargo and visible work status.
 There are at most forty workers.
 
@@ -1509,7 +1510,9 @@ If there is no suitable spot yet, they keep the job and try again when one becom
   A worker returns what their jobs have no use for to a tool station.
 - **Jobs.** Each job is a row with its number in the order, its place, what the place is set to make, mine, pack or grow, and a button to take the job away.
   Drag a row by its grip to move it up or down the order.
-- **Haul groups.** "New haul group" adds an empty group at the end of the list.
+  The empty list reads "No jobs assigned".
+- **Haul groups.** The worker must have a Haul job to see haul groups and the "New haul group" button.
+  The button adds an empty group at the end of the list.
   Drag haul jobs into it, or out again, by their grip.
   A group takes one place in the order, and its next load is picked by the [hauling](#hauling) rules across all its places.
   Its close button takes the group apart and leaves its hauls as jobs of their own.

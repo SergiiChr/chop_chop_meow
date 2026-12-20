@@ -150,7 +150,7 @@ public partial class Game {
         var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         await Until(() => world.Find(sign.Id) != null, "this window showing the signpost");
         await Click(view.Screen(sign.Pos, .8f)); await Click("hardhat");
-        await Click($"hire_{world.Data.HireOffers[0].Upfront:0}");
+        await Click("hire_base");
         await Until(() => panel.Selection.Worker != 0, "the panel opening on the worker the server hired");
         Hosted.Fire(Hosted.Workers[^1]);
         // The page closes by itself once this window hears of it; an Esc pressed just before that would land after it and open the pause menu.
