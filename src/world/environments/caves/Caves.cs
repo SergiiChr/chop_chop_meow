@@ -147,13 +147,17 @@ public sealed class Caves(World world) {
     internal bool Open(Vector2 at) => world.S.Actor.CaveFloor is float floor && Map.Stand(at, floor, out var spot) && spot.Stance == CaveStance.Standing;
 
     /// <summary>Whether a building or container has open floor under all of it at a spot, where one can stand upright. A charge needs only the floor.</summary>
-    internal bool Fits(ThingKind kind, Vector2 at) {
+    internal bool Fits(ThingKind kind, Vector2 at, float rotation) {
         bool low = kind == ThingKind.ExplosiveCharge;
         bool Floor(Vector2 spot) => low ? world.S.Actor.CaveFloor is float floor && Map.Stand(spot, floor, out _) : Open(spot);
-        if (!Floor(at)) return false;
-        float reach = World.Footprint(kind);
-        for (int i = 0; i < 8; i++) if (!Floor(at + Vector2.FromAngle(i * Mathf.Tau / 8) * reach)) return false;
-        return true;
+        return FitsCircle(at, World.Footprint(kind)) && (kind != ThingKind.Reinforced
+            || FitsCircle(at + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius));
+
+        bool FitsCircle(Vector2 center, float radius) {
+            if (!Floor(center)) return false;
+            for (int i = 0; i < 8; i++) if (!Floor(center + Vector2.FromAngle(i * Mathf.Tau / 8) * radius)) return false;
+            return true;
+        }
     }
 
     /// <summary>
@@ -199,18 +203,29 @@ public sealed class Caves(World world) {
         if (hunter?.DenHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } hunt && to.DistanceTo(hunter.Pos) < WolfFills + CaveDens.Ahead(hunt)
             && to.DistanceTo(hunter.Pos) < world.Player.DistanceTo(hunter.Pos)) return;
         // What stands on the cave floor is walked round, as it is outside.
+        var from = world.Player;
         foreach (var kind in World.WalkBlockers)
             foreach (var thing in world.ThingsOf(kind)) {
+                if (!OnMyLevel(thing)) continue;
                 float keep = World.Footprint(kind) + CaveMap.BodyRadius;
-                if (!OnMyLevel(thing) || to.DistanceTo(thing.Pos) >= keep || to.DistanceTo(thing.Pos) >= world.Player.DistanceTo(thing.Pos)) continue;
-                // Out to its edge, which slides the step round it; a step that then ends in rock is not taken.
-                var round = thing.Pos + (to - thing.Pos).Normalized() * keep;
-                if (!Map.Stand(round, floor, out spot)) return;
-                to = round;
+                if (!Round(thing.Pos, keep)) return;
+                if (kind != ThingKind.Reinforced) continue;
+                var atBodyEdge = to;
+                if (!Round(thing.ToWorld(World.BellowsFootprintOffset), World.BellowsFootprintRadius + CaveMap.BodyRadius)
+                    || to != atBodyEdge && PressesInto(thing.Pos, keep)) return;
             }
         world.Player = to;
         person.CaveFloor = spot.Floor;
         if ((ValleyMouth.Leaves(to) || BadlandsMouth.Leaves(to)) && world.CanStand(to)) Leave(person);
+
+        bool PressesInto(Vector2 center, float radius) => to.DistanceSquaredTo(center) < Math.Min(radius * radius, from.DistanceSquaredTo(center));
+
+        bool Round(Vector2 center, float radius) {
+            if (!PressesInto(center, radius)) return true;
+            // A step that slides out to the edge of a building must still stand clear of the cave walls.
+            to = center + (to - center).Normalized() * radius;
+            return Map.Stand(to, floor, out spot);
+        }
     }
 
     /// <summary>Whether a step passes through the stone across the far passage, including while its last stones fall.</summary>

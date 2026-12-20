@@ -38,7 +38,7 @@ internal sealed class WalkSearch(World world) {
     private readonly Queue<Vector2I> queue = new();
     private readonly Dictionary<Vector2I, List<Obstacle>> obstacles = new();
     private readonly Stack<List<Obstacle>> spare = new();
-    private readonly List<(int Id, Vector2 Center)> layout = new();
+    private readonly List<(int Id, Vector2 Center, float Rotation)> layout = new();
     private int[] seen = [], previous = [];
     private int search;
     private Vector2 from, destination;
@@ -130,7 +130,7 @@ internal sealed class WalkSearch(World world) {
         foreach (var kind in World.WalkBlockers)
             foreach (var thing in world.ThingsOf(kind)) {
                 if (thing.CaveFloor.HasValue) continue;
-                if (i >= layout.Count || layout[i++] != (thing.Id, thing.Pos)) return true;
+                if (i >= layout.Count || layout[i++] != (thing.Id, thing.Pos, thing.Rotation)) return true;
             }
         return i != layout.Count;
     }
@@ -143,18 +143,23 @@ internal sealed class WalkSearch(World world) {
             float radius = World.Footprint(kind);
             foreach (var thing in world.ThingsOf(kind)) {
                 if (thing.CaveFloor.HasValue) continue;
-                var center = thing.Pos;
-                if (rememberLayout) layout.Add((thing.Id, center));
-                var min = Cell(center - Vector2.One * radius);
-                var max = Cell(center + Vector2.One * radius);
-                for (int y = min.Y; y <= max.Y; y++)
-                    for (int x = min.X; x <= max.X; x++) {
-                        var cell = new Vector2I(x, y);
-                        if (!obstacles.TryGetValue(cell, out var list)) obstacles.Add(cell, list = spare.Count > 0 ? spare.Pop() : []);
-                        list.Add(new Obstacle(thing, center, radius));
-                    }
+                if (rememberLayout) layout.Add((thing.Id, thing.Pos, thing.Rotation));
+                AddObstacle(thing, thing.Pos, radius);
+                if (kind == ThingKind.Reinforced)
+                    AddObstacle(thing, thing.ToWorld(World.BellowsFootprintOffset), World.BellowsFootprintRadius);
             }
         }
+    }
+
+    private void AddObstacle(Thing thing, Vector2 center, float radius) {
+        var min = Cell(center - Vector2.One * radius);
+        var max = Cell(center + Vector2.One * radius);
+        for (int y = min.Y; y <= max.Y; y++)
+            for (int x = min.X; x <= max.X; x++) {
+                var cell = new Vector2I(x, y);
+                if (!obstacles.TryGetValue(cell, out var list)) obstacles.Add(cell, list = spare.Count > 0 ? spare.Pop() : []);
+                list.Add(new Obstacle(thing, center, radius));
+            }
     }
 
     /// <summary>
