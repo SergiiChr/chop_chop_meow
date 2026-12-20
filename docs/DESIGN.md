@@ -87,7 +87,7 @@ These came from the user; change them only after asking.
   Building pages have no take-down button.
 - **Carried items:** never deleted when a worker is reassigned, fired, blocked or rerouted.
 - **Survival:** food, water, day and night, wolves that fear light, sleeping in cabins or straw beds, wages, saves and recovery after death.
-- **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random lets one more out every hour.
+- **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random among those with a wolf inside lets one more out every hour; the same wolves live in the dens from night to night.
 - **Canning:** meat stew and jam are canned; raw meat is not, and sells in crates as it is.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
@@ -156,7 +156,7 @@ Simulation and data:
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
-| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline and the clearance checks for rowing, turning and visual prediction against Pier decks |
+| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its freeboard and floor, and the clearance checks for rowing and turning against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
 | `src/ferry/Ferries.cs` | The ferries to Town: one for each finished Pier or one off the open shore, their rounds, who boards and gets off when, and the choice of the soonest ferry |
@@ -198,7 +198,7 @@ Simulation and data:
 | `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
 | `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Produce job at a station, and the packing station's version of it, which packs crates |
 | `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
-| `src/Recovery.cs` | Skipping to dawn while downed |
+| `src/actors/player/death/Deaths.cs`, `src/actors/player/death/model/DeathCause.cs` | A player falling, the recovery box their belongings wait in, the respawn countdown and skipping to dawn while downed without a cabin |
 | `src/items/containers/bottles/Water.cs` | The refillable three-liter bottle and drinking at a water source |
 | `src/items/containers/barrel/Barrels.cs`, `src/items/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
 | `src/items/containers/buckets/model/Bucket.cs`, `src/items/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
@@ -232,7 +232,7 @@ UI and input:
 | `src/ui/TapeWindow.cs` | The window in the left third of the screen that shows a picture drawn on the side as an old tape would: a cabin's door from inside, and a den's wolf in a crawl |
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
-| `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
+| `src/actors/player/death/display/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
 | `src/mines/display/MinePanel.cs` | The mine's building steps, miners and outputs |
 | `src/ui/WorkerHats.cs` | Hats showing open and assigned crew places at a mine or tunnel |
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
@@ -296,6 +296,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfTurns.cs` | How a wolf's body turns, as it is drawn: a calm one turning round where it stands, about its hips, before it walks off |
 | `src/actors/player/model/Knockdown.cs` | Where a player knocked or tugged off their feet is as they go over onto their back: tip, hips and throat |
 | `src/buildings/sleep/cabins/model/CabinTreads.cs` | How high a cabin's step and floor stand at a spot |
+| `src/buildings/sleep/cabins/model/CabinRoof.cs`, `src/buildings/sleep/cabins/model/CabinLadder.cs` | The plane of a cabin's roof, and its ladder with the way a worker hauling water goes up it and across the roof |
 | `src/actors/enemies/wolf/model/DoorCheckPath.cs` | Where a wolf checking a cabin's door stands at each moment of it |
 | `src/actors/enemies/wolf/WolfFeeding.cs` | Where wolves stand to feed round a body lying on its back, facing in to it and clear of each other and of the wolf pinning it |
 | `src/buildings/sleep/cabins/model/Doorway.cs` | `Doorway`, what a player is doing at a cabin's door |
@@ -335,11 +336,12 @@ UI and input:
 | `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/model/CaveGround.cs` | The rock round the passages broken into flat faces, and the floor and walls read from it for walking |
 | `src/world/environments/caves/model/CaveNoise.cs` | Repeatable noise for the passages' wander and the rock's faces, the same on the server and in every window |
 | `src/world/environments/caves/Caves.cs`, `src/world/environments/caves/model/CaveStance.cs`, `src/world/environments/caves/model/CaveTorchHeat.cs` | Walking in through X1, along the passages and out, the torch that burns in a crawl, the blocked exit, the old campfire and what a new world's caves hold |
-| `src/world/environments/caves/CaveDens.cs`, `src/world/environments/caves/model/CaveHunt.cs`, `src/world/environments/caves/model/CaveDenStage.cs` | The den wolves: growl, chase, kicks, the bite, the drag into the den and the fight out of the crawl |
+| `src/world/environments/caves/CaveDens.cs`, `src/world/environments/caves/model/CaveHunt.cs`, `src/world/environments/caves/model/CaveDenStage.cs` | The dens' guards: growl, chase, kicks, the bite, the drag into the den, the fight out of the crawl and the chase out of the caves |
+| `src/world/environments/caves/model/DenDrag.cs`, `src/world/environments/caves/model/CrawlBlows.cs` | Where a dragged player is held and where the guard stands to hold them, and where a crawling player's boot and fist are, measured on the drawn models |
 | `src/world/environments/caves/display/CaveMesher.cs` | The rock's triangle meshes, one for each eight-metre square of ground |
 | `src/world/environments/caves/display/CaveView.cs` | The cave's meshes and remains in the game's own world, built on other threads while the game loads |
 | `src/world/environments/caves/display/CaveGait.cs`, `src/world/environments/caves/display/CavePoses.cs`, `src/world/environments/caves/display/CaveDrag.cs` | A player's figure bent over, on hands and knees, kicking, punching, and dragged by a wolf by the leg or the arm |
-| `src/world/environments/caves/display/CaveDenView.cs` | The den wolf's figure and the window onto it from the player's head |
+| `src/world/environments/caves/display/CaveDenView.cs` | How a den's wolves are posed in the caves, and the window onto the guard from the player's head |
 | `src/world/environments/caves/display/CaveMapView.cs`, `src/world/environments/caves/display/CaveMiniMap.cs` | The caves on the underground layer, with the den mouths, and the small map of them round the player for work on the caves |
 | `src/world/environments/caves/display/CaveRemainsModel.cs`, `src/world/environments/caves/display/CaveFindModels.cs`, `src/world/environments/caves/model/CaveRemains.cs`, `src/world/environments/caves/model/CaveFindKind.cs`, `src/world/environments/caves/model/CaveFinds.cs` | Skeletons, loose bones and a skull, and the models of what is found in and by the caves |
 | `src/world/environments/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
@@ -351,6 +353,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
 | `src/actors/enemies/wolf/WolfFollow.cs`, `src/actors/enemies/wolf/model/FollowStage.cs` | Follow mode: campfire and torch circles, and a torch follower bracing, running or standing its ground |
 | `src/actors/player/Swings.cs`, `src/actors/player/model/Swing.cs`, `src/actors/player/model/SwingShape.cs` | Players' swings: when a swing lands, the path of its blade, flame or fist, and whom it touches |
+| `src/actors/combat/Footing.cs` | How high each actor's feet are, where blows, shots and bites meet it, and how high a wolf's jaws reach |
 | `src/actors/combat/CombatImpact.cs`, `src/actors/combat/CombatCorpses.cs`, `src/actors/combat/model/HumanCorpse.cs` | Combat damage reports and the pose, identity and lifetime of bodies left behind |
 | `src/actors/player/model/WeaponSwing.cs` | The motions and contact shapes of tool strikes, including the bucket's loose bail |
 | `src/actors/enemies/wolf/model/Wolf.cs` | `Wolf`, a wolf as the world saves it |
@@ -363,7 +366,7 @@ UI and input:
 | `src/storage/display/ToolRackPanel.cs` | A tool station |
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
 | `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
-| `src/RecoveryBoxPanel.cs` | A recovery box |
+| `src/actors/player/death/display/RecoveryBoxPanel.cs` | A recovery box |
 | `src/WelcomePage.cs`, `src/PlansPanel.cs`, `src/BackpackPage.cs` | The welcome page, the building plans and the backpack page |
 | `src/StoragePanel.cs` | A chest or other plain storage |
 | `src/packing/display/PackerPanel.cs` | The packing station panel and its good picker |
@@ -384,7 +387,6 @@ Rendering and sound:
 | --- | --- |
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
-| `src/props/display/LocalClock.cs` | A count the server keeps, run on by the window between updates for a motion that follows it |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
@@ -576,7 +578,7 @@ The welcome is a guest's first update, with the fog uncovered so far.
 - An action's result comes back with a later update. A window checks what it can before sending, and `Net.Made` names a new mine or worker so the panel opens on it. Panels refresh with every update while `Net.AwaitingAnswer` holds, and a page draws itself again when what sets its layout changes (`PagePanel.RedrawOnChange`), since drawing it right after an action would show the world before the answer.
 - Leaving waits for the server to confirm before the line closes, so actions still in flight arrive; the owner's server closes instead, and the line going is the confirmation.
 - Joining another game from your own autosaves it and leaves with `Game.StepAway`, which keeps its server up: a failed or cancelled join goes back to it, and after a good one it ends with nobody in it, 30 seconds later.
-- A window applies updates thirty times a second and draws more often, so a motion the view drives from a count the server keeps runs on its own clock in between (`LocalClock`): a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a ferry's way along its lane and the time of day the sun and light show. The clock moves every drawn frame at the rate the count last ran at against the world's clock; an update makes up a small difference over the next frames without turning the motion back, and a big one, such as a pump of the bellows or skipping to dawn from the recovery screen, is taken at once.
+- Everything the view drives from a count the server keeps is drawn at the last value the window received, on the game's own time, never run on by a clock of the window's own: a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a ferry's way along its lane, a worker's water and tunnel work, a Pier's building, the time of day the sun and light show, and the sea's and lake's waves (`LakeAppearance.Advance`, `WaterBody.SeaRise`). On a guest's window such a motion moves with each update, thirty times a second.
 - A player whose line drops lets `Net.Retry` join the same address again until `Net.ReconnectLimit` runs out. A new connection gets a new id, and takes the machine's player over from the old line, which the server may not have noticed has gone. Only the same window can: each sends its process id, because two windows on one computer share a key. It goes on trying while the server says the game is not open yet, as after the host loads a save.
 - Until the owner opens the game, the server refuses peers that are not on this computer. Only the owner can save; any player can hold the world, and it stands still while all of them do.
 - The server's welcome says whether the player owns the game, from their machine's key, so an owner who types their own game's address into the join popup still owns it.
@@ -689,6 +691,12 @@ Continuous slopes and grouped stair treads stay in the normal walking gait.
 When a slope meets a lip, the pose uses the slope for the approach, exit and boot contacts.
 `SurfaceCrossing` chooses a move from the signed height change and checks for room to carry it out.
 `CrossingMotion` advances the player or worker from approach to exit, including when movement input ends during the crossing.
+It moves them along the body's keyed path (`SurfaceCrossing.BodyAt`, from `CrossingProfiles`), the one the view draws
+the body on, so the game has a climber where they are drawn, feet height included: a pull-up holds at the wall while
+they hang and goes over the top quickly. The gait and lean pace an even walk between the two supports
+(`SurfaceStep.Paced`), as on open ground. A walker's machine sends how far through the crossing they are
+(`CrossingRange.Phase`), and other windows draw their feet as high as that point has them, at their place eased between
+updates as every other machine's actor is.
 Workers use the same crossings on their routes.
 Wolves find ledges with the same `SurfaceLip` and get over them their own way (`WolfJumps`): up to
 `SurfaceCrossing.TallestClimb`, the tallest climb of a person, pushing off the wall with all four paws above
@@ -696,7 +704,8 @@ Wolves find ledges with the same `SurfaceLip` and get over them their own way (`
 A wolf's route search (`LedgeRule.Wolf`) and its patrol leave out taller or deeper ledges, and a lunge never crosses one.
 A wolf hunting a player who stands out of its reach on top, with no way round, tries once, falls back and goes back to
 patrolling, leaving that player alone until it is out of smell range.
-The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws the same one, and `WolfJumpPoses` pins
+The jump (`WolfJump`) is saved and sent with the wolf, so every machine draws the same one at the world's time into
+it, where the game has the wolf, and `WolfJumpPoses` pins
 its paws to the ground, the face and the top while the body passes over them. On a diagonal approach each paw finds the face on its own side. A wolf running
 almost parallel to the wall turns toward it for the jump. A wolf climbs before biting prey across a ledge. A blow interrupts its jump.
 The back stretches at takeoff, rounds as the hind paws sweep under the belly, and stretches again as the forepaws reach
@@ -802,6 +811,12 @@ A wolf that comes at a body from a side takes the side it is on (`BodySide.Of`, 
 A wolf's own forepaws take the spots on their own sides (`WolfModel.Uncrossed`).
 
 A wolf is drawn where the game has it, facing the way the game has turned it (`Wolf.Facing`, `WolfTurns`), eased between updates as its place is (`Net.GlideRate`).
+
+Blows, shots and bites meet every actor where the game has its feet (`Footing`): on the ground, partway through a crossing,
+in a wolf's jump over a ledge, on a cabin's ladder or roof, or on a boat's floor. A swing is followed from the swinger's
+feet and a shot from the muzzle over them, so what is drawn off the ground is out of reach of what passes under it.
+A wolf's jaws reach any part of a body from its own feet up to its top reared up (`WolfBodies.RearedTop`), so it bites a
+climber hanging at a wall and not one who has pulled up past it.
 The game turns its body as it is drawn turning: at a gallop, or scared off, fast (`WolfTurns.FastTurn`); reversing at a gallop it is drawn braking.
 At a walk or a trot its body comes round over about a second (`WolfTurns.SlowTurn`) while its head turns ahead of it toward the way it means to go (`Wolf.Heading`, `Turning.Follow`), the spine curling into the turn by `WolfModel.CurlShare` of the head's lead and the tail swinging in after it, as a dog walking a circle bends.
 Setting off more than 75 degrees from the way it faces (`WolfTurns.SetsOffWithin`), it turns round where it stands first and only then walks off.
@@ -908,8 +923,10 @@ If a building blocks the nearest shoreline point, the worker looks along the sho
 The worker keeps the chosen source and standing point while walking there.
 If a worker cannot reach a barrel's pouring point, they move on to the next job they can do.
 A cabin haul walks to the outside ladder, climbs, pours into the mounted barrel and climbs back down.
-The cabin offers Haul only while a barrel is mounted.
-The window advances the visible haul phase between server updates through `LocalClock`.
+The game moves the worker the way the view poses them (`CabinLadder.Feet`): onto the ladder's spot as the climb begins,
+up the rungs, across the roof to pour and back, feet height included, and the window draws the climb at the game's own
+progress. The cabin offers Haul only while a barrel is mounted.
+Every haul is drawn at the game's own progress.
 Construction keeps the ladder approach on dry ground and clear of other buildings.
 
 A player who sleeps in a cabin drinks from the roof barrel, leaving water for earlier occupants who have not turned in.
@@ -999,12 +1016,12 @@ As food falls under 20% (`GameData.GrowlBelow`), and with every further 5% gone 
 
 #### Death and recovery boxes
 
-A blast kills differently (`World.Die(blown: true)`): the backpack is lost with no recovery box, and `PlayerState.Blown`
+A blast kills differently (`Deaths.Die(blown: true)`): the backpack is lost with no recovery box, and `PlayerState.Blown`
 marks the player until they respawn, so the wake-up message names no box.
 
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
-A box made for a player in the caves rests on the cave floor there (`World.RecoveryBox`).
+A box made for a player in the caves rests on the cave floor there (`Deaths.RecoveryBox`).
 
 A player or worker killed in combat leaves a `HumanCorpse` for one in-game day measured from death, including across
 a save and load. It does not block movement or hold the victim’s inventory. When the living pose is visible, the
@@ -1064,8 +1081,10 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
 
 - **Dens.** `WolfPatrols.Dens` are five small caves at the foot of the ranges, drawn as a mine's outcrop and tunnel at half size.
   The outcrop is solid like a mine's (`WolfPatrols.InOutcrop`), and nothing may be built within `Den.Clearance` of a door, so the wolves always have a way out.
-  From `GameData.DuskStarts` (20:24), each den lets out `WolvesPerDen` wolves at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
-  After each further hour one den, picked at random among those whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
+  Each den holds its wolves in `SaveState.DenWolves`: `WolfPatrols.PackPerDen` of its pack lying at its back, and its guard (`Wolf.Guard`), which stays at the den's end of its crawl. A new world fills them (`WolfPatrols.Stock`).
+  From `GameData.DuskStarts` (20:24), each den first raises one new wolf, its guard if that was killed, else one more of its pack up to `PackPerDen`, then lets out `WolvesPerDen` of its pack at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
+  After each further hour one den, picked at random among those with one of its pack inside and whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
+  A wolf that comes home goes back into its den (`WolfPatrols.GoInside`), and by day every wolf still out is put in its own, or the nearest standing one once its own is down, except a guard still chasing a player it followed out of the caves.
 - **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it has 160 health, stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
 - **Patrol.** A wolf hunting nobody (`Wolf.Target` zero, `WolfMode.Patrol`) walks its `Wolf.Heading` at `PatrolPace` (half) of the trot it stalks at, a walk, and picks a new random heading it can take when the ground ahead is blocked or in campfire light.
 - **Smell and howl.** A patrolling or called wolf within `SmellRadius` of a player out in the open takes them as its target.
@@ -1111,7 +1130,7 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
   Shelter and bodies that enter the route can cut the move short. A torch burn sends the wolf running off as soon as the recoil ends.
   A struck wolf runs thereafter (`Wolf.Aggressive`) and neither torch waves nor campfire light scare it.
   After a missed bite it holds for the usual recovery, then runs out and around the player (`Wolf.Circle`, `WolfHunt.CircleOnMiss`).
-- **Home.** From `WolfRetreatStarts`, `WolfRetreatHours` before dawn, every wolf drops its hunt and runs to the nearest den's door (`WolfMode.Home`), where it goes in; dawn clears any still out.
+- **Home.** From `WolfRetreatStarts`, `WolfRetreatHours` before dawn, every wolf drops its hunt and runs to its own den's door, or the nearest standing den's once its own is down (`WolfMode.Home`), where it goes in; at dawn any still out are put in their den.
   A player a wolf had pinned goes free as it leaves.
   Patrolling, going home or losing its player (who sheltered or left the game) clears the wolf’s current attack, stance and repositioning (`WolfPatrols.Calm`). It still runs if it has been hit.
 
@@ -1343,12 +1362,12 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   the ground or the water where it comes down (`PelletEnd.Ground`).
   A shooter standing inside a trunk shoots out of it.
   Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
-  of round sections, a worker or another player on the shooter's level, or underground the den's wolf once it stands,
-  each as high as it stands for a swing (`Swings.TopOf`).
+  of round sections, a worker or another player on the shooter's level, from where their feet are (`Footing`) up as
+  high as they stand for a swing (`Swings.TopOf`).
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `World.HurtByPlayer`, `World.HurtWorker` or `CaveDens.Shot`.
+  `World.HurtByPlayer` or `World.HurtWorker`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
@@ -2440,6 +2459,11 @@ onto the ramp's tip off the open shore, then the ramp and the deck.
 The first workers aboard take `FerryPlan.DeckSpots` and the rest a seat in the cabin, out of sight (`Ferries.Hides`).
 Carts take `FerryPlan.CartSpots`, two a ferry.
 
+A rider stands on a boat's floor as the hull floats on the waves at the game's time (`BoatHullPlan.FloatingPose`), and through a step aboard or ashore their feet
+rise over the side on the way between the shore and that floor (`Boats.RiderFeet`, `Boats.StepHeight`), which the view
+draws the step by. Every window draws the hull at the server's own place and heading and its crew at the server's time,
+so they sit where the game has them.
+
 Rowing boats and ferries keep clear of each other: a sailing ferry stops short of a hull in its way, a boat cannot row
 into a ferry, and nobody leaves a boat where a ferry lands (`Ferries.Blocks`, `Ferries.LandsAt`).
 A hull gliding from the slip stops only for a ferry lying at the Pier's end.
@@ -2750,7 +2774,7 @@ Their beds are part of the surveyed ground, so the water's surface is the ground
 `BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.
 The river is deeper than that all the way across the map, so nobody crosses it on foot.
 Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
-no animal is saved. A window runs that clock on between updates (`LocalClock`).
+no animal is saved.
 
 ### Saltpeter
 
@@ -2776,7 +2800,7 @@ A charge on the ground is a `ThingKind.ExplosiveCharge` thing. `Thing.Fuse` hold
 
 1. Everything within `BlastRadius` on the charge's level is collected: the surface, or the cave floor within the same
    reach in height.
-2. Players in reach, or inside a cabin, aboard a boat or on a Pier in reach, die with `World.Die(blown: true)`.
+2. Players in reach, or inside a cabin, aboard a boat or on a Pier in reach, die with `Deaths.Die(blown: true)`.
    Workers in reach are removed (`World.Lose`), and so are valley wolves and a den wolf out after a player.
 3. Each thing in reach is felled, broken, cleared or destroyed (`Explosives.BlastThings`, `Construction.Blast`,
    `Boats.Destroy`, `Piers.Destroy`). The blast keeps where each broken rock or deposit stood (`Blast.Rocks`), so each
@@ -2913,11 +2937,22 @@ In the overhead view the shader leaves out rock that stands between the camera a
 While the window's player is underground, `WorldView.ShowCaves` hides the valley, the sun and the sky's light, and
 the view goes dark for a moment at each change.
 
-The den wolves are `CaveDens`: one `CaveHunt` for each player who came within six metres of a den along its crawl.
-In the crawl the wolf moves along the crawl's middle line; out of it, it steers at the player and slides on the walls.
-The fight on the player's feet is the den wolf's own: it does not join the valley's wolves, so it neither leaps nor
-takes a player down as they do.
-Beaten there, it falls as a valley wolf does and leaves its carcass on the cave floor (`World.WolfFalls`).
+A den's guard is one of the world's wolves (`Wolf.Guard`), sent to every window like any other and drawn on its cave
+floor (`Wolf.CaveFloor`) where the game has it. `CaveDens` brings it out at the nearest player within six metres of its
+den along the crawl, turns it on another who comes nearer unless it has one in its jaws, and keeps its fight with them
+in `Wolf.DenHunt`. In the crawl the wolf moves along the crawl's middle line; out of it, it closes straight in along
+the player's own passage and runs the passages to them from another (`CaveMap.Walk`). A player who gets out of the
+caves has it after them: it runs to the nearer way out and comes out into the valley, where it hunts them as the pack
+does, by day as by night, and goes back into its den once it loses them. A wolf of the pack whose player goes into the
+caves runs to X1 and in after them (`CaveDens.GoIn`), fights them as a guard does on their feet, and goes home through
+the passages to its den's crawl. A kick or punch reaches for the wolf, its chest or its muzzle, as far as the leg or arm
+stretches (`CrawlBlows`), the view drawing the limb there, and lands only where the limb meets the wolf's body as drawn.
+Valley wolf code leaves a wolf on another level alone, as blows, shots and blasts do.
+Beaten, it falls as any wolf does and leaves its carcass on the cave floor (`World.WolfFalls`).
+Dragging a player, the game stands it where its jaws, as drawn tugging, reach the boot or wrist the player is drawn held
+by (`DenDrag`, measured on the drawn models), and through a bite it moves its body forward of its feet as far as its
+snap is drawn surging (`CaveDens.Lunge`). A player it drags into the den is eaten by it and the den's pack, which get
+up and feed at their sides until the player is up elsewhere, then lie down inside again.
 `CaveHunt.Front` tells that the player faces the wolf: their blow is then a punch and the wolf takes their arm, and it
 keeps `CaveDens.HeadAhead` further from the place the game has them at, since their head is toward it.
 The window onto the wolf is a `TapeWindow` (`src/ui/TapeWindow.cs`), which `InsideDoorPOV` is too: the cabin's draws a

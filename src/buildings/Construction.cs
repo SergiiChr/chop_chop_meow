@@ -366,7 +366,7 @@ public sealed class Construction(World world) {
     }
 
     private Inventory RecoveryRoom(ref Inventory? box, Vector2 at, string item, int count) {
-        if (box == null) { box = world.RecoveryBox(at).Inventory; box.Slots = 0; }
+        if (box == null) { box = world.Deaths.RecoveryBox(at).Inventory; box.Slots = 0; }
         int stack = box.StackOf(item);
         box.Slots += (count + stack - 1) / stack;
         return box;

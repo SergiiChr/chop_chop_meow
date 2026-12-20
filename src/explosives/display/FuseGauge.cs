@@ -15,7 +15,7 @@ public partial class FuseGauge : Control {
     private static readonly Vector2 SparkMiddle = new(.33f, .64f);
 
     private readonly Func<float> left;
-    private float shown = -1, flicker;
+    private float shown = -1;
 
     /// <param name="left">The share of the fuse still to burn, or 1 while it is not lit.</param>
     public FuseGauge(Func<float> left) {
@@ -31,7 +31,6 @@ public partial class FuseGauge : Control {
     public override void _Process(double delta) {
         float now = Math.Clamp(left(), 0, 1);
         bool burning = now < 1;
-        if (burning) flicker += (float)delta;
         if (now != shown || burning) { shown = now; QueueRedraw(); }
     }
 
@@ -41,7 +40,9 @@ public partial class FuseGauge : Control {
         DrawCord(from, to, burnt, to, middle, Charred);
         DrawTextureRect(Icons.Of(Explosives.Item), new Rect2(0, middle - ChargeSize / 2, ChargeSize, ChargeSize), false);
         if (shown is < 0 or >= 1) return;
-        float size = SparkSize * (.85f + .15f * MathF.Sin(flicker * 31)), height = size * Spark.GetHeight() / Spark.GetWidth();
+        // The spark flickers with the seconds the fuse has burned, the game's own time.
+        float burned = (1 - shown) * Explosives.FuseSeconds;
+        float size = SparkSize * (.85f + .15f * MathF.Sin(burned * 31)), height = size * Spark.GetHeight() / Spark.GetWidth();
         DrawTextureRect(Spark, new Rect2(burnt - size * SparkMiddle.X, middle - height * SparkMiddle.Y, size, height), false);
     }
 

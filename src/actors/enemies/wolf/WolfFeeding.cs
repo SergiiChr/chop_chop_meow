@@ -160,7 +160,7 @@ public sealed class WolfFeeding(World world) {
     private bool Free(Wolf wolf, int target, int meal, (Vector2 Feet, Vector2 Length) body, int spot) {
         var (at, facing) = Seat(body, spot);
         foreach (var other in world.S.Wolves) {
-            if (other == wolf || (meal != 0 ? other.Meal != meal : other.Target != target || other.Meal != 0)) continue;
+            if (other == wolf || other.CaveFloor != wolf.CaveFloor || (meal != 0 ? other.Meal != meal : other.Target != target || other.Meal != 0)) continue;
             if (other.Pinning) {
                 var (pinner, pinnerFacing) = Pinning(other, body);
                 if (Overlap(at, facing, FeederSpace, pinner, pinnerFacing, PinnerSpace)) return false;

@@ -102,7 +102,7 @@ public static class WolfMealChecks {
         world.Player = Field;
         var hunter = PlaceWolf(world, new Wolf { Pos = Field + new Vector2(0, 10) });
         // A collapse from hunger leaves a recovery box but no body.
-        world.Die();
+        world.Deaths.Die();
         Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 0, "a collapse should leave no body");
         Require(world.Wolves.Contains(hunter) && hunter.Target == 0 && hunter.Mode == WolfMode.Patrol,
             $"the wolf should stop hunting the dead player and stay out on patrol, not {hunter.Mode} after {hunter.Target}");

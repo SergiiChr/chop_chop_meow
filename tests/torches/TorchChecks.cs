@@ -101,10 +101,10 @@ public static class TorchChecks {
         Require(world.Backpack["torch"] == 1, "a burnt out torch should be used up, leaving the spare torch in the backpack");
         world.UseTorch(Vector2.Zero); SafeTick(world, World.KindleSeconds + .1f);
         Require(world.TorchLit, "a fresh torch should light");
-        world.Die();
+        world.Deaths.Die();
         Require(heard.Count(name => name == "torch_out") == 3, "a lit torch should fizzle out when the player falls");
         SafeTick(world, data.RespawnSeconds + .1f);
-        Give(world, "torch", 1); world.UseTorch(Vector2.Zero); world.Die();
+        Give(world, "torch", 1); world.UseTorch(Vector2.Zero); world.Deaths.Die();
         Require(world.Torch == 0, "a torch should burn out when the player falls");
         Require(!world.TorchLit, "a torch should not stay lit when the player falls");
         Require(world.TorchKindling == 0, "a torch should stop kindling when the player falls");

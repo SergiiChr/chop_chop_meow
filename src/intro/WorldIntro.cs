@@ -1270,7 +1270,7 @@ public partial class WorldView {
             PaintSky("2f6fd0", "c3daee");
             hero.Pack!.Visible = false;
         }
-        Wind.Update(dt, [Vector2.Zero]);
+        Wind.Update(t, [Vector2.Zero]);
         foreach (var passing in train.Passing) {
             float z = passing.Position.Z - 30 * dt;
             passing.Position = passing.Position with { Z = z < -IntroSets.TrackLoop / 2 ? z + IntroSets.TrackLoop : z };

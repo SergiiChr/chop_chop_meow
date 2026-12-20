@@ -63,6 +63,7 @@ public partial class WorldView : Node3D {
     public bool HideMarkers { get; init; }
     public Vector2? EnvironmentCenter;
     public float EnvironmentCameraDistance = 60;
+    /// <summary>The time the view draws at: the game's own, which every motion drawn on a clock reads, or the intro film's.</summary>
     public float Elapsed;
     public bool PanelOpen;
     public Sounds? Sounds;
@@ -164,7 +165,7 @@ public partial class WorldView : Node3D {
     }
     // The host keeps the original teal; each guest keeps the first one free when it joined.
     internal static readonly string[] Shirts = { "2f7f86", "a8473a", "7a5c9e", "c9a23b" };
-    private readonly Dictionary<int, (ActorRig Rig, ActorState State, LocalClock WorkClock, TunnelCrewView Tunnel)> crew = new();
+    private readonly Dictionary<int, (ActorRig Rig, ActorState State, TunnelCrewView Tunnel)> crew = new();
     private FerryView ferries = null!;
     /// <summary>Whether a spot is in view, kept as one delegate so handing it to the ferries every frame allocates nothing.</summary>
     private Func<Vector2, bool>? drawsAt;
@@ -343,7 +344,6 @@ public partial class WorldView : Node3D {
         people = new Node3D(); AddChild(people);
         marks = new Node3D(); AddChild(marks);
         caves = new CaveView(); AddChild(caves);
-        denView.Attach(people);
         var behindInterface = new CanvasLayer { Layer = -1 }; AddChild(behindInterface);
         shade = new ColorRect { Color = new Color(0, 0, 0, 0), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
@@ -606,7 +606,6 @@ public partial class WorldView : Node3D {
                 : player.Surface.Ready && World.Me.PierShed == 0 ? player.Surface.Height : World.WalkingHeight(at);
             if (World.Me.BoatStep != BoatStep.None)
                 floor = playerRig.Root.GlobalPosition.Y - (BoatShape.FloorTop + BoatShape.Freeboard + .58f) * seated;
-            if (World.Me.BoatId == 0 && World.Me.PierShed == 0) at += player.Surface.Offset;
             firstPerson.Frame(camera, firstPerson.StandingEye(at, floor));
             return;
         }
@@ -672,16 +671,12 @@ public partial class WorldView : Node3D {
             float floor = cave ?? World.WalkingHeight(at);
             if (RayHits(origin - Vector3.Up * floor, direction, at, body, out float distance) && distance < nearest) nearest = distance;
         }
-        if (cave != null) {
-            if (World.CaveDens.Hunt is { Stage: CaveDenStage.Standing } hunt) Try(hunt.Wolf, WolfHit);
-        } else {
-            foreach (var wolf in World.S.Wolves) {
-                if (!World.Sees(wolf.Pos)) continue;
-                var (tail, nose) = WolfBodies.Body(wolf);
-                for (int i = 0; i < 4; i++) Try(tail.Lerp(nose, i / 3f), WolfHit);
-            }
-            foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
+        foreach (var wolf in World.S.Wolves) {
+            if (!Shotguns.Level(cave, wolf.CaveFloor) || cave == null && !World.Sees(wolf.Pos)) continue;
+            var (tail, nose) = WolfBodies.Body(wolf);
+            for (int i = 0; i < 4; i++) Try(tail.Lerp(nose, i / 3f), WolfHit);
         }
+        if (cave == null) foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
         foreach (var other in World.Players)
             if (other != World.Me && other.RespawnIn <= 0 && other.CaveFloor.HasValue == cave.HasValue && other.Pos.DistanceTo(World.Player) <= World.Data.SightRadius)
                 Try(other.Pos, PersonHit);
@@ -1007,8 +1002,8 @@ public partial class WorldView : Node3D {
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
         Wolf? best = null; float nearest = float.MaxValue;
         foreach (var wolf in World.Wolves) {
-            if (!World.Sees(wolf.Pos)) continue;
-            float ground = World.WalkingHeight(wolf.Pos);
+            if (!Shotguns.Level(World.Me.CaveFloor, wolf.CaveFloor) || wolf.CaveFloor == null && !World.Sees(wolf.Pos)) continue;
+            float ground = World.Footing.Of(wolf);
             // Along the line of sight where it passes the wolf, a few centimetres at a time.
             float middle = (To3(wolf.Pos, ground + .5f) - origin).Dot(direction);
             for (float along = middle - 1.6f; along <= middle + 1.6f; along += .04f) {
@@ -1080,7 +1075,10 @@ public partial class WorldView : Node3D {
         // The film moves everything by its own clock.
         if (World == null || filming) return;
         float dt = Paused ? 0 : Math.Min((float)delta, .1f);
-        Elapsed += dt;
+        // Everything drawn on a clock runs on the game's own time. A world that starts again earlier, such as one loaded,
+        // ends the hits and holds of the one before.
+        if (World.Time < Elapsed) { combatReactions.Clear(); hitStops.Clear(); }
+        Elapsed = World.Time;
         combatReactions.Expire(Elapsed);
         for (int i = hitStops.Count - 1; i >= 0; i--) if (Elapsed >= hitStops[i].Until) hitStops.RemoveAt(i);
         SyncCamera();
@@ -1119,8 +1117,8 @@ public partial class WorldView : Node3D {
         }
         pipeLayer.Update(World, known, surfacePeople, camera, Layer == Layer.Underground, PipePreviewTile,
             PlacingRotation, PlacingPipeShape, removalMark.Shown.Pipe);
-        // The sun and the light move every frame by the window's own clock, which each server update corrects.
-        UpdateLighting(LitAt ?? Clocked(dayClock, World.Time, true, dt));
+        // The sun and the light follow the game's own time.
+        UpdateLighting(LitAt ?? World.Time);
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
@@ -1147,9 +1145,9 @@ public partial class WorldView : Node3D {
     }
 
     private void PosePier(PierProp model, Thing pier, float dt, bool live) {
-        float share = Math.Clamp(Clocked(model.Building, pier.Progress, live, dt) / World.Piers.StageSeconds, 0, 1);
+        float share = Math.Clamp(pier.Progress / World.Piers.StageSeconds, 0, 1);
         float seaLevel = CoastView.LevelAtTide(World.Beach.Tide);
-        float progress = Math.Clamp(Clocked(model.BoatWork, pier.BoatProgress, live, dt), 0, 1);
+        float progress = Math.Clamp(pier.BoatProgress, 0, 1);
         model.Sync(pier, World.Data, live, share, progress, seaLevel);
         int builder = pier.BoatBuilder;
         if (!live || pier.BoatBerth == 0 || builder == 0) return;
@@ -1160,7 +1158,7 @@ public partial class WorldView : Node3D {
 
     private void PoseBoat(BoatProp model, Thing boat, float dt) {
         PlayerState? rower = null, passenger = null;
-        float time = World.Remote ? model.CrewClock.Follow(World.Time, World.Time, dt) : World.Time;
+        float time = World.Time;
         foreach (var player in World.Players) {
             if (player.BoatId != boat.Id) continue;
             if (player.BoatSeat == 0) rower = player; else passenger = player;
@@ -1169,11 +1167,11 @@ public partial class WorldView : Node3D {
             rower.BoatStep == BoatStep.Leaving && passenger?.BoatStep == BoatStep.None ? 1 :
             Mathf.SmoothStep(.72f, .99f, Boats.SeatShare(rower, time));
         bool occupied = rower != null || passenger != null;
-        model.Sync(World.Boats, boat, dt, World.Time, World.Remote, occupied, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
+        model.Sync(boat, World.Time, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview);
         if (!occupied) return;
         foreach (var player in World.Players) {
             if (player.BoatId != boat.Id || RigOf(player.Id) is not ActorRig rig || !rig.Root.Visible) continue;
-            float floor = player.BoatStep == BoatStep.None ? 0 : World.Piers.Height(player.BoatShore) ?? -Terrain.BedDepth(player.BoatShore);
+            float floor = player.BoatStep == BoatStep.None ? 0 : World.Boats.ShoreHeight(player.BoatShore);
             float atOars = player.BoatSeat == 0 ? 1 : player.BoatStep == BoatStep.None ? Boats.HandoffShare(rower, time) : player.BoatHandoff;
             model.Hull.ShowRider(rig, atOars, player, time, floor);
         }
@@ -1236,7 +1234,8 @@ public partial class WorldView : Node3D {
         bool stopped = HitStopped(World.Player);
         // By a blow that has just landed the body holds its pose, drawn where the game has it.
         player.Update(at, action, target, stopped ? 0 : dt, aims || (door?.Backing ?? false),
-            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me));
+            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me),
+            paced: door == null ? SurfaceStep.Paced(at, World.Me.SurfaceCrossing, default) : null);
         if (FirstPerson && door == null &&
             action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle or ActorAction.Aim) {
             // In first person the body faces the view, including while walking sideways or backward.
@@ -1259,7 +1258,7 @@ public partial class WorldView : Node3D {
         foreach (var worker in World.Workers) {
             if (!crew.TryGetValue(worker.Id, out var entry)) {
                 var rig = new ActorRig(ActorSkin.Worker);
-                entry = (rig, new ActorState { Position = worker.Pos }, new LocalClock(.25f), new TunnelCrewView(rig));
+                entry = (rig, new ActorState { Position = worker.Pos }, new TunnelCrewView(rig));
                 CaveMouthLight.Receive(rig.Root);
                 scene.AddChild(entry.Rig.Root); crew.Add(worker.Id, entry);
             }
@@ -1298,13 +1297,13 @@ public partial class WorldView : Node3D {
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
             // A passenger looks the way the ferry's bow points: at the landing.
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
-            bool sameAction = state.Action == work;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
             state.Update(worker.Pos, work, facing, dt, backing: aboard || atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
-                eating: campfire.Eating, playedTime: hop >= 0 ? hop * Ferries.HopSeconds : null);
+                eating: campfire.Eating, playedTime: hop >= 0 ? hop * Ferries.HopSeconds : null,
+                paced: SurfaceStep.Paced(worker.Pos, World.Remote ? null : worker.SurfaceCrossing, World.ReportedCrossings.GetValueOrDefault(-worker.Id)));
             if (pickingTunnel || assignment?.Kind == ThingKind.Tunnel && work == ActorAction.Hammer) {
-                float swing = Clocked(entry.WorkClock, worker.TunnelWorkClock, sameAction, dt);
+                float swing = worker.TunnelWorkClock;
                 state.Time = Math.Clamp(swing, 0, ActorAnimation.Duration(work));
             }
             state.Mark = Mark(assignment, state, work);
@@ -1325,7 +1324,7 @@ public partial class WorldView : Node3D {
                     ThingKind.Water => To3(Terrain.WaterPoint(worker.Pos) - (worker.Pos - Terrain.Lake).Normalized() * .45f),
                     _ => To3(waterTarget.Pos)
                 };
-                float progress = Math.Clamp(Clocked(entry.WorkClock, worker.WaterProgress, sameAction, dt), 0, 1);
+                float progress = Math.Clamp(worker.WaterProgress, 0, 1);
                 bool watering = waterTarget.Kind == ThingKind.Farm;
                 state.Surface = default;
                 WorkerWaterView.Show(entry.Rig, worker.Pos, point, worker.WaterAction, waterTarget.Kind == ThingKind.Hut, progress, vessel, filled,
@@ -1442,7 +1441,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>The flame of a torch in hand, fanned by a swing, and the sparks of each strike while it is being lit.</summary>
     private void Torch(ActorRig rig, ActorState state, PlayerState who, Vector2? at) {
-        rig.LightTorch(who.TorchLit && (!state.Surface.Crossing || rig.TorchShown), Elapsed, who.TorchFlare, night);
+        rig.LightTorch(who.TorchLit && (!state.Surface.Crossing || rig.TorchShown), World.Time, who.TorchFlare, night);
         // Each strike of steel on flint throws a few sparks from the torch head.
         if (state.Action != ActorAction.Kindle || !(state.Struck(.1875f) || state.Struck(.4375f)
             || state.Struck(.6875f) || state.Struck(.9375f))) return;
@@ -1523,7 +1522,8 @@ public partial class WorldView : Node3D {
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
             bool stopped = HitStopped(p.Pos);
             state.Update(at, action, facing, stopped ? 0 : dt, aims || (door?.Backing ?? steered),
-                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p));
+                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p),
+                paced: door == null ? SurfaceStep.Paced(at, null, World.ReportedCrossings.GetValueOrDefault(p.Id)) : null);
             state.Mark = Mark(subject, state, action);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
@@ -1618,7 +1618,12 @@ public partial class WorldView : Node3D {
                     pose = pose with { RaiseL = 30, OutL = 18, ElbowL = 60 };
                 // Under a low ceiling the figure bends or crawls, and nothing is carried in a hand that is on the floor.
                 float flinch = 1 - Mathf.SmoothStep(.035f, .29f, who.CaveBurnAge);
-                if (gait.Low) pose = gait.Pose(pose, state, tool, torch, holdLantern, flinch, CaveDenView.Punch(who.CaveHunt));
+                var hunter = World.CaveDens.HunterOf(who);
+                var denHunt = hunter?.DenHunt;
+                // A kick or punch reaches for the wolf as the game has the limb reach for it.
+                Vector3? blowAt = hunter == null ? null : CrawlBlows.Target(hunter, who.Pos, Vector2.FromAngle(who.CaveYaw),
+                    World.Footing.Of(who), World.Footing.Of(hunter), denHunt!.Front);
+                if (gait.Low) pose = gait.Pose(pose, state, tool, torch, holdLantern, flinch, CaveDenView.Punch(denHunt), blowAt);
                 bool freeHands = tool == null && !torch && !holdLantern && !barrel && vessel == null && !gait.Low
                     && pull.PullL <= 0 && pull.PullR <= 0 && door == null;
                 if (state.Action is ActorAction.Walk or ActorAction.Jog or ActorAction.Run || ActorAnimation.IsStep(state.Action))
@@ -1633,7 +1638,7 @@ public partial class WorldView : Node3D {
                 if (state.Action is ActorAction.Aim or ActorAction.Run && ShotgunView.InHands(who, state.Action) && !gait.Low && door == null
                     && !barrel && vessel == null && !state.Surface.Crossing && pull.PullL <= 0 && pull.PullR <= 0) {
                     gun = shotguns.HoldOf(who.Id, rig);
-                    float reloading = !Shotguns.Reloading(who) ? gun.Reload.Set(0, World.Time) : Clocked(gun.Reload, who.ReloadTime, World.Remote, dt);
+                    float reloading = Shotguns.Reloading(who) ? who.ReloadTime : 0;
                     pose = shotguns.Pose(gun, rig, pose, who, state, rig.Root.Rotation.Y, aimYaw, dt, reloading, torch);
                     holdLantern = false;
                 }
@@ -1644,11 +1649,11 @@ public partial class WorldView : Node3D {
                     if (gun.Gait.Landed) Sounds?.Play(Footsteps.Sound(World, state.Position), who == World.Me ? null : state.Position);
                 }
                 if (windup.Active && !ReviewPlayerHidden) localWindup.RememberYaw(rig.Root.Rotation.Y);
-                gait.Finish(rig, torch, flinch, CaveDenView.Kick(who.CaveHunt), CaveDenView.Punch(who.CaveHunt));
+                gait.Finish(rig, torch, flinch, CaveDenView.Kick(denHunt), CaveDenView.Punch(denHunt), blowAt);
             }
         }
         // A wolf that has a player in its jaws drags them along the floor, alive or dead.
-        if (CaveDenView.Dragged(who.CaveHunt)) CaveDenView.Drag(rig, who.CaveHunt!, To3(state.Position, state.Ground), who.TorchLit);
+        if (World.CaveDens.HunterOf(who) is { } guard && CaveDenView.Dragged(guard.DenHunt)) CaveDenView.Drag(rig, guard, To3(state.Position, state.Ground), who.TorchLit);
         rig.Lanterns?.Sync(World, who, equipped, holdLantern, ActorRig.TorchLightEnergy(night), state);
         if (downed == 0) PlaceSpecialPose(rig, state);
         if (gun == null) shotguns.Hide(who.Id);
@@ -1681,7 +1686,7 @@ public partial class WorldView : Node3D {
         else if (surface == null) rig.Root.Position = StandsAt(state.Position, state.Ground);
         else {
             pose = state.Surface.Stand(surface, pose, state.Position, yaw, dt, keepFacing, motion, report);
-            rig.Root.Position = To3(state.Position + state.Surface.Offset, state.Surface.Height);
+            rig.Root.Position = To3(state.Position, state.Surface.Height);
         }
         // The body leans about its feet into a turn, and the head looks ahead of it.
         rig.Root.Rotation = new Vector3(0, surface == null ? yaw : state.Surface.Yaw,
@@ -2233,7 +2238,7 @@ public partial class WorldView : Node3D {
         prop.Seen = true;
         prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
         float wobble = prop.Shake * MathF.Sin(Elapsed * 34);
-        float flicker = MathF.Sin(Elapsed * 13 + t.Id) * .5f + MathF.Sin(Elapsed * 7.3f + t.Id * 3) * .5f;
+        float flicker = MathF.Sin(World.Time * 13 + t.Id) * .5f + MathF.Sin(World.Time * 7.3f + t.Id * 3) * .5f;
         switch (prop) {
             case CaveBlockageProp blockage:
                 blockage.Pose(t, dt, watched, World.Time);
@@ -2266,7 +2271,7 @@ public partial class WorldView : Node3D {
                 FirebugShape.Fly(bug, t.Id, World.Firebugs.At(t), Elapsed, dt);
                 break;
             case DugProp dug:
-                float worked = Clocked(dug.Worked, t.Progress, live, dt);
+                float worked = t.Progress;
                 if (still && worked == dug.Drawn) break;
                 dug.Drawn = worked;
                 // Digging works it loose: it leans further over with the work done, and rocks as each push of the shovel lands.
@@ -2338,13 +2343,13 @@ public partial class WorldView : Node3D {
                 break;
             case HumanCorpseProp body when !body.Settled && t.HumanCorpse is { } corpse:
                 float age = Math.Max(0, World.Time - corpse.DiedAt);
-                float shown = Clocked(body.Age, age, live, dt);
+                float shown = age;
                 if (first && !Watched(t.Pos) && age >= corpse.VisibleAfter) shown = Math.Max(shown, HumanCorpseProp.FallSeconds);
                 body.ShowAge(shown, corpse.VisibleAfter);
                 break;
             case CarcassProp carcass:
                 // Thrown, the carcass covers the knockback while it is in the air and stays where it lands.
-                float since = Clocked(carcass.Dead, t.Progress, live, dt) - carcass.HitIn, dying = Math.Clamp(since / WolfModel.FallSeconds, 0, 1), thrown = Math.Min(1, dying / WolfModel.ThrowShare);
+                float since = t.Progress - carcass.HitIn, dying = Math.Clamp(since / WolfModel.FallSeconds, 0, 1), thrown = Math.Min(1, dying / WolfModel.ThrowShare);
                 // The killing blow thuds as it lands, heard only where the player saw the wolf fall.
                 if (!carcass.Landed && since >= 0) { carcass.Landed = true; if (watched) Sounds?.Play("wolf_hit", t.Pos); }
                 carcass.Body.Position = carcass.From * (1 - thrown);
@@ -2383,7 +2388,7 @@ public partial class WorldView : Node3D {
                 break;
             case ForgeProp forge:
                 ShowBlowing(forge, t, live, dt);
-                float heat = Clocked(forge.Heat, t.Heat, live, dt) / 100;
+                float heat = t.Heat / 100;
                 float forging = forge.Burning(t.Processing, dt);
                 // Hot coals glow on their own, as the fire over them dies down.
                 ShowGlow(forge.Glow, Math.Max(forging, Math.Clamp(heat / HotCoals, 0, 1)));
@@ -2412,7 +2417,7 @@ public partial class WorldView : Node3D {
                 // Out of fuel, the flames sink and shrink as the fire dies down.
                 float flames = campfire.Burning(burning, dt);
                 campfire.Fire.Visible = flames > 0;
-                campfire.Fire.Scale = new Vector3(1 + flicker * .08f, .85f + Rising(Elapsed * 9 + t.Id) * .3f, 1 - flicker * .08f) * flames;
+                campfire.Fire.Scale = new Vector3(1 + flicker * .08f, .85f + Rising(World.Time * 9 + t.Id) * .3f, 1 - flicker * .08f) * flames;
                 campfire.Fire.RotationDegrees = new Vector3(0, Elapsed * 40, 0);
                 campfire.Light.LightEnergy = flames * (1.2f + flicker * .3f) * (.35f + night * 1.4f);
                 if (burning && dt > 0 && Jitter() < dt * 3) Burst(RestsAt(t) + Vector3.Up * .55f, Cinders, 1, .5f, 1.1f, -1.4f, .025f);
@@ -2428,7 +2433,7 @@ public partial class WorldView : Node3D {
                 if (leverPressers.TryGetValue(t.Id, out var presser)) {
                     // The press turns to whoever works it. Its lever comes down as a shell starts, is held, and comes up as the shell is done.
                     var (rig, actor, reaction) = presser;
-                    float share = Clocked(station.Pressing, t.Progress, live, dt) / Shotguns.PressSeconds;
+                    float share = t.Progress / Shotguns.PressSeconds;
                     float weight = Mathf.SmoothStep(0, .15f, actor.Time);
                     station.Face(actor.Position);
                     station.Press(ActorAnimation.LeverPressed(share) * weight, t.Processing);
@@ -2548,7 +2553,7 @@ public partial class WorldView : Node3D {
                 break;
             case MineProp mine:
                 // Remembered mines carry only their stage and progress, so out of sight the cart rests outside, empty, and the lantern is out.
-                float stageShare = Math.Clamp(Clocked(mine.Built, t.Progress, live, dt) / World.Mines.StageSeconds, 0, 1);
+                float stageShare = Math.Clamp(t.Progress / World.Mines.StageSeconds, 0, 1);
                 bool finished = t.MineStage == MineStage.Open;
                 mine.Outline.Visible = !finished;
                 mine.Hole.Visible = t.MineStage > MineStage.Marked || stageShare > 0;
@@ -2580,16 +2585,13 @@ public partial class WorldView : Node3D {
         int blower = thing.GlassBlower;
         if (!live) { forge.Blowing.Hide(); return; }
         if (blower < 0 && crew.TryGetValue(-blower, out var worker))
-            forge.Blowing.Show(thing, worker.Rig, worker.State, World.Time, dt);
+            forge.Blowing.Show(thing, worker.Rig, worker.State);
         else if (blower == World.Me.Id)
-            forge.Blowing.Show(thing, playerRig, player, World.Time, dt);
+            forge.Blowing.Show(thing, playerRig, player);
         else if (blower > 0 && others.TryGetValue(blower, out var guest))
-            forge.Blowing.Show(thing, guest.Rig, guest.State, World.Time, dt);
-        else forge.Blowing.Unattended(thing, World.Time, dt);
+            forge.Blowing.Show(thing, guest.Rig, guest.State);
+        else forge.Blowing.Unattended(thing);
     }
-
-    /// <summary>A count the server keeps as a motion shows it: run on by the window's clock in sight, as it is out of sight.</summary>
-    private float Clocked(LocalClock clock, float count, bool live, float dt) => live ? clock.Follow(count, World.Time, dt) : clock.Set(count, World.Time);
 
     /// <summary>Metres a crate rises as it is lifted.</summary>
     private const float CrateLift = .35f;
@@ -2719,7 +2721,21 @@ public partial class WorldView : Node3D {
         foreach (var wolf in World.Wolves) {
             if (!wolves.TryGetValue(wolf, out var model)) {
                 model = new WolfModel { Last = wolf.Pos, Yaw = ActorAnimation.Yaw(Hunted(wolf) - wolf.Pos, 0), Ground = walkingGround ??= p => World.WalkingHeight(p) };
-                scene.AddChild(model.Root); wolves[wolf] = model;
+                wolves[wolf] = model;
+            }
+            // A wolf in the caves is drawn with the caves, which stay in view underground; one in the valley with the valley.
+            var region = wolf.CaveFloor == null ? scene : people;
+            if (model.Root.GetParent() != region) {
+                model.Root.GetParent()?.RemoveChild(model.Root);
+                region.AddChild(model.Root);
+                // Out of a crawl it stands its full height.
+                model.Root.Scale = Vector3.One;
+            }
+            if (wolf.CaveFloor is float floor) {
+                model.Root.Visible = World.Caves.Sees(wolf.Pos, floor);
+                CaveDenView.Pose(model, wolf, floor, wolf.Pos.DistanceTo(model.Last), Elapsed + wolf.Id % 7, dt);
+                model.Last = wolf.Pos;
+                continue;
             }
             // A wolf at a blow that has just landed holds its pose, and stays drawn where the game has it, which holds it too.
             if (HitStopped(wolf.Pos)) {
@@ -2737,8 +2753,7 @@ public partial class WorldView : Node3D {
             if (wolf.Tugging && tugs.ShowTugging(wolf, model, Elapsed, dt)) continue;
             if (wolf.Side != 0 && tugs.ShowHolding(wolf, model, RigOf(wolf.Target), Elapsed, dt)) continue;
             model.Steps = null;
-            if (wolf.Jump is { RunUp: WolfRunUp.None } jump) { ShowWolfJump(model, jump, dt); continue; }
-            model.JumpClock = 0;
+            if (wolf.Jump is { RunUp: WolfRunUp.None } jump) { ShowWolfJump(wolf, model, jump, dt); continue; }
             if (WolfCounter.Active(wolf)) { ShowWolfCounter(wolf, model, hunted, moved, dt); continue; }
             model.CounterStage = WolfCounterStage.None; model.CounterHitIn = 0;
             if (wolf.Pinning && wolf.LungeFrom != Vector2.Zero && tugs.ShowLunging(wolf, model, Elapsed, dt)) continue;
@@ -2840,18 +2855,12 @@ public partial class WorldView : Node3D {
             if (!World.Wolves.Contains(wolf)) { model.Root.QueueFree(); wolves.Remove(wolf); }
     }
 
-    /// <summary>
-    /// Shows a wolf jumping a ledge on its own clock, kept within a tenth of a second of the world's so it moves smoothly
-    /// between updates.
-    /// </summary>
-    private void ShowWolfJump(WolfModel model, WolfJump jump, float dt) {
-        float seconds = jump.Timing.Seconds;
-        model.JumpClock = Math.Abs(model.JumpClock - jump.Time) > .1f ? jump.Time : Math.Min(seconds, model.JumpClock + dt);
-        float t = model.JumpClock / seconds;
-        var at = jump.At(t);
+    /// <summary>Shows a wolf jumping a ledge at the world's own time into the jump, where the game has it.</summary>
+    private void ShowWolfJump(Wolf wolf, WolfModel model, WolfJump jump, float dt) {
+        float t = jump.Progress;
         model.Recoiling = 0;
-        model.Root.Visible = DrawsAt(at);
-        model.Root.Position = To3(at, jump.HeightAt(t));
+        model.Root.Visible = DrawsAt(wolf.Pos);
+        model.Root.Position = To3(wolf.Pos, World.Footing.Of(wolf));
         model.Yaw = ActorAnimation.Yaw(jump.Forward, model.Yaw);
         model.Turning.Hold(model.Yaw); model.Glance = 0;
         model.Root.Rotation = new Vector3(0, model.Yaw, 0);
@@ -3025,7 +3034,7 @@ public partial class WorldView : Node3D {
             return;
         }
         playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !belowShown && !tunnelShown && World.Me.BoatId == 0 && World.Me.PierShed == 0;
-        playerRing.Position = To3(World.Player + player.Surface.Offset, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
+        playerRing.Position = To3(World.Player, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
         bool showTunnel = Placing == ThingKind.Tunnel && Layer == Layer.Surface && !belowShown && World.Tunnel.Stage == TunnelStage.Unmarked;
         if (tunnelOutline.Visible != showTunnel) tunnelOutline.Visible = showTunnel;
         if (showTunnel) {
@@ -3110,8 +3119,6 @@ public partial class WorldView : Node3D {
     /// <summary>The sky light last written.</summary>
     private Color skyAmbient;
 
-    /// <summary>The world's time of day as the sun and light show it; a sleep that skips the night jumps it.</summary>
-    private readonly LocalClock dayClock = new(1);
     /// <summary>
     /// A review scene's own time on the world's clock to light the world for, so wolves, which are out only from dusk, can be
     /// looked at in daylight.
@@ -3173,7 +3180,8 @@ public partial class WorldView : Node3D {
         shade.Color = new Color(0, 0, 0, Mathf.MoveToward(shade.Color.A, changing ? 1 : 0, dt / (changing ? ShadeIn : ShadeOut)));
         shade.Visible = shade.Color.A > 0;
         caves.Show(belowShown, To3(player.Position, player.Ground + 1), FirstPerson);
-        denView.Show(belowShown ? World.Me.CaveHunt : null, playerRig, To3(player.Position, player.Ground), dt);
+        var hunter = belowShown ? World.CaveDens.HunterOf(World.Me) : null;
+        denView.Show(hunter, hunter == null ? null : ModelOf(hunter), To3(player.Position, player.Ground));
         // The camera follows the floor's rise and fall slowly, so its small steps do not shake the view.
         float floor = World.Caves.Floor;
         caveCameraFloor = belowShown && Math.Abs(floor - caveCameraFloor) < 1 ? Mathf.Lerp(caveCameraFloor, floor, 1 - MathF.Exp(-4 * dt)) : floor;

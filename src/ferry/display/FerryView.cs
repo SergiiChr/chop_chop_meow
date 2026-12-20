@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Draws the ferries, and tells where whoever rides one or crosses its ramp stands on it as drawn.</summary>
 internal sealed class FerryView {
     private readonly Node3D scene;
-    private readonly Dictionary<int, (FerryModel Model, LocalClock Out)> shown = new();
+    private readonly Dictionary<int, FerryModel> shown = new();
     private readonly Stack<FerryModel> spare = new();
     private readonly List<int> gone = new();
     /// <summary>Metres a hopping worker rises over the straight line between the ramp's tip and the water.</summary>
@@ -30,21 +30,19 @@ internal sealed class FerryView {
     internal void Sync(World world, float dt, float seaLevel, bool still, Func<Vector2, bool> draws) {
         gone.Clear();
         foreach (int id in shown.Keys) if (world.Ferries.Find(id) == null) gone.Add(id);
-        foreach (int id in gone) { shown[id].Model.Root.Visible = false; spare.Push(shown[id].Model); shown.Remove(id); }
+        foreach (int id in gone) { shown[id].Root.Visible = false; spare.Push(shown[id]); shown.Remove(id); }
         foreach (var ferry in world.Ferries.Fleet) {
-            if (!shown.TryGetValue(ferry.Id, out var entry)) {
-                entry = (spare.Count > 0 ? spare.Pop() : New(), new LocalClock(3));
-                shown[ferry.Id] = entry;
+            if (!shown.TryGetValue(ferry.Id, out var model)) {
+                model = spare.Count > 0 ? spare.Pop() : New();
+                shown[ferry.Id] = model;
             }
-            // Another machine's ferry moves thirty times a second: its way out is followed smoothly between updates.
-            float outward = world.Remote && ferry.Leg is FerryLeg.Inbound or FerryLeg.Outbound
-                ? entry.Out.Follow(ferry.Out, world.Time, dt) : entry.Out.Set(ferry.Out, world.Time);
-            var (at, bow) = world.Ferries.PoseAt(ferry, outward);
-            entry.Model.Root.Visible = ferry.Leg != FerryLeg.Away &&
+            // It is drawn where the game last had it along its lane.
+            var (at, bow) = world.Ferries.PoseAt(ferry, ferry.Out);
+            model.Root.Visible = ferry.Leg != FerryLeg.Away &&
                 (draws(at) || draws(at + bow * FerryPlan.Reach) || draws(at - bow * FerryPlan.HalfLength));
-            if (!entry.Model.Root.Visible) continue;
+            if (!model.Root.Visible) continue;
             float tip = ferry.Id == Ferries.Shore ? seaLevel + .02f : PierSite.DeckHeight + .045f;
-            entry.Model.Float(at, bow, seaLevel, still, Ferries.RampDown(ferry), tip);
+            model.Float(at, bow, seaLevel, still, Ferries.RampDown(ferry), tip);
         }
     }
 
@@ -56,17 +54,17 @@ internal sealed class FerryView {
     internal Vector3? Stand(World world, ITraveller t, out float hop) {
         hop = -1;
         if (t.Passage is not (Passage.Aboard or Passage.Boarding or Passage.GettingOff) || world.Ferries.Find(t.Ferry) is not FerryState ferry ||
-            !shown.TryGetValue(ferry.Id, out var entry)) return null;
+            !shown.TryGetValue(ferry.Id, out var model)) return null;
         bool cart = t is TradeOrder;
-        if (t.Passage == Passage.Aboard) return entry.Model.OnDeck(FerryWay.Place(cart, t.Spot));
+        if (t.Passage == Passage.Aboard) return model.OnDeck(FerryWay.Place(cart, t.Spot));
         var landing = Ferries.LandingOf(ferry);
         var plan = FerryPlan.ToPlan(landing.Dock, landing.Bow, t.Pos);
         switch (FerryWay.Stretch(landing.AtPier, t.Passage == Passage.Boarding ? t.PassageStep - 1 : t.PassageStep)) {
-            case FerryStretch.Deck: return plan.X > FerryPlan.HalfLength ? null : entry.Model.OnDeck(plan);
-            case FerryStretch.Ramp: return entry.Model.OnRamp(plan);
+            case FerryStretch.Deck: return plan.X > FerryPlan.HalfLength ? null : model.OnDeck(plan);
+            case FerryStretch.Ramp: return model.OnRamp(plan);
             case FerryStretch.Hop:
                 float share = Math.Clamp((plan.X - FerryPlan.Reach) / FerryLanding.Hop, 0, 1);
-                var tip = entry.Model.OnRamp(FerryPlan.RampTip(plan.Y));
+                var tip = model.OnRamp(FerryPlan.RampTip(plan.Y));
                 var water = WorldView.StandsAt(t.Pos);
                 float height = Mathf.Lerp(tip.Y, water.Y, share);
                 if (cart) return water with { Y = height };

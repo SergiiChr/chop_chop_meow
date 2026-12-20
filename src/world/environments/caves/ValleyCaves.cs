@@ -23,6 +23,8 @@ internal static class ValleyCaves {
     private const float CrawlLength = 8;
     /// <summary>Metres of crawl in the middle of a passage that gates what lies beyond it.</summary>
     private const float GateLength = 6;
+    /// <summary>The floor at X1, the way in from the valley.</summary>
+    public static Vector3 Mouth { get; }
     /// <summary>The middle of the campfire room, X3.</summary>
     public static Vector3 Campfire { get; }
     /// <summary>The end of the side passage where the skeleton lies with the diary, X2.</summary>
@@ -54,6 +56,7 @@ internal static class ValleyCaves {
 
         // West of X1: the low way in, the campfire room and the passages round it.
         int x1 = Place(new Vector3(Entrance.X, 0, Entrance.Y));
+        Mouth = places[x1];
         var inside = Entrance + Inward * 4;
         int a = Place(At(29, -29)), b = Place(At(34, -42));
         int roomLow = Place(At(30.5f, -63)), roomMiddle = Place(At(25.5f, -61.5f)), roomHigh = Place(At(21, -58));
