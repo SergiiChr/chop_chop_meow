@@ -60,17 +60,18 @@ internal static class CavePoses {
 
     /// <summary>
     /// A fist of a figure on hands and knees driven out at a wolf's muzzle in front of it, <paramref name="punch"/>
-    /// from 0 to 1 of the way out: the right fist, or the left one with the light it holds.
+    /// from 0 to 1 of the way out toward <paramref name="target"/> (<see cref="CrawlBlows.Fist"/>): the right fist, or
+    /// the left one with the light it holds.
     /// </summary>
-    internal static Pose Punch(Pose pose, float punch, bool left) =>
-        Support(pose, left, new Vector3(left ? .09f : -.09f, .29f, .56f + .46f * punch), Math.Min(1, punch * 3));
+    internal static Pose Punch(Pose pose, float punch, bool left, Vector3? target) =>
+        Support(pose, left, CrawlBlows.Fist(punch, left, target), Math.Min(1, punch * 3));
 
-    internal static void ShowExtras(ActorRig rig, float crawl, bool torch, float recoil, float kick, float punch) {
+    internal static void ShowExtras(ActorRig rig, float crawl, bool torch, float recoil, float kick, float punch, Vector3? target) {
         // A torch held under the face, or thrust flame first at a wolf in front.
         if (torch && crawl > .42f)
             rig.AimHeldTorch(new Vector3(-.18f + .09f * recoil, Mathf.Lerp(.64f, .30f, crawl) - .06f * recoil, .85f)
                 .Lerp(new Vector3(0, .22f, 1), Math.Min(1, punch * 3)));
-        if (kick > 0) rig.PlaceBoot(true, new Vector3(.118f, .11f + .11f * kick, -.30f - .38f * kick), Basis.Identity);
+        if (kick > 0) rig.PlaceBoot(true, CrawlBlows.Boot(kick, target), Basis.Identity);
     }
 
     private static Pose LowPose(float z) {

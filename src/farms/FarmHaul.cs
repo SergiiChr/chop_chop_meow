@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace ChopChopMeow;
 
-/// <summary>A farm plot's part of the Haul job: seed from its own harvest goes back into its input slots, what a sowing takes comes in and the harvest goes out.</summary>
+/// <summary>A farm plot's part of Haul: seed from the harvest goes back in, the next sowing is stocked and the harvest and Organic waste go out.</summary>
 internal sealed class FarmHaul : PlaceHaul {
     public FarmHaul(World world) : base(world) { }
 
@@ -15,11 +15,13 @@ internal sealed class FarmHaul : PlaceHaul {
             else if (world.SourceFor(item, w.Pos, farm.Id) is Thing source) Offer(ref best, Bring(farm, source, item, room, farm.Inventory[item], sowing));
         }
         if (farm.Output == null) return;
+        bool blocked = farm.Progress >= world.Farms.HarvestSeconds && (Farms.Damaged(farm.FarmStage) ? !Farms.WasteFits(farm)
+            : farm.FarmStage == FarmStage.Ripe && !world.Farms.YieldFits(farm));
         foreach (var (item, _) in farm.Output.Items) {
             int free = farm.Output.Free(item);
             if (free == 0) continue;
-            // A harvest waits on the plot until its output has room for all of it.
-            bool full = farm.Output.Room(item) < plot.Yield.GetValueOrDefault(item);
+            // When all slots are occupied, taking any stack away can make room for the next harvest or cleanup.
+            bool full = blocked || farm.Output.Room(item) < plot.Yield.GetValueOrDefault(item);
             if (Taker(farm, item, free, farm.Output.Object(item)) is (Thing store, int count)) Offer(ref best, TakeOut(farm, store, CarryBox.Output, item, count, full));
             // With no storage for it, spare seed stacks up in the plot's own input slots.
             else if (plot.Sow.ContainsKey(item) && farm.Inventory.SlotRoom(item) > 0)
