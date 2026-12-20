@@ -13,6 +13,8 @@ public sealed class PageMemory {
     public readonly HashSet<RecipeGroup> ClosedGroups = new();
     /// <summary>Whether the trading post shows hiring rather than shipping.</summary>
     public bool Hiring;
+    /// <summary>The Town prices sections the player has closed.</summary>
+    public readonly HashSet<string> ClosedPriceSections = new();
     /// <summary>The number of the packed crate opened from the backpack, or 0 for an empty crate.</summary>
     public int CarriedCrate;
     /// <summary>The backpack cell of the open steel barrel.</summary>

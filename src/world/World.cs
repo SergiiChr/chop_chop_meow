@@ -157,7 +157,7 @@ public sealed class Thing {
     public FarmStage FarmStage { get; set; }
     /// <summary>Growth seconds left in the liter already in use by the plot.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FarmWaterLeft { get; set; }
-    /// <summary>A pile turned into compost: it takes leaves, grass and food and slowly turns them into fertilizer.</summary>
+    /// <summary>A pile turned into compost: it takes leaves, grass, Organic waste and food and slowly turns them into fertilizer.</summary>
     public bool Compost { get; set; }
     /// <summary>A compost that workers bring no food to; food put in by hand still rots into fertilizer.</summary>
     public bool SkipFood { get; set; }
@@ -1070,7 +1070,12 @@ public sealed partial class World {
         if (t.Kind == ThingKind.Tunnel) return t.TunnelStage != TunnelStage.UtilityTunnel ? "The utility tunnel is already dug."
             : BestTool(Mines.DiggingTool) == null ? "A pickaxe is required to dig the utility tunnel." : null;
         if (t.Kind == ThingKind.Pier) return Piers.ConstructionBlock(t);
-        if (t.Kind == ThingKind.Farm) return t.FarmStage switch { FarmStage.Ripe => null, FarmStage.Growing => "The wheat is not ripe yet.", _ => "Nothing grows here yet. Sow the plot with wheat seeds and fertilizer." };
+        if (t.Kind == ThingKind.Farm) return t.FarmStage switch {
+            FarmStage.Ripe => null,
+            FarmStage.Growing => "The wheat is not ripe yet.",
+            _ when Farms.Damaged(t.FarmStage) => "Assign a worker to Farm to clear the damaged crops.",
+            _ => "Nothing grows here yet. Sow the plot with wheat seeds and fertilizer."
+        };
         if (worker && TreePlanting.IsYoung(t)) return "Woodcutters wait for adult trees.";
         if (t.Kind == ThingKind.Tree && t.TreeStage == 1)
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
@@ -2020,9 +2025,13 @@ public sealed partial class World {
         }
         for (int kind = 0; kind < objects.Length; kind++) if (objects[kind] > 0) yield return new(Item.Keyed[kind], objects[kind]);
     }
-    /// <summary>Orders <paramref name="lots"/> purchases of a good Town sells: tools one by one, the rest in crates.</summary>
+    /// <summary>Whether Town sells this item now, after any goal for its schematic listing has been revealed.</summary>
+    public bool CanBuy(string item) => Data.Market.Goods.TryGetValue(item, out var trade) && trade.Buys.HasValue
+        && (trade.SchematicGoal is not GoalId goal || Goals.Status(goal) != GoalStatus.Hidden);
+
+    /// <summary>Orders <paramref name="lots"/> purchases of an item Town sells, each loose or in a crate according to its lot size.</summary>
     public bool Buy(Thing sign, string item, int lots) {
-        if (!Data.Market.Buys.ContainsKey(item) || lots <= 0) return false;
+        if (lots <= 0 || !CanBuy(item)) return false;
         if (CartBlock(sign) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.Buy, sign.Id, item: item, count: lots)) return false;
         int price = LotPrice(item) * lots, units = Lot(item) * lots;
@@ -2519,7 +2528,7 @@ public sealed partial class World {
         HoldRefusal.ToolsOnly => "The tool station only holds tools, buckets and bottles.",
         HoldRefusal.FilledTool => "The tool station only holds empty buckets and bottles.",
         HoldRefusal.NotUsed => NotUsedHere(item),
-        HoldRefusal.CompostOnly => "The compost takes leaves, grass and food.",
+        HoldRefusal.CompostOnly => "The compost takes leaves, grass, Organic waste and food.",
         HoldRefusal.OtherResource => Phrase("This is ", A(PileName(t)!), " pile."),
         HoldRefusal.PackerOnly => t.Packs == "" ? "Choose what to pack first." : $"The packing station takes {Data.Name(t.Packs).ToLowerInvariant()} and empty crates.",
         HoldRefusal.SellOnly => "Town only takes packed crates.",
@@ -2548,7 +2557,7 @@ public sealed partial class World {
         throw new InvalidOperationException("Compost turned with nothing in it that rots.");
     }
     /// <param name="unit">The object the item's key finds in its box, for a vessel holding something eaten, such as a bottle of jam.</param>
-    public bool Compostable(string item, Item? unit = null) => item is "leaves" or "grass" || IsFood(item, unit);
+    public bool Compostable(string item, Item? unit = null) => item is "leaves" or "grass" or Farms.OrganicWaste || IsFood(item, unit);
     /// <summary>Turns a pile into compost or back; refused while it holds something the new use would not take.</summary>
     public bool SetCompost(Thing pile, bool on) {
         if (pile.Kind != ThingKind.Pile || pile.Compost == on) return false;
@@ -3501,7 +3510,7 @@ public sealed partial class World {
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Enum.IsDefined(t.FarmStage) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.DenWolves == null || loaded.DenWolves.Any(w => w == null || w.CaveFloor == null || w.DenHunt != null)
