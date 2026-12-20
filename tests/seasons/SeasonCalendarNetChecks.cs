@@ -1,4 +1,6 @@
+using System.Linq;
 using System.Threading.Tasks;
+using Godot;
 using static Checks;
 using static SetupSteps;
 using static WorldSteps;
@@ -19,10 +21,13 @@ public partial class Game {
     }
 
     private async Task GuestSeesTheCalendarTurnToAutumn() {
-        await Until(() => world is { Day: 60, Season: Season.Summer, DayInSeason: 30 } && HasLabel(corner.Clock, "Summer · 30/30"),
+        await Until(() => world is { Day: 60, Season: Season.Summer, DayInSeason: 30 } && HasLabel(corner.Clock, "Summer"),
             "the guest's clock showing the last day of summer");
+        var label = corner.Clock.FindChildren("*", "Label", true, false).OfType<Label>()
+            .FirstOrDefault(text => text.Text.StartsWith("Summer"));
+        Require(label is { Text: "Summer", HorizontalAlignment: HorizontalAlignment.Center }, "the clock should show the season name alone, centered below the time");
         Signal("guest-saw-summer");
-        await Until(() => world is { Day: 61, Season: Season.Autumn, DayInSeason: 1 } && HasLabel(corner.Clock, "Autumn · 1/30"),
+        await Until(() => world is { Day: 61, Season: Season.Autumn, DayInSeason: 1 } && label.Text == "Autumn",
             "the guest's clock changing to the first day of autumn");
     }
 }

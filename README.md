@@ -277,7 +277,7 @@ Under the wages it shows the coins sales brought in since dawn, green once they 
 Beside a trading post, put coins on it to pay in, or click it to pick up all its coins and put them in your backpack.
 
 The day dial in the top-right corner shows the sun crossing its arc from sunrise to sunset, then the moon in its current phase until dawn.
-Below the clock, the current season shows its day out of 30. The settlement's running day count stays above it.
+The current season's name is centered below the settlement's day and time.
 A hit flashes red along the screen edges, and they pulse faintly while food or drink is under 15%.
 Your stomach growls as food falls under 20%, and again at 15%, 10% and 5%.
 

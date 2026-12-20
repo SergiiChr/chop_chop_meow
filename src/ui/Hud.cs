@@ -28,7 +28,7 @@ public partial class ClockPlate : PanelContainer {
     public void Refresh() {
         var now = (world.Day, Minute: (int)(world.DayPhase * GameData.MinutesPerDay), world.MoonUp);
         if (now == shown) return;
-        if (now.Day != shown.Day) season.Text = $"{world.Season} · {world.DayInSeason}/{SeasonCalendar.DaysPerSeason}";
+        if (now.Day != shown.Day) season.Text = world.Season.ToString();
         shown = now;
         int hour = (int)world.Hour;
         time.Text = $"Day {now.Day} · {hour}:{now.Minute % 60:00}";
