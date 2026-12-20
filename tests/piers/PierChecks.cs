@@ -150,9 +150,9 @@ public static class PierChecks {
             if (past >= turnaround) up = false;
             else if (past <= -turnaround) up = true;
             var direction = up ? forward : -forward;
-            var before = world.Player;
+            var before = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
             world.MovePlayer(direction * (data.WalkSpeed * dt), dt);
-            time += ActorAnimation.Advance(ActorAction.Jog, dt, world.Player.DistanceTo(before));
+            time += ActorAnimation.Advance(ActorAction.Jog, dt, SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default).DistanceTo(before));
             var motion = world.Me.SurfaceCrossing;
             climbed |= motion.Crossing?.Tier == SurfaceCrossingTier.HandStep;
             hopped |= motion.Crossing?.Tier == SurfaceCrossingTier.HopDown;
@@ -175,9 +175,10 @@ public static class PierChecks {
                 float last = world.WalkingHeight(world.Player), largest = 0;
                 int between = 0;
                 for (int frame = 0; frame < 240 && (world.Player - edge).Dot(direction) < 1.65f; frame++) {
-                    var lastAt = world.Player;
+                    var lastAt = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
                     if (frame > 0) world.MovePlayer(direction * (data.WalkSpeed / 60), 1 / 60f);
-                    time += ActorAnimation.Advance(ActorAction.Jog, 1 / 60f, world.Player.DistanceTo(lastAt));
+                    var paced = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
+                    time += ActorAnimation.Advance(ActorAction.Jog, 1 / 60f, paced.DistanceTo(lastAt));
                     var pose = ActorAnimation.PoseAt(ActorAction.Jog, time, true);
                     surface.Stand(world, pose, world.Player, yaw, 1 / 60f, motion: world.Me.SurfaceCrossing);
                     largest = Mathf.Max(largest, Mathf.Abs(surface.Height - last));

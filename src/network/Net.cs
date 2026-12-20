@@ -446,7 +446,7 @@ public partial class Net : Node {
             if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                     me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
-                    crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
+                    crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn, me.SurfaceCrossing.Phase, me.SurfaceCrossing.TravelOn);
             else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                 me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence);
         }
@@ -489,9 +489,10 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
-            float caveFloor, float yaw, float aim, float pitch, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
+            float caveFloor, float yaw, float aim, float pitch, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn,
+            float phase, float travelOn) =>
         ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen,
-            new CrossingRange(crossingStart, crossingEnd, movingOn));
+            new CrossingRange(crossingStart, crossingEnd, movingOn, phase, travelOn));
 
     private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
             float caveFloor, float yaw, float aim, float pitch, int seen, CrossingRange range) {
@@ -506,7 +507,8 @@ public partial class Net : Node {
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Step = (MoveStep)step;
         if (float.IsFinite(aim)) p.Aim = aim;
         if (float.IsFinite(pitch)) p.AimPitch = Math.Clamp(pitch, -Shotguns.MostPitch, Shotguns.MostPitch);
-        p.ReportedCrossing = p.CaveFloor == null && range.Valid && range.Near(at, .12f) ? range : default;
+        p.ReportedCrossing = p.CaveFloor == null && World.Footing.Reported(p, range) is { } crossing
+            && crossing.BodyAt(World, range.Phase, range.TravelOn).At.DistanceSquaredTo(at) <= .12f * .12f ? range : default;
         p.ReportedCrossingWarp = warp;
     }
 
@@ -648,7 +650,7 @@ public partial class Net : Node {
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void SeeImpact(int kind, int id, Vector2 at, float height, float caveFloor,
         Vector2 direction, float damage, bool fatal, int wound) {
-        if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.DenWolf || id < 0 ||
+        if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.Wolf || id < 0 ||
             !at.IsFinite() || !float.IsFinite(height) || float.IsInfinity(caveFloor) || !direction.IsFinite() ||
             !float.IsFinite(damage) || damage <= 0 || !Enum.IsDefined((Wound)wound)) return;
         var recipient = (CombatantKind)kind;

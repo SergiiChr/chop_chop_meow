@@ -122,7 +122,7 @@ public sealed class SleepCycle(World world) {
         if (SleepingCabin(sleeper) is { Locked: true }) { sleeper.HearsWolves = false; return; }
         using var _ = world.ActAs(sleeper);
         bool hears = false;
-        foreach (var wolf in world.Wolves) if (world.Sees(wolf.Pos)) { hears = true; break; }
+        foreach (var wolf in world.Wolves) if (wolf.CaveFloor == null && world.Sees(wolf.Pos)) { hears = true; break; }
         if (hears && !sleeper.HearsWolves) world.Say("You hear something");
         sleeper.HearsWolves = hears;
     }
