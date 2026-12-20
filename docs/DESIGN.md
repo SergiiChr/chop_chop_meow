@@ -198,7 +198,7 @@ Simulation and data:
 | `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
 | `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Produce job at a station, and the packing station's version of it, which packs crates |
 | `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
-| `src/Recovery.cs` | Skipping to dawn while downed |
+| `src/actors/player/death/Deaths.cs`, `src/actors/player/death/model/DeathCause.cs` | A player falling, the recovery box their belongings wait in, the respawn countdown and skipping to dawn while downed without a cabin |
 | `src/items/containers/bottles/Water.cs` | The refillable three-liter bottle and drinking at a water source |
 | `src/items/containers/barrel/Barrels.cs`, `src/items/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
 | `src/items/containers/buckets/model/Bucket.cs`, `src/items/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
@@ -232,7 +232,7 @@ UI and input:
 | `src/ui/TapeWindow.cs` | The window in the left third of the screen that shows a picture drawn on the side as an old tape would: a cabin's door from inside, and a den's wolf in a crawl |
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
-| `src/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
+| `src/actors/player/death/display/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
 | `src/mines/display/MinePanel.cs` | The mine's building steps, miners and outputs |
 | `src/ui/WorkerHats.cs` | Hats showing open and assigned crew places at a mine or tunnel |
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
@@ -366,7 +366,7 @@ UI and input:
 | `src/storage/display/ToolRackPanel.cs` | A tool station |
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
 | `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
-| `src/RecoveryBoxPanel.cs` | A recovery box |
+| `src/actors/player/death/display/RecoveryBoxPanel.cs` | A recovery box |
 | `src/WelcomePage.cs`, `src/PlansPanel.cs`, `src/BackpackPage.cs` | The welcome page, the building plans and the backpack page |
 | `src/StoragePanel.cs` | A chest or other plain storage |
 | `src/packing/display/PackerPanel.cs` | The packing station panel and its good picker |
@@ -1014,12 +1014,12 @@ As food falls under 20% (`GameData.GrowlBelow`), and with every further 5% gone 
 
 #### Death and recovery boxes
 
-A blast kills differently (`World.Die(blown: true)`): the backpack is lost with no recovery box, and `PlayerState.Blown`
+A blast kills differently (`Deaths.Die(blown: true)`): the backpack is lost with no recovery box, and `PlayerState.Blown`
 marks the player until they respawn, so the wake-up message names no box.
 
 Death moves carried items to a recovery box and respawns the player after a 30-second timer in the free cabin nearest to where they fell, or at the clearing without one.
 Recovery boxes are never automation storage and disappear once empty.
-A box made for a player in the caves rests on the cave floor there (`World.RecoveryBox`).
+A box made for a player in the caves rests on the cave floor there (`Deaths.RecoveryBox`).
 
 A player or worker killed in combat leaves a `HumanCorpse` for one in-game day measured from death, including across
 a save and load. It does not block movement or hold the victim’s inventory. When the living pose is visible, the
@@ -2784,7 +2784,7 @@ A charge on the ground is a `ThingKind.ExplosiveCharge` thing. `Thing.Fuse` hold
 
 1. Everything within `BlastRadius` on the charge's level is collected: the surface, or the cave floor within the same
    reach in height.
-2. Players in reach, or inside a cabin, aboard a boat or on a Pier in reach, die with `World.Die(blown: true)`.
+2. Players in reach, or inside a cabin, aboard a boat or on a Pier in reach, die with `Deaths.Die(blown: true)`.
    Workers in reach are removed (`World.Lose`), and so are valley wolves and a den wolf out after a player.
 3. Each thing in reach is felled, broken, cleared or destroyed (`Explosives.BlastThings`, `Construction.Blast`,
    `Boats.Destroy`, `Piers.Destroy`). The blast keeps where each broken rock or deposit stood (`Blast.Rocks`), so each

@@ -186,7 +186,7 @@ public sealed class Explosives(World world) {
             if (player.RespawnIn > 0) continue;
             if (!Inside(player) && !Reaches(charge, player.Pos, player.CaveFloor)) continue;
             blast.Victims.Add(new BlastVictim { Kind = BlastVictimKind.Player, X = player.Pos.X, Y = player.Pos.Y, Player = player.Id });
-            using (world.ActAs(player)) world.Die(blown: true);
+            using (world.ActAs(player)) world.Deaths.Die(blown: true);
         }
         var workers = world.S.Workers;
         for (int i = workers.Count - 1; i >= 0; i--) {

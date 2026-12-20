@@ -292,7 +292,7 @@ internal static class BarrelChecks {
         loaded.Deserialize(world.Serialize());
         Require(loaded.Backpack[Barrel.Item] == 4 && Vessels.Count(loaded.Backpack, Barrel.Item, Water.Liquid, 13) == 1 && Vessels.Count(loaded.Backpack, Bucket.Item, Water.Liquid, 7) == 1 && !loaded.CanSprint,
             "the barrel and bucket keep their fill and carry rules after a save loads");
-        world.Die();
+        world.Deaths.Die();
         loaded.Deserialize(world.Serialize());
         Require(loaded.Dead && loaded.CanSprint && loaded.Nearest(ThingKind.Grave, world.Player) is Thing grave && Vessels.Count(grave.Inventory, Barrel.Item, Water.Liquid, 13) == 1,
             "the new backpack and the recovery box both load after death");
