@@ -61,6 +61,13 @@ internal class Gathering {
         w.Loading = w.Bag.Room(item) > 0;
         if (spot.Remaining > 0) return true;
         if (rule?.GoneWhenSpent == true) world.S.Things.Remove(spot);
+        if (spot.Kind == ThingKind.Log && spot.OfTree != 0 && world.CanWork(w, ThingKind.Stump)) {
+            foreach (var stump in world.ThingsOf(ThingKind.Stump)) {
+                if (stump.OfTree != spot.OfTree || stump.Remaining <= 0) continue;
+                World.MoveTo(w, spot.Id, stump);
+                return true;
+            }
+        }
         if (!world.NextSpot(w, spot.Id, spot.Kind == ThingKind.Log ? ThingKind.Tree : spot.Kind, spot.Pos)) w.Loading = false;
         return true;
     }

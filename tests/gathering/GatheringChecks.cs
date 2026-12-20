@@ -43,6 +43,7 @@ public static class GatheringChecks {
         Test(CheckBuildingOverStumpsAndBushesClearsThem, data);
         Test(CheckNewValleyGrowsBushesOnOpenGround, data);
         Test(CheckWoodcutterDigsUpStumpsWhileAShovelHangs, data);
+        Test(CheckWoodcutterDigsTheirStumpBeforeANearerTree, data);
         Test(CheckWoodcutterWithoutAShovelGoesOnChopping, data);
         Test(CheckBushDiggerGoesToTheNextBushNotToLeaves, data);
         Test(CheckLeafRakerLeavesBushesAlone, data);
@@ -555,6 +556,21 @@ public static class GatheringChecks {
         // The felled tree held 5 wood and its stump 3 more; the woodcutter tops their hands up to 12 at the next tree before storing.
         Work(lot.World, 60, () => lot.Chest.Inventory["wood"] > 0);
         Require(lot.Chest.Inventory["wood"] == 12 && lot.World.Find(lot.Next.Id) == null, $"the tree's 5 wood, its stump's 3 and 4 from the next tree should reach storage in one load: {lot.Chest.Inventory["wood"]}");
+    }
+
+    private static void CheckWoodcutterDigsTheirStumpBeforeANearerTree(GameData data) {
+        var lot = Woodlot(data);
+        lot.Rack.Inventory.Add("steel_shovel", 1);
+        var logs = lot.World.ThingsOf(ThingKind.Log);
+        Work(lot.World, 60, () => logs.Count > 0);
+        Require(logs.Count == 1, "the woodcutter first fells a tree and leaves a Log");
+        var log = logs[0];
+        var stump = lot.World.ThingsOf(ThingKind.Stump).Single();
+        lot.World.Add(ThingKind.Tree, log.Pos + (log.Pos - stump.Pos).Normalized(), World.TreeWood);
+        lot.World.Look();
+        Work(lot.World, 60, () => lot.World.Find(log.Id) == null);
+        Require(lot.World.Find(log.Id) == null && lot.Cutter.Assignment == stump.Id,
+            "after cutting the Log, the woodcutter should take their shovel to its stump before starting another tree");
     }
 
     private static void CheckWoodcutterWithoutAShovelGoesOnChopping(GameData data) {

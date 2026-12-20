@@ -1158,7 +1158,7 @@ A gatherer whose spot runs out goes on to the next known spot of the same resour
 
 Woodcutters skip trees that have yet to become adults.
 Stumps are part of gathering wood.
-A woodcutter who fells a tree digs up its stump next while a tool station has a shovel, and counts any other known stump as a spot like a tree, going to whichever is nearer.
+After cutting the Log, a woodcutter digs up its stump if a tool station has a shovel. When looking for another spot, they choose the nearest known tree, Log or stump they have the tool for.
 With no shovel to be had they leave stumps and go on chopping.
 A worker carries one tool at a time, so they swap the axe for the shovel at a tool station and back.
 Digging up bushes is a job of its own: a worker given a bush goes on to the next known bush and never rakes leaves, and a worker raking leaves never digs up a bush.

@@ -122,10 +122,12 @@ public sealed class HeavyCarry(World world) {
 
     internal void Intent(PlayerState player, int id, Vector2 direction) {
         if (id == 0 || player.HeavyCarryId != id || !direction.IsFinite()) return;
-        var carry = active.Find(c => c.Player == player && c.Thing.Id == id);
-        if (carry == null) return;
-        carry.Intent = direction.LimitLength();
-        carry.IntentLeft = IntentTimeout;
+        foreach (var carry in active) {
+            if (carry.Player != player || carry.Thing.Id != id) continue;
+            carry.Intent = direction.LimitLength();
+            carry.IntentLeft = IntentTimeout;
+            return;
+        }
     }
 
     internal void Rejoin(PlayerState player) {
