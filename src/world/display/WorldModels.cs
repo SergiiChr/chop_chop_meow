@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -215,10 +215,19 @@ public sealed class PileProp : Prop {
     }
 }
 
-public sealed class FarmProp : Prop {
+public sealed class FarmProp(int variant) : Prop {
     internal FarmSoil Soil = null!;
-    /// <summary>The plot's looks by <see cref="Farms.CropLook"/> from 1: sown soil, small straws, tall green plants and ripe wheat; one shows at a time over the soil.</summary>
-    public Node3D[] Crops = Array.Empty<Node3D>();
+    internal MeshInstance3D Rows = null!, Crop = null!;
+    private int cropLook;
+
+    /// <summary>Shows the crop and soil. A remembered crop has no water reading and keeps the soil's look while its crop stays the same.</summary>
+    public void ShowCrop(int look, float? water = null) {
+        if (water.HasValue || cropLook != look) Soil.Show(water ?? 0, look > 0);
+        if (cropLook == look) return;
+        cropLook = look;
+        Rows.Visible = look > 0;
+        Crop.Mesh = look > 1 ? FarmShape.Field(look, variant) : null;
+    }
 }
 
 public sealed class PackerProp : Prop {
@@ -263,8 +272,10 @@ public static class WorldModels {
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
                 if (prop is FarmProp farm) {
-                    farm.Crops[0].Visible = id != 0;
-                    farm.Soil.Show(5, farm.Crops[0].Visible);
+                    farm.ShowCrop(id == 0 ? 0 : 1, 5);
+                    var fieldLooks = new Node3D();
+                    for (int look = 2; look <= Farms.LastRemainsLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    Stage(fieldLooks);
                 }
                 if (prop.Plumbing is { } plumbing) { plumbing.Show(true); plumbing.Water(true, 0); }
                 if (prop is RackProp rack) {
@@ -571,7 +582,7 @@ public static class WorldModels {
             case FurnaceProp furnace: furnace.Glow.Visible = false; furnace.Stock.Fill("wood", 1, data); break;
             case StoveProp stove: stove.Glow.Visible = false; break;
             case ForgeProp forge: forge.Glow.Visible = false; break;
-            case FarmProp farm: farm.Crops[0].Visible = farm.Crops[^1].Visible = true; break;
+            case FarmProp farm: farm.ShowCrop(Farms.RipeLook); break;
             case PileProp pile: pile.Stock.Fill("wood", 1, data); break;
             case PackerProp packer: packer.Stock.Fill("bread", 1, data); break;
         }
@@ -980,25 +991,19 @@ public static class WorldModels {
 
     /// <summary>A farm plot with a 6×6 packed-earth pad and a long log frame, showing tilled rows and crops once sown.</summary>
     private static FarmProp Farm(int id) {
-        var prop = new FarmProp();
+        var prop = new FarmProp(id % 3);
         var body = prop.Body;
         const float scale = Farms.HalfSize * 2 / Construction.ZoneSize;
         var yard = Pivot(body, Vector3.Zero);
         yard.Scale = new Vector3(scale, 1, scale);
         var pad = Add(yard, PileShape.Yard, PileShape.Ground, new Vector3(0, .01f, 0));
         Add(body, PileShape.FarmFrame, PileShape.Timber, new Vector3(0, .01f, 0));
-        int variant = id % 3;
-        var soil = Pivot(body, Vector3.Zero);
-        var rows = Add(soil, FarmShape.Soil, FarmShape.Earth, Vector3.Zero);
-        rows.Name = "TilledSoil";
-        prop.Soil = new FarmSoil(pad, rows);
-        Node3D Field(int stage) {
-            var field = Pivot(body, Vector3.Zero);
-            Add(field, FarmShape.Crop(stage, variant), FarmShape.Foliage, Vector3.Zero);
-            return field;
-        }
-        prop.Crops = new[] { soil, Field(0), Field(1), Field(2) };
-        foreach (var crop in prop.Crops) crop.Visible = false;
+        prop.Rows = Add(body, FarmShape.Soil, FarmShape.Earth, Vector3.Zero);
+        prop.Rows.Name = "TilledSoil";
+        prop.Rows.Visible = false;
+        prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
+        body.AddChild(prop.Crop);
+        prop.Soil = new FarmSoil(pad, prop.Rows);
         return prop;
     }
 

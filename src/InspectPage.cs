@@ -63,12 +63,13 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     protected override bool StoresFromHotbar => true;
     public override bool OpensBackpack => thing.IsStorage;
     protected override bool PoursFromBag(string item) => world.PoursInto(thing, thing.Inventory, item, world.S.Backpack.Object(item)) != null;
+    protected virtual bool ShowsPlumbing => true;
 
     protected override void Build() {
         Headline();
         Reach();
         Body();
-        if (thing.PlumbingSlot is Inventory plumbingSlot) {
+        if (ShowsPlumbing && thing.PlumbingSlot is Inventory plumbingSlot) {
             var window = panel.ShowTools(190);
             window.AddChild(Style.Heading("Plumbing", 19));
             var row = new HBoxContainer();
