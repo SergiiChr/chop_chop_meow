@@ -131,6 +131,7 @@ Bored at his office desk, the hero watches catgirls dance on his screen until th
 A ring builds under the boss's last words and takes over as the hero looks into the camera.
 He smashes the monitor, then hits the boss across the face with the bat.
 The swing slows before the camera cuts close.
+The room, the swing, the boss's scream and the impact stretch and drop in pitch under a deep, drawn-out slow-motion sound.
 The boss's cheek folds around the barrel and teeth tumble from his mouth.
 The hero drops the bat and runs down the aisle as the boss folds onto the carpet, then turns right along the wall.
 That night he rushes to pack, looking at the door.

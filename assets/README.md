@@ -574,6 +574,7 @@ them out of the game.
   [Pixabay recording](https://pixabay.com/sound-effects/film-special-effects-tinnitus-7048/) ·
   [Original recording, CC0](https://freesound.org/people/Klangkobold/sounds/455304/).
 - `train.mp3` — six seconds of "Inside old train" by kokoreli777 (Pixabay 169418).
+- `slow_motion.ogg` — the slow-motion sound under the bat swing, synthesized for this project from descending harmonics and filtered noise.
 - `office.mp3` — thirteen seconds of "IT office 3" by thellywellyn (Pixabay 535970).
 - `office_room.mp3` — thirteen seconds of "Office ambience 01 (owi)" by freesound_community (Pixabay 57193), laid over
   it.
