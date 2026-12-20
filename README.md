@@ -164,6 +164,7 @@ game, Load game, Join game, Options, Controls and Quit.
 Choose Controls from the start or pause menu to see the mouse and keyboard shortcuts.
 
 The pause menu also has New game and Quit; both ask first, since anything done since the last save is lost.
+New games open directly in the clearing.
 
 Options holds a render resolution picker, a frame rate limit (off, 60 or 90 fps), an anti-aliasing picker, a paint
 filter switch (on by default), a fullscreen switch (off by default), a frame rate counter switch (on by default, shown
