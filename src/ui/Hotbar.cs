@@ -19,12 +19,10 @@ public partial class Hotbar : PanelContainer {
     public System.Collections.Generic.List<ItemSlot> Buttons { get; } = new();
     /// <summary>The diary's badge, shown once the player has found part of the diary, with a dot while a day waits to be read.</summary>
     public Button DiaryBadge { get; }
-    private readonly Button landOwnership;
+    private readonly BadgeStamp diaryStamp, landOwnershipStamp;
     private readonly Panel unread;
     // Set by the first find taken here, so the badge that comes with it waits behind the day it opened and is stamped into the row as that closes.
     private bool stampDiary;
-    /// <summary>Seconds the diary's badge takes to be stamped into the row.</summary>
-    private const float StampSeconds = .45f;
     public System.Collections.Generic.List<Badge> Counts { get; } = new();
 
     public Hotbar(UiKit kit, SidePanel panel, HeldCursor cursor, Action openLandOwnership) {
@@ -40,11 +38,15 @@ public partial class Hotbar : PanelContainer {
         // The diary's badge waits for the player's first find.
         DiaryBadge = MenuIcon("diary", "diary", "Diary", () => panel.Open(Page.Diary), new Color("51454b"));
         DiaryBadge.Visible = false;
+        diaryStamp = new BadgeStamp(DiaryBadge);
         unread = Style.Corner(new Panel { Name = "unread", MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(16, 16) }, 1, 0, 2);
         unread.AddThemeStyleboxOverride("panel", Style.Flat(Style.Brick, 8, 0, Style.Rim, 2));
         DiaryBadge.AddChild(unread);
         slots.AddChild(DiaryBadge);
-        landOwnership = MenuIcon("land_ownership", "land_ownership", LandOwnershipMap.Title, openLandOwnership, new Color("545440"));
+        var landOwnership = MenuIcon("land_ownership", "land_ownership", LandOwnershipMap.Title, openLandOwnership, new Color("545440"));
+        landOwnership.Visible = world.LandClaims.MapRevealed;
+        landOwnershipStamp = new BadgeStamp(landOwnership);
+        world.Replaced += RestoreLandOwnershipBadge;
         slots.AddChild(landOwnership);
         var divider = new ColorRect { Color = new Color(Style.Beige, .6f), CustomMinimumSize = new Vector2(3, 46), SizeFlagsVertical = SizeFlags.ShrinkCenter }; slots.AddChild(divider);
         for (int i = 0; i < 9; i++) slots.AddChild(HotbarButton(i));
@@ -56,16 +58,7 @@ public partial class Hotbar : PanelContainer {
     /// </summary>
     public void StampDiaryOnFirstFind() => stampDiary = !DiaryBadge.Visible;
 
-    /// <summary>Brings the diary's badge down into the row like a stamp: large, tilted and faint, then hard and flat in its place with a small bounce.</summary>
-    private void Stamp() {
-        DiaryBadge.PivotOffset = DiaryBadge.CustomMinimumSize / 2;
-        DiaryBadge.Modulate = new Color(1, 1, 1, 0);
-        // The row lays its badges out again as this one shows, which sets its size and tilt back, so each step starts from its own value.
-        var tween = DiaryBadge.CreateTween().SetParallel();
-        tween.TweenProperty(DiaryBadge, "scale", Vector2.One, StampSeconds).From(Vector2.One * 2.4f).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
-        tween.TweenProperty(DiaryBadge, "rotation_degrees", 0f, StampSeconds).From(-14f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-        tween.TweenProperty(DiaryBadge, "modulate:a", 1f, StampSeconds * .4f).From(0f);
-    }
+    internal void RestoreLandOwnershipBadge() => landOwnershipStamp.Restore(world.LandClaims.MapRevealed);
 
     /// <summary>A matte badge with a colored illustration and a key cap when it has a shortcut.</summary>
     private Button MenuIcon(string id, string art, string tooltip, Action action, Color color, string? key = null) {
@@ -150,12 +143,9 @@ public partial class Hotbar : PanelContainer {
     public void Refresh() {
         var me = world.Me;
         bool badgeShown = Diary.Started(me) && !(stampDiary && panel.ReadingSheet.Visible);
-        if (badgeShown != DiaryBadge.Visible) {
-            DiaryBadge.Visible = badgeShown;
-            if (badgeShown && stampDiary) Stamp();
-        }
+        diaryStamp.SetVisible(badgeShown, stampDiary);
         if (badgeShown) stampDiary = false;
-        landOwnership.Visible = world.LandClaims.MapRevealed;
+        landOwnershipStamp.SetVisible(world.LandClaims.MapRevealed, animate: true);
         bool waiting = Diary.AnyUnread(me);
         if (unread.Visible != waiting) unread.Visible = waiting;
         for (int slot = 0; slot < Buttons.Count; slot++) {

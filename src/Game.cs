@@ -291,6 +291,7 @@ public partial class Game : Node, IGameFlow {
         ending.Joined(back);
         // The world the window joined is complete only now, after the server's first update.
         goalPopup.SkipKnownGoals();
+        hotbar.RestoreLandOwnershipBadge();
         shownHealth = world.Health;
         if (session is Session.Starting starting) Begin(starting.Slot);
         else if (session is Session.Returning returning) Notify($"{returning.Note} You are back in your game.");

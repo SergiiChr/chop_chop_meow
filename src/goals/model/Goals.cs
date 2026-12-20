@@ -31,7 +31,7 @@ public sealed class Goals(World world) {
         new(GoalId.Diary, "A success story", "Find all the diary pages."),
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
-        new(GoalId.PrivateProperty, "Private property", "To build here, the settlement needs to own the land under the whole building. Find the claim in Land ownership."),
+        new(GoalId.PrivateProperty, "Private property", "Can't just build stuff wherever you please. Buy new land to expand your build area."),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 

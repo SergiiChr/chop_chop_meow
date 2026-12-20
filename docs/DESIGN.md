@@ -380,6 +380,7 @@ UI and input:
 | `src/actors/player/WorkSpotPull.cs` | The walk at a worker's pace to the work spot of a station whose page is open, after half a second without input |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
 | `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
+| `src/ui/BadgeStamp.cs` | The stamp animation shared by toolbar badges revealed during play |
 
 Rendering and sound:
 
@@ -2717,8 +2718,10 @@ The world is a fixed 216-tile valley defined in `src/world/environments/terrain/
 `LandClaims.At` returns a claim by surface point. `LandClaim` exposes its fixed ID, name, bounds and price. `World.LandClaims` supplies settlement ownership and the footprint check.
 Surface construction checks the footprint at the snapped site. Caves keep their existing placement rules. Claim ownership is independent of movement, hand gathering and survey eligibility.
 `Construction.Build` records the first Badlands build attempt and any build refused for ownership. The server records those milestones before returning a refusal to the player.
-The first Badlands build attempt reveals the **Land ownership** badge. An ownership refusal reveals **Private property** in the Goal Log.
-`LandOwnershipMap` shows the owner and price of the claim under the pointer. `LandOwnershipChart` shows both regions at the same scale and draws claim boundaries only where their inside edge has been explored.
+The first Badlands build attempt stamps the **Land ownership** badge into the toolbar using the same animation as the Diary. An ownership refusal reveals **Private property** in the Goal Log.
+`LandOwnershipMap` shows the owner and price of the claim under the pointer or the claim the player has selected.
+`LandOwnershipChart` opens centered on the player, supports panning and zooming, and can fit both regions at the same scale.
+It draws claim boundaries only where their inside edge has been explored.
 
 ### Caves
 
