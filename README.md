@@ -1403,6 +1403,7 @@ The farm panel stacks seeds, fertilizer and water on the left, with wheat, seeds
 While the wheat grows, the panel shows how much growing time is left and says when it needs water.
 
 - A worker on Farm harvests ripe wheat and clears dead, spoiled or uprooted crops. The remains stay on the plot until cleared, and the next sowing waits even if seeds and fertilizer are ready.
+- While a plot is damaged, its panel shows the damage, cleanup progress, Organic waste and worker assignment. If cleanup needs room, any harvest left in the output is shown so it can be taken out. The growing controls return after cleanup.
 - Clearing a plot leaves 4 Organic waste in its output, enough for one batch of compost. The worker waits if the output is full. Move the waste to a compost pile by hand or let a worker on Haul carry it there.
 - A worker on Haul keeps the plot's input slots at one sowing, also while the wheat grows: seed from the plot's own harvest first, then seed and fertilizer from storage.
   The rest of the harvest goes to storage; spare seed that no storage takes stacks up in the plot's seed slot.

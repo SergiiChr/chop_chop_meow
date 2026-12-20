@@ -2521,6 +2521,7 @@ The yield goes into the plot's `Thing.Output`; nothing moves seed back into the 
 - A worker on Farm harvests ripe wheat and clears the remains of damaged crops.
 - `Farms.Damage` replaces a living crop with dead, spoiled or uprooted remains and resets the work on the crop. The stage and cleanup progress travel with the plot in saves and network updates.
 - Damaged plots wait for cleanup before sowing again. Cleanup shares the harvest work time and the farm's output, which must have room for all four Organic waste before the remains clear.
+- `FarmPanel` shows a cleanup view while the plot is damaged, with stocked harvest slots available when cleanup needs output space. The panel returns to its growing controls when the plot is cleared.
 - A worker on Haul keeps the input slots at one sowing, from the plot's own output first and then from storage, and carries out the rest (`FarmHaul`).
 - `BarrelHaul` sends the hauler to fill a bucket when the growing plot is dry.
   The worker walks between four places on the plot, stops to tip part of the bucket at each and keeps the empty bucket.

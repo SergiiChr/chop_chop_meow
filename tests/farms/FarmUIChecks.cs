@@ -9,6 +9,7 @@ public partial class Game {
     private async Task RunFarmUIChecks() {
         await TestClean(CheckFarmPageSaysWhenTheWheatRipensAndOnlyThenHarvest);
         await TestClean(CheckFarmPageShowsDamageFromTheServer);
+        await TestClean(CheckDamagedFarmShowsStockThatBlocksCleanup);
     }
 
     private async Task CheckFarmPageShowsDamageFromTheServer() {
@@ -19,9 +20,43 @@ public partial class Game {
         await Click(view.Screen(corner, .03f));
         await Until(() => HasLabel(panel, "Ripe · hold right mouse on the plot to harvest"), "the farm panel showing ripe wheat", 2);
         Require(Hosted.Farms.Damage(farm, FarmStage.Spoiled), "the server should mark the ripe crop as spoiled");
-        await Until(() => HasLabel(panel, "Spoiled crops · cleanup required") && OnPage("output_organic_waste")?.IsVisibleInTree() == true,
+        await Until(() => HasLabel(panel, "Spoiled crops · cleanup required") && OnPage("output_organic_waste")?.IsVisibleInTree() == true
+            && OnPage("cleanup_progress")?.IsVisibleInTree() == true,
             "the open farm panel showing spoilage and Organic waste", 2);
         Require(!HasLabel(panel, "hold right mouse"), "a spoiled crop should no longer offer a harvest");
+        Require(OnPage("input_wheat_seeds")?.IsVisibleInTree() != true && OnPage("input_fertilizer")?.IsVisibleInTree() != true
+            && OnPage("farm_water")?.IsVisibleInTree() != true && OnPage("output_wheat")?.IsVisibleInTree() != true,
+            "a damaged plot should hide the sowing inputs, watering controls and ordinary harvest slots");
+        Require(OnPage("farm_stages")?.IsVisibleInTree() != true && OnPage("progress")?.IsVisibleInTree() != true
+            && OnPage("cleanup_progress")?.IsVisibleInTree() == true && OnPage("workers")?.IsVisibleInTree() == true,
+            "a damaged plot should show cleanup progress and the worker button in place of the growth stages and progress");
+
+        farm.Progress = 0;
+        farm.FarmStage = FarmStage.Growing;
+        farm.Output!.Add(Farms.OrganicWaste, 4);
+        await Until(() => OnPage("farm_stages")?.IsVisibleInTree() == true && OnPage("farm_water")?.IsVisibleInTree() == true
+            && OnPage("progress")?.IsVisibleInTree() == true && OnPage("output_organic_waste")?.IsVisibleInTree() == true
+            && OnPage("cleanup_progress")?.IsVisibleInTree() != true,
+            "the same page restoring growth controls while keeping the Organic waste available", 2);
+        await CloseWithEsc();
+        RemoveThings(Hosted, t => t == farm);
+    }
+
+    private async Task CheckDamagedFarmShowsStockThatBlocksCleanup() {
+        var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3));
+        FarmSteps.DamageRipeWheat(Hosted, farm);
+        farm.Progress = Hosted.Farms.HarvestSeconds;
+        farm.Output!.Add("wheat", 4);
+        farm.Output.Add("grass", 1);
+        farm.Output.Add(Farms.OrganicWaste, 64);
+        await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the damaged plot appearing", 2);
+        await Click(view.Screen(farm.Pos + new Vector2(2.5f, 2.5f), .03f));
+        await Until(() => HasLabel(panel, "make room in the output") && OnPage("output_wheat")?.IsVisibleInTree() == true
+            && OnPage("output_grass")?.IsVisibleInTree() == true, "the output slots that can make room for cleanup", 2);
+        Require(OnPage("output_wheat_seeds")?.IsVisibleInTree() != true, "empty harvest slots should stay out of the cleanup view");
+        await Click("output_grass");
+        await Until(() => world.Held is { Item: "grass", Count: 1 }, "the player taking the grass blocking cleanup", 2);
+        await KeyStroke(Key.Escape);
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == farm);
     }
