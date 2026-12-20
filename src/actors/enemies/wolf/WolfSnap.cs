@@ -80,8 +80,8 @@ public sealed class WolfSnap(World world) {
         float heading = toward.LengthSquared() > 1e-6f ? toward.Angle() : wolf.Heading;
         // With the player nearer than a full leap, it hops as far as it can and still closes its jaws on them.
         var landing = aim - Vector2.FromAngle(heading) * Math.Min(landingGap, Math.Max(0, toward.Length() - ShortestHop));
-        // A lunge never carries a wolf up or down a ledge: it jumps those first.
-        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading) || !world.WolfJumps.SameLevel(wolf.Pos, mark) ||
+        // A lunge never carries a wolf up or down a ledge: it jumps those first. Its jaws reach only so high.
+        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading) || !world.Footing.WolfReaches(wolf, world.S.Actor) ||
             !world.WolfJumps.SameLevel(wolf.Pos, landing)) return false;
         wolf.Heading = heading;
         wolf.SnapTo = landing;
@@ -142,7 +142,7 @@ public sealed class WolfSnap(World world) {
         // Where the player's own window last had them, as the bite itself goes by.
         world.PlaceBiteTarget?.Invoke(world.S.Actor);
         var mark = BitePosition();
-        return InJaws(wolf, throat, mark) && world.WolfJumps.SameLevel(wolf.Pos, mark) && ClearTo(wolf.Pos, mark) == mark;
+        return InJaws(wolf, throat, mark) && world.Footing.WolfReaches(wolf, world.S.Actor) && ClearTo(wolf.Pos, mark) == mark;
     }
 
     /// <summary>Whether a point lies anywhere from the wolf's jaws back to its chest, within their reach to either side: it snaps at what it runs over.</summary>
@@ -235,7 +235,7 @@ public sealed class WolfSnap(World world) {
         // In the open it also bites a player it lands over, anywhere between its chest and its jaws.
         bool over = world.S.Actor.Door == Doorway.None && InJaws(wolf, throat, mark);
         bool hit = !world.Downed && !world.DoorTug.Tugged && (over || off.LengthSquared() <= Reach * Reach) &&
-            world.WolfJumps.SameLevel(wolf.Pos, mark) && ClearTo(wolf.Pos, mark, steps) == mark;
+            world.Footing.WolfReaches(wolf, world.S.Actor) && ClearTo(wolf.Pos, mark, steps) == mark;
         if (!hit) {
             wolf.Recover = MissRecovery;
             if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf);

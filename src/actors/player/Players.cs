@@ -184,7 +184,7 @@ public sealed partial class World {
             case Verb.SelectInHand: SelectInHand(c.Item); break;
             case Verb.SetHotbar: SetHotbar(c.Count, c.Item); break;
             case Verb.EndingShown: MarkEndingShown(); break;
-            case Verb.SkipMorning: SkipMorning(); break;
+            case Verb.SkipMorning: Deaths.SkipMorning(); break;
             case Verb.LeaveBoat: Boats.Leave(); break;
             case Verb.RowBoat: if (c.Target == S.Actor.BoatId) Boats.Row(c.Count, c.Other); break;
             case Verb.Wake: Sleep.Wake(); break;

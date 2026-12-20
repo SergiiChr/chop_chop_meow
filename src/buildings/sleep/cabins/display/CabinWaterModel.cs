@@ -1,18 +1,12 @@
 using System;
 using Godot;
+using static ChopChopMeow.CabinLadder;
 using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
 /// <summary>Fits the fixed ladder and mounted barrel to the cabin, with contact points for the worker.</summary>
 internal static class CabinWaterModel {
-    public const float LadderX = 1.58f, LadderWidth = .48f;
-    public static readonly float LadderZ = BarrelHaul.LadderApproach.Y;
-    public const float FirstRung = .24f, RungSpacing = .28f;
-    public const int RungCount = 10;
-    public static readonly Vector3 LadderApproach = new(BarrelHaul.LadderApproach.X, 0, LadderZ);
-    public static readonly Vector3 RoofEntry = new(1.18f, CabinShape.RoofSurface(LadderZ), LadderZ);
-    public static readonly Vector3 PourStand = new(.25f, CabinShape.RoofSurface(.62f), .62f);
     public static readonly Vector3 FillOpening = new(-.31f, 3.30f, .62f);
     private static readonly Vector3 BarrelCenter = new(-.54f, 3.09f, .62f);
     private const float FootLength = .19f, FootWidth = .17f;
@@ -42,7 +36,7 @@ internal static class CabinWaterModel {
         var rung = Metal("909a9d", .57f, .4f);
         for (int side = -1; side <= 1; side += 2) {
             float z = LadderZ + side * LadderWidth / 2;
-            float top = CabinShape.RoofSurface(z) + .41f;
+            float top = CabinRoof.RoofSurface(z) + .41f;
             Box(parent, new Vector3(.055f, top - .08f, .045f), new Vector3(LadderX, (top + .08f) / 2, z), rail);
             // The grab rails turn in over the roof.
             // Brackets carry the ladder back to the wall.
@@ -64,12 +58,12 @@ internal static class CabinWaterModel {
             float x = BarrelCenter.X + along * FootLength;
             foreach (int across in new[] { -1, 1 }) {
                 float z = BarrelCenter.Z + across * FootWidth;
-                float from = CabinShape.RoofSurface(z) - .016f;
+                float from = CabinRoof.RoofSurface(z) - .016f;
                 var bottom = new Vector3(x, from, z);
                 var top = new Vector3(x, BarrelCenter.Y - .09f, BarrelCenter.Z + across * .142f);
                 var leg = Box(mount, new Vector3(.066f, top.DistanceTo(bottom), .057f), (bottom + top) / 2, bracket);
                 leg.Rotation = new Vector3(MathF.Atan2(top.Z - z, top.Y - from), 0, 0);
-                Box(mount, new Vector3(.13f, .026f, .11f), bottom, foot, new Vector3(CabinShape.RoofPitchDegrees, 0, 0));
+                Box(mount, new Vector3(.13f, .026f, .11f), bottom, foot, new Vector3(CabinRoof.RoofPitchDegrees, 0, 0));
             }
         }
         // The upright barrel's lid faces left once the same shell is set on its side.

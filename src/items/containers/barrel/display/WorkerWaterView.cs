@@ -5,8 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>Fits a worker's feet, hands and vessel to the ladder, roof and water source.</summary>
 internal static class WorkerWaterView {
-    private const float LadderShare = .69f, RoofEdgeShare = .82f;
-    private const float RungTop = .02f, StandingToe = .155f;
+    private const float StandingToe = .155f;
     private static readonly Basis TowardRoof = new(Vector3.Up, -Mathf.Pi / 2);
     private static readonly Vector3 TravelGrip = new(-.34f, .80f, .13f);
 
@@ -33,22 +32,18 @@ internal static class WorkerWaterView {
     private static void ShowOnCabin(ActorRig rig, WorkerWaterAction action, float progress, string vessel, bool filled,
         CombatReactions.Reaction reaction, float yaw) {
         if (action == WorkerWaterAction.Pour) {
-            rig.Root.Transform = new Transform3D(TowardRoof, CabinWaterModel.PourStand);
-            var opening = TowardRoof.Inverse() * (CabinWaterModel.FillOpening - CabinWaterModel.PourStand);
+            rig.Root.Transform = new Transform3D(TowardRoof, CabinLadder.PourStand);
+            var opening = TowardRoof.Inverse() * (CabinWaterModel.FillOpening - CabinLadder.PourStand);
             WorkAtOpening(rig, vessel, filled, opening, progress, fill: false, roof: true, reaction, yaw);
             return;
         }
 
         float climb = action == WorkerWaterAction.ClimbDown ? 1 - progress : progress;
-        if (climb > RoofEdgeShare) {
+        if (climb > CabinLadder.RoofEdgeShare) {
             // Take two short steps across the roof.
             // Going back, the worker feels for the ladder without turning away.
-            float across = (climb - RoofEdgeShare) / (1 - RoofEdgeShare);
-            var entry = CabinWaterModel.RoofEntry;
-            var stand = CabinWaterModel.PourStand;
-            var onRoof = entry.Lerp(stand, across);
-            onRoof.Y = CabinShape.RoofSurface(onRoof.Z);
-            rig.Root.Transform = new Transform3D(TowardRoof, onRoof);
+            float across = (climb - CabinLadder.RoofEdgeShare) / (1 - CabinLadder.RoofEdgeShare);
+            rig.Root.Transform = new Transform3D(TowardRoof, CabinLadder.Climb(climb));
             float walk = across * ActorAnimation.Duration(ActorAction.Walk);
             var pose = ActorAnimation.PoseAt(ActorAction.Walk, walk, true);
             float ease = Math.Min(Mathf.SmoothStep(0, .15f, across), 1 - Mathf.SmoothStep(.85f, 1, across));
@@ -56,18 +51,18 @@ internal static class WorkerWaterView {
             return;
         }
 
-        var foot = CabinWaterModel.LadderApproach;
-        if (climb > LadderShare) {
-            float step = (climb - LadderShare) / (RoofEdgeShare - LadderShare);
+        var foot = CabinLadder.LadderApproach;
+        if (climb > CabinLadder.LadderShare) {
+            float step = (climb - CabinLadder.LadderShare) / (CabinLadder.RoofEdgeShare - CabinLadder.LadderShare);
             float move = Mathf.SmoothStep(0, 1, step);
-            float top = Rung(CabinWaterModel.RungCount - 1);
-            var entry = CabinWaterModel.RoofEntry;
-            var atEdge = new Vector3(foot.X, top - .20f, foot.Z).Lerp(entry, move);
+            float top = CabinLadder.Rung(CabinLadder.RungCount - 1);
+            var entry = CabinLadder.RoofEntry;
+            var atEdge = CabinLadder.Climb(climb);
             rig.Root.Transform = new Transform3D(TowardRoof, atEdge);
             float lead = Mathf.SmoothStep(0, .63f, step), follow = Mathf.SmoothStep(.48f, 1, step);
-            float toeL = atEdge.X - Mathf.Lerp(CabinWaterModel.LadderX, entry.X - .15f, lead);
-            float toeR = atEdge.X - Mathf.Lerp(CabinWaterModel.LadderX, entry.X - .15f, follow);
-            float leftY = Mathf.Lerp(Rung(CabinWaterModel.RungCount - 2), entry.Y, lead) + .14f * MathF.Sin(Mathf.Pi * lead);
+            float toeL = atEdge.X - Mathf.Lerp(CabinLadder.LadderX, entry.X - .15f, lead);
+            float toeR = atEdge.X - Mathf.Lerp(CabinLadder.LadderX, entry.X - .15f, follow);
+            float leftY = Mathf.Lerp(CabinLadder.Rung(CabinLadder.RungCount - 2), entry.Y, lead) + .14f * MathF.Sin(Mathf.Pi * lead);
             float rightY = Mathf.Lerp(top, entry.Y, follow) + .10f * MathF.Sin(Mathf.Pi * follow);
             var mount = LadderFeet(Mathf.Lerp(.62f, .82f, move), toeL, leftY - atEdge.Y,
                 rightY - atEdge.Y, toeR, lean: 18 * (1 - move));
@@ -78,15 +73,15 @@ internal static class WorkerWaterView {
             return;
         }
 
-        float rungs = climb / LadderShare * CabinWaterModel.RungCount;
-        int stepIndex = Math.Min((int)rungs, CabinWaterModel.RungCount - 1);
+        float rungs = climb / CabinLadder.LadderShare * CabinLadder.RungCount;
+        int stepIndex = Math.Min((int)rungs, CabinLadder.RungCount - 1);
         float phase = rungs - stepIndex, shift = Mathf.SmoothStep(0, 1, phase);
-        float fixedRung = Rung(stepIndex - 1), nextRung = Rung(stepIndex);
-        float swinging = Mathf.Lerp(Rung(stepIndex - 2), nextRung, shift) + .10f * MathF.Sin(Mathf.Pi * phase);
-        float nearRoof = Mathf.SmoothStep(CabinWaterModel.RungCount - 2, CabinWaterModel.RungCount, rungs);
-        float height = Math.Max(0, Mathf.Lerp(fixedRung, nextRung, phase) - .10f - .10f * nearRoof);
+        float fixedRung = CabinLadder.Rung(stepIndex - 1), nextRung = CabinLadder.Rung(stepIndex);
+        float swinging = Mathf.Lerp(CabinLadder.Rung(stepIndex - 2), nextRung, shift) + .10f * MathF.Sin(Mathf.Pi * phase);
+        float nearRoof = Mathf.SmoothStep(CabinLadder.RungCount - 2, CabinLadder.RungCount, rungs);
+        float height = CabinLadder.Climb(climb).Y;
         rig.Root.Transform = new Transform3D(TowardRoof, foot + Vector3.Up * height);
-        float footAhead = foot.X - CabinWaterModel.LadderX;
+        float footAhead = foot.X - CabinLadder.LadderX;
         bool leftSteps = stepIndex % 2 == 0;
         float raised = swinging - height, planted = fixedRung - height;
         float lifting = .065f * MathF.Sin(Mathf.Pi * phase);
@@ -106,14 +101,12 @@ internal static class WorkerWaterView {
             VesselAtGrip(vessel, TravelGrip), TravelGrip, hand, filled: filled);
     }
 
-    private static float Rung(int index) => index < 0 ? 0 : CabinWaterModel.FirstRung + index * CabinWaterModel.RungSpacing + RungTop;
-
-    private static Vector3 HandRung(int index) => index >= CabinWaterModel.RungCount ? RailGrip() :
-        new Vector3(CabinWaterModel.LadderX, Rung(index), CabinWaterModel.LadderZ + CabinWaterModel.LadderWidth * .28f);
+    private static Vector3 HandRung(int index) => index >= CabinLadder.RungCount ? RailGrip() :
+        new Vector3(CabinLadder.LadderX, CabinLadder.Rung(index), CabinLadder.LadderZ + CabinLadder.LadderWidth * .28f);
 
     private static Vector3 RailGrip() {
-        float z = CabinWaterModel.LadderZ + CabinWaterModel.LadderWidth / 2;
-        return new Vector3(CabinWaterModel.LadderX - .07f, CabinShape.RoofSurface(z) + .43f, z);
+        float z = CabinLadder.LadderZ + CabinLadder.LadderWidth / 2;
+        return new Vector3(CabinLadder.LadderX - .07f, CabinRoof.RoofSurface(z) + .43f, z);
     }
 
     private static Pose LadderFeet(float hips, float toeL, float yL, float yR, float toeR, float lean) {

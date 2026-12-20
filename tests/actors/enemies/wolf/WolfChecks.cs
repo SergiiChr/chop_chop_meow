@@ -25,7 +25,7 @@ public static class WolfChecks {
         Test(CheckAWolfThatFindsAPlayerInSightGoesForThemWithoutAHowl, data);
         Test(CheckAWolfCatchesAStraightRun, data);
         Test(CheckDensLetWolvesOutAtDusk, data);
-        Test(CheckARandomDenLetsOneMoreWolfOutEveryHour, data);
+        Test(CheckARandomDenWithAWolfInsideLetsItOutEveryHour, data);
         Test(CheckWolvesAreNoStrongerOnLaterNights, data);
         Test(CheckPatrollingWolfWalksAtHalfItsTrot, data);
         Test(CheckWolvesKeepToGroundAPlayerCanWalk, data);
@@ -262,7 +262,7 @@ public static class WolfChecks {
         Require(world.Wolves.All(w => w.Target == 0 && w.Mode == WolfMode.Patrol), "wolves out of their dens should patrol until they smell someone");
     }
 
-    private static void CheckARandomDenLetsOneMoreWolfOutEveryHour(GameData data) {
+    private static void CheckARandomDenWithAWolfInsideLetsItOutEveryHour(GameData data) {
         // Behind a locked cabin door the player is never reached, so every wolf let out stays out until the retreat.
         var world = EmptyWorld(data);
         StepInside(world, world.Add(ThingKind.Hut, world.Player + new Vector2(2, 0)));
@@ -275,9 +275,11 @@ public static class WolfChecks {
                 "one den should let one more wolf out an hour after dusk");
         SafeTick(world, data.HourSeconds);
         Require(world.Wolves.Count == WolfPatrols.Dens.Length + 2, "a den should let one more wolf out after each further hour");
-        // From dusk at 20:24 to the retreat at 05:00 eight whole hours pass.
+        // From dusk at 20:24 to the retreat at 05:00 eight whole hours pass, but each den has only its pack inside to let out.
         SafeTick(world, data.WolfRetreatStarts * data.DaySeconds - world.Time - 1);
-        Require(world.Wolves.Count == WolfPatrols.Dens.Length + 8, $"a night should let out one wolf an hour until the retreat, not {world.Wolves.Count - WolfPatrols.Dens.Length}");
+        int inside = WolfPatrols.Dens.Length * (WolfPatrols.PackPerDen - data.WolvesPerDen);
+        Require(world.Wolves.Count == WolfPatrols.Dens.Length + inside && world.DenWolves.All(wolf => wolf.Guard),
+            $"a night should let out one wolf an hour until no den has one of its pack left inside, {inside}, not {world.Wolves.Count - WolfPatrols.Dens.Length}");
     }
 
     private static void CheckWolvesAreNoStrongerOnLaterNights(GameData data) {
@@ -380,12 +382,14 @@ public static class WolfChecks {
     private static void CheckWolvesGoHomeBeforeDawn(GameData data) {
         var world = NightWorld(data);
         world.Player = Terrain.Point(120, 0);
-        var hunter = PlaceWolf(world, new Wolf { Pos = world.Player + Terrain.Seaward * 5 });
+        // One of the nearest den's pack, which it goes back into.
+        int den = Enumerable.Range(0, WolfPatrols.Dens.Length).MinBy(i => WolfPatrols.Dens[i].Door.DistanceTo(world.Player));
+        var hunter = PlaceWolf(world, new Wolf { Pos = world.Player + Terrain.Seaward * 5, Den = den });
         RunUntil(world, (world.Day - 1 + data.WolfRetreatStarts) * data.DaySeconds + .1f);
         SafeTick(world, .1f);
         Require(hunter.Target == 0 && hunter.Mode == WolfMode.Home, "an hour before dawn every wolf should give up its hunt and head home");
         for (int i = 0; i < 600 && world.Wolves.Contains(hunter); i++) SafeTick(world, .1f);
-        Require(!world.Wolves.Contains(hunter) && world.Dusk, "a wolf should go back into the nearest den before dawn");
+        Require(!world.Wolves.Contains(hunter) && world.DenWolves.Contains(hunter) && hunter.Den == den && world.Dusk, "a wolf should go back into its own den before dawn");
     }
 
     private static void CheckDensStayOpen(GameData data) {
