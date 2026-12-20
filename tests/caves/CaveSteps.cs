@@ -90,20 +90,21 @@ internal static class CaveSteps {
 
     /// <summary>
     /// The player starts a little way down a den's crawl, out of its wolf's hearing, and crawls in until the wolf comes
-    /// out after them.
+    /// out after them; returns the den's guard.
     /// </summary>
-    public static CaveHunt RouseDen(World world, int den) {
+    public static Wolf RouseDen(World world, int den) {
         var crawl = Map.Tunnels[ValleyCaves.DenCrawls[den]];
         SetupSteps.PutInCave(world, crawl.At(1));
         CrawlToward(world, den, 3.9f);
-        var hunt = world.CaveDens.Hunt;
-        Require(hunt is { WolfOut: true }, "a wolf should come out of its den at a player within four metres of it");
-        return hunt;
+        var guard = world.CaveDens.Hunter;
+        Require(guard?.DenHunt is { WolfOut: true }, "a wolf should come out of its den at a player within four metres of it");
+        return guard!;
     }
 
     /// <summary>The player rouses a den's wolf and backs out of its crawl the way they came, with the wolf at their heels, until it fights them on their feet.</summary>
-    public static CaveHunt OutOfTheCrawl(World world, int den) {
-        var hunt = RouseDen(world, den);
+    public static Wolf OutOfTheCrawl(World world, int den) {
+        var guard = RouseDen(world, den);
+        var hunt = guard.DenHunt!;
         var mouth = ValleyCaves.Ground(Map.Tunnels[ValleyCaves.DenCrawls[den]].At(0));
         for (int steps = 0; steps < 400 && world.Caves.Stance == CaveStance.Crawling; steps++) {
             world.MovePlayer((mouth - world.Player).Normalized() * .04f);
@@ -112,20 +113,21 @@ internal static class CaveSteps {
         Require(world.Caves.Stance != CaveStance.Crawling && !world.Downed, $"the player should get out of the crawl alive, but is {world.Caves.Stance} with health {world.Health}");
         world.Tick(.05f);
         Require(hunt.Stage == CaveDenStage.Standing, $"out of the crawl the wolf should fight the player on their feet, but it is in stage {hunt.Stage}");
-        return hunt;
+        return guard;
     }
 
     /// <summary>The player turns their back on the wolf after them, as one crawling away from it has.</summary>
-    public static void TurnBackOn(World world, CaveHunt hunt) => world.Caves.Face(world.Player - hunt.Wolf);
+    public static void TurnBackOn(World world, Wolf guard) => world.Caves.Face(world.Player - guard.Pos);
 
     /// <summary>The player strikes at the wolf each time it closes on them, and each of the first four blows should land.</summary>
-    public static void StrikeFourTimes(World world, CaveHunt hunt, string blow) {
+    public static void StrikeFourTimes(World world, Wolf guard, string blow) {
+        var hunt = guard.DenHunt!;
         for (int struck = 1; struck <= 4; struck++) {
             // A wolf in front keeps a head's length further from the place the game has the player at.
-            Until(world, 8, () => hunt.KickTime == 0 && hunt.Wolf.DistanceTo(world.Player) - CaveDens.Ahead(hunt) <= 1.3f, $"the wolf should close on the player again before {blow} {struck}");
+            Until(world, 8, () => hunt.KickTime == 0 && guard.Pos.DistanceTo(world.Player) - CaveDens.Ahead(hunt) <= 1.3f, $"the wolf should close on the player again before {blow} {struck}");
             world.CaveDens.Kick();
             for (float t = 0; t < .6f && hunt.Kicks < struck; t += .05f) world.Tick(.05f);
-            Require(hunt.Kicks == struck, $"{blow} {struck} should land on a wolf within reach, but {hunt.Kicks} have, with the wolf {hunt.Wolf.DistanceTo(world.Player):0.00} m away in stage {hunt.Stage} and the player's health at {world.Health}");
+            Require(hunt.Kicks == struck, $"{blow} {struck} should land on a wolf within reach, but {hunt.Kicks} have, with the wolf {guard.Pos.DistanceTo(world.Player):0.00} m away in stage {hunt.Stage} and the player's health at {world.Health}");
         }
     }
 

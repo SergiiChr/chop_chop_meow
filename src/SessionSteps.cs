@@ -83,6 +83,9 @@ public partial class Game {
         return said;
     }
 
+    /// <summary>The save slot that keeps the game while a check does what cannot be undone, loaded back once it ends.</summary>
+    private const int UndoSlot = 3;
+
     private async Task SurvivalReviewShot(string name) {
         if (Launch.Value("--review-captures") is not string folder) return;
         System.IO.Directory.CreateDirectory(folder);

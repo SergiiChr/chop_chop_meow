@@ -83,8 +83,6 @@ public sealed class DugProp : Prop {
     public Vector3 Middle;
     /// <summary>Where and how it was turned as it came out of the ground, which its throw starts from.</summary>
     public Transform3D Launch;
-    /// <summary>Seconds of digging done on it as its lean shows them, and the count it was last drawn at.</summary>
-    public readonly LocalClock Worked = new(1);
     public float Drawn = -1;
 }
 
@@ -102,8 +100,6 @@ public sealed class CarcassProp : Prop {
     public float HitIn;
     /// <summary>Whether the killing blow has landed, so its thud plays once.</summary>
     public bool Landed;
-    /// <summary>Seconds since the wolf was killed as its fall shows them.</summary>
-    public readonly LocalClock Dead = new(.5f);
     /// <summary>The leg a shot from close by took off it, lying apart.</summary>
     internal SeveredLimb? Severed;
 }
@@ -174,8 +170,6 @@ public sealed class ForgeProp : HearthProp {
     public MeshInstance3D Glow = null!;
     public Node3D Needle = null!, Lever = null!;
     internal GlassBlowingView Blowing = null!;
-    /// <summary>The forge's heat as its glow and gauge show it; a pump of the bellows jumps it at once.</summary>
-    public readonly LocalClock Heat = new(5);
     /// <summary>How far the bellows board was last pressed down, from 0 to 1, and seconds since it was let go.</summary>
     public float Press, Released;
     public Node3D[] Pleats = Array.Empty<Node3D>();

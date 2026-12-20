@@ -1286,17 +1286,20 @@ A cabin, a mine, a pile, a farm plot, pipes, a pump, a gravel path and a trading
 Workers do not go underground: they neither fetch from nor bring to what stands there, and cannot be assigned to it.
 
 Every wolf den is reached only by a crawl.
-Six metres from a den you hear growls from it, and four metres from it a wolf comes out after you.
+Each den holds its wolves by day: two of its pack lying at the back, and a guard that always stays at the den.
+Six metres from a den you hear growls from it, and four metres from it its guard comes out after you, or after whoever crawls nearer.
 A window at the left of the screen shows it, the same window that shows a cabin's door from inside when a wolf forces it.
-Space strikes at it: a punch when you face the wolf, a kick back at it when you have your back to it.
+Space strikes at it: a punch at its muzzle when you face the wolf, a kick back at its chest when you have your back to it. A blow lands only if your fist or boot reaches it.
 A blow that lands stops its bite and hurts it, and the fourth sends it back to its den.
 With a lit torch or a lantern in hand you punch with it: a blow with a lit torch sends the wolf home at once, and one with a lantern counts like any punch.
 Below half health the wolf takes hold of you and drags you toward the den, biting once a second.
 It takes you by the leg when your back is to it, and by the arm, head first, when you face it.
 You can strike again after the first second.
-With one bite left in you, or at the den, it pulls you all the way in and the wolves eat you.
+With one bite left in you, or at the den, it pulls you all the way in and the wolves lying there get up and eat you with it.
 If you get out of the crawl first, the wolf follows and fights you on your feet, where your weapons hit it and a torch swing sends it home.
-Beaten there, it falls as a valley wolf does and leaves a carcass to butcher for meat.
+Get out of the caves and it comes out after you, by day as by night, until it loses you and goes back to its den.
+A wolf hunting you in the valley follows you into the caves as well.
+Beaten, it falls as any wolf does and leaves a carcass to butcher for meat. Its den gets a new guard at dusk.
 If you die underground, the recovery box stays where you fell, and one for what does not fit after taking a building down or stopping a craft there stays on the cave floor too.
 
 Pale saltpeter deposits sit in the walls of the passages where you can walk or bend, as veins of crusts climbing the rock.
@@ -1640,7 +1643,7 @@ Click a filled boat icon under **Docks**, or click a hull and choose **Board boa
 Outline icons show empty docks. Hover over one to see whether it is free, reserved for a hull under construction, or waiting for a boat already on its way.
 The first player takes the oars, and a second can ride on the other seat.
 Hold W to row ahead or S to back up. A and D turn the bow, even while the boat is stationary.
-Let go to coast to a stop. The hull and both seats rise and tip with the sea waves.
+Let go to coast to a stop. The hull and both seats rise and tip with the sea waves, and so do you.
 Choose **Get off** alongside a dock or within stepping distance of a shore. A passenger can step ashore while the rower keeps moving.
 When the rower steps off alongside a free berth, the boat stays where they tied it up. A passenger still aboard takes the oars.
 
@@ -1650,8 +1653,9 @@ The tide refills squares it covers on the island's low shelf. Squares above the 
 
 ## Wolves and night
 
-Five wolf dens, small caves at the foot of the mountains, each let one wolf out at dusk (20:24), so the hour or two before bed is risky too.
-After that one den, picked at random, lets one more wolf out every hour until the wolves head home, so a night sees about thirteen.
+Five wolf dens, small caves at the foot of the mountains, each let one wolf of its pack out at dusk (20:24), so the hour or two before bed is risky too.
+After that one den, picked at random among those with a wolf still inside, lets one more out every hour until the wolves head home, so a night sees up to ten.
+The same wolves live in the dens night after night: a wolf you kill is missing until its den raises a new one, one a night, up to two in each den's pack.
 They patrol the valley at a walk, each its own way, turning wherever the ground ahead is blocked; wolves walk only where you can.
 Wolves are the same every night: one stands two blows of a steel axe and falls to the third or the fourth, and its fourth bite brings a healthy player down to half health.
 
@@ -1723,7 +1727,7 @@ A wolf that misses is carried on past you in one more bound, then stands stagger
 A wolf you have hit then runs in an arc away from you and back in for another bite.
 In a cabin's doorway the same snap is how a wolf takes hold of you: only a bite that lands starts a tug.
 
-An hour before dawn every wolf gives up and heads back to the nearest den.
+An hour before dawn every wolf gives up and heads back to its own den, and lies there through the day.
 
 ### Fire
 
@@ -1797,7 +1801,7 @@ underground reaches nothing on the surface:
   Its rock is gone and a scorched hollow is left in the foot of the mountain where it stood.
   Its crawl falls in: a rock fall closes it a metre and a half from the passage it leaves, and nobody can go in past that.
   Whoever is in the crawl and out of the blast's reach is put out at the rock fall.
-  No wolf comes out of the den again, at dusk or at a player in the caves.
+  The wolves inside are buried with it, and no wolf comes out of the den again, at dusk or at a player in the caves.
   A charge can be put down right by a den's mouth, where nothing else may stand.
 - Another charge in reach goes off a moment later.
 - The diary, its pages and what the dead left in the caves are not harmed.
@@ -1840,7 +1844,7 @@ So put the dot on what you want to hit.
 One shot kills a wolf from under 5 metres, where every pellet lands, and from the edge of your sight it takes one or two, depending on how much of the wolf faces you.
 There is no other fall-off with distance.
 A wolf that survives is knocked back and reels as from any blow.
-Underground the pellets stop at the cave's walls and at what is built on your own floor, and reach a den's wolf once it fights you on your feet.
+Underground the pellets stop at the cave's walls and at what is built on your own floor, and reach a wolf on your own floor.
 You cannot shoot from a crawl, a boat, a cabin or a doorway.
 
 A kill from under 5 metres tears the body: seven times in ten an arm or a leg comes off, any of the four as likely, flies a step or two and lies by the body in its own blood; otherwise the shot leaves a hole through the chest or in the head.
