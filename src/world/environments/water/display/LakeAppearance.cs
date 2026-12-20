@@ -56,14 +56,13 @@ public static class LakeAppearance {
     }
 
     /// <summary>Adds the lake's water surface, which ends at the shore that bounds walking.</summary>
-    public static void BuildLakeAppearance(Node3D parent, bool still) {
+    internal static FishSchoolView BuildLakeAppearance(Node3D parent, bool still) {
         float reach = Terrain.LakeRadius * 1.05f;
         var mesh = Grid(Steps(0, Mathf.Tau, WaterBody.Spacing / reach), Steps(0, 1, WaterBody.Spacing / reach), (angle, share) => {
             float shore = Terrain.Shore(angle) * share;
             return new Vector3(MathF.Cos(angle) * shore, 0, MathF.Sin(angle) * shore);
         });
         var material = CreateMaterial(WaterBody.Lake, still);
-        FishSchoolView.Apply(material, FishingWater.Lake);
         parent.AddChild(new MeshInstance3D {
             Name = "lake_water_surface",
             Mesh = mesh,
@@ -71,6 +70,7 @@ public static class LakeAppearance {
             Position = new Vector3(Terrain.Lake.X, Level, Terrain.Lake.Y),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
+        return new FishSchoolView(material, FishingWater.Lake);
     }
 
     /// <summary>The material of <paramref name="body"/>'s water; <paramref name="still"/> holds its waves at one moment.</summary>

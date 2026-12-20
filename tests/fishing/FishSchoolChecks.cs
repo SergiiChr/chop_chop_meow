@@ -1,6 +1,7 @@
 using ChopChopMeow;
 using Godot;
 using static Checks;
+using static FishSchoolSteps;
 using static SetupSteps;
 using static WorldSteps;
 
@@ -12,6 +13,9 @@ internal static class FishSchoolChecks {
         Test(CheckCoastalTargetFollowsTheTide, data);
         Test(CheckRockAboveTheSeaIsDry, data);
         Test(CheckSavedGameKeepsTheSameSchools, data);
+        Test(CheckWadingPlayerScattersNearbyFish, data);
+        Test(CheckLakeFishRegroupAtANewFishingSpotAndStayThere, data);
+        Test(CheckWadingDisturbsTheSeaSchoolAndKeepsItAtSea, data);
     }
 
     private static void CheckLakeBankTargetsSchoolAndOpenWater(GameData data) {
@@ -69,6 +73,8 @@ internal static class FishSchoolChecks {
             "the passenger should reach the same school from their own seat");
         Require(world.FishSchools.Target(school + Terrain.Sideways * 3, 5) is { Access: FishingAccess.Rowboat, School: null },
             "a reachable point alongside the school should stay open water for the rower");
+        world.Tick(3);
+        Require(world.FishSchools.SchoolAt(FishingWater.Sea, school) is not null, "both rowboat seats should leave a nearby sea school in place");
     }
 
     private static void CheckCoastalTargetFollowsTheTide(GameData data) {
@@ -106,5 +112,57 @@ internal static class FishSchoolChecks {
         Require(world.FishSchools.Target(at, 6) == null, "the lake school should be out of reach after leaving the bank");
         world.Deserialize(saved);
         Require(world.FishSchools.Target(at, 6) == before, "loading at the bank should recover the same target and school");
+    }
+
+    private static void CheckWadingPlayerScattersNearbyFish(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = SouthBank;
+        world.Tick(.1f);
+        Require(world.FishSchools.Target(SouthLakeSchool, 6) is { School: not null }, "fish should keep their spot while the player stays on the bank");
+
+        world.MovePlayer(-Terrain.Seaward * 2.1f);
+        Require(world.CanStand(world.Player) && world.WaterDepth(world.Player) > 0, "the player should be standing in the shallows");
+        world.Tick(.1f);
+        Require(world.FishSchools.Target(SouthLakeSchool, 6) is { School: null }, "the fish should scatter and leave open water at the old spot");
+    }
+
+    private static void CheckLakeFishRegroupAtANewFishingSpotAndStayThere(GameData data) {
+        var world = EmptyWorld(data);
+        var before = world.FishSchools.All.ToArray();
+        world.Player = SouthBank - Terrain.Seaward * 2.1f;
+        world.Tick(.1f);
+        Require(Regrouped(world, before, FishingWater.Lake) == null, "the fish should take time to regroup");
+
+        SafeTick(world, 5, until: () => Regrouped(world, before, FishingWater.Lake) != null);
+        var found = Regrouped(world, before, FishingWater.Lake);
+        Require(found != null, "a new school spot should appear in the lake");
+        var school = found.GetValueOrDefault();
+        world.Player = Terrain.WaterPoint(school.Center);
+        world.Tick(6);
+        Require(world.FishSchools.Target(school.Center, 15)?.School == school, "the new school should remain fishable from its bank");
+        Require(world.FishSchools.SchoolAt(FishingWater.Lake, SouthLakeSchool) == null, "the old spot should stay empty after the fish regroup");
+
+        var saved = world.Serialize();
+        var loaded = EmptyWorld(data);
+        Require(loaded.FishSchools.SchoolAt(FishingWater.Lake, school.Center) == null, "a fresh map should begin without the relocated school");
+        loaded.Deserialize(saved);
+        Require(loaded.FishSchools.SchoolAt(FishingWater.Lake, school.Center) == school, "loading should restore the relocated school");
+    }
+
+    private static void CheckWadingDisturbsTheSeaSchoolAndKeepsItAtSea(GameData data) {
+        var world = EmptyWorld(data);
+        HoldTide(world, 1);
+        float shore = Terrain.Waterline(-12);
+        var at = Terrain.Point(shore + 5, -12);
+        var before = world.FishSchools.All.ToArray();
+        world.Player = WadingSteps.LowTideEdge(-12);
+        Require(world.CanStand(world.Player) && world.WaterDepth(world.Player) > 0, "the tide should leave wadeable water beside the sea school");
+        Require(world.FishSchools.SchoolAt(FishingWater.Sea, at) != null, "the sea school should occupy the original spot before wading");
+        world.Tick(.1f);
+        Require(world.FishSchools.SchoolAt(FishingWater.Sea, at) == null, "the sea school should scatter when a player wades near");
+
+        SafeTick(world, 5, until: () => Regrouped(world, before, FishingWater.Sea) != null);
+        Require(Regrouped(world, before, FishingWater.Sea) is FishSchool school && world.FishSchools.WaterAt(school.Center) == FishingWater.Sea,
+            "the fish should regroup in sea water");
     }
 }

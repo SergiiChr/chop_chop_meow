@@ -1100,7 +1100,10 @@ public partial class WorldView : Node3D {
         pipeLayer.Update(World, known, surfacePeople, camera, Layer == Layer.Underground, PipePreviewTile,
             PlacingRotation, PlacingPipeShape, removalMark.Shown.Pipe);
         // The sun and the light move every frame by the window's own clock, which each server update corrects.
-        UpdateLighting(LitAt ?? Clocked(dayClock, World.Time, true, dt));
+        float drawnTime = Clocked(dayClock, World.Time, true, dt);
+        UpdateLighting(LitAt ?? drawnTime);
+        lakeFish.Sync(World.FishSchools, drawnTime);
+        coast.Fish.Sync(World.FishSchools, drawnTime);
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);

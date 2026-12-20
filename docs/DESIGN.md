@@ -165,7 +165,7 @@ Simulation and data:
 | `src/ferry/display/FerryModel.cs`, `src/ferry/display/FerryView.cs` | The ferry's model with its ramp, and where its riders stand on it as drawn |
 | `src/trade/Carts.cs`, `src/trade/model/PriceErrand.cs` | The trade carts' trips between a trading post and Town, and a worker's errand there for prices |
 | `src/world/environments/water/model/Wading.cs` | How much water of a given depth slows whoever walks through it |
-| `src/fishing/FishSchools.cs` | The fixed lake and sea schools and the shared water and casting queries |
+| `src/fishing/FishSchools.cs` | The lake and sea schools, how they scatter and regroup, and the shared water and casting queries |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
@@ -2448,9 +2448,10 @@ free arms come out. From half way to knee-deep a jog or run is drawn as a walk (
 
 ### Fish schools
 
-Fixed schools lie in the freshwater lake and the sea, from near the shore to the waters on the way to the sand island.
-Moving shadows in the water follow the same school centres and radii as the simulation.
-Their motion follows the water clock, while their positions stay consistent across players and saves.
+Schools start in the freshwater lake and the sea, from near the shore to the waters on the way to the sand island.
+A player wading near a school makes its shadows fan out and disappear. The fish regroup elsewhere in the same body of water, clear of nearby waders and other schools.
+The old spot becomes open water as soon as the fish scatter. The new spot becomes fishable when they regroup and stays there until disturbed again.
+The server shares each school's last move and keeps it in saves. The window uses that move and the world clock to draw the fish scattering and regrouping.
 
 `FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access from a lake bank, sea shore, finished Pier or rowboat seat.
 It checks the sea at the current tide and refuses the deck itself as a water target.
