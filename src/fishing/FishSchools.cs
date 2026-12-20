@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Fish schools in the valley's lake and sea, and where players can cast into either body of water.</summary>
 public sealed class FishSchools(World world) {
     private const float ScareDistance = 1.5f;
-    internal const float ScatterSeconds = 2.4f;
+    private const float PreferredSwim = 18, AwayLead = 4.5f, MinAwayAlignment = .36f;
     private static readonly FishSchool[] starting = [
         new(FishingWater.Lake, NearBank(Terrain.Seaward, 4), 1.8f),
         new(FishingWater.Lake, NearBank(-Terrain.Sideways, 4.5f), 1.9f),
@@ -22,13 +22,13 @@ public sealed class FishSchools(World world) {
 
     internal static ReadOnlySpan<FishSchool> Starting => starting;
 
-    /// <summary>The current fishing spots. Dispersed fish make no spot until they regroup.</summary>
+    /// <summary>The current fishing spots. Fish swimming to a new spot are unavailable until they regroup.</summary>
     public ReadOnlySpan<FishSchool> All {
         get {
             int count = 0;
             for (int i = 0; i < starting.Length; i++) {
                 var relocation = RelocationAt(i);
-                if (relocation is { } move && move.ScatteringAt(world.Time)) continue;
+                if (relocation is { } move && move.SwimmingAt(world.Time)) continue;
                 settled[count++] = starting[i] with { Center = relocation?.To ?? starting[i].Center };
             }
             return settled.AsSpan(0, count);
@@ -52,12 +52,11 @@ public sealed class FishSchools(World world) {
             for (int i = 0; i < starting.Length; i++) {
                 if (starting[i].Water != water) continue;
                 var relocation = RelocationAt(i);
-                if (relocation is { } move && move.ScatteringAt(world.Time)) continue;
+                if (relocation is { } move && move.SwimmingAt(world.Time)) continue;
                 var school = starting[i] with { Center = relocation?.To ?? starting[i].Center };
                 float reach = school.Radius + ScareDistance;
                 if (position.DistanceSquaredTo(school.Center) > reach * reach) continue;
-                if (RegroupSpot(i, school, position) is Vector2 destination)
-                    world.S.FishSchoolRelocations[i] = new FishSchoolRelocation(school.Center, destination, world.Time);
+                if (Escape(i, school, position) is FishSchoolRelocation escape) world.S.FishSchoolRelocations[i] = escape;
             }
         }
     }
@@ -66,23 +65,47 @@ public sealed class FishSchools(World world) {
         player.PierShed == 0 && player.SleepingAt == 0 && player.RespawnIn == 0 && !player.Mauled && player.Door == Doorway.None &&
         player.SurfaceCrossing.Crossing == null;
 
-    private Vector2? RegroupSpot(int index, FishSchool school, Vector2 wader) {
-        Vector2? best = null;
-        float farthest = (school.Radius + ScareDistance) * (school.Radius + ScareDistance);
+    private FishSchoolRelocation? Escape(int index, FishSchool school, Vector2 wader) {
+        FishSchoolRelocation? best = null;
+        float bestCost = float.PositiveInfinity;
+        var away = wader.DirectionTo(school.Center);
+        float minWaderGap = school.Radius + ScareDistance, diameter = 2 * school.Radius;
         const int sites = 16;
         for (int i = 0; i < sites; i++) {
             // Alternate between two rings at the lake and between near-shore and offshore water at sea.
             var candidate = school.Water == FishingWater.Lake
                 ? NearBank(Vector2.FromAngle(i * (Mathf.Tau / sites)), i % 2 == 0 ? 4.5f : 6.5f)
                 : NearShore(-35 + 5 * i, i % 2 == 0 ? 5 : 24);
-            float distance = wader.DistanceSquaredTo(candidate);
-            float diameter = 2 * school.Radius;
-            if (distance <= farthest || school.Center.DistanceSquaredTo(candidate) <= diameter * diameter ||
+            var offset = candidate - school.Center;
+            float distance = offset.Length();
+            if (distance <= diameter || wader.DistanceSquaredTo(candidate) <= minWaderGap * minWaderGap) continue;
+            var towards = offset / distance;
+            var heading = away == Vector2.Zero ? towards : away;
+            float alignment = heading.Dot(towards);
+            if (alignment < MinAwayAlignment) continue;
+            float cost = MathF.Abs(distance - PreferredSwim) + 6 * (1 - alignment);
+            if (cost >= bestCost ||
                 !ClearOfSchools(index, school, candidate) || !ClearOfWaders(school, candidate) || !FitsWater(school, candidate)) continue;
-            best = candidate;
-            farthest = distance;
+            var bend = school.Center + heading * Math.Min(AwayLead, distance * .4f);
+            var escape = new FishSchoolRelocation(school.Center, bend, candidate, world.Time);
+            if (!CanSwim(school, escape)) continue;
+            best = escape;
+            bestCost = cost;
         }
         return best;
+    }
+
+    private bool CanSwim(FishSchool school, FishSchoolRelocation escape) {
+        // Sample the curve and both sides of the swimming school before selecting the destination.
+        int samples = Mathf.CeilToInt(escape.SwimLength);
+        var before = escape.From;
+        for (int i = 1; i <= samples; i++) {
+            var at = escape.Along(i / (float)samples);
+            var side = before.DirectionTo(at).Orthogonal() * school.Radius;
+            if (WaterAt(at) != school.Water || WaterAt(at + side) != school.Water || WaterAt(at - side) != school.Water) return false;
+            before = at;
+        }
+        return true;
     }
 
     private bool ClearOfSchools(int index, FishSchool school, Vector2 candidate) {
@@ -115,7 +138,8 @@ public sealed class FishSchools(World world) {
         foreach (var (index, move) in relocations) {
             if ((uint)index >= starting.Length || !float.IsFinite(move.StartedAt) || move.StartedAt < 0 || move.StartedAt > time) return false;
             var school = starting[index];
-            if (!InWater(school.Water, move.From) || !InWater(school.Water, move.To) || move.From == move.To) return false;
+            if (!InWater(school.Water, move.From) || !InWater(school.Water, move.To) || move.From == move.To ||
+                move.BendX.HasValue != move.BendY.HasValue || move.BendX.HasValue && !InWater(school.Water, move.Bend)) return false;
         }
         return true;
 

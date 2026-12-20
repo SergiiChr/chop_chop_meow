@@ -1,10 +1,10 @@
 // Each school comes from the same patch of water used to decide whether a cast can get a bite.
-uniform vec4 fish_schools[4]; // World x and z, radius in metres, spare
-uniform vec4 fish_school_departures[4]; // Where each school scattered, and when. A negative time means it is settled.
+uniform vec4 fish_schools[4]; // Regrouping point in world x and z, radius in metres, seconds spent swimming there
+uniform vec4 fish_school_routes[4]; // Departure in xy and the point that pulls the route away from the wader in zw
+uniform vec4 fish_school_started_at;
 uniform int fish_school_count;
 uniform vec4 fish_school_bounds; // Minimum world x and z, then maximum world x and z
 uniform float fish_school_time;
-uniform float fish_school_scatter_seconds;
 
 float fish_shadow(vec2 at, float tail_beat) {
 	float body = length(at / vec2(0.16, 0.061));
@@ -22,40 +22,52 @@ float fish_school_shadow(vec2 at, float seconds) {
 	float shadow = 0.0;
 	for (int i = 0; i < fish_school_count; i++) {
 		vec4 school = fish_schools[i];
-		vec3 departure = fish_school_departures[i].xyz;
 		vec2 center = school.xy;
-		float spread = 0.0;
-		bool leaving = false;
-		if (departure.z >= 0.0) {
-			float progress = clamp((fish_school_time - departure.z) / fish_school_scatter_seconds, 0.0, 1.0);
-			leaving = progress < 0.5;
-			center = leaving ? departure.xy : school.xy;
-			spread = sin(PI * progress);
+		vec2 course = vec2(1.0, 0.0);
+		float swimming = 0.0;
+		if (school.w > 0.0) {
+			float elapsed = clamp((fish_school_time - fish_school_started_at[i]) / school.w, 0.0, 1.0);
+			float remaining = 1.0 - elapsed;
+			float progress = 1.0 - remaining * remaining * (1.0 + 0.3 * elapsed);
+			vec4 route = fish_school_routes[i];
+			vec2 approach = mix(route.xy, route.zw, progress);
+			vec2 ahead = mix(route.zw, school.xy, progress);
+			center = mix(approach, ahead, progress);
+			course = normalize(ahead - approach);
+			swimming = smoothstep(0.0, 0.075, elapsed) * (1.0 - smoothstep(0.78, 1.0, elapsed));
 		}
-		// The fish fan out and disappear, then converge from different directions at their new spot.
-		float visibility = 1.0 - smoothstep(0.48, 0.92, spread);
-		float extent = 1.0 + 0.55 * spread;
 		vec2 point = (at - center) / school.z;
 		float distance_squared = dot(point, point);
-		if (distance_squared >= extent * extent || visibility == 0.0) continue;
+		if (distance_squared >= 1.0) continue;
 
-		// The shadows turn together, with fish at different distances from the centre and slightly different sizes.
-		float shade = 0.09 * (1.0 - spread) * (1.0 - smoothstep(0.30, 1.0, distance_squared));
+		vec2 cross_course = vec2(course.y, -course.x);
+		float shade = mix(0.09, 0.025, swimming) * (1.0 - smoothstep(0.30, 1.0, distance_squared));
 		for (int j = 0; j < 6; j++) {
 			float fish = float(j);
 			float angle = TAU * seconds / 10.0 + fish * TAU / 6.0 + float(i) * 1.8;
 			vec2 outward = vec2(cos(angle), sin(angle));
-			vec2 tangent = vec2(-outward.y, outward.x);
-			vec2 radial = leaving ? outward : -outward;
-			vec2 forward = normalize(mix(tangent, radial, smoothstep(0.0, 0.32, spread)));
+			vec2 forward = vec2(-outward.y, outward.x);
+			float orbit = 0.27 + 0.34 * fract(fish * 0.618);
+			vec2 position = orbit * outward;
+			if (swimming > 0.0) {
+				// The fish spread into staggered rows as they turn to share the direction of travel.
+				float row = floor(fish * 0.5);
+				float side = mod(fish, 2.0) * 2.0 - 1.0;
+				float sway = sin(seconds * TAU * 1.4 + fish * 2.4);
+				vec2 formation = course * (0.48 - 0.39 * row + 0.08 * side)
+					+ cross_course * (side * (0.23 + 0.10 * row) + 0.04 * sway);
+				position = mix(position, formation, swimming);
+				vec2 heading = normalize(course + cross_course * 0.10 * sway);
+				float turn = atan(forward.x * heading.y - forward.y * heading.x, dot(forward, heading)) * swimming;
+				forward = vec2(cos(turn) * forward.x - sin(turn) * forward.y, sin(turn) * forward.x + cos(turn) * forward.y);
+			}
 			vec2 flank = vec2(forward.y, -forward.x);
-			float orbit = 0.27 + 0.34 * fract(fish * 0.618) + spread * mix(0.29, 0.60, fract(fish * 0.414));
-			vec2 relative = point - orbit * outward;
+			vec2 relative = point - position;
 			if (dot(relative, relative) > 0.095) continue;
 			vec2 local = vec2(dot(relative, forward), dot(relative, flank)) / (1.0 - 0.18 * fract(fish * 0.414));
 			shade = max(shade, 0.70 * fish_shadow(local, seconds * TAU * 2.0 + fish));
 		}
-		shadow = max(shadow, shade * visibility);
+		shadow = max(shadow, shade);
 	}
 	return shadow;
 }

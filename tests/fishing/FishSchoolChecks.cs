@@ -131,12 +131,14 @@ internal static class FishSchoolChecks {
         var before = world.FishSchools.All.ToArray();
         world.Player = SouthBank - Terrain.Seaward * 2.1f;
         world.Tick(.1f);
-        Require(Regrouped(world, before, FishingWater.Lake) == null, "the fish should take time to regroup");
+        SafeTick(world, 3);
+        Require(Regrouped(world, before, FishingWater.Lake) == null, "the fish should still be swimming away before a new spot appears");
 
-        SafeTick(world, 5, until: () => Regrouped(world, before, FishingWater.Lake) != null);
+        SafeTick(world, 8, until: () => Regrouped(world, before, FishingWater.Lake) != null);
         var found = Regrouped(world, before, FishingWater.Lake);
         Require(found != null, "a new school spot should appear in the lake");
         var school = found.GetValueOrDefault();
+        Require((school.Center - SouthLakeSchool).Dot(-Terrain.Seaward) > 0, "the new spot should be farther into the lake, away from the wader");
         world.Player = Terrain.WaterPoint(school.Center);
         world.Tick(6);
         Require(world.FishSchools.Target(school.Center, 15)?.School == school, "the new school should remain fishable from its bank");
@@ -161,7 +163,7 @@ internal static class FishSchoolChecks {
         world.Tick(.1f);
         Require(world.FishSchools.SchoolAt(FishingWater.Sea, at) == null, "the sea school should scatter when a player wades near");
 
-        SafeTick(world, 5, until: () => Regrouped(world, before, FishingWater.Sea) != null);
+        SafeTick(world, 10, until: () => Regrouped(world, before, FishingWater.Sea) != null);
         Require(Regrouped(world, before, FishingWater.Sea) is FishSchool school && world.FishSchools.WaterAt(school.Center) == FishingWater.Sea,
             "the fish should regroup in sea water");
     }

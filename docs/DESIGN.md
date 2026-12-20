@@ -2449,9 +2449,9 @@ free arms come out. From half way to knee-deep a jog or run is drawn as a walk (
 ### Fish schools
 
 Schools start in the freshwater lake and the sea, from near the shore to the waters on the way to the sand island.
-A player wading near a school makes its shadows fan out and disappear. The fish regroup elsewhere in the same body of water, clear of nearby waders and other schools.
-The old spot becomes open water as soon as the fish scatter. The new spot becomes fishable when they regroup and stays there until disturbed again.
-The server shares each school's last move and keeps it in saves. The window uses that move and the world clock to draw the fish scattering and regrouping.
+A player wading near a school sends the fish away from the player. They spread slightly as they turn, then follow a curve through the same body of water to their new spot.
+The old spot becomes open water as soon as the fish leave. The new spot becomes fishable when they regroup and stays there until disturbed again.
+The server shares and saves each school's route and departure time. The window follows that route as the world clock advances.
 
 `FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access from a lake bank, sea shore, finished Pier or rowboat seat.
 It checks the sea at the current tide and refuses the deck itself as a water target.
