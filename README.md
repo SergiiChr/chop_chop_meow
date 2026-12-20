@@ -1455,7 +1455,8 @@ The slot only holds coins, and you can move coins in or out by hand.
 
 ### Price sheet
 
-The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what Town sells:
+The price sheet stays open to the left of the trading post. Open or close Tools, Goods and Schematics separately.
+Buy buttons show what Town sells. A schematic appears when its goal opens in the Goal Log and arrives in the mailbox on the usual Town cart.
 
 | Goods | Sold by |
 | --- | --- |
