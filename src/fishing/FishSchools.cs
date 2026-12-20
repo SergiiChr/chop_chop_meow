@@ -102,7 +102,7 @@ public sealed class FishSchools(World world) {
         for (int i = 1; i <= samples; i++) {
             var at = escape.Along(i / (float)samples);
             var side = before.DirectionTo(at).Orthogonal() * school.Radius;
-            if (WaterAt(at) != school.Water || WaterAt(at + side) != school.Water || WaterAt(at - side) != school.Water) return false;
+            if (SwimmableWaterAt(at) != school.Water || SwimmableWaterAt(at + side) != school.Water || SwimmableWaterAt(at - side) != school.Water) return false;
             before = at;
         }
         return true;
@@ -140,6 +140,9 @@ public sealed class FishSchools(World world) {
             var school = starting[index];
             if (!InWater(school.Water, move.From) || !InWater(school.Water, move.To) || move.From == move.To ||
                 move.BendX.HasValue != move.BendY.HasValue || move.BendX.HasValue && !InWater(school.Water, move.Bend)) return false;
+            var chord = move.To - move.From;
+            float bendAlong = (move.Bend - move.From).Dot(chord);
+            if (bendAlong <= 0 || bendAlong >= chord.LengthSquared()) return false;
         }
         return true;
 
@@ -148,8 +151,11 @@ public sealed class FishSchools(World world) {
     }
 
     /// <summary>The lake or sea surface at this point, clear of dry ground and walkable decking.</summary>
-    public FishingWater? WaterAt(Vector2 at) {
-        if (!at.IsFinite() || BadlandsTerrain.Contains(at) || world.WalkingSurfaces.HeightAt(at, out _) != null) return null;
+    public FishingWater? WaterAt(Vector2 at) => SwimmableWaterAt(at) is { } water && world.WalkingSurfaces.HeightAt(at, out _) == null ? water : null;
+
+    // A school can swim through the water under decking, even though a player cannot cast or wade there.
+    private FishingWater? SwimmableWaterAt(Vector2 at) {
+        if (!at.IsFinite() || BadlandsTerrain.Contains(at)) return null;
         if (Terrain.InLake(at)) return FishingWater.Lake;
         if (!world.Beach.Covers(at)) return null;
         // A headland can rise through the coastal waterline.

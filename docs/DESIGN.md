@@ -165,7 +165,7 @@ Simulation and data:
 | `src/ferry/display/FerryModel.cs`, `src/ferry/display/FerryView.cs` | The ferry's model with its ramp, and where its riders stand on it as drawn |
 | `src/trade/Carts.cs`, `src/trade/model/PriceErrand.cs` | The trade carts' trips between a trading post and Town, and a worker's errand there for prices |
 | `src/world/environments/water/model/Wading.cs` | How much water of a given depth slows whoever walks through it |
-| `src/fishing/FishSchools.cs` | The lake and sea schools, how they scatter and regroup, and the shared water and casting queries |
+| `src/fishing/FishSchools.cs` | The lake and sea schools, how they swim away and regroup, and the shared water and casting queries |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |

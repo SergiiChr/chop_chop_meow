@@ -16,14 +16,22 @@ float fish_shadow(vec2 at, float tail_beat) {
 	return max(1.0 - smoothstep(0.50, 1.0, body), fin * 0.72);
 }
 
+float fish_turn(vec2 from, vec2 to) {
+	return atan(from.x * to.y - from.y * to.x, dot(from, to));
+}
+
 float fish_school_shadow(vec2 at, float seconds) {
 	if (fish_school_count == 0 || any(lessThan(at, fish_school_bounds.xy)) || any(greaterThan(at, fish_school_bounds.zw))) return 0.0;
 
 	float shadow = 0.0;
+	float orbit_rate = TAU / 10.0;
 	for (int i = 0; i < fish_school_count; i++) {
 		vec4 school = fish_schools[i];
 		vec2 center = school.xy;
 		vec2 course = vec2(1.0, 0.0);
+		vec2 turn_course = course;
+		float turn_seconds = seconds;
+		float orbit_offset = 0.0;
 		float swimming = 0.0;
 		if (school.w > 0.0) {
 			float elapsed = clamp((fish_school_time - fish_school_started_at[i]) / school.w, 0.0, 1.0);
@@ -35,6 +43,13 @@ float fish_school_shadow(vec2 at, float seconds) {
 			center = mix(approach, ahead, progress);
 			course = normalize(ahead - approach);
 			swimming = smoothstep(0.0, 0.075, elapsed) * (1.0 - smoothstep(0.78, 1.0, elapsed));
+			// Use the orbit at departure or arrival to keep each fish's turn on the same side through the blend.
+			bool departing = elapsed < 0.5;
+			turn_course = normalize(departing ? route.zw - route.xy : school.xy - route.zw);
+			if (review_time < 0.0) {
+				turn_seconds = mod(fish_school_started_at[i] + (departing ? 0.0 : school.w), 10.0);
+				orbit_offset = ((departing ? 0.0 : 1.0) - elapsed) * school.w * orbit_rate;
+			}
 		}
 		vec2 point = (at - center) / school.z;
 		float distance_squared = dot(point, point);
@@ -44,7 +59,8 @@ float fish_school_shadow(vec2 at, float seconds) {
 		float shade = mix(0.09, 0.025, swimming) * (1.0 - smoothstep(0.30, 1.0, distance_squared));
 		for (int j = 0; j < 6; j++) {
 			float fish = float(j);
-			float angle = TAU * seconds / 10.0 + fish * TAU / 6.0 + float(i) * 1.8;
+			float phase = fish * TAU / 6.0 + float(i) * 1.8;
+			float angle = seconds * orbit_rate + phase;
 			vec2 outward = vec2(cos(angle), sin(angle));
 			vec2 forward = vec2(-outward.y, outward.x);
 			float orbit = 0.27 + 0.34 * fract(fish * 0.618);
@@ -58,8 +74,11 @@ float fish_school_shadow(vec2 at, float seconds) {
 					+ cross_course * (side * (0.23 + 0.10 * row) + 0.04 * sway);
 				position = mix(position, formation, swimming);
 				vec2 heading = normalize(course + cross_course * 0.10 * sway);
-				float turn = atan(forward.x * heading.y - forward.y * heading.x, dot(forward, heading)) * swimming;
-				forward = vec2(cos(turn) * forward.x - sin(turn) * forward.y, sin(turn) * forward.x + cos(turn) * forward.y);
+				float turn_angle = turn_seconds * orbit_rate + phase;
+				vec2 orbit_heading = vec2(-sin(turn_angle), cos(turn_angle));
+				float turn = (orbit_offset + fish_turn(orbit_heading, turn_course) + fish_turn(turn_course, heading)) * swimming;
+				vec2 rotation = vec2(cos(turn), sin(turn));
+				forward = vec2(rotation.x * forward.x - rotation.y * forward.y, rotation.y * forward.x + rotation.x * forward.y);
 			}
 			vec2 flank = vec2(forward.y, -forward.x);
 			vec2 relative = point - position;

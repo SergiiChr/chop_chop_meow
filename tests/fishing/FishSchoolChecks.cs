@@ -16,6 +16,7 @@ internal static class FishSchoolChecks {
         Test(CheckWadingPlayerScattersNearbyFish, data);
         Test(CheckLakeFishRegroupAtANewFishingSpotAndStayThere, data);
         Test(CheckWadingDisturbsTheSeaSchoolAndKeepsItAtSea, data);
+        Test(CheckFishCanSwimOutFromUnderAPier, data);
     }
 
     private static void CheckLakeBankTargetsSchoolAndOpenWater(GameData data) {
@@ -166,5 +167,26 @@ internal static class FishSchoolChecks {
         SafeTick(world, 10, until: () => Regrouped(world, before, FishingWater.Sea) != null);
         Require(Regrouped(world, before, FishingWater.Sea) is FishSchool school && world.FishSchools.WaterAt(school.Center) == FishingWater.Sea,
             "the fish should regroup in sea water");
+    }
+
+    private static void CheckFishCanSwimOutFromUnderAPier(GameData data) {
+        var world = EmptyWorld(data);
+        HoldTide(world, 1);
+        var at = Terrain.Point(Terrain.Waterline(-12) + 3.7f, -12);
+        var before = world.FishSchools.All.ToArray();
+        PlaceFinishedPier(world, -9.2f);
+        world.Player = at;
+        world.Tick(.1f);
+        Require(world.FishSchools.SchoolAt(FishingWater.Sea, at) != null && world.FishSchools.Target(at, 4) == null,
+            "a player on the deck should neither disturb a school under it nor cast through it");
+
+        world.Player = Terrain.Point(233.5f, -13.1f);
+        Require(world.CanStand(world.Player) && world.WaterDepth(world.Player) > 0 && world.FishSchools.WaterAt(world.Player) == FishingWater.Sea,
+            "a wader should be able to approach beside the deck");
+        world.Tick(.1f);
+        Require(world.FishSchools.SchoolAt(FishingWater.Sea, at) == null, "the fish should swim out from under the deck");
+        SafeTick(world, 10, until: () => Regrouped(world, before, FishingWater.Sea) != null);
+        Require(Regrouped(world, before, FishingWater.Sea) is FishSchool school && world.FishSchools.WaterAt(school.Center) == FishingWater.Sea,
+            "the fish should regroup in open sea water");
     }
 }
