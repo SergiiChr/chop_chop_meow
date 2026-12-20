@@ -847,7 +847,7 @@ public partial class WorldView {
             Place(boss, BossImpactSpot, BossImpactYaw, IntroPoses.Aghast(0));
             TurnHead(boss, 0, BossGuardTurn, 0);
             bossCheek = boss.Head.ToGlobal(BossCheek);
-            Cue("intro/slow_motion", -14, string.Create(CultureInfo.InvariantCulture,
+            Cue("intro/slow_motion", -8, string.Create(CultureInfo.InvariantCulture,
                 $"length={wideReturn - AisleSlowStart:0.00}\tfadein=0.16\tfadeout=0.90"), after: AisleSlowStart);
         }
         OfficeAround();

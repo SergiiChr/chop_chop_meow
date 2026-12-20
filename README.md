@@ -130,7 +130,7 @@ Esc skips it.
 Bored at his office desk, the hero watches catgirls dance on his screen until the boss yells at him.
 A ring builds under the boss's last words and takes over as the hero looks into the camera.
 He smashes the monitor, then hits the boss across the face with the bat.
-The swing slows before the camera cuts close, with a drawn-out slow-motion sound beneath the swing and impact.
+The swing slows before the camera cuts close, with a deep, drawn-out slow-motion sound beneath the swing and impact.
 The boss's cheek folds around the barrel and teeth tumble from his mouth.
 The hero drops the bat and runs down the aisle as the boss folds onto the carpet, then turns right along the wall.
 That night he rushes to pack, looking at the door.
