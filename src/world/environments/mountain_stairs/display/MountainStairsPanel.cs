@@ -10,11 +10,11 @@ public partial class MountainStairsPanel(PageTools tools, Thing site) : ThingPag
         RedrawOnChange(() => thing.MountainStairStage);
         switch (thing.MountainStairStage) {
             case MountainStairStage.Marked:
-                AddLabel("Carve the rock with a pickaxe.");
+                AddLabel("Trim the rock with a pickaxe.");
                 var shortcut = new HBoxContainer();
                 var mouse = Style.Glyph("line_mouse", 24, Style.Rim);
                 shortcut.AddChild(mouse);
-                shortcut.AddChild(Style.Text("Hold to carve at the survey marker", 15, Style.Ink));
+                shortcut.AddChild(Style.Text("Hold to trim at the survey marker", 15, Style.Ink));
                 AddChild(shortcut);
                 var progress = new ProgressBar { MaxValue = MountainStairs.CarvingWork, ShowPercentage = false };
                 AddChild(progress);
@@ -27,7 +27,7 @@ public partial class MountainStairsPanel(PageTools tools, Thing site) : ThingPag
                 AddChild(build);
                 break;
             case MountainStairStage.Built:
-                AddLabel("Walk up to the landing to mark the next segment.");
+                AddLabel("Mark the next segment at the upper tread.");
                 break;
         }
     }

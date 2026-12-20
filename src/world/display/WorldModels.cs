@@ -450,7 +450,7 @@ public static class WorldModels {
             case ThingKind.LooseCoal: prop = new LooseProp(); Add(prop.Body, NatureShape.Lumps(t.Id % NatureShape.Variants, 1), NatureShape.CoalRock, Vector3.Zero); break;
             case ThingKind.LooseSaltpeter: prop = new LooseProp(); Add(prop.Body, SaltpeterShape.Piece, SaltpeterShape.Material, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.ExplosiveCharge: prop = new ChargeProp(); break;
-            case ThingKind.MountainStairs: var stairs = new MountainStairProp(); stairs.Show(t.MountainStairStage); prop = stairs; break;
+            case ThingKind.MountainStairs: var stairs = new MountainStairProp(t); stairs.Show(t.MountainStairStage); prop = stairs; break;
             case ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse: prop = new TunnelMarkerProp(t.Kind); break;
             case ThingKind.LooseStone: prop = new LooseProp(); Add(prop.Body, NatureShape.Pebble(t.Id % NatureShape.Variants), NatureShape.PlainRock, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.IronChip: prop = new LooseProp(); LooseOre(prop.Body, "loose_iron", t.Id, "a35a2e", "8b4f2b"); break;

@@ -1916,18 +1916,17 @@ Esc exits.
 
 ### Mountain stairs
 
-A Mountain stairs plan places a survey marker at reachable dry ground along a valley rock face or snaps to the last completed landing.
-The player turns the segment in 45° increments. Placement checks the approach, the rock, nearby objects and the space kept by other segments.
-The player works the marked rock with the carried pickaxe. **Build steps** fits stone from the cut as a separate action.
-A marked site can be removed. Carved rock and built steps stay in the face.
+A Mountain stairs plan places a survey marker at reachable dry ground on a valley rock face or snaps to the upper tread.
+The player turns the segment in 15° increments. Placement samples the rock beneath the centre and both edges so the stairs follow the slope.
+A turn of up to 45° joins the preceding segment. Its first treads change shape to meet the full width of the previous tread.
+The player trims the rock with a carried pickaxe. **Build steps** fits the masonry using stone from the cut.
 
-`MountainStairSegment` defines the footprint and height at every point. Each segment has ten 0.22 m rises and a 3.6 m-wide landing.
-The landing centre is 7 m from the base in the selected direction and 2.2 m higher. Use `Landing` and `LandingHeight` to line up a destination.
-A following segment starts at that centre and reads the previous landing’s height. The same rule applies at any eligible valley rock face.
-`MountainStairs` supplies the completed treads to `WalkingSurfaces`, so direct movement, normal worker routes and boot placement read the same heights.
-`TerrainView` lowers its height samples when a segment is carved. The masonry is drawn from the same footprint when the steps are built.
-The overhead camera fades only foreground rock across nearby carved segments so walkers and landings stay in view.
-The segment remains a world thing through all three stages, so the survey, carving progress and finished route save and travel in ordinary world updates.
+`MountainStairSegment` defines the footprint and height at every tread. Each segment runs 7 m and rises 2.2 m in sixteen steps.
+`Landing` and `LandingHeight` give the centre and height of the upper edge for connecting a destination.
+`MountainStairs` supplies the completed treads to `WalkingSurfaces` for player movement, worker routes and boot placement.
+`TerrainView` trims rock below the treads and blends the edge into the hillside.
+`MountainStairProp` builds a masonry support that follows the ground and a guard rail on the downhill side.
+The survey, trimming progress and direction of the turn save and travel with the segment.
 
 ### Gravel paths
 

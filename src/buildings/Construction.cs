@@ -190,7 +190,7 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.SteelPiping) { world.SteelPipes.Lay(Terrain.TileAt(p), rotation, pipeShape); world.Play("place_building", p); return null; }
         var t = world.Add(kind, p, rotation: rotation); world.Settle(t); world.Play("place_building", p);
         if (kind == ThingKind.MountainStairs) {
-            t.MountainStairBaseHeight = world.WalkingHeight(p);
+            world.MountainStairs.SetStart(t);
             world.Made?.Invoke(world.S.Actor.Id, t.Id);
         }
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }

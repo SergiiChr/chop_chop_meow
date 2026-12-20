@@ -3,7 +3,11 @@ using Godot;
 using static Checks;
 
 internal static class MountainStairsSteps {
-    internal static readonly Vector2 Foot = new(78, 142);
+    internal static readonly Vector2 Foot = new(136, 83);
+    internal const float FirstHeading = 15 * MountainStairSegment.Turn;
+    internal const float SecondHeading = 14 * MountainStairSegment.Turn;
+    internal static readonly Vector2 FirstTop = new(131.050f, 78.050f);
+    internal static readonly Vector2 SecondTop = new(124.988f, 74.550f);
 
     internal static Thing Mark(World world, Vector2 at, float rotation) {
         string? block = world.Construction.PlacementBlock(ThingKind.MountainStairs, world.Construction.Snap(ThingKind.MountainStairs, at), rotation: rotation);

@@ -13,9 +13,6 @@ namespace ChopChopMeow;
 internal sealed class TerrainView {
     private static readonly StringName Traffic = "traffic", Gravel = "gravel", CoastalTide = "coastal_tide";
     private static readonly StringName OverheadMountainCutaway = "overhead_mountain_cutaway";
-    private static readonly StringName StairCutaways = "stair_cutaways", StairCutawayCount = "stair_cutaway_count";
-    private readonly Vector4[] stairCutaways = new Vector4[6];
-    private int stairCutawayCount;
     private bool overheadMountainCutaway;
     private readonly Rid materialRid;
     private readonly Node3D target;
@@ -167,8 +164,6 @@ internal sealed class TerrainView {
         RenderingServer.MaterialSetParam(materialRid, "portal_inset", TunnelTerrain.PortalInset);
         var tunnelStart = TunnelTerrain.ValleyEnd; var axis = TunnelTerrain.Inward;
         RenderingServer.MaterialSetParam(materialRid, "tunnel_axis", new Vector4(tunnelStart.X, tunnelStart.Y, axis.X, axis.Y));
-        RenderingServer.MaterialSetParam(materialRid, "stair_cutaway_shape",
-            new Vector2(MountainStairSegment.LandingAlong, MountainStairSegment.Treads * MountainStairSegment.TreadRise));
         GD.Print($"TERRAIN3D: v1.1.0-rc1, 9 regions, {regionSize}² samples/region; playable floor {floor:0.000}");
     }
 
@@ -235,31 +230,6 @@ internal sealed class TerrainView {
         RenderingServer.MaterialSetParam(materialRid, OverheadMountainCutaway, show);
     }
 
-    /// <summary>Shows nearby carved mountain stairs through only the rock between them and the overhead camera.</summary>
-    internal void SetStairCutaway(bool overhead, Vector2 at) {
-        Span<Vector4> closest = stackalloc Vector4[stairCutaways.Length];
-        Span<float> distances = stackalloc float[stairCutaways.Length];
-        int count = 0;
-        if (overhead) foreach (var segment in mountainStairCuts) {
-            float distance = at.DistanceSquaredTo(segment.Base.Lerp(segment.Landing, .5f));
-            if (distance > 256) continue;
-            int i = count;
-            while (i > 0 && distance < distances[i - 1]) i--;
-            if (i == closest.Length) continue;
-            int move = Math.Min(count, closest.Length - 1) - i;
-            closest.Slice(i, move).CopyTo(closest[(i + 1)..]);
-            distances.Slice(i, move).CopyTo(distances[(i + 1)..]);
-            closest[i] = new Vector4(segment.Base.X, segment.Base.Y, segment.BaseHeight, segment.Rotation);
-            distances[i] = distance;
-            count = Math.Min(count + 1, closest.Length);
-        }
-        if (count == stairCutawayCount && closest[..count].SequenceEqual(stairCutaways.AsSpan(0, count))) return;
-        closest[..count].CopyTo(stairCutaways);
-        stairCutawayCount = count;
-        if (count != 0) RenderingServer.MaterialSetParam(materialRid, StairCutaways, stairCutaways);
-        RenderingServer.MaterialSetParam(materialRid, StairCutawayCount, count);
-    }
-
     internal void SetCoastalTide(float tide) => RenderingServer.MaterialSetParam(materialRid, CoastalTide, tide);
 
     /// <summary>Wears footpaths into the ground where <paramref name="traffic"/>, the map of how much the ground has been walked, says.</summary>
@@ -314,7 +284,7 @@ internal sealed class TerrainView {
         for (int z = -reach; z <= reach + 1; z++)
             for (int x = -reach; x <= reach + 1; x++) {
                 var tile = middle + new Vector2I(x, z);
-                if (segment.EdgeDistance(tile, out _) <= MountainStairSegment.CutFade) changedMountainTiles.Add(tile);
+                if (segment.EdgeDistance(tile) <= MountainStairSegment.CutFade) changedMountainTiles.Add(tile);
             }
     }
 

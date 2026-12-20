@@ -264,7 +264,7 @@ public sealed class PlayerControl {
         var placement = heldPlacement ?? Mode;
         if (placement.Placing is not ThingKind kind || kind == ThingKind.Hole) return false;
         if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) return true;
-        int fullTurn = kind == ThingKind.MountainStairs ? 8 : 4;
+        int fullTurn = kind == ThingKind.MountainStairs ? MountainStairSegment.HeadingCount : 4;
         var turned = placement with { Turns = (placement.Turns + quarters + fullTurn) % fullTurn };
         if (heldPlacement != null) heldPlacement = turned;
         if (placingHeld || heldPlacement == null) Mode = turned;

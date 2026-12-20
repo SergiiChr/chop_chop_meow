@@ -718,7 +718,7 @@ public partial class WorldView : Node3D {
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
         if (raisedSand && sandIsland.Visible && SandIslandView.RaySurface(origin, direction, out at)) return true;
         if (mountainStairPlan && !belowShown) {
-            float nearest = MountainStairSegment.LandingRadius * MountainStairSegment.LandingRadius;
+            float nearest = MountainStairSegment.HalfWidth * MountainStairSegment.HalfWidth;
             Vector2? landingAt = null;
             foreach (var site in World.ThingsOf(ThingKind.MountainStairs)) {
                 if (site.MountainStairStage != MountainStairStage.Built) continue;
@@ -1124,7 +1124,6 @@ public partial class WorldView : Node3D {
         UpdateLook(dt);
         bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !belowShown && !badlandsShown;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
-        terrainView.SetStairCutaway(!FirstPerson && !belowShown && !badlandsShown && !tunnelShown, CameraOn ?? World.Player);
         UpdateFog();
         overlay.QueueRedraw();
     }

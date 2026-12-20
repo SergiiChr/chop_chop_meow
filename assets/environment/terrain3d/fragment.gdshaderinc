@@ -11,25 +11,6 @@
         if (valley > 0.2 + 0.45 * grain) discard;
     }
 
-    // The camera sees the carved route and a walking person's head. The low rock beside the steps and its shadows stay.
-    if (stair_cutaway_count > 0 && !IN_SHADOW_PASS) {
-        vec3 right = INV_VIEW_MATRIX[0].xyz;
-        vec3 up = INV_VIEW_MATRIX[1].xyz;
-        float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-        for (int i = 0; i < stair_cutaway_count; i++) {
-            vec4 stair = stair_cutaways[i];
-            vec3 start = vec3(stair.x, stair.z + 0.65, stair.y);
-            vec3 span = vec3(cos(stair.w) * stair_cutaway_shape.x, stair_cutaway_shape.y, sin(stair.w) * stair_cutaway_shape.x);
-            vec3 offset = v_vertex - start;
-            vec2 projected = vec2(dot(offset, right), dot(offset, up));
-            vec2 segment = vec2(dot(span, right), dot(span, up));
-            float along = clamp(dot(projected, segment) / max(dot(segment, segment), 0.01), 0.0, 1.0);
-            vec2 aside = projected - along * segment;
-            vec3 relative = offset - along * span;
-            if (dot(aside, aside) < 4.2 + grain * 1.3 && dot(relative, cutaway_back) > 0.3 && relative.y > -0.15) discard;
-        }
-    }
-
     // Leave the mountain open where the cave's first metres run under it: an arch a little larger than the passage,
     // with a broken edge, as rock breaks.
     if (v_vertex.y > 0.01 && v_vertex.y < 2.2) {

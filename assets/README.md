@@ -234,7 +234,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   If the remembered compost mode changes, the old heap is hidden until the pile is in sight again.
   A compost pile adds a raised border of two stacked planks on each side and shows one mound for all it holds.
   The 6×6 farm yard has a dirt pad inside a fitted log frame.
-- `MountainStairProp` draws the survey marker, stone courses and round landing of mountain stairs. The treads and landing use the same dimensions as the walking surface.
+- `MountainStairProp` draws the survey marker, stone treads, masonry support and downhill guard rail. The treads share their dimensions with the walking surface.
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).

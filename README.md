@@ -215,7 +215,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Left mouse button | Select a resource, building, crate or worker, or place a selected building. Put a held stack into the storage clicked, or let go of it anywhere else. On a piece of paper, walk over and pick it up |
 | B | Open building plans, and the remove selector that takes buildings down |
 | Tab | Open or close the backpack. With a page open, show or hide it under that page |
-| C / V during placement | Turn mountain stairs 45°, or turn another building, a crate, a barrel or a pipe 90° |
+| C / V during placement | Turn mountain stairs 15°, or turn another building, a crate, a barrel or a pipe 90° |
 | C outside placement | Open crafting |
 | LMB / RMB while placing steel pipes | Lay a pipe / take up the pipe under the pointer |
 | R / T while placing steel pipes | Turn 90° / cycle the pipe type |
@@ -1358,12 +1358,12 @@ Beyond the reach of daylight, torches and lamps, both your character and the roc
 ## Mountain stairs
 
 Choose **Mountain stairs** in Building plans. Walk to a dry, clear spot at the foot of a valley rock face.
-Turn the marker uphill with **C** or **V**, then place it. With a pickaxe in your backpack, hold the right mouse button
-on the survey marker until the rock is carved. Select **Build steps** in the segment’s panel to fit the stone from the cut.
+Turn the marker with **C** or **V** until it follows the slope uphill. With a pickaxe in your backpack, hold the right mouse button
+on the survey marker to trim the rock. Select **Build steps** in the segment’s panel to fit the stone from the cut.
 
-Walk up the finished segment and put the next marker on its landing. You can turn the next segment to follow the rock.
-The finished steps are wide enough for workers to use on their normal routes, including while carrying a barrel.
-Go back down by the same landings. An uncarved marker can be removed with the remove selector.
+Walk up and mark the next segment at the upper tread. Turn it by up to 45° to follow a bend in the slope.
+The treads meet across the full width of the stairs. Workers can use the steps in either direction while carrying a barrel.
+A survey marker can be removed before the rock is trimmed.
 
 ## Gravel paths
 

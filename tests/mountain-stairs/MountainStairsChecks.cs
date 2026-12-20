@@ -8,19 +8,27 @@ using static WorldSteps;
 
 internal static class MountainStairsChecks {
     internal static void Run(GameData data) {
+        Test(CheckMountainStairsRejectHeadingDeepIntoHill, data);
         Test(CheckPlayersCarveAndWalkSuccessiveMountainStairs, data);
         Test(CheckAnOrdinaryAndHandsFullWorkerCanUseMountainStairsAfterLoading, data);
     }
 
+    private static void CheckMountainStairsRejectHeadingDeepIntoHill(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(78.6f, 142);
+        Require(world.Construction.Build(ThingKind.MountainStairs, new Vector2(78, 142), Mathf.Pi) == null,
+            "aiming deep into the mountain should refuse a cut that cannot follow its surface");
+    }
+
     private static void CheckPlayersCarveAndWalkSuccessiveMountainStairs(GameData data) {
         var world = EmptyWorld(data);
-        var firstLanding = new Vector2(71, 142);
-        var nextLanding = new Vector2(66.05f, 146.95f);
+        var firstLanding = FirstTop;
+        var nextLanding = SecondTop;
         var approach = Foot + new Vector2(.7f, 0);
         world.Player = approach;
         Require(world.Construction.Build(ThingKind.MountainStairs, Foot, 0) == null, "a plan aimed out into the valley must be refused");
         Require(world.Construction.Build(ThingKind.MountainStairs, firstLanding, Mathf.Pi) == null, "a site cannot begin in unreachable rock");
-        var first = Mark(world, Foot, Mathf.Pi);
+        var first = Mark(world, Foot, FirstHeading);
         Require(world.GatherBlock(first) != null && !world.MountainStairs.BuildSteps(first), "a marked face needs a pickaxe before steps can be built");
         Give(world, "steel_pick", 1);
         Carve(world, first);
@@ -28,9 +36,15 @@ internal static class MountainStairsChecks {
         Require(world.MountainStairs.BuildSteps(first), "the cut stone should build the steps");
         WalkPlayerTo(world, firstLanding);
         Require(Mathf.IsEqualApprox(world.WalkingHeight(world.Player), 2.2f), "the first landing should be 2.2 m above the valley");
-        var second = Mark(world, firstLanding + new Vector2(.1f, .1f), 3 * Mathf.Pi / 4);
+        var second = Mark(world, firstLanding + new Vector2(.1f, .1f), SecondHeading);
         Carve(world, second);
         Require(world.MountainStairs.BuildSteps(second), "steps should build from the connected landing");
+        Require(Mathf.IsEqualApprox(world.WalkingHeight(new Vector2(131.30f, 78.30f)), 2.2f) &&
+            Mathf.IsEqualApprox(world.WalkingHeight(new Vector2(130.747f, 77.875f)), 2.2f + MountainStairSegment.TreadRise),
+            "a turn should continue directly into another tread rise across the joint");
+        Require(Mathf.IsEqualApprox(world.WalkingHeight(new Vector2(132.04f, 77.56f)), 2.2f) &&
+            Mathf.IsEqualApprox(world.WalkingHeight(new Vector2(131.46f, 77.13f)), 2.2f + MountainStairSegment.TreadRise),
+            "the two segments should meet across the width of the stairs");
         WalkPlayerTo(world, nextLanding);
         Require(Mathf.IsEqualApprox(world.WalkingHeight(world.Player), 4.4f), "the second landing should be 4.4 m above the valley");
         WalkPlayerTo(world, firstLanding);
@@ -40,15 +54,15 @@ internal static class MountainStairsChecks {
 
     private static void CheckAnOrdinaryAndHandsFullWorkerCanUseMountainStairsAfterLoading(GameData data) {
         var world = EmptyWorld(data);
-        var start = new Vector2(79, 141);
-        var landing = new Vector2(66.05f, 146.95f);
+        var start = Foot + Vector2.Right;
+        var landing = SecondTop;
         world.Player = Foot;
         Give(world, "steel_pick", 1);
-        var first = Mark(world, Foot, Mathf.Pi);
+        var first = Mark(world, Foot, FirstHeading);
         Carve(world, first);
         Require(world.MountainStairs.BuildSteps(first), "the first segment should open");
-        world.Player = new Vector2(71, 142);
-        var second = Mark(world, world.Player, 3 * Mathf.Pi / 4);
+        world.Player = FirstTop;
+        var second = Mark(world, world.Player, SecondHeading);
         Carve(world, second);
         string carved = world.Serialize();
         Require(world.MountainStairs.BuildSteps(second) && world.CanStand(landing), "finishing the cut should open the upper landing");
