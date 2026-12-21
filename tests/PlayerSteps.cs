@@ -88,6 +88,12 @@ internal static class PlayerSteps {
     }
 
     public static void GatherUntil(World world, Thing resource, string item, int quantity) {
+        if (resource.Kind == ThingKind.Tree && world.Backpack[item] < quantity) {
+            var tree = resource;
+            if (world.Find(tree.Id) != null) GatheringSteps.HoldGather(world, tree, 20);
+            resource = world.ThingsOf(ThingKind.Log).FirstOrDefault(log => log.OfTree == tree.Id)!;
+            Require(resource != null, "felling the tree should leave a Log to cut into Wood");
+        }
         world.Player = resource.Pos;
         int attempts = 0;
         while (world.Backpack[item] < quantity && attempts++ < 200) {
