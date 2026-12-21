@@ -21,7 +21,7 @@ public static class ProgressionChecks {
     }
 
     /// <summary>
-    /// Every item and building must be reachable from a fresh start with only gathering, recipes and berry trade, and the tools that unlock the loop must never be lost.
+    /// Every item and building available in normal play must be reachable from a fresh start with only gathering, recipes and berry trade, and the tools that unlock the loop must never be lost.
     /// Trees need an axe, deposits a pickaxe and beach sand a shovel. Stone, berries, water and loose pieces need no tools.
     /// </summary>
     private static void CheckEverythingIsReachableFromFreshStart(GameData data) {
@@ -58,6 +58,8 @@ public static class ProgressionChecks {
             }
         }
         var unreachable = data.Items.Keys.Where(id => id != Inventory.Coins && !data.Market.Buys.ContainsKey(id) && !have.Contains(id)).Concat(data.Buildings.Keys.Where(kind => !built.Contains(kind)).Select(kind => kind.Id())).ToList();
+        // The farm checks exercise Organic waste from focused crop damage until normal play has a damage source.
+        unreachable.Remove(Farms.OrganicWaste);
         Require(unreachable.Count == 0, $"everything should be reachable from a fresh start: {string.Join(", ", unreachable)}");
         // Town never takes the tools that make crates, so selling cannot strand the player.
         Require(!data.Market.Sells.Keys.Any(id => id is "stone_chisel" or "wood_hammer"), "bootstrap tools must not be sellable");

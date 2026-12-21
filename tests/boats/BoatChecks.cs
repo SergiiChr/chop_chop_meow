@@ -11,6 +11,8 @@ internal static class BoatChecks {
         Test(CheckTwoPlayersRowOutAndLandOnTheIsland, data);
         Test(CheckPassengerStepsOffWhileRowerCastsOff, data);
         Test(CheckPassengerPassesBesideTheRower, data);
+        Test(CheckARiderStandsAsHighAsTheBoatFloor, data);
+        Test(CheckARiderRidesTheWavesTheWindowDraws, data);
         Test(CheckADistantDeckKeepsTheRowerAboard, data);
         Test(CheckAngledBoatTiesUpWhereTheRowerStepsOff, data);
         Test(CheckLoadingWhileTheRowerStepsOffKeepsTheAngledBerth, data);
@@ -21,7 +23,7 @@ internal static class BoatChecks {
         Test(CheckBoatClearsTheVisibleRailsAtRotatedPiers, data);
         Test(CheckRockingHullAndFittingsStayOutsideTheRails, data);
         Test(CheckAnOverlappingBoatCanRowBackOutOfTheDeck, data);
-        Test(CheckRemoteHullDoesNotDrawThroughTheDeck, data);
+        Test(CheckAHullIsDrawnWhereTheGameHasIt, data);
         Test(CheckRowingAndTurningAllocateNothing, data);
     }
 
@@ -88,6 +90,47 @@ internal static class BoatChecks {
         Require(passenger.BoatId == 0 && world.Piers.Walkable(passenger.Pos), "the passenger must finish on the dock");
         Require(world.CraftTime == 0 && world.CraftRate == 0, "the rower must keep both hands free for the oars");
         Require(boat.Boat!.PierId == 0 && boat.Pos.DistanceTo(at) > .2f, "the rower's held stroke must keep carrying the boat away");
+    }
+
+    private static void CheckARiderStandsAsHighAsTheBoatFloor(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 2);
+        var dock = pier.ToWorld(new Vector2(1, 10.95f));
+        world.Player = dock;
+        float deck = world.Boats.ShoreHeight(dock);
+        Require(world.Boats.Board(boat), "the player must step aboard from the Pier");
+        float highest = float.NegativeInfinity;
+        for (float t = 0; t < Boats.StepSeconds; t += .05f) {
+            world.Tick(.05f);
+            highest = Math.Max(highest, world.Footing.Of(world.Me));
+        }
+        world.Tick(.05f);
+        float floor = world.Boats.FloorHeight(boat, world.Me.BoatSeat);
+        Require(highest > Math.Max(deck, floor) + .15f, $"stepping over the side must lift the player's feet over the gunwale, rose to {highest:F2} m from a {deck:F2} m deck to a {floor:F2} m floor");
+        Require(Mathf.Abs(world.Footing.Of(world.Me) - floor) < .001f && floor > world.WalkingHeight(world.Player) + .2f,
+            $"a seated rider's feet must be on the boat's floor at {floor:F2} m, not the sea bed at {world.WalkingHeight(world.Player):F2} m: the game had them at {world.Footing.Of(world.Me):F2} m");
+    }
+
+    /// <summary>A seated rider rises and falls with the waves under the hull, as the window floats the hull at the game's time.</summary>
+    private static void CheckARiderRidesTheWavesTheWindowDraws(GameData data) {
+        var world = EmptyWorld(data);
+        var pier = PlaceFinishedPier(world);
+        var boat = world.Boats.PlaceDocked(pier, 2);
+        world.Player = pier.ToWorld(new Vector2(1, 10.95f));
+        Require(world.Boats.Board(boat), "the player must step aboard from the Pier");
+        world.Tick(Boats.StepSeconds + .05f);
+        float lowest = float.PositiveInfinity, highest = float.NegativeInfinity, worst = 0;
+        for (int step = 0; step < 40; step++) {
+            world.Tick(.1f);
+            LakeAppearance.Advance(world.Time);
+            var hull = BoatModel.FloatingPose(boat.Pos, boat.Boat!.Heading, Beach.LevelAtTide(world.Beach.Tide), false);
+            float drawn = (hull * new Vector3(0, BoatShape.FloorTop, BoatShape.RowerZ)).Y, feet = world.Footing.Of(world.Me);
+            worst = Math.Max(worst, Math.Abs(drawn - feet));
+            (lowest, highest) = (Math.Min(lowest, feet), Math.Max(highest, feet));
+        }
+        Require(worst < .001f, $"the game must have the rider's feet on the floor the window draws, not {worst:0.000} m off it");
+        Require(highest - lowest > .005f, $"the rider must rise and fall with the waves, moved {highest - lowest:0.000} m");
     }
 
     private static void CheckPassengerPassesBesideTheRower(GameData data) {
@@ -331,7 +374,7 @@ internal static class BoatChecks {
         Require(clear.X > 2.9f, "the stern can clear the Pier if the rower steers out to open water");
     }
 
-    private static void CheckRemoteHullDoesNotDrawThroughTheDeck(GameData data) {
+    private static void CheckAHullIsDrawnWhereTheGameHasIt(GameData data) {
         var world = EmptyWorld(data);
         var pier = PlaceFinishedPier(world);
         var boat = world.Boats.PlaceDocked(pier, 1);
@@ -339,14 +382,14 @@ internal static class BoatChecks {
         boat.Boat.Heading = pier.Rotation + MathF.PI;
         var prop = new BoatProp();
         try {
-            boat.Pos = pier.ToWorld(new Vector2(3.015f, 6.55f));
-            prop.Sync(world.Boats, boat, 1 / 60f, 1, remote: true, occupied: true, oarsOut: 1, seaLevel: 0, still: true);
-            boat.Pos = pier.ToWorld(new Vector2(2.955f, 6.55f));
-            for (int frame = 0; frame < 8; frame++) {
-                prop.Sync(world.Boats, boat, 1 / 60f, 1 + 1 / 30f, remote: true, occupied: true, oarsOut: 1, seaLevel: 0, still: true);
+            boat.Pos = pier.ToWorld(new Vector2(3.4f, 6.55f));
+            prop.Sync(boat, 1 / 60f, oarsOut: 1, seaLevel: 0, still: true);
+            // An update moves the hull on: every frame until the next one draws it at the place that update gave.
+            boat.Pos = pier.ToWorld(new Vector2(3.1f, 6.55f));
+            for (int frame = 0; frame < 2; frame++) {
+                prop.Sync(boat, 1 / 60f, oarsOut: 1, seaLevel: 0, still: true);
                 var shown = new Vector2(prop.Root.Position.X, prop.Root.Position.Z);
-                float across = (shown - pier.Pos).Rotated(-pier.Rotation).X;
-                Require(across >= 2.939f, $"the drawn bow must stay outside the deck between updates, frame {frame}, hull center {across:F3}");
+                Require(shown.DistanceTo(boat.Pos) < .001f, $"the hull must be drawn at the game's place, frame {frame} drew it {shown.DistanceTo(boat.Pos):F3} m off");
             }
         } finally { prop.Root.Free(); }
     }

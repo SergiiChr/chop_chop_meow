@@ -29,6 +29,6 @@ These follow the rules for [any body](locomotion.md#any-body) too.
 - Move by `dt`, never by a fixed step or a floor on it, so a motion runs the same at 30, 60 and 144 frames a second and
   stops while paused.
 - In a normal game the window applies the server's state 30 times a second.
-  A motion drawn from a count the server keeps steps every other frame unless the window runs its own clock between
-  updates (`LocalClock`).
+  A motion drawn from a count the server keeps is drawn at the last value received, on the game's own time, never run
+  on by a clock of the window's own, so what is drawn stays where the game has it: on a guest it moves with each update.
   Check an update that brings a big change, such as a bellows pump or a new stage, and the frame after it too.

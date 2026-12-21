@@ -402,7 +402,8 @@ public partial class WorldView {
     /// <summary>How long each shot in the office runs, in seconds.</summary>
     private const float DeskSeconds = 5, MouseSeconds = 2.5f, ScreenSeconds = 5, BossSeconds = 4, StareSeconds = 3, SmashSeconds = 2.4f;
     private const float BossImpactSeconds = 3.6f, OfficeEscapeSeconds = 2;
-    private const float OfficeSeconds = DeskSeconds + MouseSeconds + ScreenSeconds + BossSeconds + StareSeconds + SmashSeconds + BossImpactSeconds + OfficeEscapeSeconds;
+    private const float BossImpactStarts = DeskSeconds + MouseSeconds + ScreenSeconds + BossSeconds + StareSeconds + SmashSeconds;
+    private const float OfficeSeconds = BossImpactStarts + BossImpactSeconds + OfficeEscapeSeconds;
     /// <summary>
     /// The boss is first heard this many seconds before the cut to him.
     /// His recording is played from <see cref="BossVoiceStarts"/> seconds in.
@@ -448,12 +449,18 @@ public partial class WorldView {
         if (cut) {
             OfficeLight(); office.LeaningBat.Visible = true;
             // Short, overlapping excerpts keep the room audible through the escape.
-            const float middle = 11.8f, cross = .77f, last = 20.2f;
+            const float middle = 11.8f, last = 20.2f, lastFrom = .4f, blend = .16f;
+            const float slow = BossImpactStarts + AisleSlowStart, wide = BossImpactStarts + AisleWideReturn;
+            const float resume = wide - blend;
             foreach (var (hum, gain) in new[] { ("intro/office", 2f), ("intro/office_room", -6f) }) {
                 Cue(hum, gain, "length=12.57\tfadein=0.4\tfadeout=0.77");
                 Cue(hum, gain, "from=1\tlength=9.17\tfadein=0.77\tfadeout=0.77", middle);
                 Cue(hum, gain, string.Create(CultureInfo.InvariantCulture,
-                    $"from=0.4\tlength={OfficeSeconds - last:0.00}\tfadein={cross:0.00}\tfadeout=0.8"), last);
+                    $"from={lastFrom:0.00}\tlength={slow + blend - last:0.000}\tfadein=0.77\tfadeout={blend:0.00}"), last);
+                Cue(hum, gain, string.Create(CultureInfo.InvariantCulture,
+                    $"from={lastFrom + slow - last:0.000}\tlength={(wide - slow) * AisleSlowRate:0.000}\t{AisleSlowSoundTreatment}\tfadein={blend:0.00}\tfadeout={blend:0.00}"), slow);
+                Cue(hum, gain, string.Create(CultureInfo.InvariantCulture,
+                    $"from={lastFrom + resume - last:0.000}\tlength={OfficeSeconds - resume:0.000}\tfadein={blend:0.00}\tfadeout=0.8"), resume);
             }
         }
         office.Monitor.Visible = false;
@@ -592,6 +599,16 @@ public partial class WorldView {
     private static readonly Vector3 MonitorDentedAngles = new(9, 0, -6), MonitorDentedScale = new(1, .78f, 1);
     private Vector3 monitorFirstTop, monitorSecondTop;
 
+    /// <summary>Places the monitor's thud before the slowdown and slows the tail of its rattle with the room.</summary>
+    private void CueMonitorLanding() {
+        const float after = .85f, from = 1.24f, rate = .9f, blend = .08f;
+        float untilSlow = BossImpactStarts + AisleSlowStart - filmTime - after;
+        Cue("intro/hit", -4, string.Create(CultureInfo.InvariantCulture,
+            $"from={from:0.00}\tlength={(untilSlow + blend) * rate:0.000}\trate={rate:0.0}\tfadeout={blend:0.00}"), after);
+        Cue("intro/hit", -4, string.Create(CultureInfo.InvariantCulture,
+            $"from={from + untilSlow * rate:0.000}\t{AisleSlowSoundTreatment}\tfadein={blend:0.00}"), after + untilSlow);
+    }
+
     /// <summary>He takes the bat to his computer twice, then turns toward the boss in the aisle.</summary>
     private void SmashShot(float t, float dt) {
         if (cut) {
@@ -627,7 +644,7 @@ public partial class WorldView {
             Shatter(monitorSecondTop, new Vector3(0, .5f, .4f), 12, 14, smashRandom);
             // The recording's next hit, a little lower; its last one falls as the monitor lands on the floor.
             Cue("intro/hit", -2, "from=0.74\tlength=0.48\trate=0.9");
-            Cue("intro/hit", -4, "from=1.24\trate=0.9", .85f);
+            CueMonitorLanding();
         }
         const float step = 1.78f;
         var from = new Vector3(0, 0, -.40f);
@@ -723,7 +740,8 @@ public partial class WorldView {
     private const float BossContact = 26f / IntroFps, SwingContact = .5f;
     private const float BossFallStarts = BossImpactSeconds - .78f, BossLands = BossImpactSeconds + .42f;
     private const float BossGuardTurn = -26, ContactRelease = .33f;
-    private const float AisleSlowStart = .34f, AisleSlowRate = .62f;
+    private const float AisleSlowStart = .34f, AisleSlowRate = .62f, AisleWideReturn = 2.77f;
+    private static readonly string AisleSlowSoundTreatment = string.Create(CultureInfo.InvariantCulture, $"rate={AisleSlowRate:0.00}");
     private static float AisleSweepTime(float t) => t - Math.Max(0, t - AisleSlowStart) * (1 - AisleSlowRate);
     private static readonly Vector3 BossCheek = new(-.071f, .111f, .084f);
     private static readonly Vector3 AisleContactSide = new(-1, 0, -.52f);
@@ -841,11 +859,14 @@ public partial class WorldView {
 
     /// <summary>The bat crosses his face in close-up, with the contact and recoil stretched in time.</summary>
     private void BossImpactShot(float t, float dt) {
+        const float closeStart = .73f;
         if (cut) {
             OfficeLight(new Vector3(-.25f, -1, -.35f)); boss.Root.Visible = true; heroFace.Look(.83f, .4f, -.7f);
             Place(boss, BossImpactSpot, BossImpactYaw, IntroPoses.Aghast(0));
             TurnHead(boss, 0, BossGuardTurn, 0);
             bossCheek = boss.Head.ToGlobal(BossCheek);
+            Cue("intro/slow_motion", -8, string.Create(CultureInfo.InvariantCulture,
+                $"length={AisleWideReturn - AisleSlowStart:0.00}\tfadein=0.16\tfadeout=0.90"), after: AisleSlowStart);
         }
         OfficeAround();
         float beat = AisleSweepTime(t), beatStep = beat - AisleSweepTime(t - dt);
@@ -853,8 +874,7 @@ public partial class WorldView {
         float past = Math.Max(0, since);
         float recoil = Track(past, (0, 0), (.24f, .23f), (.75f, .82f), (1.19f, 1));
         StageBossFall(t, recoil);
-        const float closeStart = .73f, wideReturn = 2.77f;
-        bool close = beat >= closeStart && t < wideReturn;
+        bool close = beat >= closeStart && t < AisleWideReturn;
         var contact = SlideAcrossCheek(since, recoil);
         if (!close) contact = default;
 
@@ -882,8 +902,9 @@ public partial class WorldView {
             swingEnd = StageAisleBat(pose, 1, swing, closeShift, contact);
             batFollowThrough = heldBat.GlobalBasis;
         }
-        if (Reached(.57f, beat, beatStep)) Cue("tool_air_swing", 1, "rate=0.78");
-        if (Reached(BossContact, beat, beatStep)) Cue("wolf_hit", 0, "rate=0.72");
+        if (Reached(.57f, beat, beatStep)) Cue("tool_air_swing", 1, AisleSlowSoundTreatment);
+        if (Reached(closeStart, beat, beatStep)) Cue("tug_scream", -6, $"{AisleSlowSoundTreatment}\tlength=0.80\tfadein=0.07\tfadeout=0.33");
+        if (Reached(BossContact, beat, beatStep)) Cue("wolf_hit", 0, AisleSlowSoundTreatment);
         if (!close) {
             Vector3 from = beat < closeStart ? new Vector3(1.44f, 1.65f, .60f) : new Vector3(1.98f, 1.66f, 1.12f);
             Frame(from, new Vector3(1.56f, 1.12f, -1.11f), 53);
@@ -1270,7 +1291,7 @@ public partial class WorldView {
             PaintSky("2f6fd0", "c3daee");
             hero.Pack!.Visible = false;
         }
-        Wind.Update(dt, [Vector2.Zero]);
+        Wind.Update(t, [Vector2.Zero]);
         foreach (var passing in train.Passing) {
             float z = passing.Position.Z - 30 * dt;
             passing.Position = passing.Position with { Z = z < -IntroSets.TrackLoop / 2 ? z + IntroSets.TrackLoop : z };

@@ -10,11 +10,11 @@ internal static class LakeDressing {
     /// Adds the lake: its bank, its water, and its stones, reeds and lily pads.
     /// <paramref name="still"/> holds the waves at one moment.
     /// </summary>
-    internal static void Build(Node3D parent, bool still) {
+    internal static FishSchoolView Build(Node3D parent, bool still) {
         var at = new Vector3(Terrain.Lake.X, 0, Terrain.Lake.Y);
         // The bank and water follow the same shore line that bounds walking.
         ShorelineAppearance.BuildLakeBank(parent);
-        LakeAppearance.BuildLakeAppearance(parent, still);
+        var fish = LakeAppearance.BuildLakeAppearance(parent, still);
         var rng = new Random(77);
         const int stones = 150;
         for (int i = 0; i < stones; i++) {
@@ -41,6 +41,7 @@ internal static class LakeDressing {
             float angle = (float)rng.NextDouble() * Mathf.Tau, r = Terrain.Shore(angle) - 1 - (float)rng.NextDouble() * 3;
             LilyPad(parent, at + new Vector3(MathF.Cos(angle) * r, LakeAppearance.Level + .01f, MathF.Sin(angle) * r), lilyPad);
         }
+        return fish;
     }
 
     /// <summary>

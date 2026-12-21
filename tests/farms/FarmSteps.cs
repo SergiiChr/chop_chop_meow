@@ -6,6 +6,17 @@ using static WorkerSteps;
 using static WorldSteps;
 
 public static class FarmSteps {
+    public static void StockNextSowing(World world, Thing farm) {
+        Require(world.Transfer(world.Backpack, farm.Inventory, "wheat_seeds", 1) == 1 && world.Transfer(world.Backpack, farm.Inventory, "fertilizer", 1) == 1,
+            "the plot should accept seeds and fertilizer for its next sowing");
+    }
+
+    /// <summary>Marks ripe wheat as spoiled before rain and overwatering are available in the game.</summary>
+    public static void DamageRipeWheat(World world, Thing farm) {
+        farm.FarmStage = FarmStage.Ripe;
+        Require(world.Farms.Damage(farm, FarmStage.Spoiled), "ripe wheat should be able to spoil");
+    }
+
     /// <summary>A compost pile on open ground with a farm plot built beside it, the player standing by with one sowing's seeds and fertilizer.</summary>
     public static (World World, Thing Compost, Thing Farm) FarmBesideCompost(GameData data) {
         var world = EmptyWorld(data);

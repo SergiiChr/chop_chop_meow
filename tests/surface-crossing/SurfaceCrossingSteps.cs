@@ -53,9 +53,10 @@ internal static class SurfaceCrossingSteps {
         var rig = new ActorRig(ActorSkin.Player);
         try {
             for (int frame = 0; frame < 180; frame++) {
-                var was = world.Player;
+                var was = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
                 world.MovePlayer(landing && !movingOn ? Vector2.Zero : direction * world.PlayerSpeed * dt, dt);
-                time += ActorAnimation.Advance(ActorAction.Jog, dt, world.Player.DistanceTo(was));
+                var paced = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
+                time += ActorAnimation.Advance(ActorAction.Jog, dt, paced.DistanceTo(was));
                 var motion = world.Me.SurfaceCrossing;
                 var gait = ActorAnimation.PoseAt(ActorAction.Jog, time, true);
                 var pose = feet.Stand(world, gait, world.Player, yaw, dt, motion: motion);
@@ -66,7 +67,7 @@ internal static class SurfaceCrossingSteps {
                 Require(crossing.Tier == SurfaceCrossingTier.HandLanding, "the tall drop must use a hand landing");
                 if (landing) Require(motion.MovingOn == movingOn, "the committed landing must follow the held movement");
                 landing = true;
-                var at = world.Player + feet.Offset;
+                var at = world.Player;
                 var root = new Transform3D(new Basis(Vector3.Up, feet.Yaw), WorldView.To3(at, feet.Height));
                 rig.Root.Transform = root;
                 rig.Show(feet.Brace(pose, root, leftFree: true, rightFree: true), null, false);
@@ -130,10 +131,11 @@ internal static class SurfaceCrossingSteps {
         SurfaceCrossingTier? shown = null;
         for (int frame = 0; frame < 360; frame++) {
             if ((world.Player - surface.Edge).Dot(direction) >= clear && world.Me.SurfaceCrossing.Crossing == null) break;
-            var was = world.Player;
+            var was = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
             if (frame > 0) world.MovePlayer(direction * world.PlayerSpeed * dt, dt);
             shown ??= world.Me.SurfaceCrossing.Crossing?.Tier;
-            time += ActorAnimation.Advance(ActorAction.Jog, dt, world.Player.DistanceTo(was));
+            var paced = SurfaceStep.Paced(world.Player, world.Me.SurfaceCrossing, default);
+            time += ActorAnimation.Advance(ActorAction.Jog, dt, paced.DistanceTo(was));
             feet.Stand(world, ActorAnimation.PoseAt(ActorAction.Jog, time, true), world.Player, yaw, dt,
                 motion: world.Me.SurfaceCrossing);
             largest = Mathf.Max(largest, Mathf.Abs(feet.Height - previous));

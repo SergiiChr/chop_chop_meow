@@ -8,7 +8,14 @@ internal struct SurfaceStep {
     internal bool Ready { get; private set; }
     internal float Height => height;
     internal float Yaw { get; private set; }
-    internal Vector2 Offset => Crossing ? crossingPose.Offset : Vector2.Zero;
+    /// <summary>
+    /// Where a walker's legs pace from, <paramref name="at"/> outside a crossing: partway through one, an even walk from
+    /// one support to the other, which the gait and lean follow as they do on open ground while the body itself goes
+    /// along its keyed path (<see cref="SurfaceCrossing.BodyAt"/>), where the game has the walker.
+    /// </summary>
+    internal static Vector2 Paced(Vector2 at, CrossingMotion? motion, CrossingRange report) =>
+        motion?.Crossing is SurfaceCrossing crossing ? crossing.Start.Lerp(crossing.End, motion.Value.Phase)
+        : motion == null && report.Valid ? report.Start.Lerp(report.End, report.Phase) : at;
     internal bool Crossing { get; private set; }
     internal bool StowsProps { get; private set; }
     internal bool UsesOneHand { get; private set; }
@@ -17,7 +24,6 @@ internal struct SurfaceStep {
     private SurfaceCrossingPose crossingPose;
     private SurfaceCrossing? observed;
     private CrossingRange lastReport;
-    private bool observedMovingOn;
     private bool? braceLeft;
     private float toolClearance;
     internal readonly Pose CarryTool(Pose pose) => SurfaceCrossingPose.ClearTool(pose, toolClearance);
@@ -43,7 +49,7 @@ internal struct SurfaceStep {
         Crossing = StowsProps = UsesOneHand = false; toolClearance = 0; LandingMovement = null;
         float floor = world.WalkingHeight(at, out bool nearSteps);
         var moved = at - previous;
-        if (!nearSteps && motion?.Crossing == null && observed == null && report == default) {
+        if (!nearSteps && motion?.Crossing == null && !report.Valid) {
             observed = null; lastReport = default; previous = at; height = floor; speed = 0; Ready = true;
             return pose;
         }
@@ -54,14 +60,13 @@ internal struct SurfaceStep {
         } else if (moved.LengthSquared() > .000001f) travel = moved.Normalized();
         else if (travel == Vector2.Zero) travel = facing;
         previous = at;
-        var crossing = motion != null ? motion.Value.Crossing : ObserveCrossing(world, report, at, moved);
+        var crossing = motion != null ? motion.Value.Crossing : ObserveCrossing(world, report);
         if (crossing is SurfaceCrossing plan) {
+            float phase = motion?.Phase ?? report.Phase, travelOn = motion?.TravelOn ?? report.TravelOn;
             toolClearance = AroundLip(at, plan.Edge, plan.ToHeight - plan.FromHeight);
             if (!wasCrossing) { crossingPose = default; braceLeft = null; }
-            float phase = motion?.Phase ?? plan.PhaseAt(at);
-            if (plan.Tier == SurfaceCrossingTier.HandLanding) LandingMovement = motion?.MovingOn ?? observedMovingOn;
-            var climb = crossingPose.Stand(world, pose, plan, phase, at, yaw, keepFacing, out height,
-                movingOn: LandingMovement == true);
+            if (plan.Tier == SurfaceCrossingTier.HandLanding) LandingMovement = motion?.MovingOn ?? report.MovingOn;
+            var climb = crossingPose.Stand(world, pose, plan, phase, yaw, keepFacing, out height, travelOn);
             Crossing = true; StowsProps = plan.StowsProps; UsesOneHand = plan.ClimbingHands == 1;
             speed = 0; Yaw = crossingPose.Yaw;
             return climb;
@@ -106,23 +111,11 @@ internal struct SurfaceStep {
     private static float AroundLip(Vector2 at, Vector2 edge, float rise) => Mathf.Abs(rise) < .32f ? 0 :
         1 - Mathf.SmoothStep(1.08f, 1.38f, at.DistanceTo(edge));
 
-    /// <summary>Follows the committed crossing until the streamed position has glided out of it.</summary>
-    private SurfaceCrossing? ObserveCrossing(World world, CrossingRange report, Vector2 at, Vector2 moved) {
-        if (report != lastReport) {
-            bool newPath = report.Start != lastReport.Start || report.End != lastReport.End;
-            lastReport = report;
-            if (report.Valid) {
-                if (newPath) observed = SurfaceCrossing.Observe(world, report);
-                observedMovingOn = report.MovingOn;
-            }
-        }
-        if (observed is not SurfaceCrossing active) return null;
-        float phase = active.PhaseAt(at);
-        var along = active.End - active.Start;
-        bool onPath = phase >= 0 && (at - active.Start.Lerp(active.End, phase)).LengthSquared() <= .08f &&
-            moved.Dot(along) >= -.002f;
-        if (phase >= .999f || (!onPath && !report.Valid)) observed = null;
-        // A live report can arrive before the drawn player has glided onto the new path.
-        return onPath && observed != null ? active : null;
+    /// <summary>The crossing another machine reports its walker in, fitted to the ledge here once for each new range.</summary>
+    private SurfaceCrossing? ObserveCrossing(World world, CrossingRange report) {
+        if (!report.Valid) { lastReport = default; return observed = null; }
+        if (report.Start != lastReport.Start || report.End != lastReport.End) observed = SurfaceCrossing.Observe(world, report);
+        lastReport = report;
+        return observed;
     }
 }

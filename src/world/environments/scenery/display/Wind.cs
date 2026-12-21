@@ -11,7 +11,8 @@ internal static class Wind {
     private static readonly StringName Uniform = "wind", PushUniform = "wind_push";
     // A matrix would hold more people to a uniform, but handing Godot one allocates on every call, and a vector does not.
     private static readonly StringName[] PairUniforms = ["wind_pushers_0", "wind_pushers_1", "wind_pushers_2", "wind_pushers_3", "wind_pushers_4", "wind_pushers_5", "wind_pushers_6", "wind_pushers_7"];
-    private static float clock, strength, phase;
+    private static double clock;
+    private static float strength, phase;
     /// <summary>How many people the grass parts round at once, two to each of the shader's eight vectors.</summary>
     public const int Pushers = 16;
     /// <summary>Metres out from a person the grass parts to.</summary>
@@ -72,18 +73,24 @@ internal static class Wind {
         }
         """;
 
-    /// <summary>Advances the weather by <paramref name="dt"/> seconds and parts the grass round the first <see cref="Pushers"/> of <paramref name="walkers"/>.</summary>
-    public static void Update(float dt, ReadOnlySpan<Vector2> walkers) {
-        clock += dt;
+    /// <summary>
+    /// Brings the weather to <paramref name="time"/> seconds into the game, the game's own time, and parts the grass round
+    /// the first <see cref="Pushers"/> of <paramref name="walkers"/>. A jump in the game's time, such as a night slept
+    /// through, is taken at once.
+    /// </summary>
+    public static void Update(double time, ReadOnlySpan<Vector2> walkers) {
+        float dt = (float)(time - clock);
+        if (dt is < 0 or > 1) dt = 0;
+        clock = time;
         // Two slow, unrelated waves make the weather: below the threshold it is calm for minutes at a time.
-        float weather = .5f + .3f * MathF.Sin(clock * .011f) + .2f * MathF.Sin(clock * .0237f + 1.3f);
+        float weather = .5f + .3f * MathF.Sin((float)clock * .011f) + .2f * MathF.Sin((float)clock * .0237f + 1.3f);
         float breezy = Mathf.SmoothStep(.42f, .62f, weather);
-        float gust = .5f + .3f * MathF.Sin(clock * .41f) + .2f * MathF.Sin(clock * 1.07f + 2);
+        float gust = .5f + .3f * MathF.Sin((float)clock * .41f) + .2f * MathF.Sin((float)clock * 1.07f + 2);
         float target = breezy * (.3f + .7f * gust);
         strength = Mathf.MoveToward(strength, target, dt * .35f);
         // The sway quickens in a stronger wind; whole turns are dropped so the phase keeps its precision.
         phase = (phase + dt * (1.1f + 1.8f * strength)) % Mathf.Tau;
-        float heading = .6f + .5f * MathF.Sin(clock * .007f);
+        float heading = .6f + .5f * MathF.Sin((float)clock * .007f);
         RenderingServer.GlobalShaderParameterSet(Uniform, new Vector4(MathF.Cos(heading), MathF.Sin(heading), strength, phase));
         int count = Math.Min(walkers.Length, Pushers);
         RenderingServer.GlobalShaderParameterSet(PushUniform, new Vector4(count, PushRadius, 0, 0));

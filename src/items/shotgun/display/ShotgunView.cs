@@ -17,7 +17,6 @@ internal sealed class ShotgunView {
         public readonly AimGait Gait = new();
         /// <summary>A shell between the pocket and the breech during a reload.</summary>
         public readonly Node3D Shell = ShotgunShape.Shell(true);
-        public readonly LocalClock Reload = new(.2f);
         /// <summary>From 0, lowered across the body, to 1, at the shoulder.</summary>
         public float Raised;
         /// <summary>Seconds since this shotgun last fired; large when it has not.</summary>

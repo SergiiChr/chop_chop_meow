@@ -90,7 +90,7 @@ public sealed class WolfCounter(World world) {
         const float width = 2 * WolfBodies.WolfHalfWidth;
         const float far = 2 * WolfBodies.WolfNose + width;
         foreach (var other in world.S.Wolves) {
-            if (other == wolf || other.Pos.DistanceSquaredTo(to) >= far * far) continue;
+            if (other == wolf || other.CaveFloor != wolf.CaveFloor || other.Pos.DistanceSquaredTo(to) >= far * far) continue;
             float gap = WolfBodies.DistanceBetween(to, heading, other);
             if (gap < width * width && (gap < WolfBodies.DistanceBetween(from, wolf.Heading, other) ||
                 to.DistanceSquaredTo(other.Pos) < from.DistanceSquaredTo(other.Pos))) return true;
