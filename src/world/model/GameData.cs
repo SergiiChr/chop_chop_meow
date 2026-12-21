@@ -334,6 +334,8 @@ public sealed partial class GameData {
             throw new InvalidOperationException("Invalid market in GameData: every good it lists has a price and is taken or sold, and the crate has a price.");
         if (Items.Values.Any(i => i.Speed <= 0 || i.LifeDays < 0 || i.Hunger < 0 || i.Thirst < 0 || i.Hunger > 0 && !i.Food || i.Canned && !i.Food) || Market.Goods.Keys.Any(id => !Items.ContainsKey(id) || id == "coins" || id == World.Crate) || Market.Sells.Values.Any(d => d.Daily <= 0 || d.Steady < 0 || d.Steady > d.Daily || d.Drop <= 0 || d.Drop >= .75f) || Market.Buys.Values.Any(n => n <= 0 || n > CrateCapacity))
             throw new InvalidOperationException("Invalid tool speed or market goods in GameData.");
+        if (MountainStairMaterials.Count == 0 || MountainStairMaterials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
+            throw new InvalidOperationException("Mountain stairs need valid materials.");
         if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
             throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
         if (Mine.Materials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Mine.StageWorkdays <= 0 || Mine.Seconds <= 0 || Mine.Workers <= 0 || Goals.DailyProfit <= 0 || Goals.ProfitDays <= 0)

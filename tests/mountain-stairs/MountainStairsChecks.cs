@@ -8,9 +8,55 @@ using static WorldSteps;
 
 internal static class MountainStairsChecks {
     internal static void Run(GameData data) {
+        Test(CheckBuilderTrimsMarkedMountainStairs, data);
+        Test(CheckWorkersDeliverAndFitTheNextMountainStairSegment, data);
         Test(CheckMountainStairsRejectHeadingDeepIntoHill, data);
         Test(CheckPlayersCarveAndWalkSuccessiveMountainStairs, data);
         Test(CheckAnOrdinaryAndHandsFullWorkerCanUseMountainStairsAfterLoading, data);
+    }
+
+    private static void CheckWorkersDeliverAndFitTheNextMountainStairSegment(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = Foot;
+        Give(world, "steel_pick", 1);
+        Give(world, "wood_hammer", 1);
+        var first = Mark(world, Foot, FirstHeading);
+        Carve(world, first);
+        SupplyAndFit(world, first);
+        WalkPlayerTo(world, FirstTop);
+        var next = Mark(world, FirstTop, SecondHeading);
+        Carve(world, next);
+        var store = TakeEverything(world, world.Add(ThingKind.Chest, Foot + Vector2.Down * 3));
+        var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, store.Pos + Vector2.Down * 2));
+        store.Inventory.Add("stone", 20);
+        var hauler = AddWorker(world, store.Pos + Vector2.Down);
+        var builder = AddWorker(world, rack.Pos + Vector2.Right);
+        world.SetDuty(hauler, next, JobKind.Haul, true);
+        world.SetDuty(builder, next, JobKind.Build, true);
+        Work(world, 100, () => next.MountainStairStage == MountainStairStage.Supplied);
+        Require(next.MountainStairStage == MountainStairStage.Supplied && store.Inventory["stone"] == 4 && hauler.Bag.Count == 0,
+            $"the hauler should take 16 stone up the first flight and stop: {hauler.Status}, {store.Inventory["stone"]} stone left");
+        Require(!world.CanStand(SecondTop) && next.Progress == 0, "delivering the stone should leave the steps closed until fitted");
+        rack.Inventory.Add("steel_hammer", 1);
+        Work(world, 100, () => next.MountainStairStage == MountainStairStage.Built);
+        Require(world.CanStand(SecondTop) && next.MountainStairStage == MountainStairStage.Built, $"the builder should fetch a hammer and fit the second steps: {builder.Status}");
+        Require(!World.HasDuty(hauler, next.Id) && !World.HasDuty(builder, next.Id), "the completed segment should release both workers");
+    }
+
+    private static void CheckBuilderTrimsMarkedMountainStairs(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = Foot + Vector2.Right * .7f;
+        var site = Mark(world, Foot, FirstHeading);
+        var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, Foot + Vector2.Down * 3));
+        var builder = AddWorker(world, rack.Pos + Vector2.Down);
+        world.SetDuty(builder, site, JobKind.Build, true);
+        Work(world, 10);
+        Require(site.MountainStairStage == MountainStairStage.Marked && site.Progress == 0, "a builder needs a pickaxe to trim the rock");
+        rack.Inventory.Add("steel_pick", 1);
+        Work(world, 90, () => site.MountainStairStage == MountainStairStage.Carved);
+        Require(site.MountainStairStage == MountainStairStage.Carved,
+            $"the builder should fetch a pickaxe and trim the rock: {builder.Status}, at {builder.Pos} with '{builder.Tool}', rack at {rack.Pos}");
+        Require(!world.CanStand(FirstTop), "the trimmed site stays closed to walking until the steps are built");
     }
 
     private static void CheckMountainStairsRejectHeadingDeepIntoHill(GameData data) {
@@ -29,16 +75,17 @@ internal static class MountainStairsChecks {
         Require(world.Construction.Build(ThingKind.MountainStairs, Foot, 0) == null, "a plan aimed out into the valley must be refused");
         Require(world.Construction.Build(ThingKind.MountainStairs, firstLanding, Mathf.Pi) == null, "a site cannot begin in unreachable rock");
         var first = Mark(world, Foot, FirstHeading);
-        Require(world.GatherBlock(first) != null && !world.MountainStairs.BuildSteps(first), "a marked face needs a pickaxe before steps can be built");
+        Require(world.GatherBlock(first) != null && world.MountainStairs.Supply(first, "stone", 16) == 0, "a marked face needs trimming before taking supplies");
         Give(world, "steel_pick", 1);
+        Give(world, "wood_hammer", 1);
         Carve(world, first);
         Require(!world.CanStand(firstLanding), "the carved landing stays closed until the steps are built");
-        Require(world.MountainStairs.BuildSteps(first), "the cut stone should build the steps");
+        SupplyAndFit(world, first);
         WalkPlayerTo(world, firstLanding);
         Require(Mathf.IsEqualApprox(world.WalkingHeight(world.Player), 2.2f), "the first landing should be 2.2 m above the valley");
         var second = Mark(world, firstLanding + new Vector2(.1f, .1f), SecondHeading);
         Carve(world, second);
-        Require(world.MountainStairs.BuildSteps(second), "steps should build from the connected landing");
+        SupplyAndFit(world, second);
         Require(Mathf.IsEqualApprox(world.WalkingHeight(new Vector2(131.30f, 78.30f)), 2.2f) &&
             Mathf.IsEqualApprox(world.WalkingHeight(new Vector2(130.747f, 77.875f)), 2.2f + MountainStairSegment.TreadRise),
             "a turn should continue directly into another tread rise across the joint");
@@ -58,17 +105,19 @@ internal static class MountainStairsChecks {
         var landing = SecondTop;
         world.Player = Foot;
         Give(world, "steel_pick", 1);
+        Give(world, "wood_hammer", 1);
         var first = Mark(world, Foot, FirstHeading);
         Carve(world, first);
-        Require(world.MountainStairs.BuildSteps(first), "the first segment should open");
+        SupplyAndFit(world, first);
         world.Player = FirstTop;
         var second = Mark(world, world.Player, SecondHeading);
         Carve(world, second);
         string carved = world.Serialize();
-        Require(world.MountainStairs.BuildSteps(second) && world.CanStand(landing), "finishing the cut should open the upper landing");
+        SupplyAndFit(world, second);
+        Require(world.CanStand(landing), "finishing the steps should open the upper landing");
         world.Deserialize(carved);
         Require(world.ThingsOf(ThingKind.MountainStairs).Count == 2 && !world.CanStand(landing), "a carved segment should reload closed");
-        Require(world.MountainStairs.BuildSteps(world.ThingsOf(ThingKind.MountainStairs)[1]), "the carved segment should still be buildable");
+        SupplyAndFit(world, world.ThingsOf(ThingKind.MountainStairs)[1]);
         string built = world.Serialize();
         world = EmptyWorld(data);
         world.Deserialize(built);

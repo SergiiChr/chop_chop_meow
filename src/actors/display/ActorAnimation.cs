@@ -1609,6 +1609,7 @@ public static class ActorAnimation {
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
             // A mine is dug with a pickaxe, then its frame and rails are hammered in.
             ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
+            ThingKind.MountainStairs when fitting => ActorAction.Hammer,
             ThingKind.Tunnel or ThingKind.MountainStairs when backpack["steel_pick"] > 0 => ActorAction.SteelMine,
             ThingKind.Pier => fitting ? ActorAction.Hammer : ActorAction.Idle,
             _ => ActorAction.Idle
@@ -1672,7 +1673,8 @@ public static class ActorAnimation {
 
         return worker.WorkState switch {
             WorkerWorkState.Pumping => assignment?.Kind == ThingKind.Pump ? ActorAction.PumpWater : ActorAction.Pump,
-            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) => StationAction(assignment, data),
+            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs) => StationAction(assignment, data),
+            WorkerWorkState.Digging when assignment?.Kind == ThingKind.MountainStairs => ActorAction.SteelMine,
             WorkerWorkState.Digging when assignment?.Kind == ThingKind.Tunnel && worker.Tool == "steel_shovel" => ActorAction.Dig,
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle

@@ -1938,13 +1938,15 @@ Esc exits.
 A Mountain stairs plan places a survey marker at reachable dry ground on a valley rock face or snaps to the upper tread.
 The player turns the segment in 15° increments. Placement samples the rock beneath the centre and both edges so the stairs follow the slope.
 A turn of up to 45° joins the preceding segment. Its first treads change shape to meet the full width of the previous tread.
-The player trims the rock with a carried pickaxe. **Build steps** fits the masonry using stone from the cut.
+Marking is free. The panel shows the three stages with the same `StageTrack` as a mine. Players and workers share progress while trimming the rock with a pickaxe and fitting the steps with a hammer.
+In between, the site accepts `MountainStairMaterials` from the player’s backpack or a worker hauling from output-enabled storage. Builders and haulers reach a joined site from the preceding upper tread. Both jobs end when the steps open.
 
 `MountainStairSegment` defines the footprint and height at every tread. Each segment runs 7 m and rises 2.2 m in sixteen steps.
 `Landing` and `LandingHeight` give the centre and height of the upper edge for connecting a destination.
 `MountainStairs` supplies the completed treads to `WalkingSurfaces` for player movement, worker routes and boot placement.
 `TerrainView` trims rock below the treads and blends the edge into the hillside.
 `MountainStairProp` builds a masonry support that follows the ground and a guard rail on the downhill side.
+The placement preview and the marked site show that same model as a translucent overlay, including any turn from the preceding tread.
 The survey, trimming progress and direction of the turn save and travel with the segment.
 
 ### Gravel paths

@@ -258,7 +258,7 @@ public static class WorldModels {
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind });
                 if (prop is PierProp pier) pier.WarmConstruction();
-                if (prop is MountainStairProp stairs) stairs.Show(MountainStairStage.Built);
+                if (prop is MountainStairProp) Stage(Build(new Thing { Kind = kind, MountainStairStage = MountainStairStage.Built }).Root);
                 if (prop is BenchProp bench) StoneBrickCutting.Warm(bench.Body);
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);

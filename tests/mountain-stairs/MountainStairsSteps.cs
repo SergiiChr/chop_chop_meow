@@ -1,5 +1,6 @@
 using ChopChopMeow;
 using Godot;
+using System.Linq;
 using static Checks;
 
 internal static class MountainStairsSteps {
@@ -8,6 +9,9 @@ internal static class MountainStairsSteps {
     internal const float SecondHeading = 14 * MountainStairSegment.Turn;
     internal static readonly Vector2 FirstTop = new(131.050f, 78.050f);
     internal static readonly Vector2 SecondTop = new(124.988f, 74.550f);
+
+    internal static MeshInstance3D? VisibleTreads(Node3D? root) => root == null ? null : ModelSteps.AllMeshes(root)
+        .SingleOrDefault(mesh => mesh.IsVisibleInTree() && mesh.Mesh is ArrayMesh && mesh.Mesh.GetAabb().Size.X > 6.9f);
 
     internal static Thing Mark(World world, Vector2 at, float rotation) {
         string? block = world.Construction.PlacementBlock(ThingKind.MountainStairs, world.Construction.Snap(ThingKind.MountainStairs, at), rotation: rotation);
@@ -20,7 +24,23 @@ internal static class MountainStairsSteps {
     internal static void Carve(World world, Thing site) {
         for (int i = 0; i < 60 && site.MountainStairStage == MountainStairStage.Marked; i++) world.Gather(site, .2f);
         world.ResetGather();
-        Require(site.MountainStairStage == MountainStairStage.Carved, "the pickaxe should leave carved rock ready for steps");
+        Require(site.MountainStairStage == MountainStairStage.Carved, "the pickaxe should leave the trimmed site ready for deliveries");
+    }
+
+    internal static void SupplyAndFit(World world, Thing site) {
+        GiveStairMaterials(world, site);
+        for (int i = 0; i < 70 && site.MountainStairStage == MountainStairStage.Supplied; i++) world.Gather(site, .2f);
+        world.ResetGather();
+        Require(site.MountainStairStage == MountainStairStage.Built, $"the hammer should fit the supplied steps: {world.GatherBlock(site)}");
+    }
+
+    internal static void GiveStairMaterials(World world, Thing site) {
+        foreach (var (item, amount) in world.Data.MountainStairMaterials) {
+            SetupSteps.Give(world, item, amount);
+            Require(world.MountainStairs.Supply(site, item, amount + 1) == amount, "the site should take only the materials it needs");
+        }
+        world.Tick(.1f);
+        Require(site.MountainStairStage == MountainStairStage.Supplied, "the delivered materials should open the fitting stage");
     }
 
     internal static void WalkPlayerTo(World world, Vector2 at) {

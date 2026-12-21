@@ -348,7 +348,7 @@ public sealed class PlayerControl {
         // A busy player is told once per click, not every frame the button is held.
         if (world.Occupied) { gathering = null; return direction; }
         if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel ||
-            gathering is { Kind: ThingKind.MountainStairs, MountainStairStage: not MountainStairStage.Marked }) {
+            gathering is { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Carved or MountainStairStage.Built }) {
             world.ResetGather(); gathering = null;
         } else if (world.GatherBlock(gathering) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
         return direction;
@@ -633,7 +633,7 @@ public sealed class PlayerControl {
             return;
         }
         if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
-            or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Marked }) {
+            or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Marked or MountainStairStage.Supplied }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.
             if (!t.IsPage) panel.Mark(t);

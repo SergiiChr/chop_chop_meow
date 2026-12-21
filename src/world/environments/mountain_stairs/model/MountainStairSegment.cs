@@ -3,7 +3,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-public enum MountainStairStage { Marked, Carved, Built }
+public enum MountainStairStage { Marked, Carved, Built, Supplied }
 
 /// <summary>A hillside stair segment in metres, with its lower edge turned to meet the preceding tread.</summary>
 public readonly record struct MountainStairSegment(Vector2 Base, float Rotation, float BaseHeight, int Bend = 0) {

@@ -187,6 +187,8 @@ public partial class WorldView : Node3D {
     /// <summary>Build-mode ghosts by building kind, made hidden while loading; mines have one per cliff ore instead.</summary>
     private readonly Dictionary<ThingKind, Prop> ghosts = new(), mineGhosts = new();
     private Prop? ghost;
+    private MountainStairSegment? stairGhostSegment;
+    private Node3D? stairGhostSteps;
     private MeshInstance3D playerRing = null!, placeTile = null!;
     private CoastView coast = null!;
     private const float PlacementSize = 1.4f;
@@ -1276,7 +1278,7 @@ public partial class WorldView : Node3D {
             if (blowing.TryGetValue(-worker.Id, out var glassForge)) {
                 work = ActorAction.Glassblow; assignment = glassForge;
             }
-            if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel)) work = ActorAction.Idle;
+            if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs)) work = ActorAction.Idle;
             var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
             var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
@@ -1295,6 +1297,7 @@ public partial class WorldView : Node3D {
                 facing = worker.Pos + TunnelTerrain.Inward;
             else if (worker.TunnelStone && work == ActorAction.Carry) facing = worker.Pos;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
+            if (assignment is { Kind: ThingKind.MountainStairs } && work is ActorAction.Hammer or ActorAction.SteelMine) facing = GatherFacing(assignment, worker.Pos);
             // A passenger looks the way the ferry's bow points: at the landing.
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
@@ -1769,7 +1772,8 @@ public partial class WorldView : Node3D {
 
     /// <summary>Whether the supplied building is ready for hammer work.</summary>
     private static bool Fitting(Thing? target) =>
-        target is { Kind: ThingKind.Mine, MineStage: MineStage.Supplied } or { Kind: ThingKind.Pier, PierStage: PierStage.Supplied };
+        target is { Kind: ThingKind.Mine, MineStage: MineStage.Supplied } or { Kind: ThingKind.Pier, PierStage: PierStage.Supplied }
+        or { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Supplied };
 
     /// <summary>Actors face into a leaf spot even when it extends under them.</summary>
     private Vector2 GatherFacing(Thing? subject, Vector2 from) => subject switch {
@@ -1782,10 +1786,11 @@ public partial class WorldView : Node3D {
 
     /// <summary>Where the rake, shovel or other tool aims during work.</summary>
     private Vector3? Mark(Thing? subject, ActorState state, ActorAction action) {
-        state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.MountainStairs };
+        state.PickingWall = subject is { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Marked };
         if (subject is { Kind: ThingKind.MountainStairs } stair) {
             var segment = MountainStairSegment.Of(stair);
-            return To3(segment.Base + .7f * segment.Up, segment.BaseHeight + .65f);
+            return action == ActorAction.Hammer ? To3(segment.At(.35f), segment.BaseHeight + MountainStairSegment.TreadRise)
+                : To3(segment.At(.7f), segment.BaseHeight + .65f);
         }
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
@@ -3062,7 +3067,21 @@ public partial class WorldView : Node3D {
         float rotation = kind == ThingKind.Pier ? PierSite.RotationAt(at) : PlacingRotation;
         var checkedAt = kind == ThingKind.Pier ? ground.Round() : at;
         bool valid = digging ? World.Holes.Block(at) == null : World.Construction.PlacementBlock(kind, checkedAt, rotation: rotation) == null;
-        if (kind == ThingKind.MountainStairs) floor = World.WalkingHeight(at);
+        if (kind == ThingKind.MountainStairs && shown != null) {
+            var segment = World.MountainStairs.PlanAt(at, rotation);
+            floor = segment.BaseHeight;
+            if (Math.Abs(segment.Bend) > MountainStairSegment.MaxBend) segment = segment with { Bend = 0 };
+            if (stairGhostSegment != segment) {
+                if (stairGhostSteps != null) {
+                    shown.Body.RemoveChild(stairGhostSteps);
+                    stairGhostSteps.QueueFree();
+                }
+                stairGhostSteps = MountainStairProp.BuildSteps(shown.Body, segment);
+                MountainStairProp.SetPreview(stairGhostSteps, true);
+                stairGhostSegment = segment;
+                shown.Tint = null;
+            }
+        }
         var surface = kind == ThingKind.GravelPath && sandIsland.Visible
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {
@@ -3079,7 +3098,7 @@ public partial class WorldView : Node3D {
     /// <summary>Builds a hidden, faded ghost of every building and placeable item, so picking one in build mode compiles nothing mid-game.</summary>
     private void BuildGhosts() {
         Prop Ghost(ThingKind kind, Vector2 at) {
-            var built = kind == ThingKind.Hole ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
+            var built = kind is ThingKind.Hole or ThingKind.MountainStairs ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
             if (kind == ThingKind.Hole) TreePlantingShape.Outline(built.Body);
             SetFade(built.Root, .35f);
             NoShadows(built.Root);

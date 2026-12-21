@@ -23,9 +23,10 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
                 Takes = held => held.Plan != null,
                 Put = (held, _) => held.Release(),
             };
-            // A mine costs nothing to mark, so it lists what each of its stages takes instead.
+            // Staged plans list what their work and supply stages take, separately from marking.
             cell.MouseEntered += () => details.Text = id switch {
-                ThingKind.Tunnel or ThingKind.MountainStairs => $"{def.Name}\n{def.Description}",
+                ThingKind.Tunnel => $"{def.Name}\n{def.Description}",
+                ThingKind.MountainStairs => $"{def.Name}\n{PlanNeeds(world, id)}",
                 ThingKind.Mine => $"{def.Name}\n{PlanNeeds(world, id, explainMineMarking: true)}",
                 _ => $"{def.Name}\n{def.Description}\n\n{PlanNeeds(world, id)}"
             };
@@ -48,7 +49,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         const float width = 390;
         var plan = world.Data.Buildings[kind];
         TooltipTemplate.Set(slot, plan.Name, "Building plan", plan.Description, details: PlanNeeds(world, kind),
-            detailBody: kind is ThingKind.Tunnel or ThingKind.MountainStairs ? null : () => PlanMaterials(world, kind, width),
+            detailBody: kind == ThingKind.Tunnel ? null : () => PlanMaterials(world, kind, width),
             descriptionWidth: width, shortcuts: shortcuts);
         slot.CurrentTooltip = () => TooltipTemplate.PlainText(plan.Name, "Building plan", plan.Description, PlanNeeds(world, kind), shortcuts: shortcuts);
 
@@ -56,9 +57,15 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
 
     private static Control PlanMaterials(World world, ThingKind kind, float width) {
         if (kind == ThingKind.Pier) return TooltipTemplate.Requirements(world, world.Data.PierMaterials, "Build with");
-        if (kind != ThingKind.Mine) return TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost);
+        if (kind is not (ThingKind.Mine or ThingKind.MountainStairs)) return TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost);
         var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         body.AddThemeConstantOverride("separation", 5);
+        if (kind == ThingKind.MountainStairs) {
+            body.AddChild(Note("Mark for free\nStage 1 · Trim with a pickaxe"));
+            body.AddChild(TooltipTemplate.Requirements(world, world.Data.MountainStairMaterials, "Stage 2\nDeliver"));
+            body.AddChild(Note("Stage 3 · Fit the steps with a hammer"));
+            return body;
+        }
         var (opening, finishing, complete) = PageText.MinePlanStages(world);
         body.AddChild(Note(opening));
         body.AddChild(TooltipTemplate.Requirements(world, world.Data.Mine.Materials, "Stage 2\nDeliver"));
@@ -74,7 +81,8 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
     }
 
     private static string PlanNeeds(World world, ThingKind kind, bool explainMineMarking = false) => kind switch {
-        ThingKind.Tunnel or ThingKind.MountainStairs => "",
+        ThingKind.Tunnel => "",
+        ThingKind.MountainStairs => $"Mark for free\nStage 1 · Trim with a pickaxe\nStage 2 · Deliver {PageText.Cost(world, world.Data.MountainStairMaterials)}\nStage 3 · Fit the steps with a hammer",
         ThingKind.Mine => PageText.MinePlan(world, explainMineMarking),
         ThingKind.Pier => $"Build with: {PageText.Needs(world, world.Data.PierMaterials)}",
         _ => $"Needs: {PageText.Needs(world, world.Data.Buildings[kind].Cost)}"

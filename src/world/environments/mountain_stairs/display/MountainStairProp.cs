@@ -4,14 +4,16 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>The survey marker and the fitted stone courses. The world sets their rotation and base elevation.</summary>
+/// <summary>The survey marker and the stairs it previews. The world sets their rotation and base elevation.</summary>
 internal sealed class MountainStairProp : Prop {
     private static readonly Material Timber = Wood("70513b"), Paint = Mat("ca9656", .86f);
     private static readonly Material Masonry = Vertex(Surface.Stone, .96f), Posts = Stone("9d978b"), Iron = Mat("6b675b", .74f);
+    private static readonly Material SurveyTint = PlacementTint(new Color(.67f, .85f, 1, .32f));
     private static readonly Color[] StoneColors = [new("a69c86"), new("a29c8b"), new("969081"), new("ada18d"), new("9e9787")];
     private readonly MountainStairSegment segment;
     private readonly Node3D marker;
     private Node3D? steps;
+    private bool? solid;
 
     internal MountainStairProp(Thing site) {
         segment = MountainStairSegment.Of(site);
@@ -25,13 +27,25 @@ internal sealed class MountainStairProp : Prop {
 
     internal void Show(MountainStairStage stage) {
         bool built = stage == MountainStairStage.Built;
+        if (solid == built) return;
+        solid = built;
         marker.Visible = !built;
-        if (built && steps == null) {
-            steps = Pivot(Body, Vector3.Zero);
-            BuildMasonry(steps, segment, MountainStairSegment.Treads);
-            GuardRail(steps, segment);
-        }
-        if (steps != null) steps.Visible = built;
+        steps ??= BuildSteps(Body, segment);
+        SetPreview(steps, !built);
+        SetOverride(steps, built ? null : SurveyTint);
+    }
+
+    internal static Node3D BuildSteps(Node3D root, MountainStairSegment segment) {
+        var steps = Pivot(root, Vector3.Zero);
+        BuildMasonry(steps, segment, MountainStairSegment.Treads);
+        GuardRail(steps, segment);
+        return steps;
+    }
+
+    internal static void SetPreview(Node3D steps, bool preview) {
+        SetFade(steps, preview ? .7f : 0);
+        var shadows = preview ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
+        for (int i = 0; i < steps.GetChildCount(); i++) ((MeshInstance3D)steps.GetChild(i)).CastShadow = shadows;
     }
 
     private static void BuildMasonry(Node3D root, MountainStairSegment segment, int treads) {
