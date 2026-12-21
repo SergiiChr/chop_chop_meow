@@ -92,7 +92,7 @@ These came from the user; change them only after asking.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
 - **Workers:** hired individually, paid daily, assigned, reassigned and dismissed; they carry station inputs and outputs, preferring matching filtered storage.
-- **Hiring tiers:** every worker is Base, Motivated or Skilled from hiring onward. The trading post shows one offer per tier, each with its own downpayment and daily wage. Motivated workers walk and perform active work at 1.25 times Base pace. Skilled workers keep Base pace and can do jobs that require specialist knowledge, as can the player. All current jobs are open to every tier.
+- **Hiring tiers:** every worker is Base, Motivated or Skilled from hiring onward. The trading post shows one offer per tier, each with its own downpayment and daily wage. Motivated workers walk and work faster than Base workers. Skilled workers keep Base pace and can do jobs that require specialist knowledge, as can the player. All current jobs are open to every tier.
 - **Pacing:** 10–15 minutes to the first goal is a target, not a measured playthrough.
 - **Out of scope:** pollution, vampires, terraforming and technology beyond steel.
 
@@ -2191,6 +2191,7 @@ Its rack hangs whatever each slot holds.
 
 Workers are tracked individually.
 `HireOffers` in `GameTables` gives each hiring tier its own downpayment and daily wage. Each worker keeps the wage they were hired on (`Worker.Wage`).
+The current Motivated pace is 1.25 times Base for walking and active work.
 The worker page reserves two rows for the carrying slots, and the grid shows the current `Inventory.ShownSlots`.
 
 #### Jobs
