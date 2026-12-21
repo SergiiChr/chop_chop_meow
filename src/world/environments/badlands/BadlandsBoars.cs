@@ -227,7 +227,7 @@ internal sealed class BadlandsBoars(World world) {
                 if (offset.Dot(heading) < 0 || offset.Dot(heading) > step + Nose + ContactWidth ||
                     Math.Abs(offset.Cross(heading)) > ContactWidth || !Clear(from, at)) continue;
                 Change(boar, BoarMode.Recovering, ChargeRecovery);
-                world.HurtInCombat(player, from, ChargeDamage, hitHeight: .55f);
+                world.HurtInCombat(player, from, ChargeDamage, boarHeading: heading);
                 return;
             }
             travel -= step;

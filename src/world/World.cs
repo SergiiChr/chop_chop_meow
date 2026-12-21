@@ -657,7 +657,7 @@ public sealed partial class World {
     /// <summary>Whether the acting player is taken up by something else, downed or at a cabin door, so they can do nothing else.</summary>
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
-    public bool Occupied => S.Actor.BoatId != 0 || Downed || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0;
+    public bool Occupied => S.Actor.BoatId != 0 || Downed || S.Actor.BoarHit.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0;
     public bool Sees(Vector2 p) => !Caves.Underground && p.DistanceTo(Player) <= Data.SightRadius;
     /// <summary>Whether no player in the valley can see a spot.</summary>
     internal bool Unseen(Vector2 p) {
@@ -1832,14 +1832,14 @@ public sealed partial class World {
 
     /// <summary>Reports only damage actually taken, before a reaction moves or removes the target.</summary>
     internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
-        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None) {
+        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None, bool boarCharge = false) {
         float loss = Math.Max(0, before) - Math.Max(0, after);
         if (loss <= 0) return;
         hitStops.Add((at, HitStopSeconds));
         if (CombatImpacted == null) return;
         float height = (floor ?? WalkingHeight(at)) + aboveFeet;
         bool fatal = canKill && after <= 0;
-        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None));
+        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None, boarCharge));
     }
 
     private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
@@ -1854,13 +1854,52 @@ public sealed partial class World {
         HurtInCombat(victim, Player, damage, wound);
 
     /// <summary>Damages a player, bringing them down with their belongings intact on a killing blow.</summary>
-    internal void HurtInCombat(PlayerState victim, Vector2 from, float damage, Wound wound = Wound.None, float? hitHeight = null) {
+    internal void HurtInCombat(PlayerState victim, Vector2 from, float damage, Wound wound = Wound.None, Vector2? boarHeading = null) {
         using var acting = ActAs(victim);
-        float health = S.Health;
+        float health = S.Health, height = boarHeading.HasValue ? .55f : HitHeight(victim);
         HurtPlayer(damage);
-        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, hitHeight ?? HitHeight(victim), victim.CaveFloor, from, health, S.Health, wound: wound);
+        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, height, victim.CaveFloor, from, health, S.Health,
+            wound: wound, boarCharge: boarHeading.HasValue);
         if (S.Health <= 0) Die(DeathCause.Combat, FallAway(from, Player), wound);
-        else if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
+        else {
+            if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
+            if (boarHeading is Vector2 away && S.Health < health) StumbleFromBoar(victim, from, away);
+        }
+    }
+
+    private void StumbleFromBoar(PlayerState victim, Vector2 from, Vector2 away) {
+        bool knockdown = victim.Health < FoodEffects.NormalLimit * .5f;
+        if (victim.BoarHit is { } active && (active.Knockdown || !knockdown)) return;
+        var at = victim.Pos;
+        float max = knockdown ? BoarHit.MaxTravel : .54f, travel = 0;
+        // A charge pushes along dry ground. The body stops at the first ledge, obstacle or water.
+        const int probes = 8;
+        for (int i = 1; i <= probes; i++) {
+            float distance = max * i / probes;
+            var next = at + away * distance;
+            if (!BadlandsTerrain.Contains(next) || !CanStandDry(next)) break;
+            travel = distance;
+        }
+        victim.BoarHit = new(at.X, at.Y, away.Angle(), travel, BodySide.Of(at, -away, from) == BodySide.Left, knockdown);
+        victim.Warp++;
+        victim.SurfaceCrossing = default;
+        victim.Swing = null;
+        victim.Sprinting = false;
+        victim.Step = MoveStep.None;
+        victim.GatherTarget = 0;
+        victim.TorchKindling = 0;
+        victim.FuseKindling = 0;
+        GroundHoles.Clear(victim);
+        BucketPouring.Clear(victim);
+    }
+
+    private void MoveFromBoarHit(float dt) {
+        var victim = S.Actor;
+        if (victim.BoarHit is not { } hit) return;
+        float age = hit.Age + dt;
+        Player = hit.At(age);
+        if (age < hit.Duration) victim.BoarHit = hit with { Age = age };
+        else { victim.BoarHit = null; victim.Warp++; }
     }
 
     /// <summary>A wolf's bite damages the acting player and records the hit at the body, including on a doorstep.</summary>
@@ -1884,7 +1923,9 @@ public sealed partial class World {
 
     private void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
         bool blown = cause == DeathCause.Blast;
-        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
+        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true
+            || S.Actor.BoarHit is { Knockdown: true, Age: >= BoarHit.Land and < BoarHit.GetUp };
+        S.Actor.BoarHit = null;
         if (cause == DeathCause.Combat) S.Mauled = false;
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) Boats.FellOverboard(S.Actor);
@@ -2369,7 +2410,7 @@ public sealed partial class World {
     /// <summary>The hand recipe being made, else the first waiting, or null.</summary>
     private RecipeDef? NextCraft => S.Making != "" ? Data.Recipes[S.Making] : S.Crafting.Count > 0 ? Data.Recipes[S.Crafting[0].Recipe] : null;
     /// <summary>How fast hand crafting progresses: the carried tool's speed, or zero while its tool is missing or nothing is queued.</summary>
-    public float CraftRate => NextCraft is not RecipeDef r || Downed || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
+    public float CraftRate => NextCraft is not RecipeDef r || Downed || S.Actor.BoarHit.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
     /// <summary>Seconds a player stands still before hand crafting goes on, so walking never crafts between steps.</summary>
     public const float CraftSettle = .25f;
     private void CraftTick(float dt) {
@@ -3327,6 +3368,7 @@ public sealed partial class World {
     /// </summary>
     private void NeedsTick(float dt) {
         attackClock = Math.Max(0, attackClock - dt);
+        MoveFromBoarHit(dt);
         Lanterns.KeepInHand(S.Actor);
         Swings.Tick(dt);
         Shotguns.Tick(dt);
@@ -3453,6 +3495,7 @@ public sealed partial class World {
             || p.CaveHunt is { } hunt && (p.CaveFloor == null || !hunt.Valid)) return false;
         if (!float.IsFinite(p.DoorTime) || p.DoorTime < 0 || !p.DoorFrom.IsFinite()
             || !p.DoorBody.IsFinite()) return false;
+        if (p.BoarHit is { } hit && (!hit.Valid || p.Health <= 0 || p.CaveFloor.HasValue || p.BoatId != 0)) return false;
         // A player who left while dead comes back still waiting to respawn.
         return FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
             && p.Torch >= 0 && p.Torch <= Data.CampfireSeconds && p.RespawnIn >= 0 && p.RespawnIn <= Data.RespawnSeconds;

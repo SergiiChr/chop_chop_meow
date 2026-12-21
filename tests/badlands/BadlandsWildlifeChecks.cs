@@ -9,6 +9,7 @@ internal static class BadlandsWildlifeChecks {
         Test(CheckDeerAndBoarsRoamOnDryGround, data);
         Test(CheckLoadingTheWorldRestoresWhereItsAnimalsWere, data);
         Test(CheckAnApproachedBoarChargesAndHurtsThePlayer, data);
+        Test(CheckABoarHitLeavesThePlayerStumblingOrDownUntilTheyRecover, data);
         Test(CheckABoarTakesTwoOrThreeSolidShotgunHitsAndStaysDownAfterLoading, data);
         Test(CheckBoarsEatAcornsFromNaturalLeafSpots, data);
     }
@@ -59,6 +60,36 @@ internal static class BadlandsWildlifeChecks {
         for (int i = 0; i < 26 && world.Health == health; i++) world.Tick(.05f);
         Require(world.Health < health && world.BadlandsAnimalAt(index).Position.DistanceTo(waiting.Position) > 2,
             "the boar should run the distance and hurt the player when it gets there");
+    }
+
+    private static void CheckABoarHitLeavesThePlayerStumblingOrDownUntilTheyRecover(GameData data) {
+        foreach (float startingHealth in new[] { 84f, 83f }) {
+            var world = WorldSteps.EmptyWorld(data);
+            var start = BadlandsSteps.DryApproach(world, 2, 4);
+            world.Player = start;
+            SetupSteps.SetNeeds(world, health: startingHealth);
+            for (int i = 0; i < 36 && world.Health == startingHealth; i++) world.Tick(.05f);
+            bool falls = startingHealth == 83;
+            float duration = falls ? 1.5f : .66f;
+            var hit = world.Me.BoarHit;
+            Require(world.Health == startingHealth - 34 && hit.HasValue && hit.Value.Knockdown == falls,
+                "the charge should do 34 damage and knock the player down only below 50 health");
+            world.MovePlayer(Vector2.Right * .2f);
+            Require(world.Player == start, "input should not move the player while reeling from a charge");
+            world.Tick(.3f);
+            var pushed = world.Player;
+            Require(pushed.DistanceTo(start) > .25f && world.CanStandDry(pushed), "the charge should push the player back on dry ground");
+            var during = world.Me.BoarHit;
+            world.Deserialize(world.Serialize());
+            Require(world.Me.BoarHit == during && world.Player == pushed && world.Occupied, "a save should restore the ongoing reaction");
+            world.Tick(duration - .35f);
+            Require(world.Occupied, "the player should stay occupied until the reaction ends");
+            world.Tick(.1f);
+            Require(!world.Occupied && !world.Me.BoarHit.HasValue, "the player should recover when the reaction ends");
+            pushed = world.Player;
+            world.MovePlayer(Vector2.Right * .2f);
+            Require(world.Player != pushed, "the player should be able to move on their own after recovering");
+        }
     }
 
     private static void CheckABoarTakesTwoOrThreeSolidShotgunHitsAndStaysDownAfterLoading(GameData data) {

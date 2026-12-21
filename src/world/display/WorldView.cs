@@ -455,6 +455,7 @@ public partial class WorldView : Node3D {
         if (hit.Fatal) RememberCorpseStart(hit.Kind, hit.Id, hit.At);
         combatReactions.Hit(hit, Elapsed);
         hitStops.Add((hit.At, Elapsed + World.HitStopSeconds));
+        if (hit.BoarCharge) Sounds?.Play("wolf_hit", hit.Id == World.Me.Id ? null : hit.At, pitch: .78f);
         var away = To3(hit.Direction);
         var contact = To3(hit.At, hit.Height) - away * .16f;
         float ground = hit.CaveFloor ?? World.WalkingHeight(hit.At);
@@ -594,7 +595,7 @@ public partial class WorldView : Node3D {
                     tree.Fade = 0; SetFade(tree.SwayParts, 0);
                 }
             }
-            if (belowShown) {
+            if (belowShown || World.Me.BoarHit.HasValue) {
                 firstPerson.Frame(camera, playerRig.EyePosition);
                 return;
             }
@@ -1223,6 +1224,7 @@ public partial class WorldView : Node3D {
             if (ActorAnimation.SwingsOnTheMove(pulseAction)) pulseRemaining = 0;
         }
         action = WorkPose(action, subject);
+        if (World.Me.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; pulseRemaining = 0; }
         bool aims = AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         bool stopped = HitStopped(World.Player);
@@ -1504,6 +1506,7 @@ public partial class WorldView : Node3D {
                 if (ActorAnimation.SwingsOnTheMove(other.Pulse)) other.PulseRemaining = 0;
             }
             action = WorkPose(action, subject);
+            if (p.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; other.PulseRemaining = 0; }
             state.Wade(WadingAt(p), dt);
             action = ActorAnimation.InWater(action, state.Wading);
             bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
@@ -1577,6 +1580,13 @@ public partial class WorldView : Node3D {
     private void PosePlayer(ActorRig rig, ActorState state, PlayerState who, ref (float PullL, float PullR) pull,
         float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt) {
         string? equipped = Lanterns.InHand(who);
+        if (who.BoarHit is { } hit && downed == 0) {
+            (state.BoarHit ??= new()).Show(rig, state, World, who, hit, dt);
+            rig.Lanterns?.Sync(World, who, equipped, false, ActorRig.TorchLightEnergy(night), state);
+            shotguns.Hide(who.Id);
+            return;
+        }
+        state.BoarHit?.End();
         bool holdLantern = false;
         ShotgunView.Hold? gun = null;
         float ground = who.CaveFloor ?? 0;

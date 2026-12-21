@@ -1315,6 +1315,7 @@ bushes with a shovel.
 Some birches away from the water and some bushes have dry, straw-coloured leaves.
 Deer and boars roam the grassland. Boars root through leaf spots for acorns, leaving the leaves.
 When you get close, a boar turns, lowers its head, and charges straight ahead. Step aside to avoid its tusks.
+A hit drives one leg back and makes you stumble. If it leaves you below half health, you fall and take a moment to get back up.
 A solid shotgun hit makes it reel. It takes two or three solid hits to bring it down.
 The land and water stay in view beyond the circle in which you see live things.
 Its trees, rocks and bushes show once you have been near them, as the valley's do.

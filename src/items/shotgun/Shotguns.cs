@@ -98,7 +98,7 @@ public sealed class Shotguns(World world) {
     /// <summary>
     /// Whether a player can hold a shotgun up at the pointer: not while sprinting, downed, at a door, asleep, in a boat or on hands and knees.
     /// </summary>
-    public static bool Ready(PlayerState player) => !player.Sprinting && player.RespawnIn <= 0 && !player.Mauled
+    public static bool Ready(PlayerState player) => !player.Sprinting && player.RespawnIn <= 0 && !player.Mauled && !player.BoarHit.HasValue
         && player.Sheltered == 0 && player.Door == Doorway.None && player.SleepingAt == 0 && player.BoatId == 0
         && Caves.StanceOf(player) != CaveStance.Crawling;
 
