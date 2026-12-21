@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 79;
+    private const int Protocol = 80;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -758,6 +758,8 @@ public partial class Net : Node {
         Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null, null);
         biteTargets.Clear();
         Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null, null);
+        Sync(s.RatBurrows, EntryKey.RatBurrow, static b => b.Id, entries, false, null, null);
+        foreach (var burrow in s.RatBurrows) if (!burrow.Valid()) throw new JsonException("Invalid rat burrow.");
         foreach (var wolf in s.Wolves) if (wolf.Jump is { Valid: false }) throw new JsonException("Invalid wolf jump.");
         Sync(s.Boars, EntryKey.Boar, static boar => boar.Id, entries, true, null, null);
         foreach (var boar in s.Boars) if (!boar.Valid()) throw new JsonException("Invalid Badlands boar.");

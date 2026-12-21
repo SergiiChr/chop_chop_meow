@@ -1092,6 +1092,7 @@ public partial class WorldView : Node3D {
         ShowCaves(dt);
         SyncSeason();
         SyncThings(dt);
+        if (moved) ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
         if (moved) ShowHeavyCarryHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
@@ -1988,6 +1989,8 @@ public partial class WorldView : Node3D {
         foreach (var thing in World.Things)
             if ((!above || thing.CaveFloor == null) && Diary.ShowsTo(me, thing)) into.Add(thing);
     }
+
+    private readonly RatBurrowView ratBurrowView = new();
 
     private void SyncThings(float dt) {
         // Every model is built while a world loads, hidden until the player first sees it, so exploring builds nothing mid-game.

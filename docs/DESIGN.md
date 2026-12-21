@@ -162,6 +162,11 @@ Simulation and data:
 | `src/pipes/display/InstalledPlumbingShape.cs` | Plumbing on buildings and placed barrels |
 | `src/pipes/display/FarmSpray.cs` | Water from working sprinklers |
 | `src/paths/GravelOutline.cs` | The outline gravel is drawn with and walked by, from the tiles laid |
+| `src/actors/wildlife/rats/RatBurrows.cs` | Nightly burrow placement, rat movement, feeding, reproduction, and empty burrows |
+| `src/actors/wildlife/rats/model/RatBurrow.cs`, `src/actors/wildlife/rats/model/Rat.cs` | Saved and shared burrow and resident, including the rat's place and activity |
+| `src/actors/wildlife/rats/display/RatBurrowView.cs`, `src/actors/wildlife/rats/display/RatBurrowModel.cs`, `src/actors/wildlife/rats/display/RatModel.cs` | Burrow entrance, the rat's gait and feeding, and the view that draws them |
+| `src/actors/wildlife/rats/display/RatBurrowEntry.cs` | The rat's last steps and descent through the entrance |
+| `src/actors/wildlife/rats/display/RatBurrowReview.cs` | Exported-game review scene with an open food pile or a woodland without exposed food |
 | `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
@@ -1562,6 +1567,25 @@ The Recipe map branches from Lantern to Firebug lantern.
 The card shows its name and Firebug shortcut, and its details explain how to give the lantern light.
 The first refill records that the settlement has made a Firebug lantern.
 A carried or visible lantern with a live firebug also shows that entry as made.
+
+### Rats and burrows
+
+At nightfall, `RatBurrows` tries to put two occupied burrows on dry valley ground outside the players' sight.
+Burrows stay at least 2.5 m apart and at most four can stand within 24 m of any burrow, including empty burrows.
+If a building covers the entrance, its resident stays underground.
+Each resident looks for a meal within 33 m of its burrow, takes one loose portion, nibbles, and returns.
+Exposed food includes ordinary and compost piles, station input and output trays, and ripe wheat still in the field.
+The latter returns the plot to fallow and leaves previously harvested goods untouched.
+The rats leave covered chests, wood crates, steel barrels, and sealed cans alone.
+
+At dawn, each rat that ate and survived stays and can establish one new burrow between 4 and 12 m away.
+A fed rat that is still outside at dawn finishes walking home if the entrance is open.
+It abandons the burrow if the entrance is blocked or it cannot get home in the first 35 seconds of the day.
+Its resident comes out the next night.
+A burrow without a rat shrinks until the soil has filled it two days later.
+The server runs the nightly cycle and shares each burrow, including the resident's position and activity.
+When a returning rat reaches home, the view carries its last steps through the opening with a forepaw reach, a hind-paw push, and the tail following into the soil.
+A predator can find above-ground residents through `RatBurrows.Burrows` and remove one by its burrow's id through `RatBurrows.TryHunt`.
 
 ### Nettles and firebugs
 

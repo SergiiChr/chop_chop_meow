@@ -395,6 +395,9 @@ public sealed class SaveState {
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
+    public List<RatBurrow> RatBurrows { get; set; } = new();
+    /// <summary>The day whose rats are out this night, or zero between nights.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RatNight { get; set; }
     /// <summary>
     /// The wolves inside the dens: each den's pack lying at its back by day, and its guard, which always stays at the den.
     /// A wolf leaves this list as it comes out and joins it again as it goes back in.
@@ -529,6 +532,7 @@ public sealed partial class World {
         FishSchools = new FishSchools(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
+        RatBurrows = new RatBurrows(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
         Diary = new Diary(this); Replaced += Diary.Reset;
         Lanterns = new Lanterns(this);
@@ -569,6 +573,7 @@ public sealed partial class World {
     public LeafSpots LeafSpots { get; }
     internal BadlandsBoars BadlandsBoars { get; }
     public Nettles Nettles { get; }
+    public RatBurrows RatBurrows { get; }
     public Firebugs Firebugs { get; }
     public Diary Diary { get; }
     public Lanterns Lanterns { get; }
@@ -3238,6 +3243,7 @@ public sealed partial class World {
         BadlandsBoars.Tick(dt, before);
         Nettles.Tick();
         Firebugs.Tick(dt);
+        RatBurrows.Tick(before);
         StrawBed.Expire(this);
         // Only kinds that change by themselves tick; a tick that can add or remove things walks a copy.
         // A carcass keeps its age so the death animation plays once and not again after loading.
@@ -3605,6 +3611,10 @@ public sealed partial class World {
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.RatBurrows == null || loaded.RatNight < 0 || loaded.RatNight > (int)(loaded.Time / Data.DaySeconds) + 1
+            || loaded.RatBurrows.Any(b => b == null || !b.Valid() || b.Id >= loaded.NextId)
+            || loaded.RatBurrows.Select(b => b.Id).Distinct().Count() != loaded.RatBurrows.Count)
+            throw new InvalidOperationException("This save holds an invalid rat burrow.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.DenWolves == null || loaded.DenWolves.Any(w => w == null || w.CaveFloor == null || w.DenHunt != null)
