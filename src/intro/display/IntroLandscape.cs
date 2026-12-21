@@ -115,7 +115,7 @@ internal sealed class IntroLandscape {
         var bushAt = pickingMark - pathSide * 1.22f + pathDirection * .24f;
         BerryBush = Pivot(Forest, WorldView.StandsAt(bushAt));
         const int variant = 0;
-        var leaves = Tree3DShape.Add(BerryBush, Tree3DShape.Bush, variant);
+        var leaves = Tree3DShape.Add(BerryBush, Tree3DShape.Bush, variant).Mesh!;
         var cluster = NatureShape.CardBerries(leaves, variant, 1);
         berryStem = cluster.GetAabb().GetCenter();
         Add(BerryBush, NatureShape.CardBerries(leaves, variant, NatureShape.BerryClusters, first: 1), NatureShape.Glossy, Vector3.Zero);

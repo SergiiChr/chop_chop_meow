@@ -5,6 +5,7 @@ using static Checks;
 /// <summary>Deterministic checks for the playable simulation, independent of the rendered scene.</summary>
 public static class SimulationChecks {
     public static void Run(GameData data) {
+        HeavyCarryChecks.Run(data);
         MangroveChecks.Run();
         CaveChecks.Run(data);
         CaveDenChecks.Run(data);
@@ -32,6 +33,7 @@ public static class SimulationChecks {
         ChopChopMeow.Tests.BarrelChecks.Run(data);
         ChopChopMeow.Tests.BucketChecks.Run(data);
         LakeChecks.Run(data);
+        FishSchoolChecks.Run(data);
         WadingChecks.Run(data);
         EconomyChecks.Run(data);
         AnimationChecks.Run(data);
@@ -78,6 +80,7 @@ public static class SimulationChecks {
         DeathChecks.Run(data);
         MapChecks.Run(data);
         SkyChecks.Run(data);
+        SeasonCalendarChecks.Run(data);
         WolfChecks.Run(data);
         WolfGaitChecks.Run();
         WolfBodiesChecks.Run(data);

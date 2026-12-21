@@ -87,6 +87,7 @@ These came from the user; change them only after asking.
   Building pages have no take-down button.
 - **Carried items:** never deleted when a worker is reassigned, fired, blocked or rerouted.
 - **Survival:** food, water, day and night, wolves that fear light, sleeping in cabins or straw beds, wages, saves and recovery after death.
+- **Seasons:** settlements start in spring, and each season lasts 30 days. The valley's ground and tree canopies show the seasons, and the clock names the current season.
 - **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random among those with a wolf inside lets one more out every hour; the same wolves live in the dens from night to night.
 - **Canning:** meat stew and jam are canned; raw meat is not, and sells in crates as it is.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
@@ -99,6 +100,13 @@ These came from the user; change them only after asking.
 
 The project targets Godot 4.7.2 .NET with C#.
 `scenes/Main.tscn` is the project entry point and references `src/Game.cs`.
+
+### Season calendar
+
+The season and its day come from the same world clock that a save keeps and the server sends to every player.
+`World.SeasonChanged` runs on the simulation's first tick in a new season, after the clock advances and before dawn and outdoor work.
+When a world is started, loaded or received from the server, its current season is available from `World.Season`.
+The window reads that season for the clock and landscape.
 
 ### Interface parts
 
@@ -130,6 +138,7 @@ Simulation and data:
 | File | Owns |
 | --- | --- |
 | `src/world/World.cs` | The `World` simulation and `SaveState` |
+| `src/world/seasons/SeasonCalendar.cs` | The season and day within it, derived from the settlement day |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
@@ -166,6 +175,7 @@ Simulation and data:
 | `src/ferry/display/FerryModel.cs`, `src/ferry/display/FerryView.cs` | The ferry's model with its ramp, and where its riders stand on it as drawn |
 | `src/trade/Carts.cs`, `src/trade/model/PriceErrand.cs` | The trade carts' trips between a trading post and Town, and a worker's errand there for prices |
 | `src/world/environments/water/model/Wading.cs` | How much water of a given depth slows whoever walks through it |
+| `src/fishing/FishSchools.cs` | The lake and sea schools, how they swim away and regroup, and the shared water and casting queries |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
@@ -189,6 +199,7 @@ Simulation and data:
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
+| `src/jobs/heavy_carry/HeavyCarry.cs`, `src/jobs/heavy_carry/HeavyCarryRoute.cs` | Reserve both ends of a heavy load, join the carry, then route and move the load and carriers as one. |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
 | `src/jobs/hauling/PlaceHaul.cs` | The part of the Haul job each kind of place extends, and the four haul rules its carries come under |
 | `src/jobs/hauling/TakeBack.cs` | Where a worker takes a load nothing else takes: the nearest building whose output filter lets it out |
@@ -228,7 +239,7 @@ UI and input:
 | `src/ui/UiKit.cs` | What the interface's parts share: `UiKit` (the world, the pause, how a player action runs, the buttons), `LiveUpdates`, `LiveText` and `MovableWindow`, a window the player drags into place |
 | `src/ui/PageHeader.cs` | The icon, title and actions at the top of a page |
 | `src/Icons.cs` | Item and building icons, cached as they are first asked for |
-| `src/ui/Hud.cs` | The top-right corner with the clock plate and frame rate counter, and the mode and death labels |
+| `src/ui/Hud.cs` | The top-right corner with the clock, season and frame rate counter, and the mode and death labels |
 | `src/ui/ToolsWindow.cs` | The Tools window beside a building's page, which unrolls from a roll |
 | `src/ui/TapeWindow.cs` | The window in the left third of the screen that shows a picture drawn on the side as an old tape would: a cabin's door from inside, and a den's wolf in a crawl |
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
@@ -370,7 +381,7 @@ UI and input:
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
 | `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
 | `src/actors/player/death/display/RecoveryBoxPanel.cs` | A recovery box |
-| `src/WelcomePage.cs`, `src/PlansPanel.cs`, `src/BackpackPage.cs` | The welcome page, the building plans and the backpack page |
+| `src/PlansPanel.cs`, `src/BackpackPage.cs` | The building plans and the backpack page |
 | `src/StoragePanel.cs` | A chest or other plain storage |
 | `src/packing/display/PackerPanel.cs` | The packing station panel and its good picker |
 | `src/ui/NeedsPlate.cs` | The HUD health, hunger and thirst vials, the bank and the red damage edges |
@@ -390,6 +401,7 @@ Rendering and sound:
 | File | Owns |
 | --- | --- |
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
+| `src/world/seasons/display/SeasonLandscape.cs` | The season's colours, wildflowers, tree canopies and snow |
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
@@ -405,6 +417,7 @@ Rendering and sound:
 | `src/WorldLook.cs`, `src/world/environments/scenery/display/Wind.cs` | The sound listener, the wind and the grass parting round the people in sight |
 | `src/world/environments/terrain/display/FootpathWear.cs` | Footpaths worn where the player and workers walk, and their growing back |
 | `src/actors/display/Footsteps.cs` | Which footstep sound the ground gives at a spot |
+| `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
@@ -881,6 +894,14 @@ The intended fresh-start loop starts by securing water, shelter and fire, then u
 
 There are no iron tools; iron bars only go into buildings and steel.
 
+#### Heavy carrying
+
+`HeavyLoad.Of` supplies the physical dimensions and weight of a world Log or Steel beam. `Strength.Meets` compares the combined Strength of a crew against the weight of a lift or the resistance of a push. One ordinary person supplies one unit and either heavy load requires two. Digging continues to use its own work rates.
+
+Felling creates `ThingKind.Log` with its Wood yield in `Thing.Remaining`. The server gives that Wood to the player or worker who cuts the grounded Log with an axe. A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
+
+`HeavyCarry.Start` assigns the two ends, then `HeavyCarryRoute` checks the two standing spaces and the length and width between them while translating or turning. The server applies the carrying player's movement input to the formation. The worker resumes the route after half a second without input. Carry orders are cleared when loading while the same load stays at its saved position.
+
 #### Water
 
 The player starts with one refillable bottle (`src/items/containers/bottles/Water.cs`); the player-facing rules are in [README.md](../README.md#food-water-and-time).
@@ -1158,7 +1179,8 @@ A second press or Escape cancels the approach, and an unreachable door ends it.
 On arrival, `Doorways.Enter` starts the doorway animation.
 What a player does at a door is a `Doorway` stage on `PlayerState.Door`, timed by `PlayerState.DoorTime`; while it lasts they are occupied (`World.Occupied`), as when downed, and any action they try is refused with "You are busy." (`World.Busy`); inside a cabin they are not.
 Picking a hotbar slot, putting a held stack back, marking the ending seen and skipping to morning are not refused.
-Building keeps `Construction.DoorRoom` clear round every cabin's door spot, and a cabin needs dry, open ground there; stepping out and waking in a cabin put the player on it, or, for a cabin from an older save with it blocked, on the first open ground round the cabin (`Doorways.Doorstep`).
+Building keeps `Construction.ApproachRoom` clear round every cabin's door spot, which needs dry, open ground.
+Stepping out or waking in a cabin puts the player there. If a cabin from an older save has a blocked door spot, the player steps onto the first open ground round it (`Doorways.Doorstep`).
 
 - `Entering` takes `Doorways.EnterSeconds`, or `Doorways.RushSeconds` for a player who sprinted there (`PlayerState.DoorRush`), then shelters them.
 - A player who arrives while someone else steps in is `Following` until that one is inside, then steps in themselves (`Doorways.Ahead`).
@@ -1894,6 +1916,10 @@ A smith stays with a running batch and fetches the next load once it is done.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.
+Its walking footprint extends 1.75 m behind the chamber center to cover the bellows.
+The bellows footprint turns with the furnace, leaving room to approach the bellows 2.1 m behind center and the glass blower's work spot 1.7 m in front.
+Placement requires dry, open ground for the bellows and keeps solid objects clear of both work spots when the furnace or an adjacent building goes up.
+A walkable yard or straw bed can reach a work spot if it stays outside the bellows footprint.
 
 Steel recipes consume iron bars and coal.
 Steel only progresses while the heat is at or above the clear bar (`World.SteelHeat`, shown as 1450 °C through `World.Celsius`).
@@ -2477,6 +2503,19 @@ A chasing wolf matches its player's pace on dry ground (`World.DryPlayerSpeed`) 
 itself, so in the same water it closes on them as fast as on dry ground.
 `ActorState.Wade` eases the same share into the pose (`ActorAnimation.Waded`): the body rocks, the feet land wider and
 free arms come out. From half way to knee-deep a jog or run is drawn as a walk (`ActorAnimation.InWater`).
+
+### Fish schools
+
+Schools start in the freshwater lake and the sea, from near the shore to the waters on the way to the sand island.
+A player wading near a school sends the fish away from the player. They spread slightly as they turn, then follow a curve through the same body of water to their new spot.
+The old spot becomes open water as soon as the fish leave. The new spot becomes fishable when they regroup and stays there until disturbed again.
+The server shares and saves each school's route and departure time. The window follows that route as the world clock advances.
+
+`FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access from a lake bank, sea shore, finished Pier or rowboat seat.
+It checks the sea at the current tide and refuses the deck itself as a water target.
+A missing target means the cast is invalid. A reachable target with no school is open water and gets no bite.
+`FishSchools.WaterAt` checks which body of water covers a point, and `FishSchools.SchoolAt` finds the school containing a point in that water.
+School exhaustion and replenishment remain open design choices.
 
 ### Pier and dry dock
 

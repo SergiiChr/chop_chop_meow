@@ -192,6 +192,7 @@ public static class ExplosiveChecks {
         var charge = PutDownCharge(world, Site);
         SetOff(world, charge, Shelter);
         Require(world.Find(tree.Id) == null && world.ThingsOf(ThingKind.Stump).Any(left => left.OfTree == tree.Id), "the blast should leave a tree's stump");
+        Require(world.ThingsOf(ThingKind.Log).Count == 0, "a tree destroyed by a blast should give no usable Log");
         Require(world.Find(stump.Id) == stump, "a stump should stay as it was");
         Require(world.Find(bush.Id) == null, "the blast should clear a berry bush");
         Require(rock.Remaining == 0 && farRock.Remaining == 40, "the blast should break the rock in reach and leave the one beyond");

@@ -96,6 +96,7 @@ Play accepts Godot arguments after `--`:
 | `--slow 4` | Slow game time this many times, for a recording in slow motion |
 | `--animation-review --animation-clip "player run"` | Show one clip close up, moving over marked ground at its speed in the world, with the camera following; a felling clip such as `"player steel axe"` plays against a trunk |
 | `--animation-review --animation-clip "wolf leap"` | Show one wolf clip close up; the leap, hit, feed, snap and brace play against a player |
+| `--showcase --heavy-carry` | Show two workers carrying a Log. Add `--steel-beam`, `--carry-as-player`, or `--carry-grounded` to change the load, take one end, or start with the load on the ground |
 | `--animation-review --animation-clip "worker bucket roof"` | Follow a worker carrying a bucket up the ladder to pour and back down, with `"worker bottle roof"` for a bottle and `"player barrel"` or `"worker barrel"` for carrying a barrel |
 | `--animation-pitch 4` | Tilt the review camera down by this many degrees, low for a side view; the game's 30 otherwise |
 | `--animation-turn -90` | Turn the close-up rig from where it moves, here to face the camera |
@@ -165,6 +166,7 @@ game, Load game, Join game, Options, Controls and Quit.
 Choose Controls from the start or pause menu to see the mouse and keyboard shortcuts.
 
 The pause menu also has New game and Quit; both ask first, since anything done since the last save is lost.
+New games open directly in the clearing.
 
 Options holds a render resolution picker, a frame rate limit (off, 60 or 90 fps), an anti-aliasing picker, a paint
 filter switch (on by default), a fullscreen switch (off by default), a frame rate counter switch (on by default, shown
@@ -277,6 +279,7 @@ Under the wages it shows the coins sales brought in since dawn, green once they 
 Beside a trading post, put coins on it to pay in, or click it to pick up all its coins and put them in your backpack.
 
 The day dial in the top-right corner shows the sun crossing its arc from sunrise to sunset, then the moon in its current phase until dawn.
+The current season's name is centered below the settlement's day and time.
 A hit flashes red along the screen edges, and they pulse faintly while food or drink is under 15%.
 Your stomach growls as food falls under 20%, and again at 15%, 10% and 5%.
 
@@ -527,6 +530,7 @@ A cabin someone is in, or a trading post with a cart out, stays up until they co
 ### Food, water and time
 
 A full stomach lasts one in-game day and a full water gauge lasts one day; a day lasts 14 minutes.
+New settlements start in spring. Each season lasts 30 in-game days, changing at dawn to summer, autumn, winter and then spring again.
 Raw meat cannot be eaten.
 Your refillable bottle holds three liters, each restoring one third of the water gauge.
 Put a steel barrel into the Roof barrel slot in the Tools window to the left of the cabin page to mount it on the roof.
@@ -590,6 +594,8 @@ Explored ground and remembered things are kept in saves.
 The world is a fixed 216×216-tile valley.
 It opens onto the sea at the bottom of the screen, which cannot be drunk. Boats from a Pier can head out to sea.
 Impassable mountain ranges close in from the left and right toward the valley's inland end, and a lake lies in the middle.
+Look for groups of dark fish shadows circling just under the lake and sea surfaces. The sea has schools close to the beach and farther out toward the sand island.
+Wade close to a school and the fish turn away from you and swim to a new spot. They regroup there and stay until a player wades close again.
 You can wade 2 metres into the lake's shallows, and so can workers and wolves.
 Water slows whoever walks through it, you, workers and wolves alike, more the deeper it is: not at all at the water's
 edge and down to half speed knee-deep, walking or sprinting.
@@ -905,6 +911,7 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.
 - The reinforced furnace smelts 2 iron bars and 2 coal into 2 steel bars, burns only coal from its fuel slot, and needs heat from manual or worker-operated bellows. Steel forms from 1450 °C; below that it keeps burning coal without making steel.
+- Walk around the reinforced furnace's bellows. When building, leave dry ground underneath them, room to work them behind the furnace, and room for the glass blower at the front.
 
 ### Glass jars
 
@@ -1130,6 +1137,16 @@ Two storages that both ask for an item never pass it to each other.
 So a chest asking for crates of bread sends them on to a trading post asking for them, but not to another chest asking for them.
 In a haul group, every carry for a chest or crate ranks with an input short of a batch, before full outputs and topping up.
 
+### Heavy carrying
+
+Felling a tree with an axe leaves one Log and a stump. Hold the right mouse button on the grounded Log with an axe to cut it into Wood. A woodcutter does both steps before hauling the Wood.
+
+A whole Log or Steel beam takes the combined Strength of two ordinary people. Select the load and choose **Carry with a worker** or **Send two workers**, then select a spot on dry ground. The nearest available crew walk to its ends. Feel out tight turns or choose a wider route when the people or the load would hit something.
+
+With a worker at the other end, movement keys take over. After half a second with the keys released, the worker leads toward the chosen spot again. Press Esc to set the load down early. The load's page also offers **Set down** to the player who ordered the carry.
+
+Saving during a carry keeps the load where it is. On loading the save, it lies on the ground and the carriers are free.
+
 ### Tool station
 
 The tool station (8 planks, 4 stone) is a rack with four slots for tools, buckets or bottles, including bottles holding jam. Workers use only water vessels for water jobs.
@@ -1150,7 +1167,7 @@ A gatherer whose spot runs out goes on to the next known spot of the same resour
 
 Woodcutters skip trees that have yet to become adults.
 Stumps are part of gathering wood.
-A woodcutter who fells a tree digs up its stump next while a tool station has a shovel, and counts any other known stump as a spot like a tree, going to whichever is nearer.
+After cutting the Log, a woodcutter digs up its stump if a tool station has a shovel. When looking for another spot, they choose the nearest known tree, Log or stump they have the tool for.
 With no shovel to be had they leave stumps and go on chopping.
 A worker carries one tool at a time, so they swap the axe for the shovel at a tool station and back.
 Digging up bushes is a job of its own: a worker given a bush goes on to the next known bush and never rakes leaves, and a worker raking leaves never digs up a bush.
@@ -1499,7 +1516,7 @@ Workers are individual entities with assignments, wages, cargo and visible work 
 There are at most forty workers.
 
 A worker gathers as fast as the player does with the same tool, 4 pieces a time, until their hands hold 12, then carries the load off.
-A worker gathering a resource moves on to the next nearest spot of the same kind once theirs is spent, such as the next tree after felling one, and goes on filling their hands there.
+A worker gathering a resource moves on to the nearest known spot of the same job once theirs is spent. Woodcutters cut the Log from each tree before moving on to another spot.
 They only go to spots a player has seen, even if fog hides them now.
 With no other spot known they say so and go on to their other jobs, or wait by a campfire.
 
@@ -2050,6 +2067,9 @@ A save that is incomplete, names items the game does not know or holds needs out
 ## Look and sound
 
 ### Environment
+
+Spring brings fresh leaves and valley wildflowers. Summer deepens the greens, and autumn turns oaks copper and birches gold.
+In winter, snow settles on the valley floor, oaks and birches are bare, and spruces keep their needles.
 
 The environment uses a shared human scale, Terrain3D mountain ranges, a rippled sand beach along the sea, and an irregular lake with a mossy, stony shore, reeds, lily pads and clustered shore stones.
 Meadow grass and wildflowers grow in patches, ferns add woodland ground cover, and plain bushes stand among them.
