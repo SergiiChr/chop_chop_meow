@@ -17,6 +17,7 @@ public static class TradeChecks {
         Test(CheckASaveWithAWaterBottleOnTheWayLoads, data);
         Test(CheckAssignedRunnerFetchesCurrentPrices, data);
         Test(CheckCartDeliversAfterFullTrip, data);
+        Test(CheckSchematicOrdersWaitForTheGoalAndArriveByCart);
         Test(CheckLooseGoodsNeverSellOrSendACart, data);
         Test(CheckSaleLowersDemandAndNewsTravels, data);
         Test(CheckBoughtToolsArriveOneByOneAndSellBackInCrate, data);
@@ -109,6 +110,35 @@ public static class TradeChecks {
         Require(box == null, "cart should not leave a box for a refillable bottle");
         Require(Vessels.Count(output, Water.Empty, Water.Liquid, Water.Capacity) == 1, "cart should deliver one refillable bottle directly to the market output");
         Require(Vessels.Count(world.Backpack, Water.Empty, Water.Liquid, 3) == 0, "cart should not put the delivered bottle in the backpack");
+    }
+
+    private static void CheckSchematicOrdersWaitForTheGoalAndArriveByCart() {
+        var data = GameData.Create();
+        // Use an existing single-item listing as the schematic fixture so the test needs no production book or trigger.
+        const string schematic = Water.Empty;
+        data.Market.Goods[schematic].SchematicGoal = GoalId.SteelTools;
+        var world = EmptyWorld(data);
+        var sign = world.Add(ThingKind.Signpost, ByTheSea);
+        world.Player = sign.Pos;
+        SetCoins(world, 100);
+        Require(!world.CanBuy(schematic) && !world.Buy(sign, schematic, 1)
+            && world.Coins == 100 && world.Orders.Count == 0,
+            "A hidden goal must block the order without charging coins or starting a cart.");
+        var ore = world.Add(ThingKind.Iron, world.Player + Vector2.Right * 4, 40);
+        world.Look();
+        Require(world.Goals.Status(GoalId.SteelTools) == GoalStatus.Active, "Seeing the ore must reveal the fixture's goal.");
+        Require(world.CanBuy(schematic) && world.Buy(sign, schematic, 1)
+            && world.Coins == 86 && world.Orders.Count == 1 && sign.Output!.Count == 0,
+            "An active goal must let Town take the 14 coins and send a cart, with nothing in the mailbox yet.");
+        RemoveThings(world, t => t == ore);
+        world.Deserialize(world.Serialize());
+        var post = world.Find(sign.Id)!;
+        UntilCartsReturn(world);
+        Require(post.Output![schematic] == 1 && world.Backpack[schematic] == 0,
+            "The cart must deliver the single item into the mailbox after a save and load.");
+        Achieve(world, "steel_hammer", "steel_pick");
+        Require(world.Goals.Status(GoalId.SteelTools) == GoalStatus.Completed && world.CanBuy(schematic),
+            "Completing a goal must leave its schematic listed.");
     }
 
     /// <summary>A sale pays when the cart returns and lowers demand, and the price sheet only changes when someone brings news.</summary>

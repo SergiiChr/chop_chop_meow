@@ -152,8 +152,8 @@ Simulation and data:
 | `src/pipes/display/InstalledPlumbingShape.cs` | Plumbing on buildings and placed barrels |
 | `src/pipes/display/FarmSpray.cs` | Water from working sprinklers |
 | `src/paths/GravelOutline.cs` | The outline gravel is drawn with and walked by, from the tiles laid |
-| `src/farms/Farms.cs` | Farm plots, from sowing and watered growth to harvest |
-| `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
+| `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
+| `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
 | `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its freeboard and floor, and the clearance checks for rowing and turning against Pier decks |
@@ -165,6 +165,7 @@ Simulation and data:
 | `src/ferry/display/FerryModel.cs`, `src/ferry/display/FerryView.cs` | The ferry's model with its ramp, and where its riders stand on it as drawn |
 | `src/trade/Carts.cs`, `src/trade/model/PriceErrand.cs` | The trade carts' trips between a trading post and Town, and a worker's errand there for prices |
 | `src/world/environments/water/model/Wading.cs` | How much water of a given depth slows whoever walks through it |
+| `src/fishing/FishSchools.cs` | The lake and sea schools, how they swim away and regroup, and the shared water and casting queries |
 | `src/piers/Piers.cs`, `src/piers/PierHaul.cs` | Shore placement, Pier construction, material deliveries, and the shared dry dock's shed work and berth reservation |
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
@@ -278,7 +279,7 @@ UI and input:
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
-| `src/farms/display/FarmPanel.cs` | A farm plot's stages, input column, harvest row and fill bars |
+| `src/farms/display/FarmPanel.cs` | The growing and cleanup views of a farm plot |
 | `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
 | `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges beside the Layer switch |
 | `src/food/display/FoodDescription.cs` | Hunger and food effects in item tooltips and the Recipe map sidebar |
@@ -403,6 +404,7 @@ Rendering and sound:
 | `src/WorldLook.cs`, `src/world/environments/scenery/display/Wind.cs` | The sound listener, the wind and the grass parting round the people in sight |
 | `src/world/environments/terrain/display/FootpathWear.cs` | Footpaths worn where the player and workers walk, and their growing back |
 | `src/actors/display/Footsteps.cs` | Which footstep sound the ground gives at a spot |
+| `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
@@ -435,7 +437,7 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/StairSteps.cs` | A pose's boots fitted onto the cabin's steps |
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
-| `src/farms/display/FarmShape.cs` | Tilled soil and wheat at each growth stage |
+| `src/farms/display/FarmShape.cs` | Tilled soil, wheat and damaged crop remains |
 | `src/farms/display/FarmSoil.cs` | Wet patches |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine as drawn stage by stage |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
@@ -1154,7 +1156,8 @@ A second press or Escape cancels the approach, and an unreachable door ends it.
 On arrival, `Doorways.Enter` starts the doorway animation.
 What a player does at a door is a `Doorway` stage on `PlayerState.Door`, timed by `PlayerState.DoorTime`; while it lasts they are occupied (`World.Occupied`), as when downed, and any action they try is refused with "You are busy." (`World.Busy`); inside a cabin they are not.
 Picking a hotbar slot, putting a held stack back, marking the ending seen and skipping to morning are not refused.
-Building keeps `Construction.DoorRoom` clear round every cabin's door spot, and a cabin needs dry, open ground there; stepping out and waking in a cabin put the player on it, or, for a cabin from an older save with it blocked, on the first open ground round the cabin (`Doorways.Doorstep`).
+Building keeps `Construction.ApproachRoom` clear round every cabin's door spot, which needs dry, open ground.
+Stepping out or waking in a cabin puts the player there. If a cabin from an older save has a blocked door spot, the player steps onto the first open ground round it (`Doorways.Doorstep`).
 
 - `Entering` takes `Doorways.EnterSeconds`, or `Doorways.RushSeconds` for a player who sprinted there (`PlayerState.DoorRush`), then shelters them.
 - A player who arrives while someone else steps in is `Following` until that one is inside, then steps in themselves (`Doorways.Ahead`).
@@ -1890,6 +1893,10 @@ A smith stays with a running batch and fetches the next load once it is done.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.
+Its walking footprint extends 1.75 m behind the chamber center to cover the bellows.
+The bellows footprint turns with the furnace, leaving room to approach the bellows 2.1 m behind center and the glass blower's work spot 1.7 m in front.
+Placement requires dry, open ground for the bellows and keeps solid objects clear of both work spots when the furnace or an adjacent building goes up.
+A walkable yard or straw bed can reach a work spot if it stays outside the bellows footprint.
 
 Steel recipes consume iron bars and coal.
 Steel only progresses while the heat is at or above the clear bar (`World.SteelHeat`, shown as 1450 °C through `World.Celsius`).
@@ -2119,7 +2126,7 @@ Storage with a filter window has `Inventory.Gated` set: there an empty list lets
 `World.Add` gives a chest and tool station an empty input list and `Everything` as output (`Inventory.GateNew`), and a pile, barrel and trading post empty lists; every crate's contents get the chest's lists when made (`World.NewCrate`), packed or not.
 Any other box, such as a station's slots or a worker's hands, is not gated, and lets anything through its empty lists.
 Automated deposits go to the nearest place that asks for the item, then to the nearest storage taking everything (`World.DepositFor`).
-A load nothing takes goes back to the nearest building whose output filter lets it out, up to one stack of it (`TakeBack`, which `World` holds): storage by the output filter set on it (`Inventory.AllowsWithdrawal`), and a building with output slots by what it outputs, worked out from the building rather than stored (`TakeBack.Outbox`): a station its recipe's product, a farm plot its yield, an open mine its ore and stone (a mine's output shows only once it opens), a packing station crates of its good.
+A load nothing takes goes back to the nearest building whose output filter lets it out, up to one stack of it (`TakeBack`, which `World` holds): storage by the output filter set on it (`Inventory.AllowsWithdrawal`), and a building with output slots by what it outputs, worked out from the building rather than stored (`TakeBack.Outbox`): a station its recipe's product, a farm plot its harvest and Organic waste, an open mine its ore and stone (a mine's output shows only once it opens), a packing station crates of its good.
 A station's slots hold inputs and leftovers of other recipes as well as its product, so a stored output filter there would also stop haulers carrying the leftovers out.
 With no taker found, a worker looks again every `JobListSeconds` (`Worker.LookAgain`) rather than every tick.
 With none, the load stays in hand while the worker does only the jobs that need no hands: the job table's `JobDef.Hands` says which jobs carry loads (`World.NeedsHands`).
@@ -2152,7 +2159,7 @@ It stays when the pile empties, and `SetFilter` and `ClearFilters` refuse to cha
 #### Compost
 
 `World.SetCompost` turns only an empty pile with no filter into compost.
-A compost pile (`Thing.Compost`) instead takes `Compostable` items (leaves, grass and anything with `food`) and gives `fertilizer`.
+A compost pile (`Thing.Compost`) instead takes `Compostable` items (leaves, grass, Organic waste and anything with `food`) and gives `fertilizer`.
 It turns `CompostBatch` of them into one fertilizer each in-game hour. Empty jam bottles remain in the pile.
 It keeps the player's filters rather than setting its own, and `Thing.SkipFood` keeps workers from delivering food to it.
 `DepositFor` ranks compost last for food, so harvests and berries go to storage first.
@@ -2358,6 +2365,10 @@ Dawn wages, settled strikes and hiring payments draw on every wage slot before t
 
 The price sheet stays open beside the trading post while the player ships, hires or edits filters.
 The side panel sets its position after building the selected tab and price sheet, so its frame fits both when switching tabs.
+Tools, Goods and Schematics open and close separately, and their open state lasts across page redraws.
+A market entry with `TradeDef.SchematicGoal` appears in Schematics once that goal is active or completed.
+`World.CanBuy` checks the goal both for the price sheet and when the server accepts a purchase.
+Schematics use the same Town cart and market output as other purchases.
 The price sheet shows `SaveState.Prices`, a snapshot of sale prices.
 It is taken when a cart returns, or when a worker on the trading post's deliveries job comes back from a price errand (`Worker.Errand`).
 Trades always use the live price, so the sheet can be out of date.
@@ -2486,6 +2497,19 @@ itself, so in the same water it closes on them as fast as on dry ground.
 `ActorState.Wade` eases the same share into the pose (`ActorAnimation.Waded`): the body rocks, the feet land wider and
 free arms come out. From half way to knee-deep a jog or run is drawn as a walk (`ActorAnimation.InWater`).
 
+### Fish schools
+
+Schools start in the freshwater lake and the sea, from near the shore to the waters on the way to the sand island.
+A player wading near a school sends the fish away from the player. They spread slightly as they turn, then follow a curve through the same body of water to their new spot.
+The old spot becomes open water as soon as the fish leave. The new spot becomes fishable when they regroup and stays there until disturbed again.
+The server shares and saves each school's route and departure time. The window follows that route as the world clock advances.
+
+`FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access from a lake bank, sea shore, finished Pier or rowboat seat.
+It checks the sea at the current tide and refuses the deck itself as a water target.
+A missing target means the cast is invalid. A reachable target with no school is open water and gets no bite.
+`FishSchools.WaterAt` checks which body of water covers a point, and `FishSchools.SchoolAt` finds the school containing a point in that water.
+School exhaustion and replenishment remain open design choices.
+
 ### Pier and dry dock
 
 The Pier plan is free to mark and snaps to the low-tide sea shore, facing the local curve's outward direction.
@@ -2546,21 +2570,24 @@ A farm plot (`farm`, `src/farms/Farms.cs`) is a walkable 6×6 zone that snaps be
 The ground dressing clears meadow plants across the square.
 `Farm` in `GameTables` sets what sows it, how many days the wheat grows, how many working days the harvest takes and what it yields.
 
-`Thing.FarmStage` is `Fallow`, `Growing` or `Ripe`.
+`Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
 A fallow plot sows itself from its own inventory.
 The water slot stores up to 10 liters, which supply one day of growth.
 A ripe plot keeps any water left for the next crop, and its panel hides the water slot and fill bar.
 The area of dark soil on the bare plot or its tilled rows follows the water level, including the liter in use.
 Each liter in use grants a tenth of a day of growth and counts toward capacity until spent.
 `Thing.FarmWaterLeft` counts the growth seconds still covered by that liter.
-`Thing.Progress` counts completed growth from whole liters, then harvest work.
+`Thing.Progress` counts completed growth from whole liters, harvest work, or cleanup work on a damaged plot.
 `Farms.Growth` includes work from the liter in use and `Farms.CropLook` uses it to choose bare soil, tilled soil, straws,
-green plants or wheat.
+green plants or wheat. A damaged plot shows its kind of remains. Outside direct sight, the plot shows the crop last seen by any player.
 
-The player harvests through `World.Gather` and assigned workers through `World.Reap`, both adding to the one progress.
+The player harvests through `World.Gather` and assigned workers through `World.WorkFarm`, both adding to the one progress.
 The yield goes into the plot's `Thing.Output`; nothing moves seed back into the plot's input slots on its own.
 
-- A worker on Farm harvests.
+- A worker on Farm harvests ripe wheat and clears the remains of damaged crops.
+- `Farms.Damage` replaces a living crop with dead, spoiled or uprooted remains and resets the work on the crop. The stage and cleanup progress travel with the plot in saves and network updates.
+- Damaged plots wait for cleanup before sowing again. Cleanup shares the harvest work time and the farm's output, which must have room for all four Organic waste before the remains clear.
+- `FarmPanel` shows a cleanup view while the plot is damaged, with stocked harvest slots available when cleanup needs output space. The panel returns to its growing controls when the plot is cleared.
 - A worker on Haul keeps the input slots at one sowing, from the plot's own output first and then from storage, and carries out the rest (`FarmHaul`).
 - `BarrelHaul` sends the hauler to fill a bucket when the growing plot is dry.
   The worker walks between four places on the plot, stops to tip part of the bucket at each and keeps the empty bucket.
@@ -2591,6 +2618,9 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
   The barrel meets the top of the monitor and carries out to the side.
   As he leaves the desk, he raises the bat to his right shoulder (`SmashShot`).
 - The bat starts to slow in the wide shot before the camera cuts closer (`BossImpactShot`).
+  The office ambience, the monitor's last rattle, the bat's swing, the boss's scream and the impact all slow with it.
+  The drawn-out slow-motion sound rises beneath them and fades as the camera returns to the wide shot.
+  The office ambience returns to full speed with the cut.
   The higher grip keeps the barrel clear of the boss's lowered hands as it sweeps from screen right to left.
   The barrel slows and changes angle as it slides along the cheek.
   The brow and jaw fold around it at contact, and four teeth tumble out of the mouth on different paths (`BossFace`).
