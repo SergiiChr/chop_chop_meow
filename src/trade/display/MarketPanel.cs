@@ -96,15 +96,20 @@ public partial class MarketPanel(PageTools tools, Thing subject) : ThingPage(too
 
     private void HireOffers() {
         var heading = Style.Heading("Hire a worker", 19); heading.Name = "hire_heading"; AddChild(heading);
-        foreach (var offer in world.Data.HireOffers) {
-            var hire = kit.Button($"{offer.Wage:0} coins/day.\n{offer.Upfront:0} coins downpayment.", () => world.Hire(thing, offer));
-            hire.Name = $"hire_{offer.Upfront:0}"; hire.Icon = Icons.Of("hardhat"); hire.ExpandIcon = true; hire.AddThemeConstantOverride("icon_max_width", 28);
-            hire.CustomMinimumSize = new Vector2(0, 64); hire.Alignment = HorizontalAlignment.Left;
+        foreach (var tier in Enum.GetValues<WorkerTier>()) {
+            var offer = world.Data.HireOffers[tier];
+            var hire = kit.Button($"{tier}\n{offer.Wage:0} coins/day.\n{offer.Upfront:0} coins downpayment.", () => world.Hire(thing, tier));
+            hire.Name = $"hire_{tier.ToString().ToLowerInvariant()}"; hire.Icon = Icons.Of("hardhat"); hire.ExpandIcon = true; hire.AddThemeConstantOverride("icon_max_width", 28);
+            hire.CustomMinimumSize = new Vector2(0, 76); hire.Alignment = HorizontalAlignment.Left;
             hire.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            hire.TooltipText = "Paid from the bank first, then your backpack.";
+            hire.TooltipText = tier switch {
+                WorkerTier.Motivated => "Walks and works faster.",
+                WorkerTier.Skilled => "Standard pace. Can do specialist jobs.",
+                _ => "Standard walking and working pace."
+            };
             AddChild(hire);
         }
-        AddLabel("Hiring and wages come out of the bank first, then your backpack. Wages are paid at dawn; unpaid workers strike.", 13, Style.Beige);
+        AddLabel("Hiring and wages come out of the bank first, then your backpack. Wages are paid at dawn. Unpaid workers strike.", 13, Style.Beige);
     }
 
     /// <summary>Prices as last heard from Town, on an enamel shop sign beside the panel; buying is always at the current price.</summary>

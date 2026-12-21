@@ -16,8 +16,22 @@ public partial class Game {
     /// <summary>The UI checks of hauling: a chest's and a placed crate's Haul, and dragging hauls into haul groups.</summary>
     private async Task RunHaulingUIChecks() {
         await TestClean(CheckChestAndPlacedCrateOfferHaulAndCrateFiltersNameNoCrate);
+        await TestClean(CheckWorkerPageShowsHaulGroupsOnlyWhileAHaulIsAssigned);
         await TestClean(CheckAHaulDragsIntoAHaulGroupAndStaysWhenItIsTakenApart);
         await TestClean(CheckAJobBelowAHaulGroupDragsIntoIt);
+    }
+
+    private async Task CheckWorkerPageShowsHaulGroupsOnlyWhileAHaulIsAssigned() {
+        var (bench, worker) = await OpenBenchWorkerPage();
+        await Click("new_group");
+        await Until(() => OnPage("group_1") != null, "the Haul job allowing a new group", 2);
+        await Click($"drop_haul_{bench.Id}");
+        await Until(() => OnPage("group_1") == null && OnPage("new_group") == null && Named($"drop_produce_{bench.Id}") != null,
+            "losing the only Haul job hiding the haul group and its button while Produce is still assigned", 2);
+        await Click($"drop_produce_{bench.Id}");
+        await Until(() => OnPage("jobs") is { } jobs && jobs.GetChildCount() == 1
+            && jobs.GetChild(0) is Label { Text: "No jobs assigned" }, "the job list showing only No jobs assigned", 2);
+        await CloseWorkerPage(bench, worker);
     }
 
     /// <summary>A chest and a placed crate offer Haul, and a placed crate's filters name goods but no crate, since a crate never goes into one.</summary>
@@ -55,6 +69,7 @@ public partial class Game {
         await LetGo(held);
         await Until(() => OnPage("group_1")?.FindChild($"drop_haul_{bench.Id}", true, false) != null, "the haul showing inside the group", 2);
         Require(HasLabel(OnPage("group_1")!, "1 place"), "A haul group must count its places.");
+        Require(Named("new_group") != null, "A Haul inside a group must still allow creating another group.");
         await Click("ungroup_1");
         await Until(() => OnPage("group_1") == null && Named($"drop_haul_{bench.Id}") != null, "the group gone and its haul back as a job of its own", 2);
         await CloseWorkerPage(bench, worker);

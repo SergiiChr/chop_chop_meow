@@ -89,8 +89,8 @@ public static class ProgressionChecks {
         var sign = BuyFirstPickaxeWithBerryCrates(world, iron);
         BuySteelHammerWithBerryCrates(world, sign);
         MakeSteelToolsFromMinedOre(world, stone, iron, coal, bench);
-        var offer = SellSteelToolForTheFirstHire(world, sign);
-        SupplyOpeningCampWithHiredWorker(world, sign, offer, tree, stone);
+        SellSteelToolsForTheFirstHire(world, sign);
+        SupplyOpeningCampWithHiredWorker(world, sign, tree, stone);
         world.Tick(.01f, true);
         Require(world.Goals.Status(GoalId.Lantern) == GoalStatus.Hidden,
             "the cave lantern goal should stay hidden in surface progression");

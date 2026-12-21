@@ -246,7 +246,7 @@ public sealed partial class World {
             case Verb.SlotTool: SlotTool(t, c.Item); break;
             case Verb.UnslotTool: UnslotTool(t, c.Item); break;
             case Verb.FetchPrices: FetchPrices(t); break;
-            case Verb.Hire: if (c.Count >= 0 && c.Count < Data.HireOffers.Count) Hire(t, Data.HireOffers[c.Count]); break;
+            case Verb.Hire: Hire(t, (WorkerTier)c.Other); break;
         }
     }
 

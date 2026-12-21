@@ -24,7 +24,7 @@ public static class EconomyChecks {
     }
 
     /// <summary>A worker-day's cost: the lowest daily wage among the hire offers, leaving out what is paid up front.</summary>
-    private static float DayCost(GameData data) => data.HireOffers.Min(o => o.Wage);
+    private static float DayCost(GameData data) => data.HireOffers[WorkerTier.Base].Wage;
 
     /// <summary>
     /// A crate of every good Town takes sells for more than its whole chain costs: the worker-days of every step from the ground up at a worker-day's cost,

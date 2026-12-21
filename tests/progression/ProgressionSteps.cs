@@ -81,7 +81,7 @@ internal static class ProgressionSteps {
 
     /// <summary>
     /// Mined ore and coal become iron bars at a stone furnace and steel at a reinforced one, and the bought steel hammer
-    /// hammers steel parts at the anvil for a steel pickaxe at the bench, which also makes two more crates.
+    /// hammers steel parts at the anvil for two steel pickaxes at the bench, which also makes two more crates.
     /// </summary>
     public static void MakeSteelToolsFromMinedOre(World world, Thing stone, Thing iron, Thing coal, Thing bench) {
         // Isolate the production steps from combat. Campfires no longer stop a complete pack.
@@ -89,8 +89,8 @@ internal static class ProgressionSteps {
         RemoveWolves(world, _ => true);
         ShutDens(world);
         GatherUntil(world, stone, "stone", 52);
-        GatherUntil(world, iron, "iron_ore", 22);
-        GatherUntil(world, coal, "coal", 17);
+        GatherUntil(world, iron, "iron_ore", 26);
+        GatherUntil(world, coal, "coal", 19);
         // Smelting and the first steel sale run on into the night.
         // The work sites stand by two campfires, stocked to burn through the night.
         foreach (var site in new[] { Site(25, 26.5f), Site(31, 28) }) {
@@ -99,51 +99,52 @@ internal static class ProgressionSteps {
         }
         var furnace = BuildAt(world, ThingKind.Furnace, Site(25, 25));
         world.SetRecipe(furnace, "iron_bar");
-        world.LoadBatch(furnace, 11);
-        Require(furnace.Inventory["iron_ore"] == 22 && furnace.Burner!["coal"] == 11,
+        world.LoadBatch(furnace, 13);
+        Require(furnace.Inventory["iron_ore"] == 26 && furnace.Burner!["coal"] == 13,
                 "loading the furnace should transfer the recipe inputs, and one fuel per batch into its fuel slot");
-        CompleteBatches(world, furnace, "iron_bar", 11);
+        CompleteBatches(world, furnace, "iron_bar", 13);
         world.Player = furnace.Pos;
         world.Collect(furnace);
-        Require(world.Backpack["iron_bar"] == 11, $"player should collect bars actually smelted by the furnace from mined ore: {string.Join(", ", world.Backpack.Items.Select(p => $"{p.Key}={p.Value}"))}");
+        Require(world.Backpack["iron_bar"] == 13, $"player should collect bars actually smelted by the furnace from mined ore: {string.Join(", ", world.Backpack.Items.Select(p => $"{p.Key}={p.Value}"))}");
 
         var reinforced = BuildAt(world, ThingKind.Reinforced, Site(31, 25));
         world.SetRecipe(reinforced, "steel_bar");
         world.Player = reinforced.Pos;
         int bars = world.Backpack["iron_bar"];
-        world.LoadBatch(reinforced, 1);
-        Require(reinforced.Inventory["iron_bar"] == 2, "the reinforced furnace should load iron");
-        Require(reinforced.Inventory["coal"] == 2, "the reinforced furnace should load coal");
-        Require(reinforced.Burner!["coal"] == 1, "the reinforced furnace should load coal fuel into its fuel slot");
-        CompleteBatches(world, reinforced, "steel_bar", 2, true);
+        world.LoadBatch(reinforced, 2);
+        Require(reinforced.Inventory["iron_bar"] == 4, "the reinforced furnace should load iron");
+        Require(reinforced.Inventory["coal"] == 4, "the reinforced furnace should load coal");
+        Require(reinforced.Burner!["coal"] == 2, "the reinforced furnace should load coal fuel into its fuel slot");
+        CompleteBatches(world, reinforced, "steel_bar", 4, true);
         world.Player = reinforced.Pos;
         world.Collect(reinforced);
-        Require(world.Backpack["steel_bar"] == 2 && world.Backpack["iron_bar"] == bars - 2,
-                "one smelt of 2 iron bars and coal should make two steel bars from real inputs");
+        Require(world.Backpack["steel_bar"] == 4 && world.Backpack["iron_bar"] == bars - 4,
+                "two smelts of iron bars and coal should make four steel bars from real inputs");
 
         var anvil = BuildAt(world, ThingKind.Anvil, Site(28, 25));
         world.Player = anvil.Pos + Vector2.One;
         Require(world.SlotTool(anvil, "steel_hammer"), "the bought steel hammer should go into the anvil's hammer slot");
-        world.QueueBatch(anvil, "steel_parts", 2);
-        CompleteBatches(world, anvil, "steel_parts", 2);
+        world.QueueBatch(anvil, "steel_parts", 4);
+        CompleteBatches(world, anvil, "steel_parts", 4);
         world.Collect(anvil);
         world.Player = bench.Pos + Vector2.One;
-        world.QueueBatch(bench, "steel_pick");
-        CompleteBatches(world, bench, "steel_pick", 1);
+        world.QueueBatch(bench, "steel_pick", 2);
+        CompleteBatches(world, bench, "steel_pick", 2);
         world.Collect(bench);
         world.QueueBatch(bench, "crate", 2);
         CompleteBatches(world, bench, "crate", 2);
         world.Collect(bench);
-        Require(world.Backpack["steel_pick"] == 2, "the bench should craft a steel pickaxe from steel parts");
+        Require(world.Backpack["steel_pick"] == 3, "the bench should craft two steel pickaxes from steel parts alongside the one bought from Town");
         Require(world.Backpack["crate"] == 2, "the bench should craft crates from planks");
     }
 
-    /// <summary>A crate of the steel pickaxe and one of berries sell for enough to hire a worker and pay their first wage.</summary>
-    public static HireOffer SellSteelToolForTheFirstHire(World world, Thing sign) {
+    /// <summary>A crate of steel pickaxes and one of berries sell for enough to hire a Base worker and pay their first wage.</summary>
+    public static void SellSteelToolsForTheFirstHire(World world, Thing sign) {
         var data = world.Data;
         // The seventh crate of berries goes along, so the sale covers the hire and the worker's first wage.
         LoadCrate(world, sign, "berries", data.CrateCapacity);
-        LoadCrate(world, sign, "steel_pick", 1);
+        LoadCrate(world, sign, "steel_pick", 2);
+        Require(world.Backpack["steel_pick"] == 1, "the player should keep a pickaxe for gathering stone after the sale");
         Require(world.Backpack["crate"] == 0, "both crates the bench made should be on the cart");
         Require(world.Sell(sign), "signpost should dispatch a crate of steel tools and one of berries");
         float beforeReturn = world.Coins;
@@ -152,19 +153,18 @@ internal static class ProgressionSteps {
                 "steel-tool payment should remain in transit until the cart is home from Town");
         UntilCartsReturn(world);
         CollectCoins(world, sign);
-        var offer = data.HireOffers[1];
-        Require(world.Coins >= offer.Upfront,
-                $"returned cart should fund hire: coins={world.Coins:0.0}, upfront={offer.Upfront:0.0}, health={world.Health:0.0}, time={world.Time:0.0}, backpackSteel={world.Backpack["steel_pick"]}");
-        return offer;
+        var offer = data.HireOffers[WorkerTier.Base];
+        Require(world.Coins >= offer.Upfront + offer.Wage,
+                $"returned cart should fund hire and first wage: coins={world.Coins}, upfront={offer.Upfront}, wage={offer.Wage}");
     }
 
     /// <summary>
     /// The hired worker, given the player's axe in a tool station, fells wood into a chest, which builds the opening
     /// cabin and campfire.
     /// </summary>
-    public static void SupplyOpeningCampWithHiredWorker(World world, Thing sign, HireOffer offer, Thing tree, Thing stone) {
+    public static void SupplyOpeningCampWithHiredWorker(World world, Thing sign, Thing tree, Thing stone) {
         var data = world.Data;
-        var worker = world.Hire(sign, offer);
+        var worker = world.Hire(sign);
         Require(worker != null, "sale proceeds should fund a new worker");
         // Selling for the first pickaxe takes the opening day, so a worker hired at night starts in the morning; the night's wolves are not what this checks.
         for (int i = 0; i < 4000 && !world.OnDuty(worker!); i++) { SafeTick(world, Step); RemoveWolves(world, _ => true); }

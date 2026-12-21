@@ -17,12 +17,12 @@ internal static class FerrySteps {
         return (world, post);
     }
 
-    /// <summary>The player hires workers at a trading post for no downpayment; each starts in Town.</summary>
+    /// <summary>The player hires Base workers at a trading post. Each starts in Town.</summary>
     public static List<Worker> HireCrew(World world, Thing post, int count) {
         var crew = new List<Worker>();
         world.Player = post.Pos + new Vector2(-1, 1);
         for (int i = 0; i < count; i++) {
-            var hired = world.Hire(post, world.Data.HireOffers.First(offer => offer.Upfront == 0));
+            var hired = world.Hire(post);
             Require(hired is { Passage: Passage.Town }, "a new hire should start in Town");
             crew.Add(hired!);
         }
