@@ -377,19 +377,24 @@ public sealed class WorldUpdates {
     /// Applies changed numbers in place when the two entries have the same field names in the same order.
     /// If the field names or order change, or a changed value is not a number, leaves the target for the full entry to replace.
     /// </summary>
-    public bool SetNumbers<T>(T target, byte[] then, byte[] now) where T : class {
+    public bool SetNumbers<T>(T target, ReadOnlySpan<byte> then, ReadOnlySpan<byte> now) where T : class {
         if (!SameOrderedFields(now, then)) return false;
         changedNumbers.Clear();
         Range? boatMotion = null;
+        (Range Then, Range Now)? ratMotion = null;
         for (int i = 0; i < nowFields.Count; i++) {
             var field = nowFields[i];
             if (Value(then, thenFields[i]).SequenceEqual(Value(now, field))) continue;
             var name = Name(now, field);
             if (target is Thing { Boat: not null } && name.SequenceEqual("Boat"u8)) { boatMotion = field; continue; }
+            if (target is RatBurrow { Rat: not null } && name.SequenceEqual("Rat"u8)) { ratMotion = (thenFields[i], field); continue; }
             int number = Numbers<T>.Of(name);
             if (number < 0) return false;
             changedNumbers.Add((field, number));
         }
+        // A roaming update changes only the resident. The nested read can reuse the field buffers because this read is done.
+        if (ratMotion is { } resident && target is RatBurrow { Rat: { } rat })
+            return changedNumbers.Count == 0 && SetNumbers(rat, Value(then, resident.Then), Value(now, resident.Now));
         if (boatMotion is Range motion && target is Thing { Boat: { } boat }) {
             // The compact writer leaves zeros out. A hull that slows to a stop must drop the previous update's speed.
             boat.Heading = boat.Speed = boat.TurnSpeed = boat.LaunchLeft = 0;

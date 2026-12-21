@@ -53,8 +53,7 @@ public sealed class RatBurrows(World world) {
                 var home = s.RatBurrows[i];
                 if (home.Rat is not Rat rat) continue;
                 if (!rat.Fed) { Empty(home, emptiedAt); continue; }
-                rat.Activity = RatActivity.Sheltered;
-                rat.Pos = home.Pos;
+                if (rat.Activity == RatActivity.FedAtHome) rat.Activity = RatActivity.Sheltered;
                 Spread(home, lastNight);
             }
             s.RatNight = 0;
@@ -69,6 +68,10 @@ public sealed class RatBurrows(World world) {
             }
             foreach (var home in Burrows) {
                 if (home.Rat is not Rat rat) continue;
+                if (!rat.AboveGround && !DryGround(home.Pos)) {
+                    rat.Activity = RatActivity.Sheltered;
+                    continue;
+                }
                 rat.Activity = RatActivity.Searching;
                 rat.FoodSource = 0;
                 rat.AvoidSource = 0;
@@ -76,11 +79,11 @@ public sealed class RatBurrows(World world) {
             }
         }
 
-        if (!night || elapsedSteps == 0) return;
+        if (elapsedSteps == 0) return;
         float step = Math.Min(elapsedSteps, 2) * UpdateSeconds;
         for (int i = s.RatBurrows.Count - 1; i >= 0; i--) {
             var home = s.RatBurrows[i];
-            if (home.Rat is { AboveGround: true } rat) Roam(home, rat, step);
+            if (home.Rat is { AboveGround: true } rat && (night || rat.Fed)) Roam(home, rat, step);
         }
     }
 

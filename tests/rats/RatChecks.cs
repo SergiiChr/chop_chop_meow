@@ -2,7 +2,9 @@ using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
+using static PlayerSteps;
 using static RatSteps;
+using static SetupSteps;
 using static WorldSteps;
 
 internal static class RatChecks {
@@ -12,6 +14,9 @@ internal static class RatChecks {
         Test(CheckRatsEatCompostScrapsAndStandingRipeCrops, data);
         Test(CheckChestCrateBarrelAndCansKeepFoodSafe, data);
         Test(CheckFedRatsSpreadUntilTheirNeighborhoodFillsAndEmptyBurrowsShrink, data);
+        Test(CheckAFedRatOutsideAtDawnWalksBackToItsBurrow, data);
+        Test(CheckARatCannotEmergeThroughAChestBuiltOverItsBurrow, data);
+        Test(CheckRoamingRatUpdatesMoveTheSameGuestRatInPlace, data);
         Test(CheckAFedRatTakenAboveGroundLeavesNoOffspring, data);
         Test(CheckABurrowAndItsMealSurviveAMidnightSave, data);
     }
@@ -115,6 +120,54 @@ internal static class RatChecks {
         RunUntilDawn(world);
         SafeTick(world, .25f);
         Require(world.RatBurrows.Burrows.Count == 0, "empty burrows should have filled in two days later");
+    }
+
+    private static void CheckAFedRatOutsideAtDawnWalksBackToItsBurrow(GameData data) {
+        var world = RatClearing(data);
+        var home = BurrowNearSpawn(world);
+        var pile = world.Add(ThingKind.Pile, Terrain.Spawn);
+        pile.Inventory.Add("berries", 1);
+        StartRatNight(world);
+        WaitForRatMeal(world, home);
+        EndRatNight(world);
+        Require(home.Rat is { AboveGround: true } rat && rat.Pos.DistanceTo(home.Pos) > 1,
+            "a fed rat still away from its burrow at dawn should be above ground");
+        SafeTick(world, 20, until: () => home.Rat is { AboveGround: false });
+        Require(home.Rat is { Activity: RatActivity.FedAtHome } returned && returned.Pos == home.Pos,
+            "a fed rat should finish walking home after dawn");
+    }
+
+    private static void CheckARatCannotEmergeThroughAChestBuiltOverItsBurrow(GameData data) {
+        var world = RatClearing(data);
+        var home = world.RatBurrows.Establish(Terrain.Spawn + new Vector2(0, 4));
+        Give(world, data.Buildings[ThingKind.Chest].Cost);
+        BuildAt(world, ThingKind.Chest, home.Pos);
+        StartRatNight(world);
+        SafeTick(world, 2);
+        Require(home.Rat is { AboveGround: false } && !world.RatBurrows.TryHunt(home.Id),
+            "a rat under a chest should stay sheltered and out of reach");
+    }
+
+    private static void CheckRoamingRatUpdatesMoveTheSameGuestRatInPlace(GameData data) {
+        var world = RatClearing(data);
+        var home = BurrowNearSpawn(world);
+        var pile = world.Add(ThingKind.Pile, Terrain.Spawn);
+        pile.Inventory.Add("berries", 1);
+        StartRatNight(world);
+        SafeTick(world, 2, until: () => home.Rat!.Pos != home.Pos);
+        var updates = new WorldUpdates();
+        var key = new EntryKey(EntryKey.RatBurrow, home.Id);
+        var before = updates.Capture(world)[key];
+        var guestHome = WorldUpdates.Read<RatBurrow>(before);
+        var guestRat = guestHome.Rat!;
+        SafeTick(world, .3f);
+        var after = updates.Capture(world)[key];
+        var rat = home.Rat!;
+        Require(rat.Activity == RatActivity.Searching && rat.Pos != guestRat.Pos,
+            "the rat should have moved toward food between snapshots");
+        Require(updates.SetNumbers(guestHome, before, after) && guestHome.Rat == guestRat && guestRat.Pos == rat.Pos,
+            "a roaming update should move the same rat on the guest");
+        AllocationChecks.Check("update: roaming rat", () => updates.SetNumbers(guestHome, before, after));
     }
 
     private static void CheckAFedRatTakenAboveGroundLeavesNoOffspring(GameData data) {

@@ -1541,12 +1541,14 @@ A carried or visible lantern with a live firebug also shows that entry as made.
 
 At nightfall, `RatBurrows` tries to put two occupied burrows on dry valley ground outside the players' sight.
 Burrows stay at least 2.5 m apart and at most four can stand within 24 m of any burrow, including empty burrows.
+If a building covers the entrance, its resident stays underground.
 Each resident looks for a meal within 33 m of its burrow, takes one loose portion, nibbles, and returns.
 Exposed food includes ordinary and compost piles, station input and output trays, and ripe wheat still in the field.
 The latter returns the plot to fallow and leaves previously harvested goods untouched.
 The rats leave covered chests, wood crates, steel barrels, and sealed cans alone.
 
 At dawn, each rat that ate and survived stays and can establish one new burrow between 4 and 12 m away.
+A fed rat that is still outside at dawn finishes walking home.
 Its resident comes out the next night.
 A burrow without a rat shrinks until the soil has filled it two days later.
 The server runs the nightly cycle and shares each burrow, including the resident's position and activity.
