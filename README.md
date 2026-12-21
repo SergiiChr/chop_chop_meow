@@ -1391,7 +1391,7 @@ The soil darkens, and over 3 days of watered growth small green straws come up, 
 Wheat uses 10 liters of water per day of growth and pauses when the plot runs dry.
 Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or water the plot with a selected bucket. A hand watering fills the soil reserve up to 10 L.
 Light rain waters exposed plots. Heavy rain and open sprinklers can push the same reserve past the healthy range of 5–10 L.
-The bar under fertilizer shows how much water is left and marks the healthy range. Damp patches darken the soil and standing puddles appear when the panel says **Soaked**.
+The bar under fertilizer shows how much water is left and marks the healthy range. Damp patches darken the soil. When the panel says **Soaked**, shallow puddles collect in low spots and spread as the reserve rises.
 The crop still grows and uses water while soaked. A full in-game day of continuous soaking kills growing wheat or spoils ripe wheat.
 When the wheat ripens, the water slot hides and the water bar stays visible.
 
