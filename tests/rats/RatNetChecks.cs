@@ -20,7 +20,11 @@ public partial class Game {
         NourishEveryone(Hosted);
         Signal("rat-and-pile", $"{home.Id} {pile.Id}");
         await Until(() => home.Rat is { Activity: RatActivity.Eating } && pile.Inventory["berries"] == 2, "the host rat taking one berry", 10);
+        // A meal lasts a few seconds, so a guest that stalls, as on its first rat drawn, would only see the rat back home.
+        // The rat keeps eating until the guest has seen it out, then finishes its meal.
+        home.Rat!.EatUntil = Hosted.Time + 60;
         await Signaled("rat-guest-sees-meal");
+        if (home.Rat is { Activity: RatActivity.Eating } rat) rat.EatUntil = Hosted.Time;
         RemoveThings(Hosted, t => t.Id == pile.Id);
         EndRatNight(Hosted);
         Hosted.QuietNights = quiet;

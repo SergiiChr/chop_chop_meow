@@ -41,11 +41,11 @@ internal class Gathering {
         string? tool = w.Tool == "" || rule?.Spares == world.ToolKind(w.Tool) ? null : w.Tool;
         if (spot.IsDug) {
             // What is dug up comes out whole; what does not fit in hand waits in the hole for the next load.
-            spot.Progress += dt * world.Speed(tool);
+            spot.Progress += dt * world.Speed(tool) * w.WorkRate;
             if (!World.DugOut(spot)) return true;
             world.Unearth(spot, w.Bag);
         } else {
-            w.Timer += dt;
+            w.Timer += dt * w.WorkRate;
             bool atOnce = rule?.TakenAtOnce == true;
             if (!atOnce && w.Timer < world.GatherTime(spot.Kind, tool)) return true;
             w.Timer = 0;
