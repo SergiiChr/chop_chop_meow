@@ -339,11 +339,11 @@ public partial class Game : Node, IGameFlow {
         blackHole.Fit(layer.Scale, ui.Size);
     }
 
-    /// <summary>Opens a game this window started: a new one on the welcome page, a loaded one on the backpack.</summary>
+    /// <summary>Remembers the save slot and opens the backpack when a settlement loads from a save.</summary>
     private void Begin(int slot) {
         saves.Slot = Math.Max(slot, 0);
-        if (slot < 0) panel.Open(Page.Welcome);
-        else { panel.Open(Page.Backpack); Notify("Settlement loaded."); }
+        if (slot < 0) return;
+        panel.Open(Page.Backpack); Notify("Settlement loaded.");
     }
 
     public void ShowStart() { LeaveServer(); session = new Session.None(); world.NewGame(); startMenu.ShowStart(); }

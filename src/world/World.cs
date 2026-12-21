@@ -635,7 +635,12 @@ public sealed partial class World {
     public CaveDens CaveDens { get; }
     /// <summary>At this much health or less, a wolf's attack takes a player down rather than biting.</summary>
     public const float TakedownHealth = 50;
-    public int Day => (int)(S.Time / Data.DaySeconds) + 1;
+    public int Day => DayAt(S.Time);
+    private int DayAt(float time) => (int)(time / Data.DaySeconds) + 1;
+    public Season Season => SeasonCalendar.OnDay(Day);
+    public int DayInSeason => SeasonCalendar.DayInSeason(Day);
+    /// <summary>Raised by the simulation at the first dawn of a season, before the new day's work.</summary>
+    public event Action<Season>? SeasonChanged;
     public float DayPhase => DayPhaseAt(S.Time);
     /// <summary>How far through its day the world's clock is at <paramref name="time"/>, from 0 at dawn to 1 at the next.</summary>
     public float DayPhaseAt(float time) => time % Data.DaySeconds / Data.DaySeconds;
@@ -3118,6 +3123,7 @@ public sealed partial class World {
         everyone = true;
         float before = S.Time;
         S.AdvanceTime(dt);
+        if (SeasonChanged is { } changed && SeasonCalendar.OnDay(DayAt(before)) != Season) changed(Season);
         Firebugs.Age();
         Beach.Tick(before);
         Boats.Tick(dt);

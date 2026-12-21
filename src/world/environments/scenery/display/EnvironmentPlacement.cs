@@ -41,7 +41,7 @@ public partial class WorldView {
         }
         Scatter(parent, MeadowMesh(), grass, dressingMaterial);
         Scatter(parent, FernMesh(), ferns, dressingMaterial);
-        Scatter(parent, new SphereMesh { Radius = .055f, Height = .06f, RadialSegments = 5, Rings = 3 }, flowers, dressingMaterial);
+        seasonFlowers = Scatter(parent, new SphereMesh { Radius = .055f, Height = .06f, RadialSegments = 5, Rings = 3 }, flowers, dressingMaterial);
         GD.Print($"PROTON-SCATTER: {grass.Count} meadow patches, {ferns.Count} ferns, {flowers.Count} flowers (baked candidates: {points.Count})");
     }
 
