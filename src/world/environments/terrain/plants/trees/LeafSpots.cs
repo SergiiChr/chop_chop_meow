@@ -21,17 +21,22 @@ public sealed class LeafSpots(World world) {
         }
     }
 
-    /// <summary>Finds room for a new adult oak's leaf spot, close enough to the trunk to lie under the crown.</summary>
+    /// <summary>Places and indexes the leaf spot of an oak that just became an adult.</summary>
     internal void Drop(Thing tree) {
+        // A Badlands leaf spot can enter the refill queue during an ordinary tick when a boar eats an acorn.
+        if (BadlandsTerrain.Contains(tree.Pos)) refilling.EnsureCapacity(world.ThingsOf(ThingKind.LeafSpot).Count + 1);
+        attached.Add(tree.Id, PlaceBeside(tree));
+    }
+
+    /// <summary>Places an oak's leaf spot under its crown. Starting leaf spots are indexed when the new world is ready.</summary>
+    internal Thing PlaceBeside(Thing tree) {
         var offset = World.LeafOffset;
         for (int ring = 0; ring < 2; ring++, offset *= .5f)
             for (int direction = 0; direction < 8; direction++) {
                 var at = tree.Pos + offset.Rotated(direction * Mathf.Tau / 8);
-                if (!Room(at)) continue;
-                attached.Add(tree.Id, Add(tree, at));
-                return;
+                if (Room(at)) return Add(tree, at);
             }
-        attached.Add(tree.Id, Add(tree, tree.Pos));
+        return Add(tree, tree.Pos);
     }
 
     private Thing Add(Thing tree, Vector2 at) {
@@ -71,8 +76,18 @@ public sealed class LeafSpots(World world) {
         if (available == 0) return;
         int taken = bag.Add(TreePlanting.Acorn, available);
         if (taken == 0) return;
-        spot.LeafAcornsTaken += taken;
+        TakeAcorns(spot, taken);
         world.Got(TreePlanting.Acorn);
+    }
+
+    internal bool TryEatAcorn(Thing spot) {
+        if (Acorns(spot) <= 0) return false;
+        TakeAcorns(spot, 1);
+        return true;
+    }
+
+    private void TakeAcorns(Thing spot, int taken) {
+        spot.LeafAcornsTaken += taken;
         if (spot.Regrow == 0) RefillAt(spot, world.Time + AcornRefillDays * world.Data.DaySeconds);
     }
 
@@ -93,7 +108,9 @@ public sealed class LeafSpots(World world) {
     internal void Reset() {
         refilling.Clear();
         attached.Clear();
-        foreach (var spot in world.ThingsOf(ThingKind.LeafSpot)) {
+        var spots = world.ThingsOf(ThingKind.LeafSpot);
+        refilling.EnsureCapacity(spots.Count);
+        foreach (var spot in spots) {
             if (spot.Regrow > 0) refilling.Enqueue(spot, spot.Regrow);
             if (HasLiveTree(spot)) attached.Add(spot.OfTree, spot);
         }

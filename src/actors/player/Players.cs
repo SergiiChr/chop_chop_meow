@@ -136,6 +136,8 @@ public sealed partial class World {
         var t = Find(c.Target);
         var w = S.Workers.Find(w => w.Id == c.Other);
         switch (c.Verb) {
+            case Verb.StartHeavyCarry: if (t != null) HeavyCarry.Start(t, c.At, c.Count == 1); break;
+            case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;
@@ -183,7 +185,7 @@ public sealed partial class World {
             case Verb.SelectInHand: SelectInHand(c.Item); break;
             case Verb.SetHotbar: SetHotbar(c.Count, c.Item); break;
             case Verb.EndingShown: MarkEndingShown(); break;
-            case Verb.SkipMorning: SkipMorning(); break;
+            case Verb.SkipMorning: Deaths.SkipMorning(); break;
             case Verb.LeaveBoat: Boats.Leave(); break;
             case Verb.RowBoat: if (c.Target == S.Actor.BoatId) Boats.Row(c.Count, c.Other); break;
             case Verb.Wake: Sleep.Wake(); break;
@@ -437,7 +439,9 @@ public sealed partial class World {
     public PlayerState Arrive(string key, int id) {
         var p = S.Absent.Remove(key, out var back) ? back : S.Absent.Remove("", out var unclaimed) ? unclaimed : Newcomer();
         Piers.Release(p);
+        p.HeavyCarryId = 0;
         p.Key = key; p.Id = id; p.Warp++; p.Shirt = Enumerable.Range(0, 4).First(i => S.Players.All(o => o.Shirt != i));
+        HeavyCarry.Rejoin(p);
         // What only made sense while they played: a cabin may have gone and a building gone up where they stood, a wolf that had them pinned has moved on, and the other properties follow input they no longer give.
         // A cabin that others filled meanwhile leaves the newcomer at its door.
         if (Find(p.Sheltered)?.Kind != ThingKind.Hut || !Doorways.HasPlace(p.Sheltered, p)) p.Sheltered = 0;
@@ -467,6 +471,7 @@ public sealed partial class World {
     public void Depart(int id) {
         if (PlayerById(id) is not PlayerState p) return;
         ReleaseFor(p);
+        HeavyCarry.Release(p);
         Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);

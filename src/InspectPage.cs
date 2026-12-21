@@ -14,6 +14,7 @@ public static class InspectPage {
         return world.Find(selection.Thing) switch {
             null => new NothingSelectedPage(tools),
             { Kind: ThingKind.Hole } t => new HolePanel(tools, t),
+            { Kind: ThingKind.Log or ThingKind.SteelBeam } t => new HeavyCarryPanel(tools, t),
             { IsResource: true } t => new ResourcePanel(tools, t),
             { Kind: ThingKind.StrawBed } bed => new StrawBedPanel(tools, bed),
             { Kind: ThingKind.Hut } t => new CabinPanel(tools, t),
@@ -63,12 +64,13 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     protected override bool StoresFromHotbar => true;
     public override bool OpensBackpack => thing.IsStorage;
     protected override bool PoursFromBag(string item) => world.PoursInto(thing, thing.Inventory, item, world.S.Backpack.Object(item)) != null;
+    protected virtual bool ShowsPlumbing => true;
 
     protected override void Build() {
         Headline();
         Reach();
         Body();
-        if (thing.PlumbingSlot is Inventory plumbingSlot) {
+        if (ShowsPlumbing && thing.PlumbingSlot is Inventory plumbingSlot) {
             var window = panel.ShowTools(190);
             window.AddChild(Style.Heading("Plumbing", 19));
             var row = new HBoxContainer();

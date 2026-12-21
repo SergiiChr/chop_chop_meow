@@ -115,7 +115,7 @@ public sealed partial class World {
     private VesselDef? LiterFrom(string container, string liquid) => Barrel.Is(container) ? Data.VesselFor(liquid) : Data.VesselOf(container, liquid);
 
     /// <summary>Spends items, leaving each refillable vessel empty in its cell.</summary>
-    private int SpendContents(Inventory box, string item, int count) {
+    internal int SpendContents(Inventory box, string item, int count) {
         if (box.Object(item) is not { Contents: not null } vessel || Data.VesselOf(item) == null) return box.Remove(item, count);
         return SetFill(box, item, Vessels.LiquidIn(vessel)!, 0) != null ? 1 : 0;
     }

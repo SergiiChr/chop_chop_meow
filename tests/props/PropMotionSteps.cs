@@ -92,24 +92,6 @@ internal static class PropMotionSteps {
         return speeds.ToArray();
     }
 
-    /// <summary>
-    /// Follows a count running at one a second that a server sends every <paramref name="update"/> seconds, drawn a frame
-    /// of <paramref name="frame"/> at a time for <paramref name="seconds"/>: what the clock moved on each frame once
-    /// settled, and how far ahead of the count it ends.
-    /// </summary>
-    public static (List<float> Steps, float Lead) FollowCount(float frame, float update, float seconds) {
-        var clock = new LocalClock(1);
-        var steps = new List<float>();
-        float shown = 0, count = 0;
-        for (float t = 0; t < seconds; t += frame) {
-            if (t - count >= update - 1e-4f) count = MathF.Round(t / update) * update;
-            float now = clock.Follow(count, count, frame);
-            if (t > .5f) steps.Add(now - shown);
-            shown = now;
-        }
-        return (steps, shown - count);
-    }
-
     /// <summary>Every corner of the triangles of a model's body, in the body's own frame.</summary>
     private static List<Vector3> BodyPoints(Node3D body) {
         var points = new List<Vector3>();

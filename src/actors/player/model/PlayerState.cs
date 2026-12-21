@@ -9,9 +9,14 @@ public sealed class PlayerState {
     internal CrossingMotion SurfaceCrossing;
     internal CrossingRange ReportedCrossing;
     internal int ReportedCrossingWarp;
+    /// <summary>The crossing this player's machine last reported, fitted to the ledge here (<see cref="Footing.Reported"/>).</summary>
+    internal (Vector2 Start, Vector2 End, SurfaceCrossing? Plan) ReportedPlan;
     /// <summary>The key of the machine this player plays from, which the save stores them under; empty until a machine claims them.</summary>
     [JsonIgnore] public string Key { get; set; } = "";
     /// <summary>Network peer id while playing on a server; 1 in a world this machine runs itself.</summary>
+    [JsonIgnore] public Strength Strength => Strength.Ordinary;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int HeavyCarryId { get; set; }
+    [JsonIgnore] internal Vector2 HeavyCarryDirection { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Id { get; set; } = 1;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerX { get; set; } = Terrain.Spawn.X;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerY { get; set; } = Terrain.Spawn.Y;
@@ -49,8 +54,6 @@ public sealed class PlayerState {
     /// <summary>Seconds since a torch last burned the player, which their flinch plays from.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float CaveBurnAge { get; set; } = 1;
     internal bool CaveFarMessage;
-    /// <summary>The den wolf this player has roused in the caves, or null.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public CaveHunt? CaveHunt { get; set; }
     public bool TorchLit { get; set; }
     /// <summary>The partly burned torch was put back into the backpack until it is lit again.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool TorchStowed { get; set; }
@@ -65,6 +68,7 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Blown { get; set; }
     /// <summary>A wolf has pinned the player; it stays set through the following death until respawn.</summary>
     public bool Mauled { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BoarHit? BoarHit { get; set; }
     /// <summary>
     /// The way a pinned player faced as they went over backward (<see cref="Knockdown"/>): toward the wolf that leapt at
     /// them, or into the cabin they were tugged out of.

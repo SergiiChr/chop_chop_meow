@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -34,6 +34,10 @@ public class Prop {
 public sealed class TreeProp : Prop {
     /// <summary>The wood and crown that shake and fall about the cut.</summary>
     public Node3D Sway = null!;
+    /// <summary>Leaf cards and their shadows for a tree that changes with the seasons.</summary>
+    internal Node3D? Canopy;
+    internal MeshInstance3D? Leaves, LeafShadow;
+    internal ShaderMaterial? LeafMaterial;
     public Node3D? Nub;
     public int Stage = -1;
     public float GrowthScale = 1;
@@ -83,8 +87,6 @@ public sealed class DugProp : Prop {
     public Vector3 Middle;
     /// <summary>Where and how it was turned as it came out of the ground, which its throw starts from.</summary>
     public Transform3D Launch;
-    /// <summary>Seconds of digging done on it as its lean shows them, and the count it was last drawn at.</summary>
-    public readonly LocalClock Worked = new(1);
     public float Drawn = -1;
 }
 
@@ -102,8 +104,6 @@ public sealed class CarcassProp : Prop {
     public float HitIn;
     /// <summary>Whether the killing blow has landed, so its thud plays once.</summary>
     public bool Landed;
-    /// <summary>Seconds since the wolf was killed as its fall shows them.</summary>
-    public readonly LocalClock Dead = new(.5f);
     /// <summary>The leg a shot from close by took off it, lying apart.</summary>
     internal SeveredLimb? Severed;
 }
@@ -174,8 +174,6 @@ public sealed class ForgeProp : HearthProp {
     public MeshInstance3D Glow = null!;
     public Node3D Needle = null!, Lever = null!;
     internal GlassBlowingView Blowing = null!;
-    /// <summary>The forge's heat as its glow and gauge show it; a pump of the bellows jumps it at once.</summary>
-    public readonly LocalClock Heat = new(5);
     /// <summary>How far the bellows board was last pressed down, from 0 to 1, and seconds since it was let go.</summary>
     public float Press, Released;
     public Node3D[] Pleats = Array.Empty<Node3D>();
@@ -226,9 +224,9 @@ public sealed class FarmProp(int variant) : Prop {
     internal MeshInstance3D Rows = null!, Crop = null!;
     private int cropLook;
 
-    /// <summary>Shows the soil or the one crop mesh that belongs to the plot's current stage.</summary>
-    public void ShowCrop(int look, double water = 0) {
-        Soil.Show(water, look > 0);
+    /// <summary>Shows the crop and soil. A remembered crop has no water reading and keeps the soil's look while its crop stays the same.</summary>
+    public void ShowCrop(int look, double? water = null) {
+        if (water.HasValue || cropLook != look) Soil.Show(water ?? 0, look > 0);
         if (cropLook == look) return;
         cropLook = look;
         Rows.Visible = look > 0;
@@ -300,6 +298,8 @@ public static class WorldModels {
         }
         foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
         Stage(new WolfModel().Root);
+        Stage(RatBurrowModel.Build());
+        Stage(new RatModel().Root);
         Stage(Build(new Thing { Kind = ThingKind.HumanCorpse, HumanCorpse = new(HumanCorpseKind.Player, 0, 0, 0, Wound: Wound.BothHands) }).Root);
         foreach (var remains in Enum.GetValues<CaveRemains>()) Stage(CaveRemainsModel.Build(remains));
         var hardHat = new Node3D(); ActorRig.HardHat(hardHat); Stage(hardHat);
@@ -379,6 +379,7 @@ public static class WorldModels {
     }
 
     public static Hit[] Hits(Thing t) => t.Kind switch {
+        ThingKind.Log or ThingKind.SteelBeam => [new Hit(HeavyLoad.Of(t.Kind)!.Value.HalfLength, 0, .35f)],
         ThingKind.Tree => TreeHits(t.Id, t.TreeStage, IsMangrove(t)),
         ThingKind.Hole => [new Hit(.46f, 0, .12f)],
         ThingKind.Stone => new[] { new Hit(.75f, 0, .9f) },
@@ -442,6 +443,7 @@ public static class WorldModels {
         bool mangrove = t.Kind is ThingKind.Tree or ThingKind.Stump && IsMangrove(t);
         switch (t.Kind) {
             case ThingKind.Tree: prop = Tree(t, mangrove); break;
+            case ThingKind.Log or ThingKind.SteelBeam: prop = new HeavyCarryProp(t.Kind); break;
             case ThingKind.Hole: prop = new Prop(); TreePlantingShape.Hole(prop.Body); break;
             case ThingKind.Stump: prop = Stump(t.OfTree != 0 ? t.OfTree : t.Id, t.TreeStage, mangrove); break;
             case ThingKind.Bush when BadlandsTerrain.Contains(t.Pos): prop = new DugProp(); SteppeBush(prop.Body, t); break;
@@ -515,7 +517,7 @@ public static class WorldModels {
         prop.Plumbing = InstalledPlumbingShape.Build(t.Kind, body);
         prop.Plumbing?.Show(t.ShowsPlumbing);
         int turnId = mangrove && t.Kind == ThingKind.Stump && t.OfTree != 0 ? t.OfTree : t.Id;
-        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource ? Turn(turnId) : 0, 0);
+        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind != ThingKind.Log ? Turn(turnId) : 0, 0);
         if (t.Kind == ThingKind.Mine) body.Rotation = MineModel.Yaw(Cliff.Nearest(t.Pos).Face);
         if (prop is DugProp dug) { dug.Yaw = body.RotationDegrees.Y; dug.Middle = Bounds(body).GetCenter(); }
         if (prop is LooseProp loose) (loose.Rest, loose.Middle) = (body.Basis, body.Basis * Bounds(body).GetCenter() with { Y = 0 });
@@ -614,10 +616,17 @@ public static class WorldModels {
         }
         ShowTreeStage(prop, thing.TreeStage);
         sway.Transform = prop.Swayed(Basis.Identity);
-        var leaves = mangrove ? MangroveShape.Add(sway, variant) : Tree3DShape.Add(sway, species, variant);
-        if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(sway);
-        PreserveShadows(sway);
-        Tree3DShape.AddShadowCore(sway, leaves);
+        Mesh leaves;
+        if (mangrove) leaves = MangroveShape.Add(sway, variant);
+        else {
+            prop.Canopy = Pivot(sway, Vector3.Zero);
+            prop.Leaves = Tree3DShape.Add(sway, species, variant, prop.Canopy);
+            leaves = prop.Leaves.Mesh!;
+        }
+        if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(prop.Canopy ?? sway);
+        prop.LeafMaterial = prop.Leaves?.MaterialOverride as ShaderMaterial;
+        prop.LeafShadow = PreserveShadows(sway, prop.Leaves);
+        Tree3DShape.AddShadowCore(prop.Canopy ?? sway, leaves);
         prop.SwayParts = FadeParts(sway);
         return prop;
     }
@@ -733,7 +742,7 @@ public static class WorldModels {
     private static BushProp Bush(int id) {
         var prop = new BushProp();
         int variant = id % NatureShape.Variants;
-        var leaves = Tree3DShape.Add(prop.Body, Tree3DShape.Bush, variant);
+        var leaves = Tree3DShape.Add(prop.Body, Tree3DShape.Bush, variant).Mesh!;
         prop.Stages = new Mesh[BerryStages];
         for (int stage = 1; stage <= BerryStages; stage++) prop.Stages[stage - 1] = NatureShape.CardBerries(leaves, variant, stage * NatureShape.BerryClusters / BerryStages);
         prop.Fruit = Add(prop.Body, prop.Stages[BerryStages - 1], NatureShape.Glossy, Vector3.Zero);

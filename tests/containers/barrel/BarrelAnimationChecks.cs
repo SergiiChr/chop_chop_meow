@@ -63,8 +63,8 @@ internal static class BarrelAnimationChecks {
 
     private static void CheckWorkerKeepsTheirHandOnTheLadderUntilTheNextReach() {
         var rig = new ActorRig(ActorSkin.Worker);
-        var rung = new Vector3(CabinWaterModel.LadderX, CabinWaterModel.FirstRung + 5 * CabinWaterModel.RungSpacing,
-            CabinWaterModel.LadderZ + CabinWaterModel.LadderWidth * .28f);
+        var rung = new Vector3(CabinLadder.LadderX, CabinLadder.FirstRung + 5 * CabinLadder.RungSpacing,
+            CabinLadder.LadderZ + CabinLadder.LadderWidth * .28f);
         foreach (float phase in new[] { .23f, .24f }) {
             WorkerWaterView.Show(rig, Vector2.Zero, Vector3.Zero, WorkerWaterAction.ClimbUp, true,
                 phase, Bucket.Item, false);

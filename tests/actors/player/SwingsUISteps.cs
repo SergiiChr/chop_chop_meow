@@ -35,27 +35,39 @@ public partial class Game {
         if (real > 0) Engine.TimeScale = Math.Clamp(Math.Max(left / 2, ContactStep) / (LateFrame * real), .01, 1);
     }
 
+    /// <summary>How many swings <see cref="ObserveWorldStrike"/> takes at most to see two frames close either side of contact.</summary>
+    private const int StrikeAttempts = 3;
+
     private async Task<WorldStrikePose> ObserveWorldStrike(ActorAction action, Camera3D camera) {
-        await KeyStroke(Key.Space);
-        await Until(() => view.PlayerAnimation == action, $"the player starting {action}", 2);
         var rig = view.PlayerRig;
-        var earlier = DrawnWorldStrike(rig);
-        float earlierTime = view.PlayerAnimationTime;
         float contact = ActorAnimation.Contact(action);
-        try {
-            await Until(() => {
-                if (view.PlayerAnimation != action) return false;
-                if (view.PlayerAnimationTime >= contact) return true;
-                SlowTowards(contact - view.PlayerAnimationTime);
-                earlierTime = view.PlayerAnimationTime;
-                earlier = DrawnWorldStrike(rig);
-                return false;
-            }, $"the player's {action} reaching contact", 3);
-        } finally {
-            Engine.TimeScale = 1;
+        WorldStrikePose earlier;
+        float earlierTime, step;
+        for (int attempt = 1; ; attempt++) {
+            await KeyStroke(Key.Space);
+            await Until(() => view.PlayerAnimation == action, $"the player starting {action}", 2);
+            (earlier, earlierTime) = (DrawnWorldStrike(rig), view.PlayerAnimationTime);
+            try {
+                await Until(() => {
+                    if (view.PlayerAnimation != action) return false;
+                    if (view.PlayerAnimationTime >= contact) return true;
+                    SlowTowards(contact - view.PlayerAnimationTime);
+                    earlierTime = view.PlayerAnimationTime;
+                    earlier = DrawnWorldStrike(rig);
+                    return false;
+                }, $"the player's {action} reaching contact", 3);
+            } finally {
+                Engine.TimeScale = 1;
+            }
+            step = view.PlayerAnimationTime - earlierTime;
+            if (step <= ContactStraddle) break;
+            // A frame drawn far later than LateFrame times the one before it, as a busy runner sometimes draws, carries
+            // the swing well past contact. That spoils only this look at the pose, so the same stroke is swung again.
+            Require(attempt < StrikeAttempts,
+                $"the frames either side of {action}'s contact should lie close in the swing, not {step:0.000} s apart, in {StrikeAttempts} swings");
+            await Until(() => !Swings.IsSwing(view.PlayerAnimation), $"the player's {action} recovering", 2);
+            if (action == (HostedMe.SweepNext ? ActorAction.SteelAxeSwing : ActorAction.SteelAxeSweep)) await SwingTheOtherStroke(action);
         }
-        float step = view.PlayerAnimationTime - earlierTime;
-        Require(step <= ContactStraddle, $"the frames either side of {action}'s contact should lie close in the swing, not {step:0.000} s apart");
 
         // The view may crop an arm. It must still draw both original arm meshes, not paint different hands at the lens.
         var arms = AllMeshes(rig.Root).Where(IsArm).ToArray();
@@ -70,6 +82,14 @@ public partial class Game {
         var pose = earlier.Lerp(DrawnWorldStrike(rig), step > 0 ? (contact - earlierTime) / step : 1);
         await Until(() => !Swings.IsSwing(view.PlayerAnimation), $"the player's {action} recovering", 2);
         return pose;
+    }
+
+    /// <summary>Swings the axe stroke that alternates with <paramref name="action"/>, so the next press of Space swings it again.</summary>
+    private async Task SwingTheOtherStroke(ActorAction action) {
+        var other = action == ActorAction.SteelAxeSweep ? ActorAction.SteelAxeSwing : ActorAction.SteelAxeSweep;
+        await KeyStroke(Key.Space);
+        await Until(() => view.PlayerAnimation == other, $"the player starting {other}", 2);
+        await Until(() => !Swings.IsSwing(view.PlayerAnimation), $"the player's {other} recovering", 2);
     }
 
     private static bool IsArm(MeshInstance3D part) => part.Name == "HumanArmLeft" || part.Name == "HumanArmRight";
