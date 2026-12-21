@@ -89,8 +89,6 @@ public sealed class WolfModel {
     public Func<Vector2, float>? Ground;
     /// <summary>Where the wolf stands on the scene's walkable surface.</summary>
     internal Vector3 StandsAt(Vector2 at) => Ground is { } ground ? WorldView.To3(at, ground(at)) : WorldView.StandsAt(at);
-    /// <summary>Seconds into the jump the model shows, which runs on smoothly between the world's updates.</summary>
-    public float JumpClock;
     /// <summary>The position and turn of the door whose steps or floor the wolf stands on.</summary>
     public (Vector2 Door, float Rotation)? Steps;
 
@@ -401,7 +399,7 @@ public sealed class WolfModel {
         return body;
     }
 
-    private static readonly float SnapBite = BiteOf(Snapping(1, 1, 0, 0)).Z;
+    internal static readonly float SnapBite = BiteOf(Snapping(1, 1, 0, 0)).Z;
 
     /// <summary>
     /// After a miss: through <paramref name="bound"/> the wolf's run carries it on in one low bound, nose down, and

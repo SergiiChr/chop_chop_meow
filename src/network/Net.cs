@@ -11,6 +11,7 @@ namespace ChopChopMeow;
 /// <summary>The fog the host has uncovered so far, which a joining guest starts from; after that each machine works it out itself.</summary>
 internal sealed class Fog {
     public byte[] Explored { get; set; } = [];
+    public byte[]? BadlandsExplored { get; set; }
     public Dictionary<int, Thing> Remembered { get; set; } = new();
 }
 
@@ -47,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 70;
+    private const int Protocol = 78;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -341,7 +342,7 @@ public partial class Net : Node {
         var entries = Remember(updates.Capture(World, Held));
         acked[id] = sequence;
         var world = updates.Delta(entries, null).ToArray();
-        var fog = WorldUpdates.Pack(new Fog { Explored = World.S.Explored, Remembered = World.S.Remembered });
+        var fog = WorldUpdates.Pack(new Fog { Explored = World.S.Explored, BadlandsExplored = World.S.BadlandsExplored, Remembered = World.S.Remembered });
         Log($"Server: welcomed peer {id}{(key == owner ? " as the owner" : "")}{(stale != null ? ", back from a dropped line" : "")}, sending {world.Length + fog.Length} bytes of world and fog.");
         RpcId(id, MethodName.Welcome, id, key == owner, sequence, world, fog);
     }
@@ -359,7 +360,7 @@ public partial class Net : Node {
         Log($"Welcomed as player {id}{(owning ? ", owning the game" : "")}, {Time.GetTicksMsec() - joinStarted} ms after starting to join, with {packed.Length + fog.Length} bytes of world and fog.");
         var uncovered = WorldUpdates.Unpack<Fog>(fog);
         // An empty world with a stand-in for this player, which the first update fills in.
-        var state = new SaveState { Explored = uncovered.Explored, Remembered = uncovered.Remembered };
+        var state = new SaveState { Explored = uncovered.Explored, BadlandsExplored = uncovered.BadlandsExplored, Remembered = uncovered.Remembered };
         state.Players[0].Id = id;
         World.Mirror(state, state.Players, id);
         welcomed = true; Owning = owning;
@@ -446,9 +447,9 @@ public partial class Net : Node {
             if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                     me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
-                    crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
+                    crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn, me.SurfaceCrossing.Phase, me.SurfaceCrossing.TravelOn);
             else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence);
+                me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence, me.HeavyCarryId, me.HeavyCarryDirection);
         }
     }
 
@@ -484,29 +485,35 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
-            float caveFloor, float yaw, float aim, float pitch, int seen) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen, default);
+            float caveFloor, float yaw, float aim, float pitch, int seen, int carry, Vector2 direction) =>
+        ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen, default, carry, direction);
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
-            float caveFloor, float yaw, float aim, float pitch, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
+            float caveFloor, float yaw, float aim, float pitch, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn,
+            float phase, float travelOn) =>
         ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen,
-            new CrossingRange(crossingStart, crossingEnd, movingOn));
+            new CrossingRange(crossingStart, crossingEnd, movingOn, phase, travelOn));
 
     private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
-            float caveFloor, float yaw, float aim, float pitch, int seen, CrossingRange range) {
+            float caveFloor, float yaw, float aim, float pitch, int seen, CrossingRange range, int carry = 0, Vector2 direction = default) {
         if (!Hosting || Guest() is not PlayerState p) return;
         if (sent.ContainsKey(seen) && seen > acked.GetValueOrDefault(p.Id)) acked[p.Id] = seen;
         // An action on the other channel may have overtaken this report and already put the guest further along.
         if (order < heard.GetValueOrDefault(p.Id)) return;
         heard[p.Id] = order;
+        if (p.HeavyCarryId != 0) {
+            if (p.Warp == warp) World.HeavyCarry.Intent(p, carry, direction);
+            return;
+        }
         if (!Stand(p, at, warp) || p.SleepingAt != 0) return;
         using (World.ActAs(p))
             World.Caves.MoveGuest(at, float.IsNaN(caveFloor) ? null : caveFloor, yaw);
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Step = (MoveStep)step;
         if (float.IsFinite(aim)) p.Aim = aim;
         if (float.IsFinite(pitch)) p.AimPitch = Math.Clamp(pitch, -Shotguns.MostPitch, Shotguns.MostPitch);
-        p.ReportedCrossing = p.CaveFloor == null && range.Valid && range.Near(at, .12f) ? range : default;
+        p.ReportedCrossing = p.CaveFloor == null && World.Footing.Reported(p, range) is { } crossing
+            && crossing.BodyAt(World, range.Phase, range.TravelOn).At.DistanceSquaredTo(at) <= .12f * .12f ? range : default;
         p.ReportedCrossingWarp = warp;
     }
 
@@ -577,7 +584,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.HeavyCarryId != 0) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -648,7 +655,7 @@ public partial class Net : Node {
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void SeeImpact(int kind, int id, Vector2 at, float height, float caveFloor,
         Vector2 direction, float damage, bool fatal, int wound) {
-        if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.DenWolf || id < 0 ||
+        if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.Wolf || id < 0 ||
             !at.IsFinite() || !float.IsFinite(height) || float.IsInfinity(caveFloor) || !direction.IsFinite() ||
             !float.IsFinite(damage) || damage <= 0 || !Enum.IsDefined((Wound)wound)) return;
         var recipient = (CombatantKind)kind;
@@ -766,6 +773,11 @@ public partial class Net : Node {
             if (!Beach.Valid(squares)) throw new JsonException("Invalid stripped beach sand.");
             s.StrippedSand = squares;
         }
+        if (Changed(entries, new EntryKey(EntryKey.FishSchoolRelocations, 0)) is byte[] fishSchools) {
+            var relocations = WorldUpdates.Read<Dictionary<int, FishSchoolRelocation>>(fishSchools);
+            if (!FishSchools.ValidRelocations(relocations, s.Time)) throw new JsonException("Invalid fish school relocations.");
+            s.FishSchoolRelocations = relocations;
+        }
         var pipes = Changed(entries, new EntryKey(EntryKey.Pipes, 0));
         var wet = Changed(entries, new EntryKey(EntryKey.PipeWater, 0));
         var jam = Changed(entries, new EntryKey(EntryKey.PipeJam, 0));
@@ -798,7 +810,7 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0) {
+        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && me.HeavyCarryId == 0) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }

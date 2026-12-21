@@ -59,8 +59,6 @@ public sealed class WeaponStationProp : Prop {
         Press(0);
     }
 
-    /// <summary>The count of the shell being pressed, run on between the server's updates.</summary>
-    public readonly LocalClock Pressing = new(.5f);
     /// <summary>Where the middle of the lever's knob is in the world, and a hand's width down the lever from it, for the hands that hold it.</summary>
     public Vector3 KnobAt => knob.GlobalPosition;
     public Vector3 BelowKnob => lever.GlobalTransform * new Vector3(0, LeverLength - .1f, 0);

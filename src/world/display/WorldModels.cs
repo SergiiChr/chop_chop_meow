@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, FarmStage Farm, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -34,6 +34,10 @@ public class Prop {
 public sealed class TreeProp : Prop {
     /// <summary>The wood and crown that shake and fall about the cut.</summary>
     public Node3D Sway = null!;
+    /// <summary>Leaf cards and their shadows for a tree that changes with the seasons.</summary>
+    internal Node3D? Canopy;
+    internal MeshInstance3D? Leaves, LeafShadow;
+    internal ShaderMaterial? LeafMaterial;
     public Node3D? Nub;
     public int Stage = -1;
     public float GrowthScale = 1;
@@ -83,8 +87,6 @@ public sealed class DugProp : Prop {
     public Vector3 Middle;
     /// <summary>Where and how it was turned as it came out of the ground, which its throw starts from.</summary>
     public Transform3D Launch;
-    /// <summary>Seconds of digging done on it as its lean shows them, and the count it was last drawn at.</summary>
-    public readonly LocalClock Worked = new(1);
     public float Drawn = -1;
 }
 
@@ -102,8 +104,6 @@ public sealed class CarcassProp : Prop {
     public float HitIn;
     /// <summary>Whether the killing blow has landed, so its thud plays once.</summary>
     public bool Landed;
-    /// <summary>Seconds since the wolf was killed as its fall shows them.</summary>
-    public readonly LocalClock Dead = new(.5f);
     /// <summary>The leg a shot from close by took off it, lying apart.</summary>
     internal SeveredLimb? Severed;
 }
@@ -174,8 +174,6 @@ public sealed class ForgeProp : HearthProp {
     public MeshInstance3D Glow = null!;
     public Node3D Needle = null!, Lever = null!;
     internal GlassBlowingView Blowing = null!;
-    /// <summary>The forge's heat as its glow and gauge show it; a pump of the bellows jumps it at once.</summary>
-    public readonly LocalClock Heat = new(5);
     /// <summary>How far the bellows board was last pressed down, from 0 to 1, and seconds since it was let go.</summary>
     public float Press, Released;
     public Node3D[] Pleats = Array.Empty<Node3D>();
@@ -221,10 +219,19 @@ public sealed class PileProp : Prop {
     }
 }
 
-public sealed class FarmProp : Prop {
+public sealed class FarmProp(int variant) : Prop {
     internal FarmSoil Soil = null!;
-    /// <summary>The plot's looks by <see cref="Farms.CropLook"/> from 1: sown soil, small straws, tall green plants and ripe wheat; one shows at a time over the soil.</summary>
-    public Node3D[] Crops = Array.Empty<Node3D>();
+    internal MeshInstance3D Rows = null!, Crop = null!;
+    private int cropLook;
+
+    /// <summary>Shows the crop and soil. A remembered crop has no water reading and keeps the soil's look while its crop stays the same.</summary>
+    public void ShowCrop(int look, float? water = null) {
+        if (water.HasValue || cropLook != look) Soil.Show(water ?? 0, look > 0);
+        if (cropLook == look) return;
+        cropLook = look;
+        Rows.Visible = look > 0;
+        Crop.Mesh = look > 1 ? FarmShape.Field(look, variant) : null;
+    }
 }
 
 public sealed class PackerProp : Prop {
@@ -269,8 +276,10 @@ public static class WorldModels {
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
                 if (prop is FarmProp farm) {
-                    farm.Crops[0].Visible = id != 0;
-                    farm.Soil.Show(5, farm.Crops[0].Visible);
+                    farm.ShowCrop(id == 0 ? 0 : 1, 5);
+                    var fieldLooks = new Node3D();
+                    for (int look = 2; look <= Farms.LastRemainsLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    Stage(fieldLooks);
                 }
                 if (prop.Plumbing is { } plumbing) { plumbing.Show(true); plumbing.Water(true, 0); }
                 if (prop is RackProp rack) {
@@ -368,6 +377,7 @@ public static class WorldModels {
     }
 
     public static Hit[] Hits(Thing t) => t.Kind switch {
+        ThingKind.Log or ThingKind.SteelBeam => [new Hit(HeavyLoad.Of(t.Kind)!.Value.HalfLength, 0, .35f)],
         ThingKind.Tree => TreeHits(t.Id, t.TreeStage, IsMangrove(t)),
         ThingKind.Hole => [new Hit(.46f, 0, .12f)],
         ThingKind.Stone => new[] { new Hit(.75f, 0, .9f) },
@@ -431,6 +441,7 @@ public static class WorldModels {
         bool mangrove = t.Kind is ThingKind.Tree or ThingKind.Stump && IsMangrove(t);
         switch (t.Kind) {
             case ThingKind.Tree: prop = Tree(t, mangrove); break;
+            case ThingKind.Log or ThingKind.SteelBeam: prop = new HeavyCarryProp(t.Kind); break;
             case ThingKind.Hole: prop = new Prop(); TreePlantingShape.Hole(prop.Body); break;
             case ThingKind.Stump: prop = Stump(t.OfTree != 0 ? t.OfTree : t.Id, t.TreeStage, mangrove); break;
             case ThingKind.Bush when BadlandsTerrain.Contains(t.Pos): prop = new DugProp(); SteppeBush(prop.Body, t); break;
@@ -504,7 +515,7 @@ public static class WorldModels {
         prop.Plumbing = InstalledPlumbingShape.Build(t.Kind, body);
         prop.Plumbing?.Show(t.ShowsPlumbing);
         int turnId = mangrove && t.Kind == ThingKind.Stump && t.OfTree != 0 ? t.OfTree : t.Id;
-        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource ? Turn(turnId) : 0, 0);
+        if (t.Kind != ThingKind.Water && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind != ThingKind.Log ? Turn(turnId) : 0, 0);
         if (t.Kind == ThingKind.Mine) body.Rotation = MineModel.Yaw(Cliff.Nearest(t.Pos).Face);
         if (prop is DugProp dug) { dug.Yaw = body.RotationDegrees.Y; dug.Middle = Bounds(body).GetCenter(); }
         if (prop is LooseProp loose) (loose.Rest, loose.Middle) = (body.Basis, body.Basis * Bounds(body).GetCenter() with { Y = 0 });
@@ -577,7 +588,7 @@ public static class WorldModels {
             case FurnaceProp furnace: furnace.Glow.Visible = false; furnace.Stock.Fill("wood", 1, data); break;
             case StoveProp stove: stove.Glow.Visible = false; break;
             case ForgeProp forge: forge.Glow.Visible = false; break;
-            case FarmProp farm: farm.Crops[0].Visible = farm.Crops[^1].Visible = true; break;
+            case FarmProp farm: farm.ShowCrop(Farms.RipeLook); break;
             case PileProp pile: pile.Stock.Fill("wood", 1, data); break;
             case PackerProp packer: packer.Stock.Fill("bread", 1, data); break;
         }
@@ -603,10 +614,17 @@ public static class WorldModels {
         }
         ShowTreeStage(prop, thing.TreeStage);
         sway.Transform = prop.Swayed(Basis.Identity);
-        var leaves = mangrove ? MangroveShape.Add(sway, variant) : Tree3DShape.Add(sway, species, variant);
-        if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(sway);
-        PreserveShadows(sway);
-        Tree3DShape.AddShadowCore(sway, leaves);
+        Mesh leaves;
+        if (mangrove) leaves = MangroveShape.Add(sway, variant);
+        else {
+            prop.Canopy = Pivot(sway, Vector3.Zero);
+            prop.Leaves = Tree3DShape.Add(sway, species, variant, prop.Canopy);
+            leaves = prop.Leaves.Mesh!;
+        }
+        if (BadlandsGrowth.Dry(thing)) BadlandsPlants.Dry(prop.Canopy ?? sway);
+        prop.LeafMaterial = prop.Leaves?.MaterialOverride as ShaderMaterial;
+        prop.LeafShadow = PreserveShadows(sway, prop.Leaves);
+        Tree3DShape.AddShadowCore(prop.Canopy ?? sway, leaves);
         prop.SwayParts = FadeParts(sway);
         return prop;
     }
@@ -722,7 +740,7 @@ public static class WorldModels {
     private static BushProp Bush(int id) {
         var prop = new BushProp();
         int variant = id % NatureShape.Variants;
-        var leaves = Tree3DShape.Add(prop.Body, Tree3DShape.Bush, variant);
+        var leaves = Tree3DShape.Add(prop.Body, Tree3DShape.Bush, variant).Mesh!;
         prop.Stages = new Mesh[BerryStages];
         for (int stage = 1; stage <= BerryStages; stage++) prop.Stages[stage - 1] = NatureShape.CardBerries(leaves, variant, stage * NatureShape.BerryClusters / BerryStages);
         prop.Fruit = Add(prop.Body, prop.Stages[BerryStages - 1], NatureShape.Glossy, Vector3.Zero);
@@ -986,25 +1004,19 @@ public static class WorldModels {
 
     /// <summary>A farm plot with a 6×6 packed-earth pad and a long log frame, showing tilled rows and crops once sown.</summary>
     private static FarmProp Farm(int id) {
-        var prop = new FarmProp();
+        var prop = new FarmProp(id % 3);
         var body = prop.Body;
         const float scale = Farms.HalfSize * 2 / Construction.ZoneSize;
         var yard = Pivot(body, Vector3.Zero);
         yard.Scale = new Vector3(scale, 1, scale);
         var pad = Add(yard, PileShape.Yard, PileShape.Ground, new Vector3(0, .01f, 0));
         Add(body, PileShape.FarmFrame, PileShape.Timber, new Vector3(0, .01f, 0));
-        int variant = id % 3;
-        var soil = Pivot(body, Vector3.Zero);
-        var rows = Add(soil, FarmShape.Soil, FarmShape.Earth, Vector3.Zero);
-        rows.Name = "TilledSoil";
-        prop.Soil = new FarmSoil(pad, rows);
-        Node3D Field(int stage) {
-            var field = Pivot(body, Vector3.Zero);
-            Add(field, FarmShape.Crop(stage, variant), FarmShape.Foliage, Vector3.Zero);
-            return field;
-        }
-        prop.Crops = new[] { soil, Field(0), Field(1), Field(2) };
-        foreach (var crop in prop.Crops) crop.Visible = false;
+        prop.Rows = Add(body, FarmShape.Soil, FarmShape.Earth, Vector3.Zero);
+        prop.Rows.Name = "TilledSoil";
+        prop.Rows.Visible = false;
+        prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
+        body.AddChild(prop.Crop);
+        prop.Soil = new FarmSoil(pad, prop.Rows);
         return prop;
     }
 

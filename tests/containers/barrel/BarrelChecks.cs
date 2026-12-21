@@ -12,6 +12,8 @@ namespace ChopChopMeow.Tests;
 internal static class BarrelChecks {
     public static void Run(GameData data) {
         Test(CheckBenchStacksBarrelsMadeWithSteelHammer, data);
+        Test(CheckARoofHaulerIsWhereTheirFeetAreOnTheLadder, data);
+        Test(CheckARoofHaulerStepsOntoTheLadderSpot, data);
         Test(CheckPileStacksEmptyBarrelsAndKeepsFullBarrelsSeparate, data);
         Test(CheckACarriedBarrelTakesJamFromABottle, data);
         Test(CheckBackpackCarriesEmptyBarrelsAlongsideOneFilledBarrel, data);
@@ -290,7 +292,7 @@ internal static class BarrelChecks {
         loaded.Deserialize(world.Serialize());
         Require(loaded.Backpack[Barrel.Item] == 4 && Vessels.Count(loaded.Backpack, Barrel.Item, Water.Liquid, 13) == 1 && Vessels.Count(loaded.Backpack, Bucket.Item, Water.Liquid, 7) == 1 && !loaded.CanSprint,
             "the barrel and bucket keep their fill and carry rules after a save loads");
-        world.Die();
+        world.Deaths.Die();
         loaded.Deserialize(world.Serialize());
         Require(loaded.Dead && loaded.CanSprint && loaded.Nearest(ThingKind.Grave, world.Player) is Thing grave && Vessels.Count(grave.Inventory, Barrel.Item, Water.Liquid, 13) == 1,
             "the new backpack and the recovery box both load after death");
@@ -393,6 +395,46 @@ internal static class BarrelChecks {
             "the closest full barrel loses only what reaches the cabin and the bucket is kept");
     }
 
+    private static void CheckARoofHaulerIsWhereTheirFeetAreOnTheLadder(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -7));
+        var source = world.Add(ThingKind.Barrel, cabin.Pos + new Vector2(5, 0));
+        source.Inventory.Add(Water.Liquid, 50);
+        cabin.Inventory.Add(Barrel.Item, 1);
+        TakeEverything(world, world.Add(ThingKind.Toolstation, source.Pos + new Vector2(2, 1))).Inventory.Add(Bucket.Item, 1);
+        var worker = AddWorker(world, source.Pos + new Vector2(0, .6f));
+        world.SetDuty(worker, cabin, JobKind.Haul, true);
+        Work(world, 30, () => worker.WaterAction == WorkerWaterAction.ClimbUp);
+        Require(worker.WaterAction == WorkerWaterAction.ClimbUp, $"the worker must start up the ladder, status was {worker.Status}");
+        var foot = new Vector2(CabinLadder.LadderApproach.X, CabinLadder.LadderApproach.Z);
+        float highest = 0, furthest = 0;
+        for (int i = 0; i < 200 && worker.WaterAction is WorkerWaterAction.ClimbUp or WorkerWaterAction.Pour or WorkerWaterAction.ClimbDown; i++) {
+            SafeTick(world, .05f);
+            if (worker.WaterAction is not (WorkerWaterAction.ClimbUp or WorkerWaterAction.Pour or WorkerWaterAction.ClimbDown)) break;
+            var feet = CabinLadder.Feet(worker.WaterAction, worker.WaterProgress);
+            var drawn = cabin.ToWorld(new Vector2(feet.X, feet.Z));
+            Require(worker.Pos.DistanceTo(drawn) < .001f && Mathf.Abs(world.Footing.Of(worker) - feet.Y) < .001f,
+                $"{worker.WaterAction} at {worker.WaterProgress:F2}: the game must have the worker where their feet are drawn, {worker.Pos.DistanceTo(drawn):F3} m away and {world.Footing.Of(worker) - feet.Y:F3} m off");
+            highest = Mathf.Max(highest, world.Footing.Of(worker));
+            furthest = Mathf.Max(furthest, worker.Pos.DistanceTo(cabin.ToWorld(foot)));
+        }
+        Require(highest > 2.5f && furthest > 1.5f, $"the worker must go up onto the roof and across it, rose {highest:F2} m and went {furthest:F2} m");
+    }
+
+    private static void CheckARoofHaulerStepsOntoTheLadderSpot(GameData data) {
+        var world = EmptyWorld(data);
+        var cabin = world.Add(ThingKind.Hut, world.Player + new Vector2(0, -7));
+        var source = world.Add(ThingKind.Barrel, cabin.Pos + new Vector2(5, 0));
+        source.Inventory.Add(Water.Liquid, 50);
+        cabin.Inventory.Add(Barrel.Item, 1);
+        TakeEverything(world, world.Add(ThingKind.Toolstation, source.Pos + new Vector2(2, 1))).Inventory.Add(Bucket.Item, 1);
+        var worker = AddWorker(world, source.Pos + new Vector2(0, .6f));
+        world.SetDuty(worker, cabin, JobKind.Haul, true);
+        Work(world, 30, () => worker.WaterAction == WorkerWaterAction.ClimbUp && worker.WaterProgress > 0);
+        Require(worker.Pos.DistanceTo(cabin.ToWorld(BarrelHaul.LadderApproach)) < .02f,
+            $"the climb must start from the ladder's spot, the worker stood {worker.Pos.DistanceTo(cabin.ToWorld(BarrelHaul.LadderApproach)):F3} m off it");
+    }
+
     private static void CheckWorkerFindsShoreAccessAroundACabin(GameData data) {
         var world = EmptyWorld(data);
         var at = new Vector2(111.6f, 111.5f);
@@ -421,8 +463,8 @@ internal static class BarrelChecks {
         worker.Tool = "steel_axe";
         world.SetDuty(worker, barrel, JobKind.Haul, true);
         world.SetDuty(worker, tree, JobKind.Gather, true);
-        Work(world, 10, () => tree.Remaining < 10);
-        Require(tree.Remaining < 10, "a worker who cannot put back their axe moves on to the woodcutting job");
+        Work(world, 10, () => tree.Progress > 0);
+        Require(tree.Progress > 0, "a worker who cannot put back their axe moves on to the woodcutting job");
     }
 
     private static void CheckWorkerSwapsABottleForAnAxe(GameData data) {
@@ -437,8 +479,8 @@ internal static class BarrelChecks {
         Require(world.Transfer(world.Backpack, worker.ToolSlot, bottle, 1) == 1, "a player can equip a worker with a filled bottle");
         rack.Inventory.Add("steel_axe", 1);
         world.SetDuty(worker, tree, JobKind.Gather, true);
-        Work(world, 10, () => tree.Remaining < 10);
-        Require(tree.Remaining < 10 && Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 3) == 1,
+        Work(world, 10, () => tree.Progress > 0);
+        Require(tree.Progress > 0 && Vessels.Count(chest.Inventory, Water.Empty, Water.Liquid, 3) == 1,
             "the worker stores the full bottle like a load and uses the axe");
     }
 
@@ -483,8 +525,8 @@ internal static class BarrelChecks {
             "the barrel is on open ground with its pour point against the cliff");
         world.SetDuty(worker, barrel, JobKind.Haul, true);
         world.SetDuty(worker, tree, JobKind.Gather, true);
-        Work(world, 16, () => tree.Remaining < 10);
-        Require(tree.Remaining < 10 && barrel.Inventory[Water.Liquid] == 0, "a worker who cannot pour at the barrel switches to the tree");
+        Work(world, 16, () => tree.Progress > 0);
+        Require(tree.Progress > 0 && barrel.Inventory[Water.Liquid] == 0, "a worker who cannot pour at the barrel switches to the tree");
     }
 
     private static void CheckWorkerReachesBarrelAroundAChest(GameData data) {

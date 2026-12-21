@@ -5,6 +5,8 @@ uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D patches : filter_linear, repeat_disable;
 uniform sampler2D disturbance : filter_linear, repeat_disable;
 uniform sampler2D traffic : filter_linear, repeat_disable;
+uniform vec3 season_grass_tint = vec3(1.0);
+uniform bool season_snow = false;
 // Baked shade under scenery, and under world objects: red for contact shade, green for bare soil around rocks.
 uniform sampler2D shade : filter_linear, repeat_disable;
 uniform sampler2D contact : filter_linear, repeat_disable;

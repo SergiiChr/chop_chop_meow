@@ -35,10 +35,13 @@ public static class PierSite {
     private static readonly Rect2 Site = new Rect2(MainDeck.Position.X, -1.7f, MainDeck.Size.X, Finger.End.Y + 1.7f).Grow(.4f);
 
     /// <summary>The room the Pier leaves around another structure, whichever site is marked first.</summary>
-    internal static bool OverlapsSite(Vector2 anchor, float rotation, Vector2 at, ThingKind kind) {
+    internal static bool OverlapsSite(Vector2 anchor, float rotation, Vector2 at, ThingKind kind, float structureRotation) {
         float extent = World.Footprint(kind);
         if (Construction.IsZone(kind)) return SquareOverlaps(anchor, rotation, Site, at, extent);
-        return Site.Grow(extent).HasPoint((at - anchor).Rotated(-rotation));
+        if (Site.Grow(extent).HasPoint((at - anchor).Rotated(-rotation))) return true;
+        if (kind != ThingKind.Reinforced) return false;
+        var bellows = at + World.BellowsFootprintOffset.Rotated(structureRotation);
+        return Site.Grow(World.BellowsFootprintRadius).HasPoint((bellows - anchor).Rotated(-rotation));
     }
 
     public static Vector2 Seaward(Thing pier) => new Vector2(0, 1).Rotated(pier.Rotation);
@@ -95,6 +98,19 @@ public static class PierSite {
     internal static System.ReadOnlySpan<Rect2> RubRails => rubRails;
     // Rub rails and the cradle are boat obstacles, not walking surfaces or sand footprints.
     private static readonly Rect2[] deckObstacles = [MainDeck, WestApron, Finger, Stairs, .. rubRails];
+
+    /// <summary>The deck and its steps projected onto the world map at a snapped shore anchor.</summary>
+    internal static Rect2 FootprintAt(Vector2 anchor) {
+        float rotation = RotationAt(anchor);
+        var bounds = new Rect2(anchor, Vector2.Zero);
+        foreach (var part in deckObstacles) {
+            bounds = bounds.Expand(anchor + part.Position.Rotated(rotation));
+            bounds = bounds.Expand(anchor + part.End.Rotated(rotation));
+            bounds = bounds.Expand(anchor + new Vector2(part.Position.X, part.End.Y).Rotated(rotation));
+            bounds = bounds.Expand(anchor + new Vector2(part.End.X, part.Position.Y).Rotated(rotation));
+        }
+        return bounds;
+    }
     private static readonly Rect2[] boatObstacles = BoatObstacleParts();
     internal static System.ReadOnlySpan<Rect2> BoatObstacles => boatObstacles;
     internal static int SlipObstacleStart => deckObstacles.Length;

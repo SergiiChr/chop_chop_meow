@@ -231,19 +231,23 @@ public sealed partial class World {
     }
 
     /// <summary>How many pieces one gather cycle yields, for the player and a worker alike.</summary>
-    internal static int GatherYield(ThingKind kind) => kind == ThingKind.WolfCorpse ? 2 : 4;
+    internal static int GatherYield(ThingKind kind) => kind switch { ThingKind.WolfCorpse => 2, ThingKind.Log => 8, _ => 4 };
 
-    private bool Reap(Worker w, Thing farm, float dt) {
-        if (farm.FarmStage != FarmStage.Ripe) {
+    private bool WorkFarm(Worker w, Thing farm, float dt) {
+        bool cleanup = Farms.Damaged(farm.FarmStage);
+        if (farm.FarmStage != FarmStage.Ripe && !cleanup) {
             w.Status = farm.FarmStage == FarmStage.Growing && Farms.Dry(farm) ? "Waiting for water" : "Waiting for the wheat to grow";
             return false;
         }
-        if (farm.Progress >= Farms.HarvestSeconds && !Farms.YieldFits(farm)) { w.Status = "Harvest waiting for room on the plot"; return false; }
+        if (farm.Progress >= Farms.HarvestSeconds && !(cleanup ? Farms.WasteFits(farm) : Farms.YieldFits(farm))) {
+            w.Status = cleanup ? "Cleanup waiting for room on the plot" : "Harvest waiting for room on the plot";
+            return false;
+        }
         if (!HandsFree(w, dt)) return true;
-        w.Status = Phrase("Harvesting wheat · ", Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
+        w.Status = Phrase(cleanup ? "Clearing damaged crops · " : "Harvesting wheat · ", Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
         if (!Walk(w, farm.Pos, dt)) return true;
         w.WorkState = WorkerWorkState.Gathering;
-        Farms.Harvest(farm, dt);
+        if (cleanup) Farms.Clear(farm, dt); else Farms.Harvest(farm, dt);
         return true;
     }
 
@@ -267,7 +271,7 @@ public sealed partial class World {
 
     /// <summary>Whether a worker has a furnace's bellows in hand, on duty and not carrying a load somewhere first; a load nothing takes stays in hand while they pump.</summary>
     private bool AtBellows(Worker w, Thing forge) =>
-        w.Assignment == forge.Id && w.Doing == JobKind.Bellows && (w.Bag.Count == 0 || w.Destination == 0) && w.WageDebt <= 0 && w.WorkState != WorkerWorkState.Blocked && OnDuty(w);
+        w.HeavyCarryId == 0 && w.Assignment == forge.Id && w.Doing == JobKind.Bellows && (w.Bag.Count == 0 || w.Destination == 0) && w.WageDebt <= 0 && w.WorkState != WorkerWorkState.Blocked && OnDuty(w);
 
     /// <summary>A campfire's keeper brings wood from storage once the fire runs low.</summary>
     private bool TendFire(Worker w, Thing fire, float dt) {

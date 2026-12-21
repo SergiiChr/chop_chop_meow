@@ -97,6 +97,7 @@ Play accepts Godot arguments after `--`:
 | `--slow 4` | Slow game time this many times, for a recording in slow motion |
 | `--animation-review --animation-clip "player run"` | Show one clip close up, moving over marked ground at its speed in the world, with the camera following; a felling clip such as `"player steel axe"` plays against a trunk |
 | `--animation-review --animation-clip "wolf leap"` | Show one wolf clip close up; the leap, hit, feed, snap and brace play against a player |
+| `--showcase --heavy-carry` | Show two workers carrying a Log. Add `--steel-beam`, `--carry-as-player`, or `--carry-grounded` to change the load, take one end, or start with the load on the ground |
 | `--animation-review --animation-clip "worker bucket roof"` | Follow a worker carrying a bucket up the ladder to pour and back down, with `"worker bottle roof"` for a bottle and `"player barrel"` or `"worker barrel"` for carrying a barrel |
 | `--animation-pitch 4` | Tilt the review camera down by this many degrees, low for a side view; the game's 30 otherwise |
 | `--animation-turn -90` | Turn the close-up rig from where it moves, here to face the camera |
@@ -132,6 +133,7 @@ Bored at his office desk, the hero watches catgirls dance on his screen until th
 A ring builds under the boss's last words and takes over as the hero looks into the camera.
 He smashes the monitor, then hits the boss across the face with the bat.
 The swing slows before the camera cuts close.
+The room, the swing, the boss's scream and the impact stretch and drop in pitch under a deep, drawn-out slow-motion sound.
 The boss's cheek folds around the barrel and teeth tumble from his mouth.
 The hero drops the bat and runs down the aisle as the boss folds onto the carpet, then turns right along the wall.
 That night he rushes to pack, looking at the door.
@@ -165,6 +167,7 @@ game, Load game, Join game, Options, Controls and Quit.
 Choose Controls from the start or pause menu to see the mouse and keyboard shortcuts.
 
 The pause menu also has New game and Quit; both ask first, since anything done since the last save is lost.
+New games open directly in the clearing.
 
 Options holds a render resolution picker, a frame rate limit (off, 60 or 90 fps), an anti-aliasing picker, a paint
 filter switch (on by default), a fullscreen switch (off by default), a frame rate counter switch (on by default, shown
@@ -277,6 +280,7 @@ Under the wages it shows the coins sales brought in since dawn, green once they 
 Beside a trading post, put coins on it to pay in, or click it to pick up all its coins and put them in your backpack.
 
 The day dial in the top-right corner shows the sun crossing its arc from sunrise to sunset, then the moon in its current phase until dawn.
+The current season's name is centered below the settlement's day and time.
 A hit flashes red along the screen edges, and they pulse faintly while food or drink is under 15%.
 Your stomach growls as food falls under 20%, and again at 15%, 10% and 5%.
 
@@ -290,6 +294,7 @@ With a side panel open they keep to the space left of it.
 
 Rounded-square badges for Build, Backpack, Crafting, Recipe map and Crew sit next to the hotbar.
 Once you find part of the diary, the Diary badge is stamped into the row after Crew ([Diary](#diary)).
+Your first attempt to build in the Badlands stamps the **Land ownership** badge into the row.
 
 Put a held stack or a plan from the building plans on a hotbar slot to assign it.
 A stack put on a slot binds that exact backpack stack to it, which then has the selected hotbar slot's rim in the backpack.
@@ -526,6 +531,7 @@ A cabin someone is in, or a trading post with a cart out, stays up until they co
 ### Food, water and time
 
 A full stomach lasts one in-game day and a full water gauge lasts one day; a day lasts 14 minutes.
+New settlements start in spring. Each season lasts 30 in-game days, changing at dawn to summer, autumn, winter and then spring again.
 Raw meat cannot be eaten.
 Your refillable bottle holds three liters, each restoring one third of the water gauge.
 Put a steel barrel into the Roof barrel slot in the Tools window to the left of the cabin page to mount it on the roof.
@@ -589,6 +595,8 @@ Explored ground and remembered things are kept in saves.
 The world is a fixed 216×216-tile valley.
 It opens onto the sea at the bottom of the screen, which cannot be drunk. Boats from a Pier can head out to sea.
 Impassable mountain ranges close in from the left and right toward the valley's inland end, and a lake lies in the middle.
+Look for groups of dark fish shadows circling just under the lake and sea surfaces. The sea has schools close to the beach and farther out toward the sand island.
+Wade close to a school and the fish turn away from you and swim to a new spot. They regroup there and stay until a player wades close again.
 You can wade 2 metres into the lake's shallows, and so can workers and wolves.
 Water slows whoever walks through it, you, workers and wolves alike, more the deeper it is: not at all at the water's
 edge and down to half speed knee-deep, walking or sprinting.
@@ -904,6 +912,7 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.
 - The reinforced furnace smelts 2 iron bars and 2 coal into 2 steel bars, burns only coal from its fuel slot, and needs heat from manual or worker-operated bellows. Steel forms from 1450 °C; below that it keeps burning coal without making steel.
+- Walk around the reinforced furnace's bellows. When building, leave dry ground underneath them, room to work them behind the furnace, and room for the glass blower at the front.
 
 ### Glass jars
 
@@ -1066,8 +1075,9 @@ Piles are walkable and snap edge to edge to a pile beside them, so they line up 
 ### Compost
 
 Switching a pile to compost adds a raised border of two stacked planks on each side.
-The compost switch in the header of an empty pile with no filter makes it take leaves, grass and any food, cooked, raw or half-made, and turn 4 of them into 1 fertilizer every in-game hour.
+The compost switch in the header of an empty pile with no filter makes it take leaves, grass, Organic waste and any food, cooked, raw or half-made, and turn 4 units into 1 fertilizer every in-game hour.
 It keeps its own filters. An empty bottle stays in the pile after its jam composts.
+Check the input filter on an older compost pile and add Organic waste if needed for worker deliveries.
 
 Workers bring leaves and grass to it first, and food only when no other storage takes it.
 **Skip food delivery** stops food deliveries, while food put in by hand still composts.
@@ -1100,7 +1110,7 @@ A load a worker carries goes to the nearest place that asks for it:
 Only when none of those has room does it go to the nearest storage taking everything (A).
 With none of those either, the load goes back, wherever it came from, to the nearest building whose output filter lets it out, up to one stack of it.
 Storage counts by the output filter set on it, so a new chest or placed crate, whose output row holds A, takes back anything it holds.
-A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest, an open mine its ore and stone, and a packing station crates of its good.
+A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest and Organic waste, an open mine its ore and stone, and a packing station crates of its good.
 With no such place, the load stays in hand: the worker says "Holding … · no accepting storage" and goes on with the jobs of their list that need no hands, such as Produce, Bellows and Farm, until something takes it.
 Workers send a load elsewhere when a filter changes or a slot fills while they carry it.
 A hauler sizes a load carried out again when picking it up, to what the place it goes to still has room for.
@@ -1128,6 +1138,16 @@ Two storages that both ask for an item never pass it to each other.
 So a chest asking for crates of bread sends them on to a trading post asking for them, but not to another chest asking for them.
 In a haul group, every carry for a chest or crate ranks with an input short of a batch, before full outputs and topping up.
 
+### Heavy carrying
+
+Felling a tree with an axe leaves one Log and a stump. Hold the right mouse button on the grounded Log with an axe to cut it into Wood. A woodcutter does both steps before hauling the Wood.
+
+A whole Log or Steel beam takes the combined Strength of two ordinary people. Select the load and choose **Carry with a worker** or **Send two workers**, then select a spot on dry ground. The nearest available crew walk to its ends. Feel out tight turns or choose a wider route when the people or the load would hit something.
+
+With a worker at the other end, movement keys take over. After half a second with the keys released, the worker leads toward the chosen spot again. Press Esc to set the load down early. The load's page also offers **Set down** to the player who ordered the carry.
+
+Saving during a carry keeps the load where it is. On loading the save, it lies on the ground and the carriers are free.
+
 ### Tool station
 
 The tool station (8 planks, 4 stone) is a rack with four slots for tools, buckets or bottles, including bottles holding jam. Workers use only water vessels for water jobs.
@@ -1148,7 +1168,7 @@ A gatherer whose spot runs out goes on to the next known spot of the same resour
 
 Woodcutters skip trees that have yet to become adults.
 Stumps are part of gathering wood.
-A woodcutter who fells a tree digs up its stump next while a tool station has a shovel, and counts any other known stump as a spot like a tree, going to whichever is nearer.
+After cutting the Log, a woodcutter digs up its stump if a tool station has a shovel. When looking for another spot, they choose the nearest known tree, Log or stump they have the tool for.
 With no shovel to be had they leave stumps and go on chopping.
 A worker carries one tool at a time, so they swap the axe for the shovel at a tool station and back.
 Digging up bushes is a job of its own: a worker given a bush goes on to the next known bush and never rakes leaves, and a worker raking leaves never digs up a bush.
@@ -1286,17 +1306,20 @@ A cabin, a mine, a pile, a farm plot, pipes, a pump, a gravel path and a trading
 Workers do not go underground: they neither fetch from nor bring to what stands there, and cannot be assigned to it.
 
 Every wolf den is reached only by a crawl.
-Six metres from a den you hear growls from it, and four metres from it a wolf comes out after you.
+Each den holds its wolves by day: two of its pack lying at the back, and a guard that always stays at the den.
+Six metres from a den you hear growls from it, and four metres from it its guard comes out after you, or after whoever crawls nearer.
 A window at the left of the screen shows it, the same window that shows a cabin's door from inside when a wolf forces it.
-Space strikes at it: a punch when you face the wolf, a kick back at it when you have your back to it.
+Space strikes at it: a punch at its muzzle when you face the wolf, a kick back at its chest when you have your back to it. A blow lands only if your fist or boot reaches it.
 A blow that lands stops its bite and hurts it, and the fourth sends it back to its den.
 With a lit torch or a lantern in hand you punch with it: a blow with a lit torch sends the wolf home at once, and one with a lantern counts like any punch.
 Below half health the wolf takes hold of you and drags you toward the den, biting once a second.
 It takes you by the leg when your back is to it, and by the arm, head first, when you face it.
 You can strike again after the first second.
-With one bite left in you, or at the den, it pulls you all the way in and the wolves eat you.
+With one bite left in you, or at the den, it pulls you all the way in and the wolves lying there get up and eat you with it.
 If you get out of the crawl first, the wolf follows and fights you on your feet, where your weapons hit it and a torch swing sends it home.
-Beaten there, it falls as a valley wolf does and leaves a carcass to butcher for meat.
+Get out of the caves and it comes out after you, by day as by night, until it loses you and goes back to its den.
+A wolf hunting you in the valley follows you into the caves as well.
+Beaten, it falls as any wolf does and leaves a carcass to butcher for meat. Its den gets a new guard at dusk.
 If you die underground, the recovery box stays where you fell, and one for what does not fit after taking a building down or stopping a craft there stays on the cave floor too.
 
 Bats hang from the ceiling in the campfire room and in the high chamber at the end of the inland side passage.
@@ -1322,6 +1345,16 @@ Some birches away from the water and some bushes have dry, straw-coloured leaves
 Deer and boars roam the grassland. They are there to watch: they cannot be hunted.
 The land and water stay in view beyond the circle in which you see live things.
 Its birches, rocks and bushes show once you have been near them, as the valley's do.
+
+### Land ownership
+
+The Valley starts as **Your land**. The Badlands is divided into three claims of roughly Valley size. Each starts as **State property**, priced at 5,000 coins.
+The whole footprint of a surface building must be on your land. A refused build on State property starts **Private property** in the Goal Log and leaves your materials in your backpack.
+You can still walk, gather by hand and set portable items down on State property.
+
+The **Land ownership** badge opens the map centered on you. Drag to pan, scroll to zoom or use **Whole map** to fit both regions.
+Point to explored ground to see its claim's owner and price. Select a claim to keep those details open as you move the pointer away.
+Unexplored ground hides claim boundaries and details. Explored ground and the badge stay available when you save and return.
 
 ### Build a tunnel
 
@@ -1408,7 +1441,9 @@ Seeds do not sow themselves: move them from the output into the input slot by ha
 The farm panel stacks seeds, fertilizer and water on the left, with wheat, seeds and grass in a row on the right.
 While the wheat grows, the panel shows how much growing time is left and says when it needs water.
 
-- A worker on Farm harvests.
+- A worker on Farm harvests ripe wheat and clears dead, spoiled or uprooted crops. The remains stay on the plot until cleared, and the next sowing waits even if seeds and fertilizer are ready.
+- While a plot is damaged, its panel shows the damage, cleanup progress, Organic waste and worker assignment. If cleanup needs room, any harvest left in the output is shown so it can be taken out. The growing controls return after cleanup.
+- Clearing a plot leaves 4 Organic waste in its output, enough for one batch of compost. The worker waits if the output is full. Move the waste to a compost pile by hand or let a worker on Haul carry it there.
 - A worker on Haul keeps the plot's input slots at one sowing, also while the wheat grows: seed from the plot's own harvest first, then seed and fertilizer from storage.
   The rest of the harvest goes to storage; spare seed that no storage takes stacks up in the plot's seed slot.
   When a growing plot runs dry, the hauler takes a steel bucket from a tool station, fills it at the lake or a full
@@ -1458,7 +1493,8 @@ The slot only holds coins, and you can move coins in or out by hand.
 
 ### Price sheet
 
-The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what Town sells:
+The price sheet stays open to the left of the trading post. Open or close Tools, Goods and Schematics separately.
+Buy buttons show what Town sells. A schematic appears when its goal opens in the Goal Log and arrives in the mailbox on the usual Town cart.
 
 | Goods | Sold by |
 | --- | --- |
@@ -1487,7 +1523,7 @@ Workers are individual entities with assignments, wages, cargo and visible work 
 There are at most forty workers.
 
 A worker gathers as fast as the player does with the same tool, 4 pieces a time, until their hands hold 12, then carries the load off.
-A worker gathering a resource moves on to the next nearest spot of the same kind once theirs is spent, such as the next tree after felling one, and goes on filling their hands there.
+A worker gathering a resource moves on to the nearest known spot of the same job once theirs is spent. Woodcutters cut the Log from each tree before moving on to another spot.
 They only go to spots a player has seen, even if fog hides them now.
 With no other spot known they say so and go on to their other jobs, or wait by a campfire.
 
@@ -1644,7 +1680,7 @@ Click a filled boat icon under **Docks**, or click a hull and choose **Board boa
 Outline icons show empty docks. Hover over one to see whether it is free, reserved for a hull under construction, or waiting for a boat already on its way.
 The first player takes the oars, and a second can ride on the other seat.
 Hold W to row ahead or S to back up. A and D turn the bow, even while the boat is stationary.
-Let go to coast to a stop. The hull and both seats rise and tip with the sea waves.
+Let go to coast to a stop. The hull and both seats rise and tip with the sea waves, and so do you.
 Choose **Get off** alongside a dock or within stepping distance of a shore. A passenger can step ashore while the rower keeps moving.
 When the rower steps off alongside a free berth, the boat stays where they tied it up. A passenger still aboard takes the oars.
 
@@ -1654,8 +1690,9 @@ The tide refills squares it covers on the island's low shelf. Squares above the 
 
 ## Wolves and night
 
-Five wolf dens, small caves at the foot of the mountains, each let one wolf out at dusk (20:24), so the hour or two before bed is risky too.
-After that one den, picked at random, lets one more wolf out every hour until the wolves head home, so a night sees about thirteen.
+Five wolf dens, small caves at the foot of the mountains, each let one wolf of its pack out at dusk (20:24), so the hour or two before bed is risky too.
+After that one den, picked at random among those with a wolf still inside, lets one more out every hour until the wolves head home, so a night sees up to ten.
+The same wolves live in the dens night after night: a wolf you kill is missing until its den raises a new one, one a night, up to two in each den's pack.
 They patrol the valley at a walk, each its own way, turning wherever the ground ahead is blocked; wolves walk only where you can.
 Wolves are the same every night: one stands two blows of a steel axe and falls to the third or the fourth, and its fourth bite brings a healthy player down to half health.
 
@@ -1727,7 +1764,7 @@ A wolf that misses is carried on past you in one more bound, then stands stagger
 A wolf you have hit then runs in an arc away from you and back in for another bite.
 In a cabin's doorway the same snap is how a wolf takes hold of you: only a bite that lands starts a tug.
 
-An hour before dawn every wolf gives up and heads back to the nearest den.
+An hour before dawn every wolf gives up and heads back to its own den, and lies there through the day.
 
 ### Fire
 
@@ -1801,7 +1838,7 @@ underground reaches nothing on the surface:
   Its rock is gone and a scorched hollow is left in the foot of the mountain where it stood.
   Its crawl falls in: a rock fall closes it a metre and a half from the passage it leaves, and nobody can go in past that.
   Whoever is in the crawl and out of the blast's reach is put out at the rock fall.
-  No wolf comes out of the den again, at dusk or at a player in the caves.
+  The wolves inside are buried with it, and no wolf comes out of the den again, at dusk or at a player in the caves.
   A charge can be put down right by a den's mouth, where nothing else may stand.
 - Another charge in reach goes off a moment later.
 - The diary, its pages and what the dead left in the caves are not harmed.
@@ -1844,7 +1881,7 @@ So put the dot on what you want to hit.
 One shot kills a wolf from under 5 metres, where every pellet lands, and from the edge of your sight it takes one or two, depending on how much of the wolf faces you.
 There is no other fall-off with distance.
 A wolf that survives is knocked back and reels as from any blow.
-Underground the pellets stop at the cave's walls and at what is built on your own floor, and reach a den's wolf once it fights you on your feet.
+Underground the pellets stop at the cave's walls and at what is built on your own floor, and reach a wolf on your own floor.
 You cannot shoot from a crawl, a boat, a cabin or a doorway.
 
 A kill from under 5 metres tears the body: seven times in ten an arm or a leg comes off, any of the four as likely, flies a step or two and lies by the body in its own blood; otherwise the shot leaves a hole through the chest or in the head.
@@ -2037,6 +2074,9 @@ A save that is incomplete, names items the game does not know or holds needs out
 ## Look and sound
 
 ### Environment
+
+Spring brings fresh leaves and valley wildflowers. Summer deepens the greens, and autumn turns oaks copper and birches gold.
+In winter, snow settles on the valley floor, oaks and birches are bare, and spruces keep their needles.
 
 The environment uses a shared human scale, Terrain3D mountain ranges, a rippled sand beach along the sea, and an irregular lake with a mossy, stony shore, reeds, lily pads and clustered shore stones.
 Meadow grass and wildflowers grow in patches, ferns add woodland ground cover, and plain bushes stand among them.

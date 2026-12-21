@@ -161,6 +161,8 @@ public sealed class TradeDef {
     public float Price { get; set; }
     public DemandDef? Sells { get; set; }
     public int? Buys { get; set; }
+    /// <summary>The goal that must appear in the Goal Log before Town lists and sells this schematic.</summary>
+    public GoalId? SchematicGoal { get; set; }
 }
 /// <summary>
 /// Every good Town trades, each with its price, and the price of the crate goods travel in; nothing else has a price.
@@ -327,6 +329,8 @@ public sealed partial class GameData {
         }
         if (!ShotgunParts.ValidRecipe(Recipes[Shotguns.Item])) throw new InvalidOperationException("Every ingredient of the makeshift shotgun needs loose parts.");
         foreach (var (id, trade) in Market.Goods) {
+            if (trade.SchematicGoal is GoalId goal && (trade.Buys == null || !Enum.IsDefined(goal)))
+                throw new InvalidOperationException($"Invalid schematic listing for {id}: it needs a buy lot and a goal.");
             if (trade.Sells is DemandDef demand) Market.Sells.Add(id, demand);
             if (trade.Buys is int lot) Market.Buys.Add(id, lot);
         }
@@ -551,6 +555,8 @@ public sealed partial class GameData {
             ThingKind.TunnelSpot => "Explosive spot",
             ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",
+            ThingKind.Log => "Log",
+            ThingKind.SteelBeam => "Steel beam",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",
             ThingKind.Stump => "Stump",

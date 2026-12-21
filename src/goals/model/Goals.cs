@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -31,6 +31,7 @@ public sealed class Goals(World world) {
         new(GoalId.Diary, "A success story", "Find all the diary pages."),
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
+        new(GoalId.PrivateProperty, "Private property", "Can't just build stuff wherever you please. Buy new land to expand your build area."),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
@@ -45,6 +46,7 @@ public sealed class Goals(World world) {
             GoalId.Diary => Diary.Started(world.Me),
             GoalId.Lantern => world.Me.CaveBurns > 0,
             GoalId.BuildTunnel => world.Reached(TunnelProject.Discovery),
+            GoalId.PrivateProperty => world.Reached(LandClaims.PrivateProperty),
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -63,6 +65,7 @@ public sealed class Goals(World world) {
             GoalId.Diary => Diary.FoundDays(world.Me) == DiaryDay.All.Length,
             GoalId.Lantern => world.Reached(Lanterns.Item),
             GoalId.BuildTunnel => world.Tunnel.Stage == TunnelStage.Complete,
+            GoalId.PrivateProperty => false,
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;

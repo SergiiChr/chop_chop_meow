@@ -36,6 +36,7 @@ public static class WolfSnapChecks {
         Test(CheckAWolfUsesTheClearSideAfterTheFirstHit, data);
         Test(CheckAWolfHopsAwayFromAPackmate, data);
         Test(CheckAStruckWolfRunsAnArcAfterMissingItsBite, data);
+        Test(CheckAWolfBitesAClimberOnlyWithinItsReach, data);
     }
 
     private static void CheckTwoWolvesLeaveRoomForEachOthersBites(GameData data) {
@@ -474,5 +475,22 @@ public static class WolfSnapChecks {
             "the wolf should run outward and around the player before closing in again");
         for (int i = 0; i < 100 && !WolfSnap.Winding(wolf); i++) SnapTick(world, .02f);
         Require(WolfSnap.Winding(wolf), "the run around the player should lead to another committed bite");
+    }
+
+    private static void CheckAWolfBitesAClimberOnlyWithinItsReach(GameData data) {
+        // A leg over a 1 m wall has the climber past the lip with their feet .7 m up; a pull-up onto 1.8 m lifts them past a wolf's reach.
+        foreach (var (wall, phase, reaches) in new[] { (1f, .70f, true), (1.8f, .86f, false) }) {
+            var world = NightWorld(data);
+            var surface = WalkingSurfaceSteps.InstallSurface(world);
+            surface.Height = wall;
+            world.Player = surface.Edge - Vector2.Right * 1.3f;
+            for (int frame = 0; frame < 200 && !(world.Me.SurfaceCrossing.Phase >= phase); frame++)
+                world.MovePlayer(Vector2.Right * (world.PlayerSpeed / 60), 1 / 60f);
+            Require(world.Me.SurfaceCrossing.Crossing != null, $"the player must be partway over the {wall:F1} m wall");
+            float feet = world.Footing.Of(world.Me);
+            var wolf = PlaceWolf(world, new Wolf { Pos = surface.Edge - Vector2.Right * 1.4f, Heading = 0, Target = world.Me.Id });
+            Require(world.WolfSnap.Commit(wolf, Vector2.Zero, throat: false) == reaches,
+                $"with the climber's feet {feet:F2} m up the wall, a wolf below {(reaches ? "must" : "must not")} go for a bite");
+        }
     }
 }
