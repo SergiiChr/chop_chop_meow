@@ -7,25 +7,26 @@ using static SetupSteps;
 using static WorkerSteps;
 using static WorldSteps;
 
-/// <summary>Checks the no-cabin recovery path and its world-time effects.</summary>
-public static class RecoveryChecks {
+/// <summary>Skipping to morning while downed without a cabin: who may skip, and what the world does on the way to dawn.</summary>
+public static class SkipToMorningChecks {
     public static void Run(GameData data) {
         Test(CheckSkipToMorningNeedsNoCabinAndNoOtherLivingPlayer, data);
         Test(CheckSkipAdvancesWorld, data);
+        Test(CheckGuestSkipsTheNightOnlyOnceEveryoneIsDown, data);
     }
 
     private static void CheckSkipToMorningNeedsNoCabinAndNoOtherLivingPlayer(GameData data) {
         var world = new World(data, false);
-        world.Die();
-        Require(world.CanSkipMorning, "a downed player without a cabin should be able to skip to morning");
+        world.Deaths.Die();
+        Require(world.Deaths.CanSkipMorning, "a downed player without a cabin should be able to skip to morning");
         world.Add(ThingKind.Hut, Terrain.Spawn + new Vector2(40, 0));
-        Require(!world.CanSkipMorning, "a cabin anywhere in the world should block the no-shelter skip");
+        Require(!world.Deaths.CanSkipMorning, "a cabin anywhere in the world should block the no-shelter skip");
 
         RemoveThings(world, t => t.Kind == ThingKind.Hut);
         var other = world.Arrive("other", 2);
-        Require(!world.CanSkipMorning, "another living player should prevent skipping the shared night");
+        Require(!world.Deaths.CanSkipMorning, "another living player should prevent skipping the shared night");
         SetRespawn(other, 20);
-        Require(world.CanSkipMorning, "the skip should be available once every other player is downed");
+        Require(world.Deaths.CanSkipMorning, "the skip should be available once every other player is downed");
     }
 
     private static void CheckSkipAdvancesWorld(GameData data) {
@@ -50,7 +51,7 @@ public static class RecoveryChecks {
         furnace.Processing = true; furnace.Progress = data.Recipes["iron_bar"].Seconds - .1f;
 
         float priorTime = world.Time;
-        world.SkipMorning();
+        world.Deaths.SkipMorning();
 
         Require(world.Time > priorTime && world.Hour >= 6,
                 "skipping should advance normal world time to dawn");
@@ -65,5 +66,18 @@ public static class RecoveryChecks {
                 "dawn should charge wages through the regular wage slot");
         Require(furnace.Inventory["iron_bar"] > 0,
                 "furnace production should continue while the night advances");
+    }
+
+    private static void CheckGuestSkipsTheNightOnlyOnceEveryoneIsDown(GameData data) {
+        var (world, guest, _) = Hosted(data);
+        RunUntilPhase(world, .9f); SetRespawn(guest, 20);
+        float time = world.Time;
+        world.Run(guest, new Command(Verb.SkipMorning, 0, 0, "", 0, default));
+        Require(world.Time == time, "a guest must not skip the night while the host lives");
+        world.Deaths.Die();
+        world.Run(guest, new Command(Verb.SkipMorning, 0, 0, "", 0, default));
+        Require(world.Time > time, "a downed guest's skip should advance the world");
+        Require(guest.RespawnIn == 0, "a downed guest's skip should finish that guest's respawn");
+        Require(world.RespawnIn == 0, "a downed guest's skip should finish the host's respawn too");
     }
 }

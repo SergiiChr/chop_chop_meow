@@ -8,6 +8,25 @@ namespace ChopChopMeow;
 /// <summary>The plan of the finished hull, shared by the boat model and its deck clearance.</summary>
 internal static class BoatHullPlan {
     internal const float Stern = -1.56f, Bow = 1.65f, Gunwale = .635f;
+    /// <summary>How high the hull floats over still water, and its floor over the hull's own base, in metres.</summary>
+    internal const float Freeboard = .063f, FloorTop = .027f;
+    /// <summary>How far along the hull from its middle the rower's bench is, and the passenger's.</summary>
+    internal const float RowerZ = -.25f, PassengerZ = .75f;
+
+    /// <summary>
+    /// How a hull at <paramref name="at"/> heading along <paramref name="heading"/> floats on the sea at the tide's
+    /// <paramref name="seaLevel"/>, <paramref name="time"/> seconds into the game: lifted and tipped by the waves
+    /// under its bow, stern and sides (<see cref="WaterBody.SeaRise"/>), in the hull's own frame turned to its heading.
+    /// </summary>
+    internal static Transform3D FloatingPose(Vector2 at, float heading, float seaLevel, double time) {
+        var forward = Vector2.FromAngle(heading);
+        var lateral = new Vector2(forward.Y, -forward.X);
+        float bow = WaterBody.SeaRise(at + forward * 1.1f, time), stern = WaterBody.SeaRise(at - forward * 1.1f, time);
+        float right = WaterBody.SeaRise(at + lateral * .56f, time), left = WaterBody.SeaRise(at - lateral * .56f, time);
+        var position = Vector3.Up * (seaLevel + Freeboard + (bow + stern + left + right) / 4);
+        var rotation = new Vector3(MathF.Atan2(stern - bow, 2.2f), 0, MathF.Atan2(right - left, 1.12f));
+        return new Transform3D(Basis.FromEuler(rotation), position);
+    }
     internal const float SideRail = .058f, TransomRail = .065f, SternpostWidth = .10f, StemWidth = .075f;
     internal const float OarlockZ = -.61f;
     internal static readonly Vector3 OarlockBlock = new(.08f, .07f, .15f);

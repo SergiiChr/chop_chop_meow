@@ -47,7 +47,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 71;
+    private const int Protocol = 76;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -446,7 +446,7 @@ public partial class Net : Node {
             if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                     me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
-                    crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn);
+                    crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn, me.SurfaceCrossing.Phase, me.SurfaceCrossing.TravelOn);
             else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                 me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence);
         }
@@ -489,9 +489,10 @@ public partial class Net : Node {
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
-            float caveFloor, float yaw, float aim, float pitch, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn) =>
+            float caveFloor, float yaw, float aim, float pitch, int seen, Vector2 crossingStart, Vector2 crossingEnd, bool movingOn,
+            float phase, float travelOn) =>
         ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen,
-            new CrossingRange(crossingStart, crossingEnd, movingOn));
+            new CrossingRange(crossingStart, crossingEnd, movingOn, phase, travelOn));
 
     private void ReceiveWalk(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
             float caveFloor, float yaw, float aim, float pitch, int seen, CrossingRange range) {
@@ -506,7 +507,8 @@ public partial class Net : Node {
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Step = (MoveStep)step;
         if (float.IsFinite(aim)) p.Aim = aim;
         if (float.IsFinite(pitch)) p.AimPitch = Math.Clamp(pitch, -Shotguns.MostPitch, Shotguns.MostPitch);
-        p.ReportedCrossing = p.CaveFloor == null && range.Valid && range.Near(at, .12f) ? range : default;
+        p.ReportedCrossing = p.CaveFloor == null && World.Footing.Reported(p, range) is { } crossing
+            && crossing.BodyAt(World, range.Phase, range.TravelOn).At.DistanceSquaredTo(at) <= .12f * .12f ? range : default;
         p.ReportedCrossingWarp = warp;
     }
 
@@ -767,6 +769,11 @@ public partial class Net : Node {
             var squares = WorldUpdates.Read<HashSet<int>>(sand);
             if (!Beach.Valid(squares)) throw new JsonException("Invalid stripped beach sand.");
             s.StrippedSand = squares;
+        }
+        if (Changed(entries, new EntryKey(EntryKey.FishSchoolRelocations, 0)) is byte[] fishSchools) {
+            var relocations = WorldUpdates.Read<Dictionary<int, FishSchoolRelocation>>(fishSchools);
+            if (!FishSchools.ValidRelocations(relocations, s.Time)) throw new JsonException("Invalid fish school relocations.");
+            s.FishSchoolRelocations = relocations;
         }
         var pipes = Changed(entries, new EntryKey(EntryKey.Pipes, 0));
         var wet = Changed(entries, new EntryKey(EntryKey.PipeWater, 0));

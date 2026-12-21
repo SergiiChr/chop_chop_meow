@@ -27,17 +27,14 @@ internal sealed class BadlandsWildlifeView {
         }
     }
 
-    /// <summary>The world's clock, run on between the server's updates so the animals walk smoothly.</summary>
-    private readonly LocalClock clock = new(1);
-
     /// <summary>Poses every visible animal, following the clock for those on their roaming routes.</summary>
     public void Update(World world, float dt, bool firstPerson) {
-        float time = clock.Follow(world.Time, world.Time, dt);
+        float time = world.Time;
         for (int i = 0; i < models.Length; i++) {
             var animal = world.BadlandsBoars.AnimalAt(i, time);
             var model = models[i];
             model.Root.Visible = firstPerson || world.Sees(animal.Position);
-            if (model.Root.Visible) model.Show(i, animal, time, world.Time, dt);
+            if (model.Root.Visible) model.Show(i, animal, time, dt);
         }
     }
 
@@ -52,8 +49,6 @@ internal sealed class BadlandsWildlifeView {
         private readonly bool deer;
         private readonly float stride, sole, lift, hockHeight;
         private readonly float front, back, across;
-        private readonly LocalClock walkClock = new(.5f);
-        private BoarMode previous;
         private float crouch, snout, recoil;
 
         public AnimalModel(WildlifeKind kind, bool antlers) {
@@ -86,14 +81,12 @@ internal sealed class BadlandsWildlifeView {
             }
         }
 
-        public void Show(int index, BadlandsAnimal animal, float time, float stamp, float dt) {
+        public void Show(int index, BadlandsAnimal animal, float time, float dt) {
             bool roaming = animal.Mode == BoarMode.Roaming;
             bool running = animal.Mode == BoarMode.Charging;
             bool stepping = animal.Mode is BoarMode.SeekingAcorns or BoarMode.Returning or BoarMode.Charging;
             bool eating = animal.Mode == BoarMode.Foraging;
-            float along = (float)animal.Distance;
-            double distance = roaming ? animal.Distance : previous == animal.Mode ? walkClock.Follow(along, stamp, dt) : walkClock.Set(along, stamp);
-            previous = animal.Mode;
+            double distance = animal.Distance;
             var right = new Vector2(animal.Heading.Y, -animal.Heading.X);
             float ground = BadlandsTerrain.Height(animal.Position);
             Root.Transform = new Transform3D(new Basis(WorldView.To3(right), Vector3.Up, WorldView.To3(animal.Heading)),

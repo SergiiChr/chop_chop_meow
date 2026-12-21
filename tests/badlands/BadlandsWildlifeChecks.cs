@@ -10,6 +10,7 @@ internal static class BadlandsWildlifeChecks {
         Test(CheckLoadingTheWorldRestoresWhereItsAnimalsWere, data);
         Test(CheckAnApproachedBoarChargesAndHurtsThePlayer, data);
         Test(CheckABoarHitLeavesThePlayerStumblingOrDownUntilTheyRecover, data);
+        Test(CheckAFatalBoarChargeLeavesARecoveryBox, data);
         Test(CheckABoarTakesTwoOrThreeSolidShotgunHitsAndStaysDownAfterLoading, data);
         Test(CheckBoarsEatAcornsFromNaturalLeafSpots, data);
     }
@@ -75,7 +76,7 @@ internal static class BadlandsWildlifeChecks {
             Require(world.Health == startingHealth - 34 && hit.HasValue && hit.Value.Knockdown == falls,
                 "the charge should do 34 damage and knock the player down only below 50 health");
             world.MovePlayer(Vector2.Right * .2f);
-            Require(world.Player == start, "input should not move the player while reeling from a charge");
+            Require(world.Player == start, "input should not move the player while recovering from a charge");
             world.Tick(.3f);
             var pushed = world.Player;
             Require(pushed.DistanceTo(start) > .25f && world.CanStandDry(pushed), "the charge should push the player back on dry ground");
@@ -90,6 +91,19 @@ internal static class BadlandsWildlifeChecks {
             world.MovePlayer(Vector2.Right * .2f);
             Require(world.Player != pushed, "the player should be able to move on their own after recovering");
         }
+    }
+
+    private static void CheckAFatalBoarChargeLeavesARecoveryBox(GameData data) {
+        var world = WorldSteps.EmptyWorld(data);
+        world.Player = BadlandsSteps.DryApproach(world, 2, 4);
+        SetupSteps.SetNeeds(world, health: 34);
+        SetupSteps.Give(world, "berries", 2);
+        for (int i = 0; i < 36 && !world.Dead; i++) world.Tick(.05f);
+        Require(world.Dead && !world.Me.BoarHit.HasValue, "a fatal charge should start respawn without a stumble or knockdown");
+        var body = world.ThingsOf(ThingKind.HumanCorpse).Single();
+        var box = world.ThingsOf(ThingKind.Grave).Single();
+        Require(box.HumanCorpseId == body.Id && box.Inventory["berries"] == 2,
+            "the fallen player should leave a body and a recovery box holding their belongings");
     }
 
     private static void CheckABoarTakesTwoOrThreeSolidShotgunHitsAndStaysDownAfterLoading(GameData data) {

@@ -370,7 +370,7 @@ public partial class Game {
             await TestClean(CheckLoadEndsClickModeAndSelection);
             await TestClean(CheckLoadEndsCrateLiftUnderWay);
             await TestClean(CheckBackpackCellsAndHudIconsTrackStats);
-            await TestClean(CheckPinnedPlayerStaysDownAndDeathCountsDown);
+            await RunDeathUIChecks();
             await RunCabinUIChecks();
             await RunStrawBedUIChecks();
             await TestClean(CheckChangesOutOfSightDoNotReplayWhenSeenAgain);

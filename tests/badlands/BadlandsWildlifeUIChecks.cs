@@ -4,9 +4,9 @@ using static Checks;
 namespace ChopChopMeow;
 
 public partial class Game {
-    private Task RunBadlandsWildlifeUIChecks() => TestClean(CheckTheWindowReceivesTheBoarBracingForItsCharge);
+    private Task RunBadlandsWildlifeUIChecks() => TestClean(CheckTheWindowShowsTheBoarBracingAndThePlayerRecovering);
 
-    private async Task CheckTheWindowReceivesTheBoarBracingForItsCharge() {
+    private async Task CheckTheWindowShowsTheBoarBracingAndThePlayerRecovering() {
         const int index = 2;
         var home = Hosted.Player;
         float health = Hosted.Health;

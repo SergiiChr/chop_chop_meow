@@ -5,21 +5,19 @@ namespace ChopChopMeow;
 /// <summary>One boot is swept out by the tusks. The other bears the weight until it can step back or the player falls.</summary>
 internal sealed class BoarHitView {
     private static readonly Pose Idle = ActorAnimation.PoseAt(ActorAction.Idle, 0, false);
-    private readonly LocalClock clock = new(.12f);
     private Pose from;
     private float fromYaw;
     private int? warp;
 
     internal void End() => warp = null;
 
-    internal void Show(ActorRig rig, ActorState state, World world, PlayerState player, BoarHit hit, float dt) {
+    internal void Show(ActorRig rig, ActorState state, World world, PlayerState player, BoarHit hit) {
         if (warp != player.Warp) {
             warp = player.Warp;
             from = rig.ShownPose;
             fromYaw = state.Yaw;
-            clock.Set(hit.Age, world.Time);
         }
-        float age = world.Remote ? clock.Follow(hit.Age, world.Time, dt) : hit.Age;
+        float age = hit.Age;
         var at = hit.At(age);
         float floor = world.WalkingHeight(at);
         float yaw = Mathf.LerpAngle(fromYaw, ActorAnimation.Yaw(-hit.Away, fromYaw), Mathf.SmoothStep(0, .2f, age));

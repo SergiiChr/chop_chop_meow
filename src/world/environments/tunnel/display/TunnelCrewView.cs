@@ -7,7 +7,6 @@ namespace ChopChopMeow;
 internal sealed class TunnelCrewView {
     internal const float Scoop = .24f, Release = .69f, Pick = .53f;
     private const float AirTime = .40f;
-    private readonly LocalClock clock = new(.22f);
     private readonly ActorRig rig;
     private readonly MeshInstance3D stone;
     private WorkerWorkState last;
@@ -25,7 +24,7 @@ internal sealed class TunnelCrewView {
         bool shovel = stepping || worker.WorkState == WorkerWorkState.TunnelShoveling;
         var stroke = shovel ? WorkerWorkState.TunnelShoveling : WorkerWorkState.TunnelPicking;
         bool same = last == stroke && worker.TunnelWorkClock + .2f >= previous;
-        float seconds = same ? clock.Follow(worker.TunnelWorkClock, world.Time, dt) : clock.Set(worker.TunnelWorkClock, world.Time);
+        float seconds = worker.TunnelWorkClock;
         if (!same) toss = null;
         last = stroke;
         previous = worker.TunnelWorkClock;

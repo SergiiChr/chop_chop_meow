@@ -16,6 +16,7 @@ public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte Thing = (byte)'t', Worker = (byte)'w', Wolf = (byte)'f', Order = (byte)'o', Player = (byte)'p', State = (byte)'s', Work = (byte)'k', Paths = (byte)'g', Pipes = (byte)'u', PipeWater = (byte)'v', PipeJam = (byte)'j', Sand = (byte)'b', CampfireMusic = (byte)'m', Clock = (byte)'c', Backpack = (byte)'i', Ferry = (byte)'r';
     /// <summary>A committed surface crossing, keyed by player ID or the negative of a worker ID.</summary>
     public const byte Crossings = (byte)'x';
+    public const byte FishSchoolRelocations = (byte)'h';
     public const byte Boar = (byte)'a';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
@@ -53,9 +54,9 @@ public sealed class Snapshot : Dictionary<EntryKey, byte[]> {
 /// </summary>
 public sealed class WorldUpdates {
     private static readonly JsonSerializerOptions Compact = new(GameData.Json) { WriteIndented = false };
-    // Entries shared separately from the state, and the fog each machine works out.
+    // Entries shared separately from the state, the fog each machine works out, and the wolves inside the dens, which no window shows.
     // The clock has a small entry of its own: a guest copies a changed entry whole, and the clock changes on every update.
-    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.Boars), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.Explored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam) }.ToHashSet();
+    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.Boars), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.Explored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.FishSchoolRelocations) }.ToHashSet();
     // The state entry carries every field except those sent separately and the fog, which each machine works out.
     private static readonly JsonSerializerOptions Rest = new(Compact) {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver {
@@ -128,6 +129,7 @@ public sealed class WorldUpdates {
         entryWriter.WriteEndArray();
         Keep(snapshot, new EntryKey(EntryKey.Paths, 0));
         Write(snapshot, new EntryKey(EntryKey.Sand, 0), s.StrippedSand, UpdateJson.Default.HashSetInt32);
+        Write(snapshot, new EntryKey(EntryKey.FishSchoolRelocations, 0), s.FishSchoolRelocations, UpdateJson.Default.DictionaryInt32FishSchoolRelocation);
         Write(snapshot, new EntryKey(EntryKey.Pipes, 0), s.SteelPipes, UpdateJson.Default.DictionaryInt32PipeTile);
         Write(snapshot, new EntryKey(EntryKey.PipeWater, 0), s.PipeWater, UpdateJson.Default.DictionaryInt32Double);
         Write(snapshot, new EntryKey(EntryKey.PipeJam, 0), s.PipeJam, UpdateJson.Default.DictionaryInt32Double);
@@ -135,7 +137,7 @@ public sealed class WorldUpdates {
         foreach (var w in s.Workers) {
             Write(snapshot, new EntryKey(EntryKey.Worker, w.Id), w, UpdateJson.Default.Worker);
             if (w.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
-                KeepCrossing(snapshot, -w.Id, new CrossingRange(crossing.Start, crossing.End, w.SurfaceCrossing.MovingOn), w.Pos);
+                KeepCrossing(snapshot, new CrossingRange(crossing, w.SurfaceCrossing), -w.Id);
         }
         foreach (var w in s.Wolves) Write(snapshot, new EntryKey(EntryKey.Wolf, w.Id), w, UpdateJson.Default.Wolf);
         if (s.Boars.Count > 0 && HasBadlandsPlayer(s))
@@ -152,9 +154,9 @@ public sealed class WorldUpdates {
             if (p.CaveFloor != null || p.BoatId != 0 || p.PierShed != 0 || p.Sheltered != 0 || p.SleepingAt != 0 ||
                 p.Mauled || p.RespawnIn > 0 || p.Door != Doorway.None) continue;
             if (p.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
-                KeepCrossing(snapshot, p.Id, new CrossingRange(crossing.Start, crossing.End, p.SurfaceCrossing.MovingOn), p.Pos);
+                KeepCrossing(snapshot, new CrossingRange(crossing, p.SurfaceCrossing), p.Id);
             else if (p.ReportedCrossingWarp == p.Warp)
-                KeepCrossing(snapshot, p.Id, p.ReportedCrossing, p.Pos);
+                KeepCrossing(snapshot, p.ReportedCrossing, p.Id);
         }
         last = snapshot;
         return snapshot;
@@ -167,10 +169,8 @@ public sealed class WorldUpdates {
         return false;
     }
 
-    private void KeepCrossing(Snapshot snapshot, int actor, CrossingRange range, Godot.Vector2 at) {
-        // A reported position starts gliding toward the beginning of the crossing before it reaches it.
-        if (range.Valid && range.Near(at, .50f))
-            Write(snapshot, new EntryKey(EntryKey.Crossings, actor), range, UpdateJson.Default.CrossingRange);
+    private void KeepCrossing(Snapshot snapshot, CrossingRange range, int actor) {
+        if (range.Valid) Write(snapshot, new EntryKey(EntryKey.Crossings, actor), range, UpdateJson.Default.CrossingRange);
     }
 
     private void Write<T>(Snapshot snapshot, EntryKey key, T value, JsonTypeInfo<T> info) {

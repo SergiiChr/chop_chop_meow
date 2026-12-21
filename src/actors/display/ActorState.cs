@@ -63,6 +63,8 @@ public sealed class ActorState {
     /// far into a jog's cycle they are, which follows the ground covered so no boot slides.
     /// </summary>
     private float trunkTurn, stride;
+    /// <summary>Where the legs paced from on the last frame, or null before the first.</summary>
+    private Vector2? lastStride;
     private bool backsAway, strides;
     // How fast the legs turn to the way travelled and the trunk to the aim, as shares of the way a second, and how far
     // behind the travel the aim lies, as a cosine, before the legs go backwards and before they go forwards again.
@@ -80,16 +82,21 @@ public sealed class ActorState {
     /// <summary>
     /// Moves and poses the actor for a frame. It faces where it moves, or <paramref name="facingTarget"/> while
     /// standing or backing away from it. A one-off action with a <paramref name="playedTime"/> follows that clock.
+    /// Its legs pace from <paramref name="paced"/> where that is not where it is: an even walk through a crossing
+    /// (<see cref="SurfaceStep.Paced"/>), so its gait, lean and turn go as they do on open ground.
     /// </summary>
     public void Update(Vector2 position, ActorAction action, Vector2 facingTarget, float dt, bool backing = false,
-        Vector2? swingAim = null, bool eating = true, float? playedTime = null) {
-        float moved = position.DistanceTo(Position);
+        Vector2? swingAim = null, bool eating = true, float? playedTime = null, Vector2? paced = null) {
+        var strideAt = paced ?? position;
+        var step = strideAt - (lastStride ?? Position);
+        lastStride = strideAt;
+        float moved = step.Length();
         bool moving = moved > .001f;
         // Something else turned the body since the last frame, as the first-person view does: that is where it faces now.
         if (Yaw != settled) heading = Yaw;
         // Standing with nothing to face, it finishes turning the way it last went or faced, so a short step turns it all the way.
         bool travels = moving && !backing;
-        var toward = travels ? position - Position : facingTarget - position;
+        var toward = travels ? step : facingTarget - position;
         // A move is judged by its pace, not by how far one frame took it, so the body turns alike at any frame rate.
         bool nowhere = travels ? moved < FacesItsWayFrom * dt : toward.LengthSquared() < 0.0001f;
         float yaw = nowhere ? heading : MathF.Atan2(toward.X, toward.Y);
@@ -100,7 +107,7 @@ public sealed class ActorState {
             float aimYaw = ActorAnimation.Yaw(aimDirection, Yaw);
             if (moving && !backing && !Swings.Roots(action)) {
                 // The legs keep going the way the body travels, backwards when the aim is behind, and the trunk turns to the aim.
-                var way = (position - Position).Normalized();
+                var way = step.Normalized();
                 backsAway = way.Dot(aimDirection.Normalized()) < (backsAway ? FrontWithin : BacksBeyond);
                 float legs = ActorAnimation.Yaw(backsAway ? -way : way, Yaw);
                 Yaw += Mathf.AngleDifference(Yaw, legs) * (1 - MathF.Exp(-dt * LegsTurnRate));
