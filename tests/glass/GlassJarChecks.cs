@@ -99,8 +99,11 @@ internal static class GlassJarChecks {
         var blower = HireAtGlassFurnace(world, furnace, JobKind.BlowGlass);
         world.Player = furnace.Pos + Vector2.Right * 2;
         Give(world, "leaves", 20);
-        var bed = world.Construction.Build(ThingKind.StrawBed, furnace.ToWorld(new Vector2(0, -2.3f)), 0);
-        Require(bed != null, "A straw bed should fit near the glass furnace bellows.");
+        var bedCenter = furnace.ToWorld(new Vector2(0, -2.3f));
+        Require(world.Construction.PlacementBlock(ThingKind.StrawBed, bedCenter) != null,
+            "A straw bed pointing into the furnace must stay outside the bellows footprint.");
+        var bed = world.Construction.Build(ThingKind.StrawBed, bedCenter, Mathf.Pi / 2);
+        Require(bed != null, "A straw bed should fit near the glass furnace bellows when turned clear of them.");
         TickGlassAt(world, furnace, 80, 4);
         world.Player = bed.Pos;
         world.Sleep.Start(bed);

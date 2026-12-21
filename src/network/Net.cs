@@ -47,7 +47,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 71;
+    private const int Protocol = 76;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -771,6 +771,11 @@ public partial class Net : Node {
             var squares = WorldUpdates.Read<HashSet<int>>(sand);
             if (!Beach.Valid(squares)) throw new JsonException("Invalid stripped beach sand.");
             s.StrippedSand = squares;
+        }
+        if (Changed(entries, new EntryKey(EntryKey.FishSchoolRelocations, 0)) is byte[] fishSchools) {
+            var relocations = WorldUpdates.Read<Dictionary<int, FishSchoolRelocation>>(fishSchools);
+            if (!FishSchools.ValidRelocations(relocations, s.Time)) throw new JsonException("Invalid fish school relocations.");
+            s.FishSchoolRelocations = relocations;
         }
         var pipes = Changed(entries, new EntryKey(EntryKey.Pipes, 0));
         var wet = Changed(entries, new EntryKey(EntryKey.PipeWater, 0));

@@ -132,6 +132,7 @@ Bored at his office desk, the hero watches catgirls dance on his screen until th
 A ring builds under the boss's last words and takes over as the hero looks into the camera.
 He smashes the monitor, then hits the boss across the face with the bat.
 The swing slows before the camera cuts close.
+The room, the swing, the boss's scream and the impact stretch and drop in pitch under a deep, drawn-out slow-motion sound.
 The boss's cheek folds around the barrel and teeth tumble from his mouth.
 The hero drops the bat and runs down the aisle as the boss folds onto the carpet, then turns right along the wall.
 That night he rushes to pack, looking at the door.
@@ -589,6 +590,8 @@ Explored ground and remembered things are kept in saves.
 The world is a fixed 216×216-tile valley.
 It opens onto the sea at the bottom of the screen, which cannot be drunk. Boats from a Pier can head out to sea.
 Impassable mountain ranges close in from the left and right toward the valley's inland end, and a lake lies in the middle.
+Look for groups of dark fish shadows circling just under the lake and sea surfaces. The sea has schools close to the beach and farther out toward the sand island.
+Wade close to a school and the fish turn away from you and swim to a new spot. They regroup there and stay until a player wades close again.
 You can wade 2 metres into the lake's shallows, and so can workers and wolves.
 Water slows whoever walks through it, you, workers and wolves alike, more the deeper it is: not at all at the water's
 edge and down to half speed knee-deep, walking or sprinting.
@@ -904,6 +907,7 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.
 - The reinforced furnace smelts 2 iron bars and 2 coal into 2 steel bars, burns only coal from its fuel slot, and needs heat from manual or worker-operated bellows. Steel forms from 1450 °C; below that it keeps burning coal without making steel.
+- Walk around the reinforced furnace's bellows. When building, leave dry ground underneath them, room to work them behind the furnace, and room for the glass blower at the front.
 
 ### Glass jars
 
@@ -1066,8 +1070,9 @@ Piles are walkable and snap edge to edge to a pile beside them, so they line up 
 ### Compost
 
 Switching a pile to compost adds a raised border of two stacked planks on each side.
-The compost switch in the header of an empty pile with no filter makes it take leaves, grass and any food, cooked, raw or half-made, and turn 4 of them into 1 fertilizer every in-game hour.
+The compost switch in the header of an empty pile with no filter makes it take leaves, grass, Organic waste and any food, cooked, raw or half-made, and turn 4 units into 1 fertilizer every in-game hour.
 It keeps its own filters. An empty bottle stays in the pile after its jam composts.
+Check the input filter on an older compost pile and add Organic waste if needed for worker deliveries.
 
 Workers bring leaves and grass to it first, and food only when no other storage takes it.
 **Skip food delivery** stops food deliveries, while food put in by hand still composts.
@@ -1100,7 +1105,7 @@ A load a worker carries goes to the nearest place that asks for it:
 Only when none of those has room does it go to the nearest storage taking everything (A).
 With none of those either, the load goes back, wherever it came from, to the nearest building whose output filter lets it out, up to one stack of it.
 Storage counts by the output filter set on it, so a new chest or placed crate, whose output row holds A, takes back anything it holds.
-A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest, an open mine its ore and stone, and a packing station crates of its good.
+A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest and Organic waste, an open mine its ore and stone, and a packing station crates of its good.
 With no such place, the load stays in hand: the worker says "Holding … · no accepting storage" and goes on with the jobs of their list that need no hands, such as Produce, Bellows and Farm, until something takes it.
 Workers send a load elsewhere when a filter changes or a slot fills while they carry it.
 A hauler sizes a load carried out again when picking it up, to what the place it goes to still has room for.
@@ -1415,7 +1420,9 @@ Seeds do not sow themselves: move them from the output into the input slot by ha
 The farm panel stacks seeds, fertilizer and water on the left, with wheat, seeds and grass in a row on the right.
 While the wheat grows, the panel shows how much growing time is left and says when it needs water.
 
-- A worker on Farm harvests.
+- A worker on Farm harvests ripe wheat and clears dead, spoiled or uprooted crops. The remains stay on the plot until cleared, and the next sowing waits even if seeds and fertilizer are ready.
+- While a plot is damaged, its panel shows the damage, cleanup progress, Organic waste and worker assignment. If cleanup needs room, any harvest left in the output is shown so it can be taken out. The growing controls return after cleanup.
+- Clearing a plot leaves 4 Organic waste in its output, enough for one batch of compost. The worker waits if the output is full. Move the waste to a compost pile by hand or let a worker on Haul carry it there.
 - A worker on Haul keeps the plot's input slots at one sowing, also while the wheat grows: seed from the plot's own harvest first, then seed and fertilizer from storage.
   The rest of the harvest goes to storage; spare seed that no storage takes stacks up in the plot's seed slot.
   When a growing plot runs dry, the hauler takes a steel bucket from a tool station, fills it at the lake or a full
@@ -1465,7 +1472,8 @@ The slot only holds coins, and you can move coins in or out by hand.
 
 ### Price sheet
 
-The price sheet stays open to the left of the trading post and lists sell and buy prices with a Buy button for what Town sells:
+The price sheet stays open to the left of the trading post. Open or close Tools, Goods and Schematics separately.
+Buy buttons show what Town sells. A schematic appears when its goal opens in the Goal Log and arrives in the mailbox on the usual Town cart.
 
 | Goods | Sold by |
 | --- | --- |
