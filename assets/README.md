@@ -43,6 +43,23 @@ Keep each model under its triangle ceiling, counting everything visible:
 
 Detail past these does not show at the game's camera distance and costs frame time across many instances.
 
+### Station scale and work areas
+
+Use these small stations alongside a standing player about 1.65 m tall when laying out new buildings.
+Measurements are in metres. Work spots are measured from the station's center to where the operator plants their feet.
+
+| Station | Model at work height | Parts and working space |
+| --- | --- | --- |
+| Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
+| Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
+| Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
+
+Lay out each new station with its largest input, tool, mold and finished part at their in-game size.
+Place the standing operators with their hands on the controls or part, and check the tool swing, lift or pour through its full motion.
+Allow for about 0.44 m across a standing body at floor level, then use the loaded person's or crew's full width at turns and exits.
+Check the path from outside to each work spot and out with the finished part, including when another operator is at work.
+Turn the station through every allowed placement angle and compare the walking footprint with the visible equipment from above and at the gameplay camera angle.
+
 ### Assembly and shared helpers
 
 Models are assembled from code-built or baked Godot meshes.
@@ -239,7 +256,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).
-- `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants and ripe wheat. Leaves are tapered and two-sided, stems are triangular and grain heads are shaped. One crop mesh is shown per growth stage under the `Crops` handles.
+- `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants and ripe wheat. Leaves are tapered and two-sided, stems are triangular and grain heads are shaped. A plot uses one crop mesh for its current stage.
+  Dead crops have short, wilted leaves. Spoiled wheat droops with dark heads. Uprooted crops lie among churned clods and a trail of split hoofprints.
   `FarmSoil` darkens irregular patches on the pad or rows as the plot fills with water, retaining the soil scan.
 - `MineShape` — caches the mine's plan outline, inward-facing tunnel shell, spoil pad, fitted portal and sloped board hood, inner supports and rail runs. The cart has a continuous flared tub, inner lining and rim, and axles and wheels seated on the rail tops. Its load reuses loose-ore geometry. Construction pivots, cart/load visibility, lantern fire/light and tunnel glow are independent. Each cave site rotates with its own cliff face, projecting from the mountain foot with a matching blocked rock footprint. Grass is cleared only inside the cave/rail approaches.
 - `MineRockShape` — a continuous single-mesh outcrop at the cave mouth. Its rear is embedded beneath the mountain triangles sampled by `MountainShape`. The middle cliff columns are removed, and the mountain triangles are clipped around the tunnel to leave its interior clear.
@@ -576,6 +594,7 @@ them out of the game.
   [Pixabay recording](https://pixabay.com/sound-effects/film-special-effects-tinnitus-7048/) ·
   [Original recording, CC0](https://freesound.org/people/Klangkobold/sounds/455304/).
 - `train.mp3` — six seconds of "Inside old train" by kokoreli777 (Pixabay 169418).
+- `slow_motion.ogg` — the slow-motion sound under the bat swing, synthesized for this project from descending harmonics and filtered noise.
 - `office.mp3` — thirteen seconds of "IT office 3" by thellywellyn (Pixabay 535970).
 - `office_room.mp3` — thirteen seconds of "Office ambience 01 (owi)" by freesound_community (Pixabay 57193), laid over
   it.

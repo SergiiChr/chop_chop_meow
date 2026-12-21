@@ -81,6 +81,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
+        if (Launch.Value("--fish-school-scatter") is string water) { FishSchoolReview(water == "sea"); return; }
         if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
         if (Launch.Value("--ferry") is string ferry) { FerryReview(ferry); return; }
@@ -105,6 +106,22 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
         if (Launch.Value("--shotgun-scene") is string shotgun) view.AddChild(new ShotgunReview { World = world, View = view, Panel = panel, Scene = shotgun });
+    }
+
+    /// <summary>Walks a player in from a bank or flooded beach while the camera holds the water in view.</summary>
+    private void FishSchoolReview(bool sea) {
+        var shore = sea ? Terrain.Point(Terrain.Waterline(-12), -12) : Terrain.WaterPoint(Terrain.Lake + Terrain.Seaward);
+        var direction = sea ? Terrain.Seaward : -Terrain.Seaward;
+        world.Player = shore - direction * (sea ? 8 : 1);
+        world.S.Time = world.Data.DaySeconds * .24f;
+        world.S.Things.RemoveAll(t => t.Pos.DistanceTo(world.Player) < 4);
+        view.EnvironmentReview = true;
+        view.EnvironmentCenter = sea ? shore + direction * 6 : Terrain.Lake;
+        view.CameraPitch = Launch.Number("--camera-pitch", 48);
+        view.Zoom = Launch.Number("--zoom", sea ? .88f : .59f);
+        panel.Close(); ui.Visible = false;
+        view.GetTree().CreateTimer(.8).Timeout += () => view.ReviewMovement = direction;
+        view.GetTree().CreateTimer(sea ? 4.2 : 1.6).Timeout += () => view.ReviewMovement = null;
     }
 
     /// <summary>Playable mining at the blocked exit, with optional automatic mining for a recording.</summary>

@@ -11,7 +11,7 @@ public partial class PilePanel(PageTools tools, Thing subject) : ThingPage(tools
     protected override void Body() {
         headingTitle.Text = world.PileTitle(thing);
         if (thing.Compost) { headingIcon.Texture = Icons.Of("leaves"); headingIcon.Visible = true; }
-        var compost = new CheckButton { ButtonPressed = thing.Compost, FocusMode = Control.FocusModeEnum.None, TooltipText = "Compost: turns leaves, grass and food into fertilizer", Name = "compost" };
+        var compost = new CheckButton { ButtonPressed = thing.Compost, FocusMode = Control.FocusModeEnum.None, TooltipText = "Turns leaves, grass, Organic waste and food into fertilizer", Name = "compost" };
         live.Tick(compost, () => thing.Compost, on => world.SetCompost(thing, on));
         panel.AddToHeader(compost);
         FilterButton();
