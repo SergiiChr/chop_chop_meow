@@ -66,7 +66,10 @@ internal sealed class FarmSoil {
             float plot_edge = min(min(UV.x, UV.y), 1.0 - max(UV.x, UV.y));
             float bank = 0.16 * (1.0 - smoothstep(0.0, 0.13, plot_edge));
             float basin = 0.22 + 1.6 * length((UV - basin_center) * vec2(1.0, 1.35)) + 0.06 * ground_noise(ground * 3.2);
-            float depth = mix(0.31, 0.53, puddle_extent) - min(ground_height(ground), basin) - bank;
+            // The first pool stays small. The surrounding depressions join it as the reserve fills.
+            float unfilled = 1.0 - puddle_extent;
+            float wider_ground = ground_height(ground) + 0.34 * unfilled * unfilled * unfilled;
+            float depth = mix(0.31, 0.53, puddle_extent) - min(wider_ground, basin) - bank;
             // Wet mud extends a little beyond the waterline, where the pool thins into the soil.
             float wet_margin = smoothstep(-0.030, 0.014, depth);
             float waterline = smoothstep(-0.004, 0.013, depth);
