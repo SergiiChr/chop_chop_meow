@@ -259,7 +259,7 @@ public partial class WorldView {
         var ambient = new Color(fill);
         skylight.SkyTopColor = skylight.SkyHorizonColor = ambient; skylight.GroundHorizonColor = skylight.GroundBottomColor = ambient * .7f;
         // The game's lighting writes the sky's light only when it changes; this makes its next write go through.
-        skyAmbient = default;
+        skyLightColors = default;
         environment.AmbientLightEnergy = fillEnergy;
         environment.FogEnabled = false;
     }
