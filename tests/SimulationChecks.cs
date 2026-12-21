@@ -6,6 +6,7 @@ using static Checks;
 public static class SimulationChecks {
     public static void Run(GameData data) {
         RatChecks.Run(data);
+        HeavyCarryChecks.Run(data);
         MangroveChecks.Run();
         CaveChecks.Run(data);
         CaveDenChecks.Run(data);
@@ -16,6 +17,8 @@ public static class SimulationChecks {
         CaveBlockageChecks.Run(data);
         CaveDaylightChecks.Run(data);
         BadlandsChecks.Run(data);
+        BatColonyChecks.Run(data);
+        LandClaimChecks.Run(data);
         SaltpeterChecks.Run(data);
         ExplosiveChecks.Run(data);
         SteelPipeChecks.Run(data);
@@ -79,6 +82,7 @@ public static class SimulationChecks {
         DeathChecks.Run(data);
         MapChecks.Run(data);
         SkyChecks.Run(data);
+        SeasonCalendarChecks.Run(data);
         WolfChecks.Run(data);
         WolfGaitChecks.Run();
         WolfBodiesChecks.Run(data);

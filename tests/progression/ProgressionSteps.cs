@@ -175,7 +175,7 @@ internal static class ProgressionSteps {
         CraftByHand(world, "planks", 2);
         var station = TakeEverything(world, BuildAt(world, ThingKind.Toolstation, Site(37, 28)));
         Require(world.Transfer(world.Backpack, station.Inventory, "steel_axe", 1) == 1, "the player should rack their axe in the tool station");
-        var workerTree = world.Things.FirstOrDefault(t => t.Kind == ThingKind.Tree && t.Remaining > 0);
+        var workerTree = world.Things.FirstOrDefault(t => t.Kind is ThingKind.Tree or ThingKind.Log && t.Remaining > 0);
         Require(workerTree != null, "a remaining tree should be available for the hired worker");
         world.Assign(worker!, workerTree);
         Require(worker!.Assignment == workerTree!.Id, "player should assign the hired worker to the resource");

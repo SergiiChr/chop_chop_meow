@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 
 namespace ChopChopMeow;
@@ -7,7 +8,7 @@ internal enum WildlifeKind { Deer, Boar }
 
 /// <summary>One animal's place, facing and distance walked on its route at a particular world time.</summary>
 internal readonly record struct BadlandsAnimal(WildlifeKind Kind, Vector2 Position, Vector2 Heading, double Distance,
-    bool Antlers);
+    bool Antlers, BoarMode Mode = BoarMode.Roaming, float EndsAt = 0);
 
 /// <summary>Deer and boars follow dry-ground routes with different starting places on the world's shared clock.</summary>
 internal static class BadlandsWildlife {
@@ -41,9 +42,15 @@ internal static class BadlandsWildlife {
 
     public static int Count => Animals.Length;
 
-    public static BadlandsAnimal At(int index, float time) {
-        var (kind, route, pace, start, antlers) = Animals[index];
-        double distance = pace * time + start;
+    private static readonly int[] Boars = Enumerable.Range(0, Count).Where(IsBoar).ToArray();
+    internal static ReadOnlySpan<int> BoarIndices => Boars;
+    internal static bool IsBoar(int index) => (uint)index < Count && Animals[index].Kind == WildlifeKind.Boar;
+    internal static double Travel(int index, float seconds) => Animals[index].Pace * seconds;
+
+    public static BadlandsAnimal At(int index, float time) => Along(index, Travel(index, time) + Animals[index].Start);
+
+    internal static BadlandsAnimal Along(int index, double distance) {
+        var (kind, route, _, _, antlers) = Animals[index];
         var (position, heading) = route.At(distance);
         return new(kind, position, heading, distance, antlers);
     }

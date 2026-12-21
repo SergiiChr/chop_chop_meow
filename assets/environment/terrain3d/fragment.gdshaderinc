@@ -65,7 +65,7 @@
         float grain = sin(v_vertex.x * 0.57 + sin(v_vertex.z * 0.31)) * sin(v_vertex.z * 0.63) * 0.5 + 0.5;
         vec3 stone = mix(vec3(0.075, 0.08, 0.065), vec3(0.15, 0.15, 0.13), grain);
         float bare = max(smoothstep(18.0, 35.0, v_vertex.y), 1.0 - smoothstep(0.45, 0.82, w_normal.y));
-        vec3 palette = mix(meadow, stone, bare);
+        vec3 palette = mix(meadow * season_grass_tint, stone, bare);
         palette = mix(palette, vec3(0.24, 0.25, 0.23), smoothstep(38.0, 53.0, v_vertex.y) * 0.55);
         float detail = dot(ALBEDO, LUMA) / MEAN;
         ALBEDO = palette * mix(1.0, detail, DETAIL);
@@ -107,6 +107,14 @@
         float scenery = texture(shade, v_vertex.xz / 216.0).r;
         vec2 objectShade = texture(contact, v_vertex.xz / 216.0).rg;
         ALBEDO = mix(ALBEDO, vec3(0.2, 0.17, 0.11), objectShade.g * 0.6 * (1.0 - bare));
+        // Snow rests more thickly across flat ground, with worn trails and steep rock still visible.
+        if (season_snow) {
+            float snow = smoothstep(0.19, 0.8, w_normal.y + (grain - 0.5) * 0.25);
+            snow *= 0.97 - 0.76 * max(wear, objectShade.g);
+            ALBEDO = mix(ALBEDO, vec3(0.66, 0.73, 0.77) * mix(0.8, 1.13, grain), snow);
+            NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), snow * 0.68);
+            scenery *= 1.0 - snow;
+        }
         ALBEDO *= 1.0 - min(scenery * (1.0 - wear) * 0.6 + objectShade.r * 0.6, 0.65) * (1.0 - bare);
     }
     float approach = tunnel_approach(vec3(tunnel_depth, tunnel_across, v_vertex.y), tunnel_size);

@@ -38,7 +38,7 @@ public sealed class Diary(World world) {
 
     /// <summary>The find that a gather of a kind can turn up, or none.</summary>
     internal static DiaryFind HiddenIn(ThingKind kind) => kind switch {
-        ThingKind.Tree => DiaryFind.Tree,
+        ThingKind.Tree or ThingKind.Log => DiaryFind.Tree,
         ThingKind.Berries => DiaryFind.Berries,
         ThingKind.LeafSpot => DiaryFind.Leaves,
         _ => DiaryFind.None,

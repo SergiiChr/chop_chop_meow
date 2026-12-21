@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 public partial class GoalLog : VBoxContainer {
     private readonly UiKit kit;
     private readonly RecipeMap map;
-    private readonly Action leaveMenu, openDiary, showTunnelGps;
+    private readonly Action leaveMenu, openDiary, showTunnelGps, openLandOwnership;
     private readonly World world;
     private readonly VBoxContainer active = new(), completed = new();
     private readonly Label explore;
@@ -20,8 +20,8 @@ public partial class GoalLog : VBoxContainer {
 
     public Control Details { get; }
 
-    public GoalLog(UiKit kit, RecipeMap map, Action leaveMenu, Action openDiary, Action showTunnelGps) {
-        this.kit = kit; this.map = map; this.leaveMenu = leaveMenu; this.openDiary = openDiary; this.showTunnelGps = showTunnelGps; world = kit.World;
+    public GoalLog(UiKit kit, RecipeMap map, Action leaveMenu, Action openDiary, Action showTunnelGps, Action openLandOwnership) {
+        this.kit = kit; this.map = map; this.leaveMenu = leaveMenu; this.openDiary = openDiary; this.showTunnelGps = showTunnelGps; this.openLandOwnership = openLandOwnership; world = kit.World;
         AddThemeConstantOverride("separation", 10);
         AddChild(Style.WellLabel("Goal Log"));
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -146,6 +146,11 @@ public partial class GoalLog : VBoxContainer {
             var gps = kit.Button("GPS · Show tunnel site", () => { CloseDetails(); leaveMenu(); showTunnelGps(); });
             gps.Name = "goal_gps";
             detailBody.AddChild(gps);
+        }
+        if (goal.Id == GoalId.PrivateProperty && world.LandClaims.MapRevealed) {
+            var landOwnership = kit.Button(LandOwnershipMap.Title, openLandOwnership);
+            landOwnership.Name = "goal_land_ownership";
+            detailBody.AddChild(landOwnership);
         }
         if (goal.Id == GoalId.Diary) {
             var found = Style.Text("", 14, Style.Tan, wrap: true);
