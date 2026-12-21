@@ -7,7 +7,8 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunFarmUIChecks() {
-        await TestClean(CheckFarmPageSaysWhenTheWheatRipensAndOnlyThenHarvest);
+        var restoreWeather = UseDryWeather(Hosted);
+        try { await TestClean(CheckFarmPageSaysWhenTheWheatRipensAndOnlyThenHarvest); } finally { restoreWeather(); }
         await TestClean(CheckFarmPageShowsDamageFromTheServer);
         await TestClean(CheckDamagedFarmShowsStockThatBlocksCleanup);
         await TestClean(CheckFarmPageShowsSoakedSoilAndTurnsTheValve);

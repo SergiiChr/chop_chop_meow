@@ -21,6 +21,15 @@ internal static class SetupSteps {
     /// <summary>Sets the seed and clock to reach a known day's rain without waiting through unrelated days or drawing a random seed.</summary>
     public static void SetWeather(World world, int seed, float at) { world.S.WeatherSeed = seed; world.S.Time = at; }
 
+    /// <summary>Keeps rain off a dry fixture today and tomorrow and restores the original weather when the check ends.</summary>
+    public static Action UseDryWeather(World world) {
+        int seed = world.S.WeatherSeed;
+        world.S.WeatherSeed = 0;
+        while (world.Weather.RainWindow(world.Day).Kind != Precipitation.None || world.Weather.RainWindow(world.Day + 1).Kind != Precipitation.None)
+            world.S.WeatherSeed++;
+        return () => world.S.WeatherSeed = seed;
+    }
+
     /// <summary>Returns a step that puts back the clock and seed changed by a rain fixture.</summary>
     public static Action RestoreWeatherFor(World world) {
         int seed = world.S.WeatherSeed;

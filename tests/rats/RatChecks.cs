@@ -71,10 +71,17 @@ internal static class RatChecks {
 
         plot.FarmStage = FarmStage.Ripe;
         plot.Output!.Add("grass", 1);
+        plot.Inventory.Add(Water.Liquid, 20);
+        SafeTick(world, .25f);
         StartRatNight(world);
         SafeTick(world, 30, until: () => plot.FarmStage == FarmStage.Fallow);
         Require(plot.FarmStage == FarmStage.Fallow && plot.Output["wheat"] == 0 && plot.Output["grass"] == 1,
             "rats should eat the standing ripe crop, leaving the plot fallow and its stored grass intact");
+
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        Require(loaded.Find(plot.Id) is { FarmStage: FarmStage.Fallow } eaten && loaded.Farms.Soaked(eaten),
+            "a fallow plot whose soaked wheat was eaten should reload with its reserve still soaked");
     }
 
     private static void CheckChestCrateBarrelAndCansKeepFoodSafe(GameData data) {

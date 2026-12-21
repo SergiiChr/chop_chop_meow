@@ -172,6 +172,7 @@ public sealed class Farms(World world) {
         if (farm.FarmStage != FarmStage.Ripe) return false;
         farm.FarmStage = FarmStage.Fallow;
         farm.Progress = 0;
+        farm.FarmSoakedSeconds = 0;
         return true;
     }
 
