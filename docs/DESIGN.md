@@ -1548,7 +1548,8 @@ The latter returns the plot to fallow and leaves previously harvested goods unto
 The rats leave covered chests, wood crates, steel barrels, and sealed cans alone.
 
 At dawn, each rat that ate and survived stays and can establish one new burrow between 4 and 12 m away.
-A fed rat that is still outside at dawn finishes walking home.
+A fed rat that is still outside at dawn finishes walking home if the entrance is open.
+It abandons the burrow if the entrance is blocked or it cannot get home in the first 35 seconds of the day.
 Its resident comes out the next night.
 A burrow without a rat shrinks until the soil has filled it two days later.
 The server runs the nightly cycle and shares each burrow, including the resident's position and activity.

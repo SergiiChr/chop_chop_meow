@@ -8,7 +8,7 @@ public sealed class RatBurrows(World world) {
     internal const int NewBurrowsPerNight = 2, LocalLimit = 4;
     internal const float LocalRadius = 24, BurrowSpacing = 2.5f, EmptyDays = 2;
     private const float SearchRadius = 33, Speed = 2.5f, MealSeconds = 2.4f, Reach = .25f, UpdateSeconds = .15f;
-    private const float ScanSeconds = 2, WanderSeconds = 8, GiveUpSeconds = 35;
+    private const float ScanSeconds = 2, WanderSeconds = 8, TravelLimitSeconds = 35;
     private const int Seed = 57341, PlacementTries = 24;
     private static readonly float[] Turns = [.65f, -.65f, 1.55f, -1.55f, 2.35f, -2.35f];
 
@@ -52,7 +52,7 @@ public sealed class RatBurrows(World world) {
             for (int i = 0; i < oldCount; i++) {
                 var home = s.RatBurrows[i];
                 if (home.Rat is not Rat rat) continue;
-                if (!rat.Fed) { Empty(home, emptiedAt); continue; }
+                if (!rat.Fed || rat.AboveGround && !DryGround(home.Pos)) { Empty(home, emptiedAt); continue; }
                 if (rat.Activity == RatActivity.FedAtHome) rat.Activity = RatActivity.Sheltered;
                 Spread(home, lastNight);
             }
@@ -81,9 +81,12 @@ public sealed class RatBurrows(World world) {
 
         if (elapsedSteps == 0) return;
         float step = Math.Min(elapsedSteps, 2) * UpdateSeconds;
+        bool morningReturn = !night && world.DayPhase * world.Data.DaySeconds < TravelLimitSeconds;
         for (int i = s.RatBurrows.Count - 1; i >= 0; i--) {
             var home = s.RatBurrows[i];
-            if (home.Rat is { AboveGround: true } rat && (night || rat.Fed)) Roam(home, rat, step);
+            if (home.Rat is not { AboveGround: true } rat) continue;
+            if (night || morningReturn && rat.Fed && DryGround(home.Pos)) Roam(home, rat, step);
+            else Empty(home, world.Time);
         }
     }
 
@@ -138,7 +141,7 @@ public sealed class RatBurrows(World world) {
         if (world.Time >= rat.SearchAgainAt) {
             var food = FindFood(home, rat);
             int found = food?.Id ?? 0;
-            if (found != rat.FoodSource) rat.GiveUpAt = world.Time + GiveUpSeconds;
+            if (found != rat.FoodSource) rat.GiveUpAt = world.Time + TravelLimitSeconds;
             rat.FoodSource = found;
             rat.SearchAgainAt = world.Time + ScanSeconds;
         }

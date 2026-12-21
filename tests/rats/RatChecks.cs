@@ -16,6 +16,7 @@ internal static class RatChecks {
         Test(CheckFedRatsSpreadUntilTheirNeighborhoodFillsAndEmptyBurrowsShrink, data);
         Test(CheckAFedRatOutsideAtDawnWalksBackToItsBurrow, data);
         Test(CheckARatCannotEmergeThroughAChestBuiltOverItsBurrow, data);
+        Test(CheckAFedRatAbandonsItsBurrowIfItIsCoveredWhileOutside, data);
         Test(CheckRoamingRatUpdatesMoveTheSameGuestRatInPlace, data);
         Test(CheckAFedRatTakenAboveGroundLeavesNoOffspring, data);
         Test(CheckABurrowAndItsMealSurviveAMidnightSave, data);
@@ -146,6 +147,19 @@ internal static class RatChecks {
         SafeTick(world, 2);
         Require(home.Rat is { AboveGround: false } && !world.RatBurrows.TryHunt(home.Id),
             "a rat under a chest should stay sheltered and out of reach");
+    }
+
+    private static void CheckAFedRatAbandonsItsBurrowIfItIsCoveredWhileOutside(GameData data) {
+        var world = RatClearing(data);
+        var home = world.RatBurrows.Establish(Terrain.Spawn + new Vector2(0, 4));
+        var pile = world.Add(ThingKind.Pile, Terrain.Spawn);
+        pile.Inventory.Add("berries", 1);
+        StartRatNight(world);
+        WaitForRatMeal(world, home);
+        Give(world, data.Buildings[ThingKind.Chest].Cost);
+        BuildAt(world, ThingKind.Chest, home.Pos);
+        EndRatNight(world);
+        Require(home.Rat == null, "a fed rat outside a sealed burrow should abandon it at dawn");
     }
 
     private static void CheckRoamingRatUpdatesMoveTheSameGuestRatInPlace(GameData data) {
