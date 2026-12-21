@@ -6,6 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>Earth scraped around a low entrance, with a shaded throat below the rim.</summary>
 internal static class RatBurrowModel {
+    public static readonly Vector3 Mouth = new(0, .029f, .045f);
     private static readonly Material Soil = Mat("69503a", .99f), Entrance = Mat("251c18");
     private static ArrayMesh? earth;
     private const int Segments = 14;
@@ -13,7 +14,7 @@ internal static class RatBurrowModel {
     public static Node3D Build() {
         var root = new Node3D();
         Add(root, earth ??= Earth(), Soil, Vector3.Zero);
-        var dark = Cylinder(root, .1f, .1f, .012f, new Vector3(0, .029f, .045f), Entrance, new Vector3(9, 0, 0), sides: Segments);
+        var dark = Cylinder(root, .1f, .1f, .012f, Mouth, Entrance, new Vector3(9, 0, 0), sides: Segments);
         dark.Scale = new Vector3(1.84f, 1, 1.28f);
         return root;
     }

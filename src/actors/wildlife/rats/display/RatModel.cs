@@ -70,4 +70,27 @@ internal sealed class RatModel {
             };
         }
     }
+
+    /// <summary>The forepaws reach down first, the hind paws push off the soil, and the tail bends back over the rim.</summary>
+    public void Enter(float progress, float pitch, float traveled, float dt) {
+        Pose(traveled, false, dt);
+        float reach = Mathf.SmoothStep(.02f, .27f, progress);
+        float push = Mathf.SmoothStep(.22f, .46f, progress);
+        float tuck = Mathf.SmoothStep(.42f, .65f, progress);
+        body.Position += Vector3.Down * (.028f * reach * (1 - push));
+        head.Rotation += Vector3.Right * (.30f * reach * (1 - push));
+        tail.Rotation = new Vector3(-pitch * .82f * (1 - .72f * tuck), .13f * push * (1 - tuck), 0);
+        tailTip.Rotation = Vector3.Right * (-.42f * push * (1 - Mathf.SmoothStep(.68f, 1, progress)));
+        for (int i = 0; i < paws.Length; i++) {
+            var paw = paws[i];
+            float step = i % 2 == 0 ? 0 : .045f;
+            if (i < 2) {
+                float touch = Mathf.SmoothStep(.05f + step, .26f + step, progress);
+                paw.Position = paw.Position.Lerp(new Vector3(paw.Position.X, .055f * (1 - tuck), .15f - .067f * tuck), touch);
+            } else {
+                float plant = Mathf.SmoothStep(.06f + step, .22f + step, progress);
+                paw.Position = paw.Position.Lerp(new Vector3(paw.Position.X, .024f * tuck, -.15f + .065f * tuck), plant);
+            }
+        }
+    }
 }

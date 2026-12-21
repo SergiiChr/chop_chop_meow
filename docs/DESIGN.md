@@ -155,6 +155,7 @@ Simulation and data:
 | `src/actors/wildlife/rats/RatBurrows.cs` | Nightly burrow placement, rat movement, feeding, reproduction, and empty burrows |
 | `src/actors/wildlife/rats/model/RatBurrow.cs`, `src/actors/wildlife/rats/model/Rat.cs` | Saved and shared burrow and resident, including the rat's place and activity |
 | `src/actors/wildlife/rats/display/RatBurrowView.cs`, `src/actors/wildlife/rats/display/RatBurrowModel.cs`, `src/actors/wildlife/rats/display/RatModel.cs` | Burrow entrance, the rat's gait and feeding, and the view that draws them |
+| `src/actors/wildlife/rats/display/RatBurrowEntry.cs` | The rat's last steps and descent through the entrance |
 | `src/actors/wildlife/rats/display/RatBurrowReview.cs` | Exported-game review scene with an open food pile or a woodland without exposed food |
 | `src/farms/Farms.cs` | Farm plots, from sowing and watered growth to harvest |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing or ripe |
@@ -1527,6 +1528,7 @@ At dawn, each rat that ate and survived stays and can establish one new burrow b
 Its resident comes out the next night.
 A burrow without a rat shrinks until the soil has filled it two days later.
 The server runs the nightly cycle and shares each burrow, including the resident's position and activity.
+When a returning rat reaches home, the view carries its last steps through the opening with a forepaw reach, a hind-paw push, and the tail following into the soil.
 A predator can find above-ground residents through `RatBurrows.Burrows` and remove one by its burrow's id through `RatBurrows.TryHunt`.
 
 ### Nettles and firebugs

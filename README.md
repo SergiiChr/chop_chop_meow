@@ -1666,6 +1666,7 @@ Rats come out to search nearby and eat loose food from open piles, compost, and 
 They can eat a ripe crop where it grows, leaving that plot fallow for the next sowing.
 Storage chests, wood crates, steel barrels, and sealed cans keep their food safe.
 
+A returning rat goes into its burrow head first and draws its tail in last.
 A rat that eats and survives the night stays and can start one burrow nearby by dawn.
 The young rat comes out the following night.
 If a rat cannot find food overnight, it leaves its burrow empty.
