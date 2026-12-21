@@ -46,13 +46,14 @@ internal sealed class CaveGait {
     /// The figure's pose, given the pose it would stand in.
     /// <paramref name="torch"/> and <paramref name="light"/> tell that its left hand holds a torch or a lantern,
     /// <paramref name="flinch"/>, from 0 to 1, how hard it pulls back from a torch that just burned it, and
-    /// <paramref name="punch"/>, from 0 to 1, how far its fist is out at a wolf in front of it.
+    /// <paramref name="punch"/>, from 0 to 1, how far its fist is out at a wolf in front of it, toward the point of the
+    /// wolf it strikes at, <paramref name="target"/>, in its own frame (<see cref="CrawlBlows.Target"/>).
     /// </summary>
-    public Pose Pose(Pose standing, ActorState actor, string? tool, bool torch, bool light, float flinch, float punch) {
+    public Pose Pose(Pose standing, ActorState actor, string? tool, bool torch, bool light, float flinch, float punch, Vector3? target = null) {
         WeaponTilt = Basis.Identity;
         RightGrip = null;
         var low = CavePoses.PoseAt(bentDistance, crawlDistance, 1, crawl, torch, light, flinch, 0);
-        if (punch > 0 && crawl > 0) low = CavePoses.Punch(low, punch * crawl, left: torch || light);
+        if (punch > 0 && crawl > 0) low = CavePoses.Punch(low, punch * crawl, left: torch || light, target);
         var pose = ChopChopMeow.Pose.Lerp(standing, low, Mathf.SmoothStep(0, 1, Math.Max(bend, crawl)));
         if (crawl >= 1) return pose;
         // Bent over, the light stays out in front in the left hand: a lantern hangs from the fist, so the arm lifts
@@ -106,9 +107,9 @@ internal sealed class CaveGait {
     /// <summary>
     /// What the pose alone cannot place: a torch held under the face in a crawl or thrust at a wolf,
     /// <paramref name="punch"/> from 0 to 1 of the way out, and a leg kicking back at one, <paramref name="kick"/> from 0
-    /// to 1 of the way out.
+    /// to 1 of the way out toward the point of the wolf it strikes at, <paramref name="target"/>.
     /// </summary>
-    public void Finish(ActorRig rig, bool torch, float flinch, float kick, float punch) {
-        if (crawl > 0 || kick > 0) CavePoses.ShowExtras(rig, crawl, torch, flinch, kick, punch);
+    public void Finish(ActorRig rig, bool torch, float flinch, float kick, float punch, Vector3? target = null) {
+        if (crawl > 0 || kick > 0) CavePoses.ShowExtras(rig, crawl, torch, flinch, kick, punch, target);
     }
 }

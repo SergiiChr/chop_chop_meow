@@ -6,6 +6,8 @@ namespace ChopChopMeow;
 internal struct CrossingMotion {
     internal SurfaceCrossing? Crossing { get; private set; }
     internal float Phase { get; private set; }
+    /// <summary>How much a hand landing carries on into the next stride, from 0 to 1 (<see cref="SurfaceCrossing.BodyAt"/>).</summary>
+    internal float TravelOn { get; private set; }
     internal bool Blocked { get; private set; }
     /// <summary>Whether the walker stopped at a ledge that needs a hand while both arms hold a barrel.</summary>
     internal bool HandsFull { get; private set; }
@@ -20,7 +22,7 @@ internal struct CrossingMotion {
         if (seconds <= 0) return to;
         if (Crossing is SurfaceCrossing active) {
             MovingOn = active.Tier == SurfaceCrossingTier.HandLanding && (movingOn ?? (to != from));
-            if (from.DistanceSquaredTo(active.Start.Lerp(active.End, Phase)) < .01f &&
+            if (from.DistanceSquaredTo(active.BodyAt(world, Phase, TravelOn).At) < .01f &&
                 active.StillSupported(world) && Continue(world, active, seconds, out var next)) return next;
             this = default;
         }
@@ -51,15 +53,19 @@ internal struct CrossingMotion {
         Phase = 0;
         MovingOn = plan.Tier == SurfaceCrossingTier.HandLanding &&
             (movingOn ?? (goal == null || (goal.Value - plan.End).Dot(way) > .15f));
+        TravelOn = MovingOn ? 1 : 0;
         float time = seconds * (1 - Mathf.Max(0, lead) / distance);
         if (Continue(world, plan, time, out var at)) return at;
         this = default;
         return to;
     }
 
+    /// <summary>Moves the walker on along the body's path through the crossing (<see cref="SurfaceCrossing.BodyAt"/>).</summary>
     private bool Continue(World world, SurfaceCrossing crossing, float seconds, out Vector2 next) {
+        float from = Phase;
         Phase = Mathf.Min(1, Phase + seconds / crossing.Seconds);
-        next = crossing.Start.Lerp(crossing.End, Phase);
+        TravelOn = SurfaceCrossing.TravelOn(TravelOn, MovingOn, Phase - from);
+        next = crossing.BodyAt(world, Phase, TravelOn).At;
         if (!world.CanStand(next)) return false;
         if (Phase >= 1) {
             bool continues = MovingOn;

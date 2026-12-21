@@ -25,7 +25,8 @@ public sealed class WolfMeals(World world) {
     /// </summary>
     internal void Release(int player) {
         foreach (var wolf in world.S.Wolves) {
-            if (wolf.Target != player) continue;
+            // Wolves in the caves are the den's.
+            if (wolf.Target != player || wolf.CaveFloor != null) continue;
             WolfPatrols.Patrol(wolf, wolf.Heading);
             Find(wolf);
         }

@@ -30,9 +30,10 @@ public partial class Game {
         Warp(Hosted, edge - shore * 2);
         Warp(guest, start);
         CrossingRange report = default;
-        await Until(() => world.ReportedCrossings.TryGetValue(guest.Id, out report),
-            "the host's window receiving the guest's committed crossing", 20);
-        Require(report == guest.ReportedCrossing && report.Start.DistanceTo(start) < .04f &&
+        // The guest's reports move on through the climb until it pauses, so the window waits to catch up with the server's latest.
+        await Until(() => world.ReportedCrossings.TryGetValue(guest.Id, out report) && report == guest.ReportedCrossing,
+            "the host's window showing the guest's committed crossing as the server last heard it", 20);
+        Require(report.Start.DistanceTo(start) < .04f &&
             PierSite.Height(pier, report.End) == PierSite.DeckHeight,
             "the host's window must receive the actual shortened crossing from the sand to the Pier deck");
         Signal("host-saw-pier-crossing");
@@ -70,15 +71,16 @@ public partial class Game {
         try {
             Warp(guest, NetworkLandingStart);
             CrossingRange moving = default;
-            await Until(() => world.ReportedCrossings.TryGetValue(guest.Id, out moving) && moving.MovingOn,
-                "the host receiving the guest's intent to move on from the hand landing", 20);
-            Require(moving == guest.ReportedCrossing && moving.Start.DistanceTo(NetworkLandingStart) < .04f,
+            // The guest's reports move on through the landing until it pauses, so the window waits to catch up with the server's latest.
+            await Until(() => world.ReportedCrossings.TryGetValue(guest.Id, out moving) && moving.MovingOn && moving == guest.ReportedCrossing,
+                "the host's window showing the guest's intent to move on from the hand landing as the server last heard it", 20);
+            Require(moving.Start.DistanceTo(NetworkLandingStart) < .04f,
                 "the host must show the guest's actual landing report while the key is held");
             Signal("host-saw-moving-landing");
             CrossingRange stopping = default;
-            await Until(() => world.ReportedCrossings.TryGetValue(guest.Id, out stopping) && !stopping.MovingOn,
-                "the host receiving the released movement key during the same hand landing", 20);
-            Require(stopping == guest.ReportedCrossing && stopping.Start == moving.Start && stopping.End == moving.End,
+            await Until(() => world.ReportedCrossings.TryGetValue(guest.Id, out stopping) && !stopping.MovingOn && stopping == guest.ReportedCrossing,
+                "the host's window showing the released movement key during the same hand landing as the server last heard it", 20);
+            Require(stopping.Start == moving.Start && stopping.End == moving.End,
                 "releasing the key must change the reported landing intent without changing the committed crossing");
             Signal("host-saw-stopping-landing");
             await Until(() => !world.ReportedCrossings.ContainsKey(guest.Id), "the report clearing after the hand landing", 20);

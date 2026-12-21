@@ -13,7 +13,8 @@ public static class SurfaceCrossingChecks {
         Test(CheckWalkersCrossRecessedFloors, data);
         Test(CheckHandLandingPlantsAPalmAndLowersTheTrailingKnee, data);
         Test(CheckHandLandingKeepsTheKneesFromPoppingSideways, data);
-        Test(CheckAnObserverPicksUpTheClimbAfterGlidingOntoItsPath, data);
+        Test(CheckAnObserverDrawsTheClimbAtTheReportedHeight, data);
+        Test(CheckAClimberIsWhereTheirBodyIsDrawn, data);
         Test(CheckWalkersCrossALipThatMeetsASlope, data);
         Test(CheckWalkersStandOnTheBuildingThatOwnsTheSurface, data);
         Test(CheckAWorkerClimbsAnUnfamiliarPlatform, data);
@@ -69,22 +70,54 @@ public static class SurfaceCrossingChecks {
         }
     }
 
-    private static void CheckAnObserverPicksUpTheClimbAfterGlidingOntoItsPath(GameData data) {
+    private static void CheckAnObserverDrawsTheClimbAtTheReportedHeight(GameData data) {
         const float dt = 1 / 60f;
         var world = EmptyWorld(data);
         var surface = InstallSurface(world);
-        surface.Height = .67f;
-        var start = surface.Edge - Vector2.Right * .84f;
-        var end = surface.Edge + Vector2.Right * .84f;
-        var report = new CrossingRange(start, end);
+        surface.Height = 1.5f;
+        var start = surface.Edge - Vector2.Right * .82f;
+        var end = surface.Edge + Vector2.Right * .86f;
         var feet = new SurfaceStep();
         float yaw = ActorAnimation.Yaw(Vector2.Right, 0);
         var gait = ActorAnimation.PoseAt(ActorAction.Jog, .2f, true);
-        // The report arrives first, while the position still glides over from the side.
-        feet.Stand(world, gait, start + Vector2.Down * .36f, yaw, dt, report: report);
-        Require(!feet.Crossing, "the observer must not snap the player sideways onto the reported crossing");
-        feet.Stand(world, gait, start.Lerp(end, .25f), yaw, dt, report: report);
-        Require(feet.Crossing, "the same report must pose the climb once the displayed player reaches its path");
+        var crossing = SurfaceCrossing.Observe(world, new CrossingRange(start, end));
+        Require(crossing?.Tier == SurfaceCrossingTier.MuscleUp, "the report must fit a muscle-up over the 1.5 m ledge");
+        foreach (float phase in new[] { .25f, .5f, .75f }) {
+            // The streamed position glides behind the walker's own, as every other machine's actor does.
+            feet.Stand(world, gait, start.Lerp(end, phase * .5f), yaw, dt, report: new CrossingRange(start, end, phase: phase));
+            float height = crossing!.Value.BodyAt(world, phase, 0).Height;
+            Require(feet.Crossing && Mathf.Abs(feet.Height - height) < .001f,
+                $"at {phase:F2} the observer must draw the climber as high as the report has their feet, drew them {feet.Height - height:F3} m off");
+        }
+    }
+
+    private static void CheckAClimberIsWhereTheirBodyIsDrawn(GameData data) {
+        const float dt = 1 / 60f;
+        // A pull-up straight at a wall, which hangs at the face and then goes over quickly, and a hand step taken at an angle, which shifts sideways.
+        foreach (var (height, degrees, off) in new[] { (1.5f, 0f, .3f), (.67f, 35f, .2f) }) {
+            var world = EmptyWorld(data);
+            var surface = InstallSurface(world);
+            surface.Height = height;
+            var way = Vector2.Right.Rotated(Mathf.DegToRad(degrees));
+            world.Player = surface.Edge - way * 1.3f;
+            var feet = new SurfaceStep();
+            float yaw = ActorAnimation.Yaw(way, 0), furthest = 0;
+            bool crossed = false;
+            for (int frame = 0; frame < 240 && (world.Player - surface.Edge).Dot(way) < 1.2f; frame++) {
+                world.MovePlayer(way * (world.PlayerSpeed * dt), dt);
+                var motion = world.Me.SurfaceCrossing;
+                feet.Stand(world, new Pose(), world.Player, yaw, dt, motion: motion);
+                if (motion.Crossing is not SurfaceCrossing crossing) continue;
+                crossed = true;
+                var (at, lift) = crossing.BodyAt(world, motion.Phase, motion.TravelOn);
+                Require(world.Player.DistanceTo(at) < .001f,
+                    $"at {motion.Phase:F2} the game must have the climber where their body is drawn, {world.Player.DistanceTo(at):F3} m off");
+                Require(Mathf.Abs(world.Footing.Of(world.Me) - feet.Height) < .001f && Mathf.Abs(feet.Height - lift) < .001f,
+                    $"at {motion.Phase:F2} the game must have the climber's feet as high as they are drawn, {world.Footing.Of(world.Me) - feet.Height:F3} m off");
+                furthest = Mathf.Max(furthest, world.Player.DistanceTo(crossing.Start.Lerp(crossing.End, motion.Phase)));
+            }
+            Require(crossed && furthest > off, $"the climb over {height:F2} m must follow the keyed body rather than an even walk, came {furthest:F2} m from it");
+        }
     }
 
     private static void CheckWalkersCrossALipThatMeetsASlope(GameData data) {

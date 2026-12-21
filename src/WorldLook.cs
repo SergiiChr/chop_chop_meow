@@ -22,8 +22,8 @@ public partial class WorldView {
 
     /// <summary>Per-frame look updates; none of them allocates.</summary>
     private void UpdateLook(float dt) {
-        Wind.Update(dt, GrassParters());
-        LakeAppearance.Advance(dt);
+        Wind.Update(World.Time, GrassParters());
+        LakeAppearance.Advance(World.Time);
         float islandSight = World.Data.SightRadius + 7;
         sandIsland.Visible = World.Player.DistanceSquaredTo(SandIsland.Centre) < islandSight * islandSight;
         terrainView.Follow(EnvironmentReview ? EnvironmentCenter ?? World.Player : World.Player);

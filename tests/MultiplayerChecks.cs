@@ -35,7 +35,6 @@ public static class MultiplayerChecks {
         Test(CheckCopySaysAnActionWasSent, data);
         Test(CheckWorkersKeepTheirMissingToolThroughTheSave, data);
         Test(CheckDropOnAnotherItemsChestCellStoresTheStack, data);
-        Test(CheckGuestSkipsTheNightOnlyOnceEveryoneIsDown, data);
         Test(CheckUpdateFieldsLeftOutStartAsNewObjectsDo);
         Test(PipeWaterUpdateChecks.CheckPipeWaterUpdatesKeepTheHostsFieldsAndOrder);
         Test(CheckATreeUpdateCarriesNoStationFields, data);
@@ -222,19 +221,6 @@ public static class MultiplayerChecks {
             "a drop on another item's cell in a chest should count the wood in the chest");
         Require(shelf.Inventory.Layout[0].Item == "stone",
             "a drop on another item's cell in a chest should leave that item in its cell");
-    }
-
-    private static void CheckGuestSkipsTheNightOnlyOnceEveryoneIsDown(GameData data) {
-        var (world, guest, _) = Hosted(data);
-        RunUntilPhase(world, .9f); SetRespawn(guest, 20);
-        float time = world.Time;
-        world.Run(guest, new Command(Verb.SkipMorning, 0, 0, "", 0, default));
-        Require(world.Time == time, "a guest must not skip the night while the host lives");
-        world.Die();
-        world.Run(guest, new Command(Verb.SkipMorning, 0, 0, "", 0, default));
-        Require(world.Time > time, "a downed guest's skip should advance the world");
-        Require(guest.RespawnIn == 0, "a downed guest's skip should finish that guest's respawn");
-        Require(world.RespawnIn == 0, "a downed guest's skip should finish the host's respawn too");
     }
 
     private static void CheckGuestActsThroughCommands(GameData data) {

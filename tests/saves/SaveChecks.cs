@@ -7,12 +7,42 @@ using static WorldSteps;
 using System.Linq;
 using System.Text.Json.Nodes;
 
-/// <summary>Checks of saves: what a save the game cannot take is refused with.</summary>
+/// <summary>Checks of saves: what a load brings back, and what a save the game cannot take is refused with.</summary>
 public static class SaveChecks {
     public static void Run(GameData data) {
+        Test(CheckLoadKeepsBatchesOrdersMarketAndWorkerCargo, data);
         Test(CheckSaveWithUnknownItemRefused, data);
         Test(CheckSaveFromAnotherVersionIsRefused, data);
         Test(CheckSaveWithInvalidCombatMovementRefused, data);
+    }
+
+    /// <summary>A load brings back a running furnace batch, a cart order on its way, market prices and demand, and a worker's cargo and destination.</summary>
+    private static void CheckLoadKeepsBatchesOrdersMarketAndWorkerCargo(GameData data) {
+        var saved = EmptyWorld(data);
+        var furnace = saved.Add(ThingKind.Furnace, new Vector2(14, 17));
+        furnace.Inventory.Add("wood", 2);
+        furnace.Processing = true;
+        furnace.Progress = 2.5f;
+        PlaceOrder(saved, new TradeOrder { Goods = new() { ["wood"] = 4 }, Buying = true, Value = 7.5f, Elapsed = 17, Signpost = 31 });
+        SetMarket(saved, "wood", 1.1f, 1.4f);
+        var worker = AddWorker(saved, new Vector2(15, 18));
+        worker.Bag.Add("stone", 2);
+        worker.Destination = furnace.Id;
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(saved.Serialize());
+        var loadedFurnace = loaded.Find(furnace.Id);
+        Require(loadedFurnace != null, "save/load should keep the furnace");
+        Require(loadedFurnace.Processing, "save/load should keep the batch running");
+        Require(Math.Abs(loadedFurnace.Progress - 2.5f) < .01f, "save/load should keep the batch's progress");
+        Require(loaded.Orders.Count == 1, "save/load should preserve the order");
+        Require(Math.Abs(loaded.Orders[0].Elapsed - 17) < .01f, "save/load should preserve the order's elapsed cart time");
+        Require(loaded.Orders[0].Goods["wood"] == 4, "save/load should preserve the order's goods");
+        Require(Math.Abs(loaded.KnownPrice("wood") - 1.1f) < .01f, "save/load should preserve market prices");
+        Require(loaded.Workers.Count == 1, "save/load should keep the worker");
+        Require(loaded.Workers[0].Bag["stone"] == 2, "save/load should preserve worker cargo");
+        Require(loaded.Workers[0].Destination == furnace.Id, "save/load should preserve the worker's destination");
+        Require(Math.Abs(loaded.Demand("wood") - 1.4f) < .01f,
+                "save/load should preserve market demand");
     }
 
     /// <summary>A save naming an item the game does not know, in the backpack or as a worker's tool, is refused with a clear reason instead of failing mid-game.</summary>

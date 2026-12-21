@@ -17,8 +17,7 @@ public partial class Game {
     /// <summary>Chest stacks move by deposit, carrying and halving, filter rows take and release items, and the backpack drawer closes on its own.</summary>
     private async Task CheckChestMovesSplitsAndFiltersStacks(Thing chest) {
         await CloseWithEsc(); await ClickOn(chest!);
-        var deposit = Named("deposit"); Require(deposit != null, "Chest context must expose deposit action.");
-        await Click(deposit!);
+        await Click("deposit");
         Require(chest!.Inventory["wood"] > 0 && world.Backpack["steel_axe"] == 1, "Manual deposit must move materials and retain equipped tools.");
         int storedWood = chest.Inventory["wood"];
         await Carry(Cell(0, c => c.TooltipText.StartsWith("Wood")), Cell(1, c => c.TooltipText == ""));

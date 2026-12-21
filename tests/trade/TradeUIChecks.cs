@@ -12,8 +12,36 @@ public partial class Game {
     private async Task RunTradeUIChecks() {
         await TestClean(CheckTradingPostSendsOnlyCratesOffOnACart);
         await TestClean(CheckPriceSheetBuysGoodsAndFetchNeedsAHiredWorker);
+        await TestClean(CheckPriceSheetSectionsCollapseIndependently);
         await TestClean(CheckPriceSheetKeepsItsPlaceWhenFiltersOpen);
         await TestClean(CheckTradingPostFitsItsContentsWhenSwitchingTabs);
+    }
+
+    private async Task CheckPriceSheetSectionsCollapseIndependently() {
+        var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
+        await ClickOn(sign);
+        await Click("coins");
+        Require(Named("price_section_tools") != null && Named("price_section_goods") != null && Named("price_section_schematics") != null,
+            "Town prices must have Tools, Goods and Schematics sections.");
+        await Click("price_section_tools");
+        Require(Named("buy_steel_pick")?.IsVisibleInTree() != true && Named("buy_water")?.IsVisibleInTree() == true,
+            "Closing Tools must hide the steel pickaxe and leave water visible under Goods.");
+        await Click("hardhat");
+        await Click("coins");
+        Require(Named("buy_steel_pick")?.IsVisibleInTree() != true, "Switching tabs must keep Tools closed.");
+        await Click("price_section_goods");
+        Require(Named("buy_water")?.IsVisibleInTree() != true && Named("price_section_schematics")?.IsVisibleInTree() == true,
+            "Closing Goods must hide water and leave the Schematics heading visible.");
+        await Click("price_section_schematics");
+        Require(OnPage("schematics_empty")?.IsVisibleInTree() != true, "Closing Schematics must hide its empty message.");
+        await Click("price_section_schematics");
+        Require(OnPage("schematics_empty")?.IsVisibleInTree() == true, "Opening Schematics must show its empty message when no books are available.");
+        await Click("price_section_goods");
+        await Click("price_section_tools");
+        Require(Named("buy_steel_pick")?.IsVisibleInTree() == true && Named("buy_water")?.IsVisibleInTree() == true,
+            "Opening Tools and Goods must show their prices again.");
+        RemoveThings(Hosted, t => t == sign);
+        await CloseWithEsc();
     }
 
     private async Task CheckTradingPostSendsOnlyCratesOffOnACart() {
