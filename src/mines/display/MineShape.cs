@@ -5,13 +5,18 @@ namespace ChopChopMeow;
 
 /// <summary>Cached mine portal and rock face, and the rock surfaces inside the passage.</summary>
 internal static class MineShape {
-    public const float FaceThickness = .65f;
-    private static ArrayMesh? outline, tunnel, portal, face, cutBed;
+    public const float FaceThickness = .65f, MouthHeight = 1.76f;
+    private static ArrayMesh? outline, tunnel, portal, face;
+    private static readonly Vector2[] MouthCorners = [
+        new(-MinePassage.MouthHalfWidth, .02f), new(-MinePassage.MouthHalfWidth, .9f), new(-MinePassage.MouthHalfWidth, 1.66f),
+        new(-.4f, MouthHeight), new(.4f, MouthHeight),
+        new(MinePassage.MouthHalfWidth, 1.66f), new(MinePassage.MouthHalfWidth, .9f), new(MinePassage.MouthHalfWidth, .02f),
+    ];
+    internal static ReadOnlySpan<Vector2> MouthProfile => MouthCorners;
     public static Mesh Outline => outline ??= BuildOutline();
     public static Mesh Tunnel => tunnel ??= BuildTunnel();
     public static Mesh Portal => portal ??= BuildPortal();
     public static Mesh Face => face ??= BuildFace();
-    public static Mesh CutBed => cutBed ??= BuildCutBed();
     public static readonly StandardMaterial3D Timber = ModelKit.Vertex(Surface.Wood, .9f);
     public static readonly StandardMaterial3D Rock = ModelKit.Vertex(Surface.Stone, .98f);
     public static readonly StandardMaterial3D Unlit = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
@@ -61,11 +66,21 @@ internal static class MineShape {
         return s.Commit();
     }
 
-    private static ArrayMesh BuildCutBed() {
-        var s = Begin();
-        // The mountain is cut to its floor under the overhead camera. Fill the exposed ground beside the passage.
-        Quad(s, new(-5, -.025f, 0), new(5, -.025f, 0), new(5, -.025f, -1), new(-5, -.025f, -1), Vector3.Up, "625c50");
-        return s.Commit();
+    /// <summary>The same rock opening, filled with the bright view from underground.</summary>
+    internal static Mesh Daylight() {
+        using var mesh = Begin();
+        for (int i = 0; i < MouthCorners.Length; i++) {
+            Add(MouthCorners[i], 0);
+            Add(MouthCorners[(i + 1) % MouthCorners.Length], 0);
+            Add(new Vector2(0, MouthHeight * .55f), 1);
+        }
+        return mesh.Commit();
+
+        void Add(Vector2 at, float center) {
+            mesh.SetUV(at);
+            mesh.SetUV2(new Vector2(center, 0));
+            mesh.AddVertex(new Vector3(at.X, at.Y, 0));
+        }
     }
 
     private static ArrayMesh BuildFace() {
@@ -93,6 +108,8 @@ internal static class MineShape {
             var low = Point(x, 0); var high = Point(x, rows);
             Quad(s, low, high, Behind(high), Behind(low), x == 0 ? Vector3.Left : Vector3.Right, "61594c");
         }
+        Quad(s, Behind(Point(0, 0)), Behind(Point(cols, 0)), Behind(Point(cols, rows)), Behind(Point(0, rows)),
+            Vector3.Forward, "5f584f");
         return s.Commit();
     }
 

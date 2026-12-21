@@ -9,8 +9,6 @@ uniform sampler2D traffic : filter_linear, repeat_disable;
 uniform sampler2D shade : filter_linear, repeat_disable;
 uniform sampler2D contact : filter_linear, repeat_disable;
 uniform vec4 mines[5];
-uniform vec4 mine_cut;
-uniform float mine_cut_length = 0.0;
 // The middle of the cave's mouth on the ground, and the way in from it.
 uniform vec4 cave_mouth;
 uniform vec4 tunnel_axis;

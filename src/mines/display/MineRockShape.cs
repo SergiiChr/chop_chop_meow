@@ -50,7 +50,7 @@ internal static class MineRockShape {
             var host = tint % 3 == 0 ? new Color("59604c") : new Color("55524c");
             s.SetNormal(normal);
             foreach (var vertex in new[] { a, b, c }) {
-                float shoulder = Math.Max(Math.Abs(vertex.X) - .72f, vertex.Y - 1.76f);
+                float shoulder = Math.Max(Math.Abs(vertex.X) - MinePassage.MouthHalfWidth, vertex.Y - MineShape.MouthHeight);
                 float edgeBlend = Math.Clamp(shoulder / 1.5f, 0, 1) * .78f;
                 s.SetColor(ore.Lerp(host, Math.Max(blend, edgeBlend)));
                 s.AddVertex(vertex);
@@ -85,12 +85,15 @@ internal static class MineRockShape {
                 Quad(rings[row][i], rings[row][next], rings[row + 1][next], rings[row + 1][i], outward, row + i / 2, blend);
             }
         // The mouth is a deliberate aperture; nothing is drawn across the tunnel opening.
-        Vector3[] corners = { new(-MinePassage.MouthHalfWidth, .02f, depth[0]), new(-MinePassage.MouthHalfWidth, .9f, depth[0]), new(-MinePassage.MouthHalfWidth, 1.66f, depth[0]), new(-.4f, 1.76f, depth[0]), new(.4f, 1.76f, depth[0]), new(MinePassage.MouthHalfWidth, 1.66f, depth[0]), new(MinePassage.MouthHalfWidth, .9f, depth[0]), new(MinePassage.MouthHalfWidth, .02f, depth[0]) };
+        var corners = MineShape.MouthProfile;
         var mouth = new Vector3[15];
         for (int i = 0; i < corners.Length - 1; i++) {
-            mouth[i * 2] = corners[i]; mouth[i * 2 + 1] = corners[i].Lerp(corners[i + 1], .5f);
+            var point = corners[i];
+            var midpoint = point.Lerp(corners[i + 1], .5f);
+            mouth[i * 2] = new(point.X, point.Y, depth[0]);
+            mouth[i * 2 + 1] = new(midpoint.X, midpoint.Y, depth[0]);
         }
-        mouth[^1] = corners[^1];
+        mouth[^1] = new(corners[^1].X, corners[^1].Y, depth[0]);
         for (int i = 0; i < mouth.Length; i++) {
             int next = (i + 1) % mouth.Length;
             Quad(rings[0][i], rings[0][next], mouth[next], mouth[i], Vector3.Back, i / 2, .03f);

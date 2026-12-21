@@ -175,17 +175,6 @@ internal sealed class TerrainView {
         if (size != tunnelSize) { RenderingServer.MaterialSetParam(materialRid, TunnelSize, size); tunnelSize = size; }
     }
 
-    private static readonly StringName MineCut = "mine_cut", MineCutLength = "mine_cut_length";
-    private MinePassage? mineCutaway;
-
-    internal void MineOpening(MinePassage? passage) {
-        if (mineCutaway == passage) return;
-        mineCutaway = passage;
-        RenderingServer.MaterialSetParam(materialRid, MineCutLength, passage?.OpenLength ?? 0);
-        if (passage is MinePassage mine)
-            RenderingServer.MaterialSetParam(materialRid, MineCut, new Vector4(mine.Mouth.X, mine.Mouth.Y, mine.Inward.X, mine.Inward.Y));
-    }
-
     /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>
     private static float GroundHeight(Vector2 p) => Math.Max(0, MountainShape.Height(p) - .03f) * (1 - ValleyCaves.MouthWay(p)) - Terrain.FloorDepth(p);
 

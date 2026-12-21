@@ -2375,7 +2375,9 @@ Delivering `Mine.Materials` moves it to `MineStage.Supplied`. A player or worker
 `MinePassage` measures depth inward from the mouth and distance across the passage from its centreline.
 `At`, `Depth` and `Across` convert between mine coordinates and the valley map. `Contains` follows the widening entrance and stops at `OpenLength`.
 `Face` gives the centre of the rock face. The floor is level with the valley, so players and workers walk across the mouth on the same map.
-The overhead view cuts away roof rock around the passage, and first person shows the ceiling.
+Like the utility tunnel, the mine switches to an underground view as soon as the player crosses its mouth.
+The overhead view takes off the roof, and first person shows the ceiling.
+The passage uses the same daylight through the mouth as the utility tunnel. Stepping outside restores the valley view.
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
 `Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.

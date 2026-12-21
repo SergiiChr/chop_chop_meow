@@ -31,26 +31,7 @@
     float tunnel_across = dot(tunnel_offset, vec2(-tunnel_axis.w, tunnel_axis.z));
     if (tunnel_opening(vec3(tunnel_depth, tunnel_across, v_vertex.y), tunnel_size)) discard;
 
-    // Open the mountain above the passage under the overhead camera, while keeping its shadows.
-    if (mine_cut_length > 0.0 && !IN_SHADOW_PASS && cutaway_back.y > 0.05) {
-        vec2 offset = v_vertex.xz - mine_cut.xy;
-        vec2 projected = offset - cutaway_back.xz * (max(0.0, v_vertex.y - 0.25) / cutaway_back.y);
-        vec2 delta = offset - projected;
-        vec2 inward = mine_cut.zw;
-        vec2 side = vec2(inward.y, -inward.x);
-        float along = dot(projected, inward);
-        float across = dot(projected, side);
-        // Track both feet and heads so a camera looking across the passage can still see the crew.
-        float at_head = clamp(1.8 / max(v_vertex.y - 0.25, 1.8), 0.0, 1.0);
-        float head_along = along + dot(delta, inward) * at_head;
-        float head_across = across + dot(delta, side) * at_head;
-        float edge = max(max(-1.6 - max(along, head_along), min(along, head_along) - mine_cut_length - 0.75),
-            max(min(across, head_across), -max(across, head_across)) - 1.83);
-        float broken = 0.12 * sin(dot(offset, vec2(6.5, 9.1))) + 0.07 * sin(v_vertex.y * 22.0 + along * 5.0);
-        if (v_vertex.y > 0.015 && edge < broken) discard;
-    }
-
-    // Let first-person views see through the mountain skin into the rock shell at each mine mouth.
+    // Let the camera see through the mountain skin into the rock shell at each mine mouth.
     for (int mine = 0; mine < 5; mine++) {
         vec2 offset = v_vertex.xz - mines[mine].xy;
         vec2 face = mines[mine].zw;

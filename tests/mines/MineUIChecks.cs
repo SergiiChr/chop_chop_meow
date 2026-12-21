@@ -11,6 +11,7 @@ public partial class Game {
     /// <summary>The UI checks of mines: marking one at every ore, excavating a mine by hand and its page through the stages.</summary>
     private async Task RunMineUIChecks() {
         await TestClean(CheckAMineIsMarkedAtTheCliffOfEveryOreByAClick);
+        await TestClean(CheckMineSwitchesToTheCutawayAtTheMouth);
         await TestClean(CheckRightMouseExcavatesTheOpenMineFace);
         await TestClean(CheckMinePageFollowsTheMineThroughItsStages);
     }
@@ -40,22 +41,52 @@ public partial class Game {
         RemoveThings(Hosted, t => t.Kind == ThingKind.Mine); await CloseWithEsc(); await WarpAndWait(home);
     }
 
-    /// <summary>Holding the right mouse button on the rock face walks the player into the passage and excavates stone.</summary>
+    /// <summary>Walking across the mine mouth switches between the valley and the underground cutaway.</summary>
+    private async Task CheckMineSwitchesToTheCutawayAtTheMouth() {
+        var start = Hosted.Player;
+        var cliff = await StandAtIronCliff();
+        var mine = Hosted.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
+        var passage = new MinePassage(mine);
+        var ore = Hosted.ThingsOf(ThingKind.Iron).OrderBy(t => t.Pos.DistanceSquaredTo(mine.Pos)).First();
+        await WarpAndWait(passage.At(-.4f));
+        await Until(() => view.PropOf(ore.Id) is { Shown: true } && view.PropOf(mine.Id) is { Shown: true },
+            "the mine entrance and nearby iron showing from the valley", 3);
+        var environment = view.GetWorld3D().Environment;
+        Require(environment.BackgroundColor != Colors.Black, "the valley should stay visible right up to the mine mouth");
+        await Holding(Key.D, () => Until(() => passage.Depth(world.Player) > .1f, "walking through the mine mouth", 3));
+        Require(environment.BackgroundColor == Colors.Black && view.PropOf(ore.Id) is { Shown: false }
+            && view.PropOf(mine.Id) is { Shown: true }, "crossing the mouth should immediately show only the underground passage");
+        await Holding(Key.A, () => Until(() => passage.Depth(world.Player) < -.1f, "walking back into the valley", 3));
+        Require(environment.BackgroundColor != Colors.Black && view.PropOf(ore.Id) is { Shown: true },
+            "stepping out of the mine should immediately restore the valley");
+        OpenMine(mine);
+        mine.MineExcavated = MinePassage.ExcavationLimit;
+        passage = new MinePassage(mine);
+        await WarpAndWait(passage.At(passage.OpenLength - 1));
+        await Until(() => environment.BackgroundColor == Colors.Black && view.PropOf(mine.Id) is { Shown: true },
+            "the passage staying visible past sight of its entrance", 3);
+        RemoveThings(Hosted, t => t == mine);
+        await WarpAndWait(start);
+        await CloseWithEsc();
+    }
+
+    /// <summary>Holding the right mouse button on the exposed rock face walks up to it and excavates stone.</summary>
     private async Task CheckRightMouseExcavatesTheOpenMineFace() {
         var start = Hosted.Player;
         var cliff = await StandAtIronCliff();
         var mine = Hosted.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
         OpenMine(mine);
-        await WarpAndWait(mine.Pos + cliff.Face * 2);
+        var passage = new MinePassage(mine);
+        await WarpAndWait(passage.At(.2f));
         Give(Hosted, "steel_pick", 1);
         await Until(() => view.PropOf(mine.Id) is { Shown: true } && world.Backpack["steel_pick"] > 0,
             "the open mine appearing and the player carrying the steel pick", 2);
-        var face = mine.Pos - cliff.Face * 5.28f;
+        var face = passage.Face;
         await Until(() => view.PickMineFace(view.Screen(face, .95f))?.Id == mine.Id, "the mine face picking from the overhead view", 3);
         var point = RightPress(face, .95f);
         int soundsBefore = sounds.Played;
         await Until(() => mine.Output!["stone"] > 0 && view.PlayerAnimation == ActorAction.SteelMine
-            && sounds.Heard("mine_ore", soundsBefore), "the player walking in, striking the rock face and excavating stone", 8);
+            && sounds.Heard("mine_ore", soundsBefore), "the player walking up to the face, striking it and excavating stone", 8);
         Require((Hosted.Player - mine.Pos).Dot(cliff.Face) < -2.28f && mine.Output!.Count == mine.Output["stone"],
             "the player must work inside the mine and excavate stone");
         await ReleaseGather(point);

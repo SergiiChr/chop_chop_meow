@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 /// <summary>Static ground dressing, short-lived particle effects and the developer animation review.</summary>
 public partial class WorldView {
     private MeshInstance3D sandIsland = null!;
-    private readonly Dictionary<Cliff, (Node3D Wall, MeshInstance3D Outcrop, MeshInstance3D Plug)> mineEntrances = new();
+    private readonly Dictionary<Cliff, MeshInstance3D> minePlugs = new();
     private readonly Random effectRandom = new(1337);
     private float Jitter() => (float)effectRandom.NextDouble();
 
@@ -88,7 +88,7 @@ public partial class WorldView {
         var outcrop = MineModel.Outcrop(parent, cliff, rock);
         var plug = Add(outcrop, MineShape.Face, MineShape.Rock, new Vector3(0, 0, MineModel.PortalDepth - .035f));
         plug.Scale = new Vector3(MinePassage.MouthHalfWidth / MinePassage.HalfWidth, 1.77f / MinePassage.Ceiling, 1);
-        mineEntrances.Add(cliff, (wall, outcrop, plug));
+        minePlugs.Add(cliff, plug);
         var rng = new Random(seed);
         float R() => (float)rng.NextDouble();
         for (float x = -cliff.HalfLength - .4f; x <= cliff.HalfLength + .4f; x += .8f) {

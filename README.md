@@ -1534,7 +1534,7 @@ An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wage
 ## Mines
 
 Mark a mine for free from the building plans. The plan snaps to a cliff between its two deposits, with one mine per cliff.
-Walk through the entrance as soon as it is marked. The overhead camera cuts away rock near the passage so you can see inside.
+Walk through the entrance as soon as it is marked. The overhead view switches to the underground cutaway as you cross the entrance. The valley comes back into view as you step outside.
 
 Deliver 50 wood, 10 iron bars and 50 stone from the backpack or assign workers to haul them.
 Hold the right mouse button on the supplied mine with a hammer or assign a builder to fit the frame. One builder takes about a working day.
