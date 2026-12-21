@@ -11,6 +11,8 @@ public partial class Game {
     private NetScene HiringNetScene => new("hiring-tiers", null, HostSeesTheGuestsSkilledHire, GuestHiresASkilledWorker);
 
     private async Task HostSeesTheGuestsSkilledHire(PlayerState guest) {
+        // The guest checks the contents of the starter backpack before this scene adds coins.
+        await Signaled("hiring-guest-ready");
         var post = Hosted.Add(ThingKind.Signpost, guest.Pos + new Vector2(1, 0));
         int coins = guest.Backpack[Inventory.Coins];
         Give(guest, Inventory.Coins, 250);
@@ -24,6 +26,7 @@ public partial class Game {
     }
 
     private async Task GuestHiresASkilledWorker() {
+        Signal("hiring-guest-ready");
         int postId = int.Parse(await Signaled("hiring-post"), CultureInfo.InvariantCulture);
         var post = await Until(() => world.Find(postId), t => t != null, "the guest seeing the hiring post");
         kit.Run(() => world.Hire(post!, WorkerTier.Skilled));
