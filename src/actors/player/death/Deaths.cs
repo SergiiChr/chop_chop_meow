@@ -19,8 +19,11 @@ public sealed class Deaths(World world) {
 
     internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
         bool blown = cause == DeathCause.Blast;
-        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
-        if (cause == DeathCause.FriendlyFire) S.Mauled = false;
+        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge;
+        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true
+            || S.Actor.BoarHit is { Knockdown: true, Age: >= BoarHit.Land and < BoarHit.GetUp };
+        S.Actor.BoarHit = null;
+        if (combat) S.Mauled = false;
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) world.Boats.FellOverboard(S.Actor);
         world.Piers.Release(S.Actor);
@@ -32,7 +35,7 @@ public sealed class Deaths(World world) {
         var killer = S.Mauled && !world.Caves.Underground && !blown ? world.Hunters.FirstOrDefault(w => w.Pinning) : null;
         var downed = killer == null ? Vector2.Zero : S.Actor.DownedToward != Vector2.Zero ? S.Actor.DownedToward : (killer.Pos - world.Player).Normalized();
         int corpseId = 0;
-        if (!blown && (cause == DeathCause.FriendlyFire || S.Actor.FatalWolfBlow != null || S.Mauled)) {
+        if (!blown && (combat || S.Actor.FatalWolfBlow != null || S.Mauled)) {
             var toward = fallAway != Vector2.Zero ? fallAway
                 : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
             corpseId = world.CombatCorpses.Leave(S.Actor, world.Player, toward, S.Mauled ? world.Data.RespawnSeconds : 0,

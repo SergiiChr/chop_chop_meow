@@ -17,6 +17,9 @@ public static class BadlandsGrowth {
     private const float DryTrees = .25f, DryBushes = 1 / 3f;
     /// <summary>Metres a Badlands birch, rock or bush keeps from anything else, as the valley's loose resources do.</summary>
     private const float Room = 1.3f;
+    private const float OakSpacing = 3.4f, GroveRadius = 4.6f;
+    private const int OaksPerGrove = 4, GroveAttempts = 48;
+    private static readonly Vector2[] OakGroves = [new(-25, 23), new(18, 20), new(66, 126), new(54, 194)];
 
     internal enum Plant { Grass, Reeds, Tree, Rock, Bush }
 
@@ -94,6 +97,22 @@ public static class BadlandsGrowth {
             Scatter(across, outwards, spots);
             foreach (var spot in spots) Add(spot.Plant, spot.At);
         }
+        var random = new Random(42257);
+        var oaks = new List<Thing>();
+        foreach (var center in OakGroves) {
+            var grove = BadlandsTerrain.Point(center.X, center.Y);
+            int planted = 0;
+            for (int i = 0; i < GroveAttempts && planted < OaksPerGrove; i++) {
+                var direction = Vector2.FromAngle(random.NextSingle() * Mathf.Tau);
+                var at = grove + direction * (GroveRadius * MathF.Sqrt(random.NextSingle()));
+                if (!BadlandsTerrain.Open(at) || BadlandsTerrain.InWater(at) || InTunnelApproach(at) || Crowded(at, OakSpacing)) continue;
+                world.S.NextId += (World.TreeSpecies - world.S.NextId % World.TreeSpecies) % World.TreeSpecies;
+                oaks.Add(world.Add(ThingKind.Tree, at, World.TreeWood));
+                Take(at);
+                planted++;
+            }
+        }
+        foreach (var oak in oaks) world.LeafSpots.PlaceBeside(oak);
 
         void Add(Plant plant, Vector2 at) {
             if (plant is Plant.Grass or Plant.Reeds || BadlandsTerrain.InWater(at) || InTunnelApproach(at) || Crowded(at)) return;
@@ -113,11 +132,13 @@ public static class BadlandsGrowth {
             return pastMouth is >= -1 and < 10 && Math.Abs(TunnelTerrain.Across(at)) < TunnelTerrain.WideHalfWidth + 1;
         }
 
-        bool Crowded(Vector2 at) {
-            var cell = Cell(at);
-            for (int y = -1; y <= 1; y++)
-                for (int x = -1; x <= 1; x++)
-                    if (taken.TryGetValue(cell + new Vector2I(x, y), out var near) && near.Exists(p => p.DistanceTo(at) < Room)) return true;
+        bool Crowded(Vector2 at, float spacing = Room) {
+            var min = Cell(at - Vector2.One * spacing);
+            var max = Cell(at + Vector2.One * spacing);
+            for (int y = min.Y; y <= max.Y; y++)
+                for (int x = min.X; x <= max.X; x++)
+                    if (taken.TryGetValue(new Vector2I(x, y), out var near))
+                        foreach (var p in near) if (p.DistanceSquaredTo(at) < spacing * spacing) return true;
             return false;
         }
 

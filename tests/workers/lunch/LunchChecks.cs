@@ -34,7 +34,7 @@ internal static class LunchChecks {
     }
 
     private static void CheckCrewLunchesAtTheNearestFireAndGoesBackToWork(GameData data) {
-        var (world, tree, _, near, forge, cutter, pumper, hauler) = StartDayCrew(data);
+        var (world, log, _, near, forge, cutter, pumper, hauler) = StartDayCrew(data);
         float At(float hour) => (hour - 6) / 24 * data.DaySeconds;
         RunUntil(world, At(data.LunchHour) - 5);
         forge.Heat = 100;
@@ -42,7 +42,7 @@ internal static class LunchChecks {
         Require(world.Lunch, "the clock should be at lunch hour");
         Require(world.Workers.All(w => Seated(w) && w.Pos.DistanceTo(near.Pos) < 2),
             "at lunch the whole crew should sit around the campfire");
-        Require(cutter.Assignment == tree.Id, "lunch should keep the cutter's assignment");
+        Require(cutter.Assignment == log.Id, "lunch should keep the cutter's assignment");
         Require(pumper.Assignment == forge.Id, "lunch should keep the pumper's assignment");
         Require(hauler.Assignment == forge.Id, "lunch should keep the hauler's assignment");
         Require(forge.Heat < World.SteelHeat, "with the crew at lunch the forge should cool below the clear bar");

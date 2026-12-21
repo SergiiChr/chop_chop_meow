@@ -11,12 +11,14 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace ChopChopMeow;
 
-/// <summary>Names one entry of a world update: a thing, worker, wolf, trade order, ferry, player or player's backpack by its id, or one entry shared by all players.</summary>
+/// <summary>Names one entry of a world update by its kind and id, or one entry shared by all players.</summary>
 public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte Thing = (byte)'t', Worker = (byte)'w', Wolf = (byte)'f', Order = (byte)'o', Player = (byte)'p', State = (byte)'s', Work = (byte)'k', Paths = (byte)'g', Pipes = (byte)'u', PipeWater = (byte)'v', PipeJam = (byte)'j', Sand = (byte)'b', CampfireMusic = (byte)'m', Clock = (byte)'c', Backpack = (byte)'i', Ferry = (byte)'r';
     /// <summary>A committed surface crossing, keyed by player ID or the negative of a worker ID.</summary>
     public const byte Crossings = (byte)'x';
+    public const byte RatBurrow = (byte)'q';
     public const byte FishSchoolRelocations = (byte)'h';
+    public const byte Boar = (byte)'a';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>
@@ -55,7 +57,7 @@ public sealed class WorldUpdates {
     private static readonly JsonSerializerOptions Compact = new(GameData.Json) { WriteIndented = false };
     // Entries shared separately from the state, the fog each machine works out, and the wolves inside the dens, which no window shows.
     // The clock has a small entry of its own: a guest copies a changed entry whole, and the clock changes on every update.
-    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.Explored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.FishSchoolRelocations) }.ToHashSet();
+    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.Boars), nameof(SaveState.RatBurrows), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.Explored), nameof(SaveState.BadlandsExplored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.FishSchoolRelocations) }.ToHashSet();
     // The state entry carries every field except those sent separately and the fog, which each machine works out.
     private static readonly JsonSerializerOptions Rest = new(Compact) {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver {
@@ -138,7 +140,10 @@ public sealed class WorldUpdates {
             if (w.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 KeepCrossing(snapshot, new CrossingRange(crossing, w.SurfaceCrossing), -w.Id);
         }
+        foreach (var burrow in s.RatBurrows) Write(snapshot, new EntryKey(EntryKey.RatBurrow, burrow.Id), burrow, UpdateJson.Default.RatBurrow);
         foreach (var w in s.Wolves) Write(snapshot, new EntryKey(EntryKey.Wolf, w.Id), w, UpdateJson.Default.Wolf);
+        if (s.Boars.Count > 0 && HasBadlandsPlayer(s))
+            foreach (var boar in s.Boars) Write(snapshot, new EntryKey(EntryKey.Boar, boar.Id), boar, UpdateJson.Default.BadlandsBoar);
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
         foreach (var f in s.Ferries) Write(snapshot, new EntryKey(EntryKey.Ferry, f.Id), f, UpdateJson.Default.FerryState);
         foreach (var p in s.Players) {
@@ -157,6 +162,13 @@ public sealed class WorldUpdates {
         }
         last = snapshot;
         return snapshot;
+    }
+
+    /// <summary>Boars keep moving on the host while everyone is elsewhere. The window only draws them from the Badlands surface.</summary>
+    private static bool HasBadlandsPlayer(SaveState state) {
+        foreach (var player in state.Players)
+            if (player.CaveFloor == null && BadlandsTerrain.Contains(player.Pos)) return true;
+        return false;
     }
 
     private void KeepCrossing(Snapshot snapshot, CrossingRange range, int actor) {
@@ -375,19 +387,24 @@ public sealed class WorldUpdates {
     /// Applies changed numbers in place when the two entries have the same field names in the same order.
     /// If the field names or order change, or a changed value is not a number, leaves the target for the full entry to replace.
     /// </summary>
-    public bool SetNumbers<T>(T target, byte[] then, byte[] now) where T : class {
+    public bool SetNumbers<T>(T target, ReadOnlySpan<byte> then, ReadOnlySpan<byte> now) where T : class {
         if (!SameOrderedFields(now, then)) return false;
         changedNumbers.Clear();
         Range? boatMotion = null;
+        (Range Then, Range Now)? ratMotion = null;
         for (int i = 0; i < nowFields.Count; i++) {
             var field = nowFields[i];
             if (Value(then, thenFields[i]).SequenceEqual(Value(now, field))) continue;
             var name = Name(now, field);
             if (target is Thing { Boat: not null } && name.SequenceEqual("Boat"u8)) { boatMotion = field; continue; }
+            if (target is RatBurrow { Rat: not null } && name.SequenceEqual("Rat"u8)) { ratMotion = (thenFields[i], field); continue; }
             int number = Numbers<T>.Of(name);
             if (number < 0) return false;
             changedNumbers.Add((field, number));
         }
+        // A roaming update changes only the resident. The nested read can reuse the field buffers because this read is done.
+        if (ratMotion is { } resident && target is RatBurrow { Rat: { } rat })
+            return changedNumbers.Count == 0 && SetNumbers(rat, Value(then, resident.Then), Value(now, resident.Now));
         if (boatMotion is Range motion && target is Thing { Boat: { } boat }) {
             // The compact writer leaves zeros out. A hull that slows to a stop must drop the previous update's speed.
             boat.Heading = boat.Speed = boat.TurnSpeed = boat.LaunchLeft = 0;

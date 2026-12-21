@@ -98,6 +98,19 @@ public static class PierSite {
     internal static System.ReadOnlySpan<Rect2> RubRails => rubRails;
     // Rub rails and the cradle are boat obstacles, not walking surfaces or sand footprints.
     private static readonly Rect2[] deckObstacles = [MainDeck, WestApron, Finger, Stairs, .. rubRails];
+
+    /// <summary>The deck and its steps projected onto the world map at a snapped shore anchor.</summary>
+    internal static Rect2 FootprintAt(Vector2 anchor) {
+        float rotation = RotationAt(anchor);
+        var bounds = new Rect2(anchor, Vector2.Zero);
+        foreach (var part in deckObstacles) {
+            bounds = bounds.Expand(anchor + part.Position.Rotated(rotation));
+            bounds = bounds.Expand(anchor + part.End.Rotated(rotation));
+            bounds = bounds.Expand(anchor + new Vector2(part.Position.X, part.End.Y).Rotated(rotation));
+            bounds = bounds.Expand(anchor + new Vector2(part.End.X, part.Position.Y).Rotated(rotation));
+        }
+        return bounds;
+    }
     private static readonly Rect2[] boatObstacles = BoatObstacleParts();
     internal static System.ReadOnlySpan<Rect2> BoatObstacles => boatObstacles;
     internal static int SlipObstacleStart => deckObstacles.Length;

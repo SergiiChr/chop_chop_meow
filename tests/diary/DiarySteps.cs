@@ -1,3 +1,4 @@
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -21,9 +22,9 @@ internal static class DiarySteps {
     public static Thing ChopUntilAPageFalls(World world, Thing tree) {
         world.Player = tree.Pos + Vector2.Right;
         for (int tries = 0; tries < Tries && world.ThingsOf(ThingKind.FallenPage).Count == 0; tries++) {
-            int before = tree.Remaining;
-            world.Gather(tree, world.Data.GatherSeconds);
-            Require(tree.Remaining < before, "each chop should take wood off the tree");
+            var wood = world.Find(tree.Id) ?? world.ThingsOf(ThingKind.Log).First(log => log.OfTree == tree.Id);
+            world.Player = wood.Pos + Vector2.Right;
+            world.Gather(wood, world.Data.GatherSeconds);
         }
         Require(world.ThingsOf(ThingKind.FallenPage).Count == 1, $"a page should fall off a tree within {Tries} chops");
         return world.ThingsOf(ThingKind.FallenPage)[0];
