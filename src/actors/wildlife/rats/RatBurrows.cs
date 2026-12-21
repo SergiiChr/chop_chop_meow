@@ -53,7 +53,7 @@ public sealed class RatBurrows(World world) {
                 var home = s.RatBurrows[i];
                 if (home.Rat is not Rat rat) continue;
                 if (!rat.Fed || rat.AboveGround && !DryGround(home.Pos)) { Empty(home, emptiedAt); continue; }
-                if (rat.Activity == RatActivity.FedAtHome) rat.Activity = RatActivity.Sheltered;
+                // Keep a completed arrival through daylight so the view can finish drawing the entry.
                 Spread(home, lastNight);
             }
             s.RatNight = 0;

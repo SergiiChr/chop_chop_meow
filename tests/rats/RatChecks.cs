@@ -15,6 +15,7 @@ internal static class RatChecks {
         Test(CheckChestCrateBarrelAndCansKeepFoodSafe, data);
         Test(CheckFedRatsSpreadUntilTheirNeighborhoodFillsAndEmptyBurrowsShrink, data);
         Test(CheckAFedRatOutsideAtDawnWalksBackToItsBurrow, data);
+        Test(CheckDawnKeepsTheRatsCompletedReturn, data);
         Test(CheckARatCannotEmergeThroughAChestBuiltOverItsBurrow, data);
         Test(CheckAFedRatAbandonsItsBurrowIfItIsCoveredWhileOutside, data);
         Test(CheckRoamingRatUpdatesMoveTheSameGuestRatInPlace, data);
@@ -136,6 +137,18 @@ internal static class RatChecks {
         SafeTick(world, 20, until: () => home.Rat is { AboveGround: false });
         Require(home.Rat is { Activity: RatActivity.FedAtHome } returned && returned.Pos == home.Pos,
             "a fed rat should finish walking home after dawn");
+    }
+
+    private static void CheckDawnKeepsTheRatsCompletedReturn(GameData data) {
+        var world = RatClearing(data);
+        var home = BurrowNearSpawn(world);
+        var pile = world.Add(ThingKind.Pile, Terrain.Spawn);
+        pile.Inventory.Add("berries", 1);
+        StartRatNight(world);
+        SafeTick(world, 20, until: () => home.Rat is { Activity: RatActivity.FedAtHome });
+        Require(home.Rat is { Activity: RatActivity.FedAtHome }, "the fed rat should reach its burrow before dawn");
+        EndRatNight(world);
+        Require(home.Rat is { Activity: RatActivity.FedAtHome }, "dawn should leave the completed arrival available to finish drawing the entry");
     }
 
     private static void CheckARatCannotEmergeThroughAChestBuiltOverItsBurrow(GameData data) {
