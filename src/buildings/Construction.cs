@@ -72,6 +72,7 @@ public sealed class Construction(World world) {
         if (world.S.Sheltered != 0) return "Leave the cabin first.";
         bool below = world.Caves.Underground;
         if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
+        if (!below && !portable && !digging && LandBlocks(kind, p, rotation)) return LandClaims.OutsideOwnedLand;
         if (kind == ThingKind.SteelPiping) {
             if (!Enum.IsDefined(pipeShape)) return "Choose a pipe shape.";
             var tile = Terrain.TileAt(p);
@@ -86,7 +87,8 @@ public sealed class Construction(World world) {
         if (!below && kind != ThingKind.ExplosiveCharge && world.WolfPatrols.NearStandingDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
         if (kind == ThingKind.Tunnel) return world.Tunnel.PlacementBlock(p);
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
-        if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p);
+        if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p)
+            ?? (world.LandClaims.OwnsFootprint(PierSite.FootprintAt(PierSite.Snap(p))) ? null : LandClaims.OutsideOwnedLand);
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
         if (!digging)
             foreach (var pier in world.ThingsOf(ThingKind.Pier))
@@ -136,6 +138,16 @@ public sealed class Construction(World world) {
             ThingKind.ExplosiveCharge => "That explosive charge is no longer in your backpack.",
             _ => "That barrel is no longer available."
         };
+    }
+    private bool LandBlocks(ThingKind kind, Vector2 at, float rotation) {
+        if (LandClaims.At(at) is not LandClaim claim) return false;
+        if (kind == ThingKind.Pier) return !world.LandClaims.Owns(claim);
+        var half = kind switch {
+            ThingKind.GravelPath or ThingKind.SteelPiping => Vector2.One * .5f,
+            ThingKind.StrawBed => new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength).Rotated(rotation).Abs(),
+            _ => Vector2.One * World.Footprint(kind),
+        };
+        return !world.LandClaims.OwnsFootprint(new Rect2(at - half, half * 2));
     }
     /// <summary>
     /// What refuses a building the acting player's backpack does not hold the cost of, or null when it does.
@@ -226,9 +238,17 @@ public sealed class Construction(World world) {
     /// Returns a new building, or null after laying a gravel path or steel pipe tile or refusing placement.
     /// </summary>
     public Thing? Build(ThingKind kind, Vector2 p, float rotation = 0, PipeShape pipeShape = PipeShape.Straight) {
-        if (!world.Data.Buildings.ContainsKey(kind)) return null;
+        if (!world.Data.Buildings.ContainsKey(kind) || !p.IsFinite()) return null;
         var snapped = Snap(kind, p);
         var blocked = PlacementBlock(kind, kind == ThingKind.Pier ? p : snapped, rotation: rotation, pipeShape: pipeShape);
+        bool badlands = !world.Caves.Underground && BadlandsTerrain.Contains(p);
+        if (badlands || blocked == LandClaims.OutsideOwnedLand) {
+            if (!ValidRotation(kind, rotation) || world.Busy()) return null;
+            // A refused build changes the settlement's goals, so even this attempt must reach its server.
+            if (world.Remote && world.Forwarded(Verb.Build, item: kind.Id(), at: p, rotation: rotation, pipeShape: pipeShape)) return null;
+            if (badlands) world.S.Milestones.Add(LandClaims.BadlandsBuildAttempt);
+            if (blocked == LandClaims.OutsideOwnedLand) world.S.Milestones.Add(LandClaims.PrivateProperty);
+        }
         p = snapped;
         if (kind == ThingKind.Pier) rotation = PierSite.RotationAt(p);
         if (blocked != null) { world.Say(blocked); return null; }

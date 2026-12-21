@@ -762,11 +762,11 @@ public sealed class PlayerControl {
             Mode = new ClickMode.Normal();
             return;
         }
-        bool sent = Sent(at);
+        bool fits = Fits(at);
         if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!sent || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) && CanPlaceAgain()) return;
+        if (!fits || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();
@@ -787,8 +787,8 @@ public sealed class PlayerControl {
         else Put();
     }
 
-    /// <summary>Whether a placement at <paramref name="at"/> goes to the server, which it does when nothing here blocks it.</summary>
-    private bool Sent(Vector2 at) {
+    /// <summary>Whether a placement at <paramref name="at"/> can go ahead under the rules shown by its preview.</summary>
+    private bool Fits(Vector2 at) {
         var kind = Mode.Placing!.Value;
         return (Mode is ClickMode.Container container ? world.Construction.PlacementBlock(kind, at, container.Item, container.Rotation)
             : world.Construction.PlacementBlock(kind, kind == ThingKind.Pier ? at : world.Construction.Snap(kind, at), rotation: Mode.Rotation, pipeShape: ((ClickMode.Build)Mode).Shape)) == null;

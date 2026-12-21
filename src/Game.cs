@@ -38,6 +38,7 @@ public partial class Game : Node, IGameFlow {
     private Hotbar hotbar = null!;
     private EndingScreen ending = null!;
     private RecipeMap recipeMap = null!;
+    private LandOwnershipMap landOwnership = null!;
     private BlackHole blackHole = null!;
     private ItemMoves moves = null!;
     private RecoveryPrompt recovery = null!;
@@ -162,7 +163,7 @@ public partial class Game : Node, IGameFlow {
         aimDot = new AimDot();
         moves = new ItemMoves(kit, blackHole, cursor);
         panel = new SidePanel(kit, view, moves, ui, cursor); bag = panel.Bag;
-        hotbar = new Hotbar(kit, panel, cursor); panel.Hotbar = hotbar;
+        hotbar = new Hotbar(kit, panel, cursor, () => landOwnership.Open()); panel.Hotbar = hotbar;
         player = new PlayerControl(kit, view, panel, hotbar, cursor, moves); panel.Player = player;
         net.CombatImpacted += player.Struck; world.CombatImpacted += player.Struck;
         net.Acted += player.Swung; world.PlayerActed += (action, aim) => player.Swung(world.S.Actor.Id, action, aim);
@@ -202,6 +203,7 @@ public partial class Game : Node, IGameFlow {
             layerAndEffects.Position = new Vector2(status.Position.X + 12, status.End.Y + 8);
         }
         recipeMap = new RecipeMap(kit, panel); panel.Map = recipeMap;
+        landOwnership = new LandOwnershipMap(kit);
         sheet = new ReadingSheet(kit); panel.ReadingSheet = sheet;
         // A find taken opens the day it holds large, the first of them when it holds several, and leaves the diary itself closed.
         findPrompt = new FindPrompt(kit, find => {
@@ -211,12 +213,12 @@ public partial class Game : Node, IGameFlow {
         startMenu = new StartMenu(kit, saves, net, panel, () => menu.Close(), this);
         var tunnelGps = new TunnelGps(world, view);
         ui.AddChild(tunnelGps);
-        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary), tunnelGps.PointToSite);
+        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary), tunnelGps.PointToSite, landOwnership.Open);
         // Over the side panel's diary, and under the menus, which cover a find's pop-up while they are open.
         ui.AddChild(sheet); ui.AddChild(findPrompt);
         // Under the pause menu, which a goal popup's click opens over it.
         ending = new EndingScreen(kit, panel.Close, this); ui.AddChild(ending);
-        ui.AddChild(menu); ui.AddChild(menu.GoalDetails); ui.AddChild(recipeMap);
+        ui.AddChild(menu); ui.AddChild(menu.GoalDetails); ui.AddChild(recipeMap); ui.AddChild(landOwnership);
         ui.AddChild(startMenu);
         recovery = new RecoveryPrompt(kit); ui.AddChild(recovery);
         ui.AddChild(cursor);
@@ -240,7 +242,7 @@ public partial class Game : Node, IGameFlow {
         corner.Refresh(); deathLabel.Refresh(); modeLabel.Refresh(); recovery.Refresh(); findPrompt.Refresh();
         float messagesTop = Math.Max(56, modeLabel.OffsetTop + modeLabel.GetCombinedMinimumSize().Y + 10);
         if (messages.OffsetTop != messagesTop) messages.OffsetTop = messagesTop;
-        menu.RefreshGoalLog(); goalPopup.Refresh();
+        menu.RefreshGoalLog(); goalPopup.Refresh(); landOwnership.Refresh();
         panel.Refresh();
         hotbar.Refresh(); needsPlate.Refresh(); foodEffectRow.Refresh(); bag.Refresh();
         bool below = player.Layer == Layer.Underground;
@@ -289,6 +291,7 @@ public partial class Game : Node, IGameFlow {
         ending.Joined(back);
         // The world the window joined is complete only now, after the server's first update.
         goalPopup.SkipKnownGoals();
+        hotbar.RestoreLandOwnershipBadge();
         shownHealth = world.Health;
         if (session is Session.Starting starting) Begin(starting.Slot);
         else if (session is Session.Returning returning) Notify($"{returning.Note} You are back in your game.");
@@ -447,6 +450,7 @@ public partial class Game : Node, IGameFlow {
         if (world == null || view == null || ending.Visible && !menu.Visible) return;
         if (blackHole.Showing) { if (blackHole.Asking && ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }) blackHole.Cancel(); return; }
         if (startMenu.Visible) { if (ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }) startMenu.Back(); return; }
+        if (landOwnership.Visible) { if (ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }) landOwnership.Close(); return; }
         if (recipeMap.Visible) { if (ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }) recipeMap.Close(); return; }
         if (menu.Visible) { if (ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }) menu.Back(); return; }
         if (sheet.Visible && ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape }) { sheet.Close(); return; }
