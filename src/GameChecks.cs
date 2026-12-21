@@ -233,16 +233,6 @@ public partial class Game {
         await KeyStroke(Key.Escape);
     }
 
-    /// <summary>Empty save slots cannot load, and New game closes the menu on the welcome page.</summary>
-    private async Task CheckNewGameStartsTheWelcomePage() {
-        await Click(FindButton(startMenu.Screen, "Load game")!);
-        Require(Enumerable.Range(0, Saves.SlotCount + 1).All(n => FindButton(startMenu.Screen, $"{Saves.SlotName(n)} · empty")!.Disabled), "Empty save slots must not be loadable.");
-        await Click(FindButton(startMenu.Screen, "Back · Esc")!);
-        await Click(FindButton(startMenu.Screen, "New game")!);
-        Require(!startMenu.Visible, "New game must close the start menu.");
-        Require(!view.Paused, "New game must not leave the game paused.");
-        Require(ShownPage() == "A new beginning", "New game must show the welcome page.");
-    }
     /// <summary>At a trading post a click on the bank picks up all its coins, and coins put on it pay in.</summary>
     private async Task CheckBankCoinsArePickedUpWholeAndPaidInByPuttingDown() {
         await CloseWithEsc();
@@ -318,13 +308,14 @@ public partial class Game {
             await TestClean(CheckAntiAliasingChoicesNameTheSizeTheWorldIsDrawnAt);
             await TestClean(CheckPaintFilterSwitchDrawsTheFilter);
             await TestClean(CheckInterfaceTextIsDrawnAtTheSizeItShows);
-            await TestClean(CheckNewGameStartsTheWelcomePage);
+            await RunStartGameUIChecks();
             await RunCampfireMusicUIChecks();
             await RunControlsMenuUIChecks(inGame: true);
             await RunPauseMenuUIChecks();
             await RunGoalUIChecks(freshGame: true);
             await RunTunnelUIChecks();
             await RunBadlandsWildlifeUIChecks();
+            await RunLandClaimUIChecks();
             await RunFirstPersonUIChecks(inGame: true);
             await RunOverheadCameraUIChecks();
             await TestClean(CheckWasdJogsAndShiftSprintsUnlessTooThirsty);

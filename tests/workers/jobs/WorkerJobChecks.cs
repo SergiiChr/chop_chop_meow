@@ -48,7 +48,7 @@ public static class WorkerJobChecks {
         TakeEverything(world, world.Add(ThingKind.Toolstation, new Vector2(12, 12))).Inventory.Add("steel_axe", 1);
         Work(world, 200, () => bench.Inventory["planks"] >= 8);
         Require(bench.Inventory["planks"] >= 8, $"a crafter who also cuts wood should saw planks from the wood they brought: {bench.Inventory["planks"]} planks");
-        Require(tree.Remaining == 3988, $"a crafter should go back to sawing after one load of wood, not cut {4000 - tree.Remaining}");
+        Require(world.ThingsOf(ThingKind.Log).Single().Remaining == 3988, "a crafter should go back to sawing after one load of Wood");
     }
 
     private static void CheckBellowsWorkerStopsWhenThereIsNothingToSmelt(GameData data) {

@@ -87,6 +87,7 @@ These came from the user; change them only after asking.
   Building pages have no take-down button.
 - **Carried items:** never deleted when a worker is reassigned, fired, blocked or rerouted.
 - **Survival:** food, water, day and night, wolves that fear light, sleeping in cabins or straw beds, wages, saves and recovery after death.
+- **Seasons:** settlements start in spring, and each season lasts 30 days. The valley's ground and tree canopies show the seasons, and the clock names the current season.
 - **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random among those with a wolf inside lets one more out every hour; the same wolves live in the dens from night to night.
 - **Canning:** meat stew and jam are canned; raw meat is not, and sells in crates as it is.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
@@ -99,6 +100,13 @@ These came from the user; change them only after asking.
 
 The project targets Godot 4.7.2 .NET with C#.
 `scenes/Main.tscn` is the project entry point and references `src/Game.cs`.
+
+### Season calendar
+
+The season and its day come from the same world clock that a save keeps and the server sends to every player.
+`World.SeasonChanged` runs on the simulation's first tick in a new season, after the clock advances and before dawn and outdoor work.
+When a world is started, loaded or received from the server, its current season is available from `World.Season`.
+The window reads that season for the clock and landscape.
 
 ### Interface parts
 
@@ -130,12 +138,14 @@ Simulation and data:
 | File | Owns |
 | --- | --- |
 | `src/world/World.cs` | The `World` simulation and `SaveState` |
+| `src/world/seasons/SeasonCalendar.cs` | The season and day within it, derived from the settlement day |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
+| `src/land_claims/LandClaims.cs`, `src/land_claims/model/LandClaim.cs` | Surface claim bounds, prices, settlement ownership and the building footprint check |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
 | `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
@@ -189,6 +199,7 @@ Simulation and data:
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
+| `src/jobs/heavy_carry/HeavyCarry.cs`, `src/jobs/heavy_carry/HeavyCarryRoute.cs` | Reserve both ends of a heavy load, join the carry, then route and move the load and carriers as one. |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
 | `src/jobs/hauling/PlaceHaul.cs` | The part of the Haul job each kind of place extends, and the four haul rules its carries come under |
 | `src/jobs/hauling/TakeBack.cs` | Where a worker takes a load nothing else takes: the nearest building whose output filter lets it out |
@@ -228,7 +239,7 @@ UI and input:
 | `src/ui/UiKit.cs` | What the interface's parts share: `UiKit` (the world, the pause, how a player action runs, the buttons), `LiveUpdates`, `LiveText` and `MovableWindow`, a window the player drags into place |
 | `src/ui/PageHeader.cs` | The icon, title and actions at the top of a page |
 | `src/Icons.cs` | Item and building icons, cached as they are first asked for |
-| `src/ui/Hud.cs` | The top-right corner with the clock plate and frame rate counter, and the mode and death labels |
+| `src/ui/Hud.cs` | The top-right corner with the clock, season and frame rate counter, and the mode and death labels |
 | `src/ui/ToolsWindow.cs` | The Tools window beside a building's page, which unrolls from a roll |
 | `src/ui/TapeWindow.cs` | The window in the left third of the screen that shows a picture drawn on the side as an old tape would: a cabin's door from inside, and a den's wolf in a crawl |
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
@@ -261,6 +272,7 @@ UI and input:
 | `src/buildings/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
 | `src/buildings/stations/display/RecipeDetails.cs` | A recipe's details shown larger beside the panel when the player selects a recipe card |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
+| `src/land_claims/display/LandOwnershipMap.cs`, `src/land_claims/display/LandOwnershipChart.cs` | The Land ownership overlay, explored terrain, claim boundaries and hovered claim details |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
@@ -307,9 +319,12 @@ UI and input:
 | `src/actors/Momentum.cs` | How the player's movement answers the keys with a runner's weight: setting off, halting, swinging round to a new way and turning round |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
+| `src/world/environments/badlands/model/BadlandsExploration.cs` | Which Badlands tiles the settlement has seen |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | Badlands grass, reeds, birches, oak groves, rocks and bushes |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and how far each animal walks on the world's clock |
 | `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, charge or react to a shot |
+| `src/actors/bats/BatColonies.cs`, `src/actors/bats/model/BatHabitats.cs` | Bat habitats and colony sizes, shared between the cave roosts |
+| `src/actors/bats/model/BatFlightPath.cs`, `src/actors/bats/display/BatView.cs`, `src/actors/bats/display/BatModel.cs` | Bats hanging from the rock, flying through the caves and foraging outside |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
@@ -370,7 +385,7 @@ UI and input:
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
 | `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
 | `src/actors/player/death/display/RecoveryBoxPanel.cs` | A recovery box |
-| `src/WelcomePage.cs`, `src/PlansPanel.cs`, `src/BackpackPage.cs` | The welcome page, the building plans and the backpack page |
+| `src/PlansPanel.cs`, `src/BackpackPage.cs` | The building plans and the backpack page |
 | `src/StoragePanel.cs` | A chest or other plain storage |
 | `src/packing/display/PackerPanel.cs` | The packing station panel and its good picker |
 | `src/ui/NeedsPlate.cs` | The HUD health, hunger and thirst vials, the bank and the red damage edges |
@@ -383,12 +398,14 @@ UI and input:
 | `src/actors/player/WorkSpotPull.cs` | The walk at a worker's pace to the work spot of a station whose page is open, after half a second without input |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
 | `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
+| `src/ui/BadgeStamp.cs` | The stamp animation shared by toolbar badges revealed during play |
 
 Rendering and sound:
 
 | File | Owns |
 | --- | --- |
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
+| `src/world/seasons/display/SeasonLandscape.cs` | The season's colours, wildflowers, tree canopies and snow |
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
@@ -882,6 +899,14 @@ The intended fresh-start loop starts by securing water, shelter and fire, then u
 
 There are no iron tools; iron bars only go into buildings and steel.
 
+#### Heavy carrying
+
+`HeavyLoad.Of` supplies the physical dimensions and weight of a world Log or Steel beam. `Strength.Meets` compares the combined Strength of a crew against the weight of a lift or the resistance of a push. One ordinary person supplies one unit and either heavy load requires two. Digging continues to use its own work rates.
+
+Felling creates `ThingKind.Log` with its Wood yield in `Thing.Remaining`. The server gives that Wood to the player or worker who cuts the grounded Log with an axe. A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
+
+`HeavyCarry.Start` assigns the two ends, then `HeavyCarryRoute` checks the two standing spaces and the length and width between them while translating or turning. The server applies the carrying player's movement input to the formation. The worker resumes the route after half a second without input. Carry orders are cleared when loading while the same load stays at its saved position.
+
 #### Water
 
 The player starts with one refillable bottle (`src/items/containers/bottles/Water.cs`); the player-facing rules are in [README.md](../README.md#food-water-and-time).
@@ -1050,6 +1075,8 @@ A player's **line of sight** is the circle of `SightRadius` (20 metres) around t
 
 Fog of war is simulation state.
 `World.Look` runs every tick: it marks tiles within `SightRadius` of the player in `SaveState.Explored` and replaces `SaveState.Remembered` entries in sight with snapshots of the live things there.
+`BadlandsExploration` remembers surface tiles in the same sight circle in `SaveState.BadlandsExplored`.
+Both regions' explored tiles reach players on joining. Each window updates its fog as players explore.
 
 `World.CollectKnown` gives what the overhead view draws and picks: live things in sight, snapshots elsewhere, nothing never seen.
 The first-person view draws live objects across the valley. Picking and small details such as fitted tools use the nearby sight circle.
@@ -2764,6 +2791,17 @@ The world is a fixed 216-tile valley defined in `src/world/environments/terrain/
 - mountain ranges beyond a valley half-width that narrows inland;
 - a lake whose shore function bounds both walking and the drawn water.
 
+### Land ownership
+
+`LandClaims` defines the starting claim over the Valley and gives the Badlands three comparable areas: a northern band and two claims across the rest.
+`LandClaims.At` returns a claim by surface point. `LandClaim` exposes its fixed ID, name, bounds and price. `World.LandClaims` supplies settlement ownership and the footprint check.
+Surface construction checks the footprint at the snapped site. Caves keep their existing placement rules. Claim ownership is independent of movement, hand gathering and survey eligibility.
+`Construction.Build` records the first Badlands build attempt and any build refused for ownership. The server records those milestones before returning a refusal to the player.
+The first Badlands build attempt stamps the **Land ownership** badge into the toolbar using the same animation as the Diary. An ownership refusal reveals **Private property** in the Goal Log.
+`LandOwnershipMap` shows the owner and price of the claim under the pointer or the claim the player has selected.
+`LandOwnershipChart` opens centered on the player, supports panning and zooming, and can fit both regions at the same scale.
+It draws claim boundaries only where their inside edge has been explored.
+
 ### Caves
 
 `ValleyCaves` lays the caves out in the rock round the valley's inland end and behind both cliffs, from the hand-drawn
@@ -2803,6 +2841,20 @@ below half normal health. The host moves them along the charge on dry ground and
 `BoarHit` carries the struck side, push and recovery into saves and player updates so each window can draw the same steps and fall.
 Pellets hit the same parts of the boar the aim dot picks. A hit makes it reel, and a fatal hit leaves it where it fell.
 The host saves the location, health and current action of each boar that leaves its route, and sends them when a player is on the Badlands surface.
+
+### Bat roosts
+
+The campfire room and the high chamber at the end of the inland side passage hold the valley's bat roosts (`ValleyCaves.BatRoosts`).
+The underground layer shows the number of bats belonging to each roost.
+By day bats hang from the drawn ceiling. At dusk they drop and fly along the passages through X1 into the valley.
+They forage outside at night and return through X1 before dawn. Bats leave and return at slightly different times.
+Their route and wing motion come from the shared clock, so players see the same bats (`BatFlightPath`, `BatView`).
+
+`BatHabitats` gives each region its extent along and across the valley's axes, minimum and maximum bat population, the number of trees per additional bat, and the largest change per night.
+`BatColonies` counts standing trees. A tree's contribution grows with its age up to adulthood, and an acorn or stump contributes nothing.
+The valley starts at the size its forest supports. At dawn, the colony moves toward the size the current forest supports by up to three bats, with four surviving even when there are no trees left.
+The population belongs to the host and is shared in world updates and kept in the save. If the save has no population for a habitat, it starts from that habitat's current trees.
+`BatColonies.Population` gives the population for a habitat after that dawn's change.
 
 ### Saltpeter
 

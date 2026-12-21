@@ -40,7 +40,7 @@ public partial class Game {
         Require(!startMenu.Visible, "Confirming a new game must close the start menu.");
         Require(!menu.Visible, "Confirming a new game must close the pause menu.");
         Require(!view.Paused, "Confirming a new game must resume the world.");
-        Require(ShownPage() == "A new beginning", "Confirming a new game must show the welcome page.");
+        Require(!panel.Visible && !bag.Visible, "Confirming a new game must leave the side panel and backpack closed.");
         Require(world.Player == Terrain.Spawn, "Confirming a new game must put the player back at the spawn.");
         await CloseWithEsc();
         await KeyStroke(Key.Escape);

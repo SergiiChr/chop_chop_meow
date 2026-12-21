@@ -65,6 +65,7 @@ Turn the station through every allowed placement angle and compare the walking f
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
+- `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -75,6 +76,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
 - `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a broken rock and fade away. A torn person is the game's own person model taken apart.
 - `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.
+- `src/actors/bats/display/BatModel.cs` — small brown cave bats with scalloped two-part wings that fold around the body when they hang from the rock.
   References are the [NPS mule deer](https://www.nps.gov/articles/000/mule-deer.htm),
   [Animal Diversity Web's wild boar](https://www.biokids.umich.edu/critters/Sus_scrofa/) and
   [Muybridge's sow walk](https://www.nga.gov/artworks/220463-plate-number-673-sow-walking).

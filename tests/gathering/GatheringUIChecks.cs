@@ -135,19 +135,25 @@ public partial class Game {
         await WarpAndWait(home);
     }
 
-    /// <summary>Holding the right mouse button on a tree or a ripe farm plot walks over and works it.</summary>
+    /// <summary>Holding the right mouse button walks over to fell a tree, cut its Log and harvest a ripe farm plot.</summary>
     private async Task CheckRightClickGathersTreeAndHarvestsFarm() {
         var home = Hosted.Player;
-        var tree = world.Things.First(t => t.Kind == ThingKind.Tree && t.Pos == Terrain.Spawn + new Vector2(5, 0));
+        var tree = Hosted.Add(ThingKind.Tree, ClearSpotNearby(.5f), 4);
         int wood = world.Backpack["wood"];
-        var point = view.Screen(tree.Pos) - new Vector2(0, 70);
-        Require(view.Pick(point)?.Id == tree.Id, "Illustrated tree hit area must select the visible resource.");
-        var windowPoint = GetViewport().GetFinalTransform() * point;
+        await Until(() => view.PropOf(tree.Id) is { Shown: true }, "a tree available to fell in the clearing", 3);
         int soundsBefore = sounds.Played;
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, ButtonMask = MouseButtonMask.Right, Position = windowPoint, GlobalPosition = windowPoint, Pressed = true });
-        await Until(() => view.PlayerAnimation == ActorAction.SteelChop && sounds.Heard("chop_tree", soundsBefore) && world.Backpack["wood"] > wood,
-            "holding RMB approaching and gathering a tree with the starting axe's steel stroke and chop sound", 8);
+        var windowPoint = RightPress(tree.Pos, .5f);
+        await Until(() => view.PlayerAnimation == ActorAction.SteelChop && sounds.Heard("chop_tree", soundsBefore),
+            "holding RMB approaching and chopping a tree with the starting axe and chop sound", 8);
+        await Until(() => world.Find(tree.Id) == null, "the axe felling the tree", 8);
+        Require(world.Backpack["wood"] == wood, "felling should leave the Wood in a Log");
         await ReleaseGather(windowPoint);
+        var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == tree.Id);
+        var cut = RightPress(log.Pos, .18f);
+        await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 4, "an axe cutting the Log into Wood", 8);
+        await ReleaseGather(cut);
+        // Keep the four Wood obtained in this opening gather for the construction checks that follow.
+        RemoveThings(Hosted, t => t.Kind == ThingKind.Stump && t.OfTree == tree.Id);
         var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3)); farm.FarmStage = FarmStage.Ripe;
         await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the ripe farm plot appearing", 2);
         var farmPoint = GetViewport().GetFinalTransform() * view.Screen(farm.Pos);
@@ -340,9 +346,12 @@ public partial class Game {
         point = RightPress(stump.Pos);
         await Until(() => stump.Progress > 0 && view.PlayerAnimation == ActorAction.Dig && (sounds.Heard("dig_earth", soundsBefore) || sounds.Heard("dig_toss", soundsBefore)), "holding RMB on a stump digging at it with the shovel, heard in the soil", 6);
         await Until(() => world.Find(stump.Id) == null && view.Departing == 1, "the stump coming out of the ground, thrown up as it goes", 8);
-        // The tree held 4 wood and its stump 3.
-        await Until(() => world.Backpack["wood"] == wood + 7 && view.Departing == 0 && view.PlayerAnimation != ActorAction.Dig, "the stump's wood in the backpack, its model gone and the digging done", 3);
+        await Until(() => world.Backpack["wood"] == wood + 3 && view.Departing == 0 && view.PlayerAnimation != ActorAction.Dig, "the stump's wood in the backpack, its model gone and the digging done", 3);
         await ReleaseGather(point);
+        var log = world.ThingsOf(ThingKind.Log).Single(t => t.OfTree == tree.Id);
+        var cut = RightPress(log.Pos, .18f);
+        await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 7, "cutting the felled Log into four Wood", 8);
+        await ReleaseGather(cut);
         Drop(Hosted, "steel_shovel", 1); Drop(Hosted, "wood", 7);
         await CloseWithEsc(); await WarpAndWait(start);
     }

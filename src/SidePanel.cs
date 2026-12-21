@@ -27,7 +27,7 @@ public sealed class PageMemory {
 public sealed record PageTools(SidePanel Panel, UiKit Kit, ItemMoves Moves, PageMemory Memory, HeldCursor Cursor);
 
 /// <summary>The pages of the side panel.</summary>
-public enum Page { None, Welcome, Build, Backpack, Crew, Craft, Inspect, Crate, Barrel, Diary, Lantern }
+public enum Page { None, Build, Backpack, Crew, Craft, Inspect, Crate, Barrel, Diary, Lantern }
 
 /// <summary>What the side panel inspects: a thing, a worker, a pipe or nothing.</summary>
 public readonly record struct Selection {
@@ -47,11 +47,10 @@ public partial class SidePanel : MovableWindow {
     /// <summary>Left edge of the panel and the clock above it, measured from the right of the screen.</summary>
     public const int Left = -476;
     /// <summary>Top of the panel, below the clock.</summary>
-    private const int Top = 156;
+    private const int Top = 182;
     /// <summary>Each page's title and how it is made, in the order of <see cref="ChopChopMeow.Page"/>.</summary>
     private static readonly (string Title, Func<PageTools, Selection, PagePanel> Make)[] Pages = {
         ("Inspect", InspectPage.For),
-        ("A new beginning", (tools, _) => new WelcomePage(tools)),
         ("Building plans", (tools, _) => new PlansPanel(tools)),
         ("Backpack", (tools, _) => new BackpackPage(tools)),
         ("Your crew", (tools, _) => new CrewPanel(tools)),
