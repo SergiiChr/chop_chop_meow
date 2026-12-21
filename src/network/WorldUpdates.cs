@@ -11,12 +11,13 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace ChopChopMeow;
 
-/// <summary>Names one entry of a world update: a thing, worker, wolf, trade order, ferry, player or player's backpack by its id, or one entry shared by all players.</summary>
+/// <summary>Names one entry of a world update by its kind and id, or one entry shared by all players.</summary>
 public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte Thing = (byte)'t', Worker = (byte)'w', Wolf = (byte)'f', Order = (byte)'o', Player = (byte)'p', State = (byte)'s', Work = (byte)'k', Paths = (byte)'g', Pipes = (byte)'u', PipeWater = (byte)'v', PipeJam = (byte)'j', Sand = (byte)'b', CampfireMusic = (byte)'m', Clock = (byte)'c', Backpack = (byte)'i', Ferry = (byte)'r';
     /// <summary>A committed surface crossing, keyed by player ID or the negative of a worker ID.</summary>
     public const byte Crossings = (byte)'x';
     public const byte FishSchoolRelocations = (byte)'h';
+    public const byte Boar = (byte)'a';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>
@@ -55,7 +56,7 @@ public sealed class WorldUpdates {
     private static readonly JsonSerializerOptions Compact = new(GameData.Json) { WriteIndented = false };
     // Entries shared separately from the state, the fog each machine works out, and the wolves inside the dens, which no window shows.
     // The clock has a small entry of its own: a guest copies a changed entry whole, and the clock changes on every update.
-    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.Explored), nameof(SaveState.BadlandsExplored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.FishSchoolRelocations) }.ToHashSet();
+    public static readonly HashSet<string> Shared = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.Boars), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.Explored), nameof(SaveState.BadlandsExplored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.FishSchoolRelocations) }.ToHashSet();
     // The state entry carries every field except those sent separately and the fog, which each machine works out.
     private static readonly JsonSerializerOptions Rest = new(Compact) {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver {
@@ -139,6 +140,8 @@ public sealed class WorldUpdates {
                 KeepCrossing(snapshot, new CrossingRange(crossing, w.SurfaceCrossing), -w.Id);
         }
         foreach (var w in s.Wolves) Write(snapshot, new EntryKey(EntryKey.Wolf, w.Id), w, UpdateJson.Default.Wolf);
+        if (s.Boars.Count > 0 && HasBadlandsPlayer(s))
+            foreach (var boar in s.Boars) Write(snapshot, new EntryKey(EntryKey.Boar, boar.Id), boar, UpdateJson.Default.BadlandsBoar);
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
         foreach (var f in s.Ferries) Write(snapshot, new EntryKey(EntryKey.Ferry, f.Id), f, UpdateJson.Default.FerryState);
         foreach (var p in s.Players) {
@@ -157,6 +160,13 @@ public sealed class WorldUpdates {
         }
         last = snapshot;
         return snapshot;
+    }
+
+    /// <summary>Boars keep moving on the host while everyone is elsewhere. The window only draws them from the Badlands surface.</summary>
+    private static bool HasBadlandsPlayer(SaveState state) {
+        foreach (var player in state.Players)
+            if (player.CaveFloor == null && BadlandsTerrain.Contains(player.Pos)) return true;
+        return false;
     }
 
     private void KeepCrossing(Snapshot snapshot, CrossingRange range, int actor) {

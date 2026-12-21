@@ -458,6 +458,7 @@ public partial class WorldView : Node3D {
         if (hit.Fatal) RememberCorpseStart(hit.Kind, hit.Id, hit.At);
         combatReactions.Hit(hit, Elapsed);
         hitStops.Add((hit.At, Elapsed + World.HitStopSeconds));
+        if (hit.BoarCharge) Sounds?.Play("wolf_hit", hit.Id == World.Me.Id ? null : hit.At, pitch: .78f);
         var away = To3(hit.Direction);
         var contact = To3(hit.At, hit.Height) - away * .16f;
         float ground = hit.CaveFloor ?? World.WalkingHeight(hit.At);
@@ -597,7 +598,7 @@ public partial class WorldView : Node3D {
                     tree.Fade = 0; SetFade(tree.SwayParts, 0);
                 }
             }
-            if (belowShown) {
+            if (belowShown || World.Me.BoarHit.HasValue) {
                 firstPerson.Frame(camera, playerRig.EyePosition);
                 return;
             }
@@ -658,7 +659,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>
     /// The spot in the world a gun's aim dot is on, at a point of the screen or, in first person, at its middle: in the
-    /// nearest wolf, worker or other player the line of sight passes through, else on the ground or the water it meets,
+    /// nearest wolf, boar, worker or other player the line of sight passes through, else on the ground or the water it meets,
     /// else, looking over the horizon, as far off as the player sees.
     /// </summary>
     public Vector3 AimPoint(Vector2 screen) {
@@ -675,6 +676,18 @@ public partial class WorldView : Node3D {
             if (!Shotguns.Level(cave, wolf.CaveFloor) || cave == null && !World.Sees(wolf.Pos)) continue;
             var (tail, nose) = WolfBodies.Body(wolf);
             for (int i = 0; i < 4; i++) Try(tail.Lerp(nose, i / 3f), WolfHit);
+        }
+        if (cave == null && BadlandsTerrain.Contains(World.Player)) {
+            foreach (int index in BadlandsWildlife.BoarIndices) {
+                var boar = World.BadlandsAnimalAt(index);
+                if (boar.Mode == BoarMode.Dead || !World.Sees(boar.Position)) continue;
+                for (int section = 0; section < BadlandsBoars.Sections; section++) {
+                    var (at, radius, top) = BadlandsBoars.Body(boar, section);
+                    float floor = World.WalkingHeight(at);
+                    if (RayCylinder(origin - Vector3.Up * floor, direction, at, new Hit(radius, 0, top), out float distance))
+                        nearest = Math.Min(nearest, distance);
+                }
+            }
         }
         if (cave == null) foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
         foreach (var other in World.Players)
@@ -1220,6 +1233,7 @@ public partial class WorldView : Node3D {
         var heavy = World.HeavyCarry.InHands(World.Me.HeavyCarryId);
         if (heavy != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; target = heavy.Pos; subject = null; }
         action = WorkPose(action, subject);
+        if (World.Me.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; pulseRemaining = 0; }
         bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         bool stopped = HitStopped(World.Player);
@@ -1506,6 +1520,7 @@ public partial class WorldView : Node3D {
             var heavy = World.HeavyCarry.InHands(p.HeavyCarryId);
             if (heavy != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; facing = heavy.Pos; subject = null; }
             action = WorkPose(action, subject);
+            if (p.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; other.PulseRemaining = 0; }
             state.Wade(WadingAt(p), dt);
             action = ActorAnimation.InWater(action, state.Wading);
             bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
@@ -1580,6 +1595,13 @@ public partial class WorldView : Node3D {
     private void PosePlayer(ActorRig rig, ActorState state, PlayerState who, ref (float PullL, float PullR) pull,
         float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt) {
         string? equipped = Lanterns.InHand(who);
+        if (who.BoarHit is { } hit && downed == 0) {
+            (state.BoarHit ??= new()).Show(rig, state, World, who, hit);
+            rig.Lanterns?.Sync(World, who, equipped, false, ActorRig.TorchLightEnergy(night), state);
+            shotguns.Hide(who.Id);
+            return;
+        }
+        state.BoarHit?.End();
         bool holdLantern = false;
         ShotgunView.Hold? gun = null;
         float ground = who.CaveFloor ?? 0;

@@ -296,8 +296,9 @@ public static class GatheringChecks {
     /// <summary>Leaves lie under oaks, come three times as fast with a rake as by hand, and fall again at dawn under live oaks.</summary>
     private static void CheckRakeClearsLeavesWhichFallAgain(GameData data) {
         var valley = new World(data) { Diary = { Quiet = true } };
-        var oaks = valley.Things.Where(t => t.Kind == ThingKind.Tree && t.Id % World.TreeSpecies == 0).Select(t => t.Pos + World.LeafOffset).ToHashSet();
-        var spots = valley.ThingsOf(ThingKind.LeafSpot);
+        var oaks = valley.ThingsOf(ThingKind.Tree).Where(t => t.Id % World.TreeSpecies == 0 && !BadlandsTerrain.Contains(t.Pos))
+            .Select(t => t.Pos + World.LeafOffset).ToHashSet();
+        var spots = valley.ThingsOf(ThingKind.LeafSpot).Where(spot => !BadlandsTerrain.Contains(spot.Pos)).ToList();
         Require(spots.Count > oaks.Count * .8f && spots.All(spot => oaks.Contains(spot.Pos)), "oaks should drop leaf spots beside their trunks");
         var spot = spots[0];
         valley.Player = spot.Pos;

@@ -453,7 +453,9 @@ public sealed class PlayerControl {
         // Any blow that lands by the player holds them still for a moment.
         if (hit.CaveFloor.HasValue == world.Caves.Underground && hit.At.DistanceSquaredTo(world.Player) < World.HitStopReach * World.HitStopReach)
             hitStopped = World.HitStopSeconds;
-        if (hit.Kind != CombatantKind.Player || hit.Id != world.Me.Id || hit.Fatal || world.Downed || world.Occupied) return;
+        if (hit.Kind != CombatantKind.Player || hit.Id != world.Me.Id || hit.Fatal) return;
+        if (hit.BoarCharge) { staggered = rooted = asked = 0; return; }
+        if (world.Downed || world.Occupied) return;
         staggered = StaggerSeconds; knock = hit.Direction.Normalized(); rooted = asked = 0;
     }
 

@@ -148,7 +148,7 @@ public sealed class HeavyCarry(World world) {
 
     private bool Valid(Carry carry) => world.Find(carry.Thing.Id) == carry.Thing &&
         Valid(carry.Second) && (carry.First == null || Valid(carry.First)) &&
-        (carry.Player == null || (carry.Player.Health > 0 && carry.Player.RespawnIn <= 0 && !carry.Player.Mauled && carry.Player.CaveFloor == null));
+        (carry.Player == null || (carry.Player.Health > 0 && !carry.Player.BoarHit.HasValue && carry.Player.RespawnIn <= 0 && !carry.Player.Mauled && carry.Player.CaveFloor == null));
 
     private bool Valid(Worker worker) => world.Workers.Contains(worker) && worker.Health > 0 && StillAvailable(worker);
 
