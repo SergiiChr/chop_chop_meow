@@ -48,7 +48,7 @@ internal sealed class FarmSoil {
         """ };
     private static readonly Shader StandingWater = new() { Code = """
         shader_type spatial;
-        render_mode blend_mix, cull_disabled, shadows_disabled;
+        render_mode blend_mix, cull_disabled;
         instance uniform float puddle_extent : hint_range(0.0, 1.0);
         varying vec2 ground;
         varying vec2 basin_center;
@@ -82,7 +82,7 @@ internal sealed class FarmSoil {
             ALBEDO = mix(vec3(0.059, 0.039, 0.025), pool_color, waterline);
             ROUGHNESS = mix(0.62, 0.17, waterline);
             SPECULAR = mix(0.15, 0.46, waterline);
-            ALPHA = max(wet_margin * 0.26, waterline * mix(0.34, 0.61, still_water)) * smoothstep(0.0, 0.018, plot_edge);
+            ALPHA = max(wet_margin * 0.26, waterline * mix(0.34, 0.53, still_water)) * smoothstep(0.0, 0.018, plot_edge);
         }
         """ };
     private static readonly ShaderMaterial PuddleMaterial = new() { Shader = StandingWater };
