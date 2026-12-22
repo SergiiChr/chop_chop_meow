@@ -39,7 +39,7 @@ public partial class FishingRodPanel(PageTools tools, string rod) : PagePanel(to
         });
         BagGrid(item => {
             if (CanLoad(item)) world.FishingRod.MoveLure(rod, item, ItemMoves.Amount(world.S.Backpack, item), true);
-        }, "Shift: load a stack · Ctrl: load spares", wanted: CanLoad);
+        }, "Shift: load a stack · Ctrl: load spares", wanted: FishingRod.IsLure);
     }
 
     private bool CanLoad(string item) {
