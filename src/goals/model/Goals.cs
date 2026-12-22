@@ -33,7 +33,7 @@ public sealed class Goals(World world) {
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
         new(GoalId.PrivateProperty, "Private property", "Can't just build stuff wherever you please. Buy new land to expand your build area."),
-        new(GoalId.WinterFood, "Winter is coming", $"Stock enough canned food in your backpack for {WinterFoodTargetDays} days at your normal hunger rate."),
+        new(GoalId.WinterFood, "Winter is coming", $"Stock up on food to last you the whole winter ({WinterFoodTargetDays} days)."),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
