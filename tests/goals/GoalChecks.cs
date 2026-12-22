@@ -1,3 +1,4 @@
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -15,6 +16,10 @@ public static class GoalChecks {
         Test(CheckGoalsUnlockAndCompleteIndependently, data);
         Test(CheckSettlementRemembersWhatItHasHad, data);
         Test(CheckAGoalInTheLogShowsWhatItNamesAndEverythingNeededToMakeIt, data);
+        Test(CheckWinterFoodGoalAppearsAtTheFirstAutumnDawn, data);
+        Test(CheckWinterFoodGoalCountsCarriedCansAndFollowsTheCurrentSupply, data);
+        Test(CheckWinterFoodGoalRecognizesAnotherCannedDefinition);
+        Test(CheckWinterFoodGoalRestoresEachPlayersOwnSupply, data);
     }
 
     /// <summary>
@@ -113,5 +118,66 @@ public static class GoalChecks {
         Require(world.MapDiscovery.Of("steel_pick") == MapState.Undiscovered, "a steel pickaxe should stay undiscovered while no goal in the log names it");
         Achieve(world, Goals.OreSeen);
         Require(world.MapDiscovery.Of("steel_pick") == MapState.NotMade, "Steel tools appearing should show the steel pickaxe it names");
+    }
+
+    private static void CheckWinterFoodGoalAppearsAtTheFirstAutumnDawn(GameData data) {
+        var world = EmptyWorld(data);
+        const GoalId id = GoalId.WinterFood;
+        Require(world.Goals.Status(id) == GoalStatus.Hidden, "the goal should stay hidden when the game starts in spring");
+        SkipClock(world, 60 * data.DaySeconds - world.Time - 1);
+        Require(world.Goals.Status(id) == GoalStatus.Hidden, "the goal should stay hidden on the last night of summer");
+        RunUntilDawn(world);
+        Require(world.Season == Season.Autumn && world.Goals.Status(id) == GoalStatus.Active,
+            "the first autumn dawn should reveal the goal");
+        SkipClock(world, 60 * data.DaySeconds);
+        Require(world.Season == Season.Spring && world.Goals.Status(id) == GoalStatus.Active,
+            "a goal the first autumn revealed should stay in the log across years");
+    }
+
+    private static void CheckWinterFoodGoalCountsCarriedCansAndFollowsTheCurrentSupply(GameData data) {
+        var world = EmptyWorld(data);
+        SkipClock(world, 60 * data.DaySeconds);
+        Give(world, "canned_jam", 29); Give(world, "canned_meat_stew"); Give(world, "meat_stew"); Give(world, World.Crate);
+        Require(world.Goals.CannedFoodDays == 30.5 && world.Goals.Status(GoalId.WinterFood) == GoalStatus.Completed,
+            "29 cans of jam and one can of stew should cover 30.5 days, with the fresh stew leaving the total alone");
+        Require(world.MoveInCrate(0, "canned_meat_stew", 1, packing: true) == 1, "the can should go into the carried crate");
+        Require(world.Goals.CannedFoodDays == 30.5, "packing a can in a carried crate should keep it in the player's supply");
+        world.Consume("canned_jam");
+        Require(world.Goals.CannedFoodDays == 29.5 && world.Goals.Status(GoalId.WinterFood) == GoalStatus.Active,
+            "eating one jam should cost one day of supplies and reopen the goal");
+        var chest = world.Add(ThingKind.Chest, world.Player + Vector2.Right * 2);
+        string crate = world.Backpack.Items.Keys.Single(World.IsPacked);
+        Require(world.Transfer(world.Backpack, chest.Inventory, crate, 1) == 1 && world.Goals.CannedFoodDays == 28,
+            "a crate transferred into settlement storage should leave the player's supply");
+        Require(world.Transfer(chest.Inventory, world.Backpack, crate, 1) == 1 && world.Goals.CannedFoodDays == 29.5,
+            "taking the crate back should restore its cans to the player's supply");
+    }
+
+    private static void CheckWinterFoodGoalRecognizesAnotherCannedDefinition() {
+        const string ration = "sealed_ration";
+        var data = GameData.Create();
+        data.Items.Add(ration, new ItemDef { Name = "Sealed ration", Food = true, Canned = true, Hunger = 75 });
+        data.Sources.Add(ration, new SourceDef { How = "Test supply" });
+        var world = EmptyWorld(data);
+        Give(world, ration, 3);
+        Require(world.Goals.CannedFoodDays == 2.25, "three new cans restoring 75% hunger each should cover 2.25 days by their definition alone");
+    }
+
+    private static void CheckWinterFoodGoalRestoresEachPlayersOwnSupply(GameData data) {
+        var world = EmptyWorld(data);
+        SkipClock(world, 90 * data.DaySeconds);
+        var guest = world.Arrive("winter-food-guest", 2);
+        Give(world, "canned_jam", 30); Give(guest, "canned_meat_stew", 2); Give(guest, World.Crate);
+        Require(world.As(guest, () => world.MoveInCrate(0, "canned_meat_stew", 2, packing: true)) == 2, "the guest should be carrying two packed cans");
+        string save = world.Serialize();
+        world.Consume("canned_jam");
+        Require(world.Goals.Status(GoalId.WinterFood) == GoalStatus.Active, "the host should be below the target before loading");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(save);
+        Require(loaded.Season == Season.Winter && loaded.Goals.CannedFoodDays == 30 && loaded.Goals.Status(GoalId.WinterFood) == GoalStatus.Completed,
+            "loading should restore the host's 30 days and the goal's completed status");
+        loaded.LocalId = loaded.Arrive("winter-food-guest", 3).Id;
+        Require(loaded.Goals.CannedFoodDays == 3 && loaded.Goals.Status(GoalId.WinterFood) == GoalStatus.Active,
+            "the returning guest should still see only their own three days of supplies");
     }
 }
