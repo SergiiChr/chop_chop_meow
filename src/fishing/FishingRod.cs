@@ -8,11 +8,17 @@ public sealed class FishingRod(World world) {
     public const string Item = "fishing_rod", Worm = "worm", NettleFishLine = "nettle_fish_line", RawFish = "raw_fish";
     private const float Reach = 8, WaitMinimum = 2.5f, WaitVariation = 1.5f, OpenSeconds = 5, FightSeconds = 1.5f;
     internal const float BiteSeconds = 1.6f;
+    internal const int LureCapacity = 64;
     private const int LargeOdds = 6, WormOdds = 5;
     private readonly Random bites = new(9719), worms = new(9721);
 
     internal static bool Is(string item) => ChopChopMeow.Item.IsKind(item, Item);
-    internal static bool Valid(Item rod) => rod.Id > 0 && rod.Contents == null;
+    internal static bool IsLure(string item) => item is Worm or Firebugs.Item;
+
+    internal static bool Valid(Item rod) => rod.Id > 0 && (rod.Contents == null ||
+        rod.Contents is { Slots: 1, StackSize: LureCapacity, Capacity: 0, CarriedBy: Inventory.Carrier.None, UnlimitedSlots: false } slot
+        && (slot.Items.Count == 0 || slot.Items.Count == 1 && slot.Count is > 0 and <= LureCapacity && slot.First() is string lure && IsLure(lure))
+        && slot.ValidUnits(_ => false));
 
     /// <summary>The acting player's line in the water, if any.</summary>
     public FishingCast? Cast => world.S.Actor.FishingCast;
@@ -20,16 +26,41 @@ public sealed class FishingRod(World world) {
     /// <summary>Whether a rod in the acting player's backpack needs replacement line.</summary>
     public bool LineSnapped(string rod) => world.S.Backpack.Object(rod)?.LineSnapped == true;
 
-    public bool CastAt(Vector2 at, string bait) {
-        if (bait is not (Worm or Firebugs.Item) || Cast != null) return false;
-        if (world.Forwarded(Verb.CastRod, item: bait, at: at)) return true;
+    /// <summary>The lure and quantity loaded in a particular rod in the acting player's backpack.</summary>
+    public (string? Lure, int Count) LoadedLure(string rod) {
+        var slot = Is(rod) ? world.S.Backpack.Object(rod)?.Contents : null;
+        return (slot?.First(), slot?.Count ?? 0);
+    }
+
+    /// <summary>Moves one kind of lure between a carried rod and the backpack, keeping each firebug's expiry.</summary>
+    public int MoveLure(string rod, string lure, int quantity, bool loading) {
+        var player = world.S.Actor;
+        var bag = player.Backpack;
+        if (!IsLure(lure) || quantity <= 0 || !Is(rod) || bag.Object(rod) is not Item unit
+            || !bag.Layout.Exists(cell => cell.Item == rod && cell.Held == 0)
+            || world.Downed || (player.BoatId == 0 ? world.Busy() : player.BoatStep != BoatStep.None)) return 0;
+        var slot = unit.Contents;
+        string? loaded = slot?.First();
+        if (loading ? loaded != null && loaded != lure : loaded != lure) return 0;
+        int requested = Math.Min(quantity, LureCapacity);
+        if (world.Forwarded(Verb.MoveRodLure, ChopChopMeow.Item.IdOf(rod), loading ? 1 : 0, lure, requested, new Vector2(bag.PreferredSlot, 0))) return 0;
+        if (!loading) return slot!.TransferTo(bag, lure, requested);
+        if (bag.Free(lure) == 0) return 0;
+        slot ??= new Inventory { Slots = 1, StackSize = LureCapacity };
+        int moved = bag.TransferTo(slot, lure, requested);
+        if (moved > 0) unit.Contents = slot;
+        return moved;
+    }
+
+    public bool CastAt(Vector2 at) {
+        if (Cast != null) return false;
+        if (world.Forwarded(Verb.CastRod, at: at)) return true;
         if (SelectedRod() is not Item rod) return false;
         if (rod.LineSnapped) { world.Say("The line snapped. Restring the Fishing rod first."); return false; }
         if (world.FishSchools.Target(at, Reach) is not FishingTarget target) { world.Say("Cast into water within reach."); return false; }
-        if (world.S.Backpack.Remove(bait, 1) == 0) {
-            world.Say(bait == Worm ? "No worms for bait." : "No live firebugs for bait.");
-            return false;
-        }
+        var slot = rod.Contents;
+        slot?.Expire(world.Time);
+        if (slot?.First() is not string lure || slot.Remove(lure, 1) == 0) { world.Say("Load a lure into the Fishing rod first."); return false; }
         bool inSchool = target.School != null;
         float until = world.Time + (inSchool ? WaitMinimum + bites.NextSingle() * WaitVariation : OpenSeconds);
         world.S.Actor.FishingCast = new(rod.Key, target.Water, target.Access, world.S.Actor.BoatId,

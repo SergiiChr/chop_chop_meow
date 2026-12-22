@@ -166,9 +166,13 @@ public sealed partial class World {
             case Verb.SwingNet: SwingNet(c.At); break;
             case Verb.Shoot: Shotguns.Shoot(c.At, c.Rotation, c.Item); break;
             case Verb.Reload: Shotguns.Reload(c.Item); break;
-            case Verb.CastRod: FishingRod.CastAt(c.At, c.Item); break;
+            case Verb.CastRod: FishingRod.CastAt(c.At); break;
             case Verb.ReelRod: FishingRod.Reel(); break;
             case Verb.RestringRod: FishingRod.Restring(); break;
+            case Verb.MoveRodLure:
+                if (c.Target > 0 && c.Other is 0 or 1)
+                    Preferring(S.Backpack, (int)c.At.X, () => FishingRod.MoveLure(Item.KeyOf(ChopChopMeow.FishingRod.Item, c.Target), c.Item, c.Count, c.Other == 1));
+                break;
             case Verb.LeavePier: Piers.Leave(); break;
             case Verb.Leave: Doorways.Leave(); break;
             case Verb.TurnKey: Doorways.TurnKey(); break;

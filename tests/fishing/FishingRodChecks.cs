@@ -6,13 +6,14 @@ using static Checks;
 using static SetupSteps;
 using static WorldSteps;
 
-/// <summary>Trade, bait, and starter tackle through the player's world actions.</summary>
+/// <summary>Trade, lures, and starter tackle through the player's world actions.</summary>
 internal static class FishingRodChecks {
     public static void Run(GameData data) {
         Test(CheckAPendingPurchaseLoadsAndDeliversOneRod, data);
         Test(CheckASaveRefusesABoxedFishingRodPurchase, data);
         Test(CheckOneRopeMakesFiveLengthsOfLine, data);
-        Test(CheckBaitAndBiteTiming, data);
+        Test(CheckTheRodHoldsOneKindOfLure, data);
+        Test(CheckLureAndBiteTiming, data);
         Test(CheckTheSameRodStaysSnappedThroughStorageAndLoading, data);
         Test(CheckLandAndPierCastsUseTheSameWaterTargets, data);
         Test(CheckBothRowboatSeatsCastAndShareTheirBobbers, data);
@@ -60,19 +61,45 @@ internal static class FishingRodChecks {
             "crafting with one Nettle rope should yield five Nettle fish line");
     }
 
-    private static void CheckBaitAndBiteTiming(GameData data) {
+    private static void CheckTheRodHoldsOneKindOfLure(GameData data) {
         var world = FishingRodSteps.AtLakeBank(data, out var school);
-        Give(world, FishingRod.Worm, 3);
+        string rod = world.InHand;
+        Give(world, FishingRod.Worm, 70);
         GiveFirebugs(world, 1);
-        Require(!world.FishingRod.CastAt(world.Player + Terrain.Seaward, FishingRod.Worm) && world.Backpack[FishingRod.Worm] == 3,
-            "casting onto dry land should keep the bait");
-        Require(world.FishingRod.CastAt(world.Player - Terrain.Seaward, FishingRod.Worm), "water outside the school should accept the cast");
+        Give(world, "stone");
+        Require(!world.FishingRod.CastAt(school) && world.Backpack[FishingRod.Worm] == 70,
+            "a cast from an empty rod should leave loose worms in the backpack");
+        Require(world.FishingRod.MoveLure(rod, "stone", 1, true) == 0, "the rod should refuse items that are not lures");
+        Require(world.FishingRod.MoveLure(rod, FishingRod.Worm, 34, true) == 34
+            && world.FishingRod.MoveLure(rod, FishingRod.Worm, 36, true) == 30 && world.Backpack[FishingRod.Worm] == 6,
+            "worms should stack in the rod up to one full stack");
+        Require(world.FishingRod.MoveLure(rod, Firebugs.Item, 1, true) == 0 && world.Backpack[Firebugs.Item] == 1,
+            "the rod should refuse a different lure while it holds worms");
+        Require(world.FishingRod.MoveLure(rod, FishingRod.Worm, 64, false) == 64 && world.Backpack[FishingRod.Worm] == 70
+            && world.FishingRod.MoveLure(rod, Firebugs.Item, 1, true) == 1, "unloading its worms should make room for a firebug");
+        world.Deserialize(world.Serialize());
+        Require(world.FishingRod.LoadedLure(rod) == (Firebugs.Item, 1), "the loaded firebug should survive a save and load");
+        RunUntil(world, world.Time + 3 * world.Data.DaySeconds + 1);
+        Require(world.Backpack[rod] == 1 && world.FishingRod.LoadedLure(rod).Count == 0,
+            "the firebug should expire in the carried rod");
+    }
+
+    private static void CheckLureAndBiteTiming(GameData data) {
+        var world = FishingRodSteps.AtLakeBank(data, out var school);
+        string rod = world.InHand;
+        FishingRodSteps.LoadWorms(world, 3);
+        Require(!world.FishingRod.CastAt(world.Player + Terrain.Seaward) && world.FishingRod.LoadedLure(rod).Count == 3,
+            "casting onto dry land should keep the loaded lure");
+        Require(world.FishingRod.CastAt(world.Player - Terrain.Seaward), "water outside the school should accept the cast");
         Require(world.FishingRod.Cast is { Stage: FishingStage.OpenWater }, "the open water should never open a bite window");
         SafeTick(world, 10, until: () => world.FishingRod.Cast == null);
-        Require(world.FishingRod.Cast == null && world.Backpack[FishingRod.RawFish] == 0 && world.Backpack[FishingRod.Worm] == 2,
+        Require(world.FishingRod.Cast == null && world.Backpack[FishingRod.RawFish] == 0 && world.FishingRod.LoadedLure(rod).Count == 2,
             "an open-water cast should use a worm and time out without a catch");
-        Require(world.FishingRod.CastAt(school, Firebugs.Item) && world.Backpack[Firebugs.Item] == 0, "a school cast should accept a live firebug");
+        Require(world.FishingRod.MoveLure(rod, FishingRod.Worm, 2, false) == 2 && GiveFirebugs(world, 1) == 1
+            && world.FishingRod.MoveLure(rod, Firebugs.Item, 1, true) == 1, "the player should be able to change lures");
+        Require(world.FishingRod.CastAt(school) && world.FishingRod.LoadedLure(rod).Count == 0, "a school cast should use the loaded firebug");
         Require(!world.FishingRod.Reel() && world.FishingRod.Cast == null, "reeling before a bite should end that cast without a catch");
+        Require(world.FishingRod.MoveLure(rod, FishingRod.Worm, 2, true) == 2, "the worms should load again");
         FishingRodSteps.CastAndWaitForBite(world, school);
         SafeTick(world, 2);
         Require(!world.FishingRod.Reel() && world.Backpack[FishingRod.RawFish] == 0, "the bite should get away when the time runs out");
@@ -81,34 +108,34 @@ internal static class FishingRodChecks {
     private static void CheckTheSameRodStaysSnappedThroughStorageAndLoading(GameData data) {
         var world = FishingRodSteps.AtLakeBank(data, out var school);
         string rod = world.InHand;
-        Give(world, FishingRod.Worm, 24);
+        FishingRodSteps.LoadWorms(world, 24);
         FishingRodSteps.ReelUntilLineSnaps(world, school);
+        int lures = world.FishingRod.LoadedLure(rod).Count;
         Require(world.Backpack[FishingRod.RawFish] > 0, "reeling ordinary bites should add Raw fish before the larger fish snaps the line");
         var chest = world.Add(ThingKind.Chest, world.Player + Terrain.Seaward);
         Require(world.Transfer(world.Backpack, chest.Inventory, rod, 1) == 1, "the same snapped rod should go into storage");
         world.Deserialize(world.Serialize());
         Require(world.Transfer(world.Find(chest.Id)!.Inventory, world.Backpack, rod, 1) == 1, "the stored rod should be present after loading");
         world.SelectInHand(rod);
-        int bait = world.Backpack[FishingRod.Worm];
-        Require(world.FishingRod.LineSnapped(rod) && !world.FishingRod.CastAt(school, FishingRod.Worm)
-            && world.Backpack[FishingRod.Worm] == bait, "the snapped rod should refuse to cast and leave bait alone");
+        Require(world.FishingRod.LineSnapped(rod) && !world.FishingRod.CastAt(school)
+            && world.FishingRod.LoadedLure(rod) == (FishingRod.Worm, lures), "the snapped rod should keep its lures in storage and refuse to cast");
         Require(!world.FishingRod.Restring(), "restringing should require Nettle fish line");
         Give(world, FishingRod.NettleFishLine, 5);
         Require(world.FishingRod.Restring() && world.Backpack[FishingRod.NettleFishLine] == 4 && !world.FishingRod.LineSnapped(rod),
             "restringing should use one Nettle fish line and make the same rod usable again");
-        Require(world.FishingRod.CastAt(school, FishingRod.Worm), "the restrung rod should cast again");
+        Require(world.FishingRod.CastAt(school), "the restrung rod should cast again");
         world.Deserialize(world.Serialize());
-        Require(world.FishingRod.Cast == null && !world.FishingRod.LineSnapped(rod) && world.Backpack[FishingRod.Worm] == bait - 1,
-            "loading should clear the cast and preserve the line and the used bait");
+        Require(world.FishingRod.Cast == null && !world.FishingRod.LineSnapped(rod) && world.FishingRod.LoadedLure(rod).Count == lures - 1,
+            "loading should clear the cast and preserve the repaired line and remaining lures");
     }
 
     private static void CheckLandAndPierCastsUseTheSameWaterTargets(GameData data) {
         var world = EmptyWorld(data);
         world.SelectInHand(GiveFishingRod(world));
-        Give(world, FishingRod.Worm, 12);
+        FishingRodSteps.LoadWorms(world, 12);
         var school = Terrain.Point(Terrain.Waterline(-12) + 5, -12);
         world.Player = Terrain.Point(Terrain.Waterline(-12) - 1, -12);
-        Require(world.FishingRod.CastAt(school, FishingRod.Worm) && world.FishingRod.Cast is { Water: FishingWater.Sea, Access: FishingAccess.SeaShore, Stage: FishingStage.Waiting },
+        Require(world.FishingRod.CastAt(school) && world.FishingRod.Cast is { Water: FishingWater.Sea, Access: FishingAccess.SeaShore, Stage: FishingStage.Waiting },
             "a sea shore cast should reach the coastal school");
         FishingRodSteps.WaitForBite(world);
         for (int attempts = 0; world.Backpack[FishingRod.RawFish] == 0 && attempts < 8; attempts++) {
@@ -122,7 +149,7 @@ internal static class FishingRodChecks {
         Require(world.Backpack[FishingRod.RawFish] == 1, "a sea school should yield the same Raw fish as a lake school");
         var pier = PlaceFinishedPier(world);
         world.Player = pier.ToWorld(new Vector2(0, 6.55f));
-        Require(world.FishingRod.CastAt(pier.ToWorld(new Vector2(2.5f, 6.55f)), FishingRod.Worm)
+        Require(world.FishingRod.CastAt(pier.ToWorld(new Vector2(2.5f, 6.55f)))
             && world.FishingRod.Cast is { Water: FishingWater.Sea, Access: FishingAccess.Pier }, "the player should cast into water beside the Pier deck");
     }
 
@@ -141,15 +168,16 @@ internal static class FishingRodChecks {
         world.Boats.Row(1, 0); world.Boats.Row(0, 0);
         boat.Pos = school - Terrain.Seaward * 2;
         world.Tick(.01f);
-        Require(world.FishingRod.CastAt(school, FishingRod.Worm), "the rower should be able to cast");
-        world.Run(guest, new Command(Verb.CastRod, 0, 0, FishingRod.Worm, 0, school));
+        Require(world.FishingRod.CastAt(school), "the rower should be able to cast");
+        world.Run(guest, new Command(Verb.CastRod, 0, 0, "", 0, school));
         var entries = new WorldUpdates().Capture(world);
         var received = WorldUpdates.Read<PlayerState>(entries[new EntryKey(EntryKey.Player, guest.Id)]);
         Require(world.FishingRod.Cast is { Access: FishingAccess.Rowboat, Stage: FishingStage.Waiting }
             && received.FishingCast is { Access: FishingAccess.Rowboat, Stage: FishingStage.Waiting } cast && cast.At == school,
             "both rowboat seats should reach the school and the guest's cast point should travel in the update");
-        Require(world.Backpack[FishingRod.Worm] == 0 && world.As(guest, () => world.Backpack[FishingRod.Worm]) == 0,
-            "each cast should use only its own player's bait");
+        Require(world.FishingRod.LoadedLure(world.InHand).Count == 0
+            && world.As(guest, () => world.FishingRod.LoadedLure(world.InHand).Count) == 0,
+            "each cast should use only its own rod's lure");
     }
 
     private static void CheckDiggingSoilAndGatheringLeavesCanEachYieldWorms(GameData data) {

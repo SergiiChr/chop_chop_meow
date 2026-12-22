@@ -4,7 +4,7 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>The fish, bait and coiled replacement line for item icons and piles.</summary>
+/// <summary>The fish, worm and coiled replacement line for item icons and piles.</summary>
 internal static class FishingGoodsShape {
     internal static Node3D Fish() {
         var root = new Node3D();

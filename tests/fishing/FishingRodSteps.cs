@@ -16,13 +16,18 @@ internal static class FishingRodSteps {
 
     internal static void EquipWithWorm(World world) {
         var rod = GiveFishingRod(world);
-        Give(world, FishingRod.Worm);
         world.SelectInHand(rod);
         Require(world.InHand == rod, "the player should equip their rod");
+        LoadWorms(world, 1);
+    }
+
+    internal static void LoadWorms(World world, int count) {
+        Give(world, FishingRod.Worm, count);
+        Require(world.FishingRod.MoveLure(world.InHand, FishingRod.Worm, count, true) == count, "the worms should load into the equipped rod");
     }
 
     internal static void CastAndWaitForBite(World world, Vector2 school) {
-        Require(world.FishingRod.CastAt(school, FishingRod.Worm), "the rod should cast a worm into the school");
+        Require(world.FishingRod.CastAt(school), "the rod should cast its lure into the school");
         WaitForBite(world);
     }
 

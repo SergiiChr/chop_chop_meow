@@ -21,13 +21,15 @@ public sealed class PageMemory {
     public int CarriedBarrelSlot = -1;
     /// <summary>The number of the lantern opened from the backpack.</summary>
     public int CarriedLantern;
+    /// <summary>The key of the open Fishing rod.</summary>
+    public string CarriedFishingRod = "";
 }
 
 /// <summary>What every page is built with.</summary>
 public sealed record PageTools(SidePanel Panel, UiKit Kit, ItemMoves Moves, PageMemory Memory, HeldCursor Cursor);
 
 /// <summary>The pages of the side panel.</summary>
-public enum Page { None, Build, Backpack, Crew, Craft, Inspect, Crate, Barrel, Diary, Lantern }
+public enum Page { None, Build, Backpack, Crew, Craft, Inspect, Crate, Barrel, Diary, Lantern, FishingRod }
 
 /// <summary>What the side panel inspects: a thing, a worker, a pipe or nothing.</summary>
 public readonly record struct Selection {
@@ -60,6 +62,7 @@ public partial class SidePanel : MovableWindow {
         ("Steel barrel", (tools, _) => new CarriedBarrelPanel(tools, tools.Memory.CarriedBarrelSlot)),
         ("Diary", (tools, _) => new DiaryPanel(tools)),
         ("Lantern", (tools, _) => new LanternPanel(tools, tools.Memory.CarriedLantern)),
+        ("Fishing rod", (tools, _) => new FishingRodPanel(tools, tools.Memory.CarriedFishingRod)),
     };
     private readonly World world;
     private readonly UiKit kit;
@@ -264,10 +267,17 @@ public partial class SidePanel : MovableWindow {
         Open(Page.Crate);
     }
 
-    /// <summary>Opens this lantern from the backpack without taking it in hand.</summary>
-    public bool OpenLantern(string item) {
+    /// <summary>Opens the lantern or Fishing rod in the backpack without taking it in hand.</summary>
+    public bool OpenCarriedItem(string item) {
+        if (world.Backpack[item] == 0) return false;
+        if (FishingRod.Is(item)) {
+            if (tools.Memory.CarriedFishingRod != item) Page = Page.None;
+            tools.Memory.CarriedFishingRod = item;
+            Open(Page.FishingRod);
+            return true;
+        }
         int id = Lanterns.Id(item);
-        if (id == 0 || world.Backpack[item] == 0) return false;
+        if (id == 0) return false;
         if (tools.Memory.CarriedLantern != id) Page = Page.None;
         tools.Memory.CarriedLantern = id;
         Open(Page.Lantern);

@@ -141,9 +141,11 @@ public partial class PagePanel {
         TooltipTemplate.Shortcut[] BackpackShortcuts(string item, string? action) {
             if (action == null) return ItemTooltip.RecipeMapOnly;
             var useItem = new TooltipTemplate.Shortcut("Double", action);
-            return open != null && Lanterns.IsItem(item)
-                ? [new("", LanternPanel.OpenForRefill, MouseButton.Right), useItem, ItemTooltip.RecipeMapShortcut]
-                : [useItem, ItemTooltip.RecipeMapShortcut];
+            if (open != null) {
+                if (Lanterns.IsItem(item)) return [new("", LanternPanel.OpenForRefill, MouseButton.Right), useItem, ItemTooltip.RecipeMapShortcut];
+                if (FishingRod.Is(item)) return [new("", FishingRodPanel.OpenForLure, MouseButton.Right), useItem, ItemTooltip.RecipeMapShortcut];
+            }
+            return [useItem, ItemTooltip.RecipeMapShortcut];
         }
     }
 

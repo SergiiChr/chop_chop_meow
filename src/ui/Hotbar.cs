@@ -104,7 +104,7 @@ public partial class Hotbar : PanelContainer {
             RightClick = () => {
                 string id = world.HotbarItem(slot);
                 if (id == World.TorchItem && world.TorchLit) Select(slot);
-                else if (!panel.OpenLantern(id)) Use(slot);
+                else if (!panel.OpenCarriedItem(id)) Use(slot);
             },
         };
         kit.LinkRecipeMap(button, () => world.HotbarItem(slot));
@@ -192,7 +192,8 @@ public partial class Hotbar : PanelContainer {
             : world.Data.ItemDefinition(id) is { Tool: not "" } ? "Equip" : "Select";
         string? doublePress = id == World.TorchItem ? world.TorchLit ? "Stow" : "Light"
             : CarriedUseLabel(id, unit) ?? (UsesConsume(id, unit) ? null : select);
-        string? right = Lanterns.IsItem(id) ? LanternPanel.OpenForRefill : id == World.TorchItem && world.TorchLit ? select : doublePress;
+        string? right = Lanterns.IsItem(id) ? LanternPanel.OpenForRefill : FishingRod.Is(id) ? FishingRodPanel.OpenForLure
+            : id == World.TorchItem && world.TorchLit ? select : doublePress;
         if (right == null || doublePress == null) return [new("", select), ItemTooltip.RecipeMapShortcut];
         return [new("", select), new("", right, MouseButton.Right), new("Double", doublePress), ItemTooltip.RecipeMapShortcut];
     }

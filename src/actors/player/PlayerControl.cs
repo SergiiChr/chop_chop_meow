@@ -604,7 +604,7 @@ public sealed class PlayerControl {
     public void Click(InputEventMouseButton mouse, Vector2 at, bool overPanel) {
         if (mouse.Pressed && !overPanel && !view.FirstPerson) view.Zoom = ZoomAfterWheel(view.Zoom, mouse.ButtonIndex);
         if (mouse.ButtonIndex == MouseButton.Right) {
-            if (!mouse.Pressed) { StopGroundDig(); StopPour(); } else if (!overPanel) RightPress(at, mouse.ShiftPressed);
+            if (!mouse.Pressed) { StopGroundDig(); StopPour(); } else if (!overPanel) RightPress(at);
         }
         if (mouse.ButtonIndex == MouseButton.Left && mouse.Pressed) LeftPress(at);
     }
@@ -618,7 +618,7 @@ public sealed class PlayerControl {
         if (next == Layer.Surface) panel.ClosePipe();
     }
 
-    private void RightPress(Vector2 at, bool shift) {
+    private void RightPress(Vector2 at) {
         StopGroundDig(); StopPour();
         if (PlacingPipe) {
             world.Construction.Remove(world.Construction.RemovalAt(null, view.ToWorld(at, PipeGround.FloorY), Layer.Underground));
@@ -632,7 +632,7 @@ public sealed class PlayerControl {
         if (RodInHand != null) {
             Stop(); lifting = null;
             if (world.Me.FishingCast != null) world.FishingRod.Reel();
-            else if (view.TryFishingPoint(at, out var water)) world.FishingRod.CastAt(water, shift ? Firebugs.Item : FishingRod.Worm);
+            else if (view.TryFishingPoint(at, out var water)) world.FishingRod.CastAt(water);
             return;
         }
         // With a shotgun held ready, every right click in the world shoots at the spot under the pointer, whatever it is.
