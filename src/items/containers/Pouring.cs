@@ -115,7 +115,7 @@ public sealed partial class World {
     private VesselDef? LiterFrom(string container, string liquid) => Barrel.Is(container) ? Data.VesselFor(liquid) : Data.VesselOf(container, liquid);
 
     /// <summary>Spends items, leaving each refillable vessel empty in its cell.</summary>
-    private int SpendContents(Inventory box, string item, int count) {
+    internal int SpendContents(Inventory box, string item, int count) {
         if (box.Object(item) is not { Contents: not null } vessel || Data.VesselOf(item) == null) return box.Remove(item, count);
         return SetFill(box, item, Vessels.LiquidIn(vessel)!, 0) != null ? 1 : 0;
     }
@@ -248,7 +248,7 @@ public sealed partial class World {
 
     private int CarryItems(Inventory from, Inventory to, Thing? into, string item, int quantity, int room) {
         if (into?.Kind == ThingKind.Farm && to == into.Inventory)
-            room = Math.Min(room, Barrels.CanPourWater(Data, item, from.Object(item)) ? Farms.WaterRoom(into) : to.SlotRoom(item));
+            room = Math.Min(room, item == Water.Liquid || Barrels.CanPourWater(Data, item, from.Object(item)) ? Farms.WaterRoom(into) : to.SlotRoom(item));
         if (into?.Kind == ThingKind.Packer && to == into.Inventory) room = Math.Min(room, PackingRoom(into, item));
         // Each of a station's slots holds one stack, its output slot too; a vessel pours into the stack of its liquid.
         if (into != null && IsStation(into.Kind) && to == into.Inventory) room = Math.Min(room, to.SlotRoom(PoursInto(into, to, item, from.Object(item))?.Liquid ?? item));

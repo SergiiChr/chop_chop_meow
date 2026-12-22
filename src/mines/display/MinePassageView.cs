@@ -1,0 +1,49 @@
+using Godot;
+using static ChopChopMeow.ModelKit;
+
+namespace ChopChopMeow;
+
+/// <summary>The visible passage and the rock face that moves farther into the cliff as stone is excavated.</summary>
+internal sealed partial class MinePassageView : Node3D {
+    private static readonly StringName OpenLength = "open_length", Cutaway = "cutaway", WorkingFace = "working_face";
+    private static readonly ShaderMaterial Rock = RockMaterial();
+    private static readonly Aabb PassageBounds = MineShape.Passage.GetAabb();
+    internal static readonly Aabb FaceBounds = MineShape.WorkingFace.GetAabb();
+
+    private readonly Node3D face;
+    private readonly MeshInstance3D passage, faceRock;
+    private readonly OmniLight3D light;
+    private float length;
+    private bool cut;
+
+    public MinePassageView() {
+        passage = Add(this, MineShape.Passage, Rock, Vector3.Zero);
+        face = Pivot(this, Vector3.Zero);
+        faceRock = Add(face, MineShape.WorkingFace, Rock, Vector3.Zero);
+        faceRock.SetInstanceShaderParameter(WorkingFace, true);
+        light = WorldModels.Light(face, new Vector3(0, 1.7f, 1.45f), 4.6f);
+        light.LightColor = new Color("d2bda0");
+        Update(MinePassage.StarterLength, false, false);
+    }
+
+    public void Update(float openLength, bool cutaway, bool occupied) {
+        if (length != openLength) {
+            length = openLength;
+            passage.CustomAabb = new Aabb(PassageBounds.Position with { Z = -length }, PassageBounds.Size with { Z = length });
+            passage.SetInstanceShaderParameter(OpenLength, length);
+            face.Position = new Vector3(0, 0, -length);
+        }
+        if (cut != cutaway) {
+            cut = cutaway;
+            passage.SetInstanceShaderParameter(Cutaway, cut);
+            faceRock.SetInstanceShaderParameter(Cutaway, cut);
+        }
+        light.LightEnergy = cut ? .85f : occupied ? .47f : .12f;
+    }
+
+    private static ShaderMaterial RockMaterial() {
+        var rock = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/mine/rock.gdshader") };
+        CaveView.ApplyRockScan(rock);
+        return rock;
+    }
+}

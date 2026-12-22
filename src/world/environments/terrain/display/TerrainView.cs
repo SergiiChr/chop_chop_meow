@@ -13,6 +13,7 @@ namespace ChopChopMeow;
 internal sealed class TerrainView {
     private static readonly StringName Traffic = "traffic", Gravel = "gravel", CoastalTide = "coastal_tide";
     private static readonly StringName OverheadMountainCutaway = "overhead_mountain_cutaway";
+    private static readonly StringName GrassTint = "season_grass_tint", Snow = "season_snow";
     private bool overheadMountainCutaway;
     private readonly Rid materialRid;
     private readonly Node3D target;
@@ -238,8 +239,60 @@ internal sealed class TerrainView {
     /// <summary>Draws gravel where <paramref name="gravel"/>, the map of how far each spot is inside the gravel paths' edge, says.</summary>
     public void SetGravel(Texture2D gravel) => RenderingServer.MaterialSetParam(materialRid, Gravel, gravel.GetRid());
 
+    public void SetSeason(Vector3 grassTint, bool snow) {
+        RenderingServer.MaterialSetParam(materialRid, GrassTint, grassTint);
+        RenderingServer.MaterialSetParam(materialRid, Snow, snow);
+    }
+
     /// <summary>Keeps Terrain3D's finest detail under <paramref name="at"/>.</summary>
     public void Follow(Vector2 at) => target.Position = To3(at);
+
+    private readonly List<MountainStairSegment> mountainStairCuts = new();
+    private readonly HashSet<Vector2I> changedMountainTiles = new();
+
+    /// <summary>Cuts the rock beneath carved segments, and restores samples from a previous settlement when it is replaced.</summary>
+    internal void MountainStairCuts(ListView<Thing> sites) {
+        int matches = 0;
+        foreach (var site in sites) {
+            if (site.MountainStairStage == MountainStairStage.Marked) continue;
+            var segment = MountainStairSegment.Of(site);
+            if (matches >= mountainStairCuts.Count || mountainStairCuts[matches] != segment) break;
+            matches++;
+        }
+        int cuts = 0;
+        foreach (var site in sites) if (site.MountainStairStage != MountainStairStage.Marked) cuts++;
+        if (matches == cuts && matches == mountainStairCuts.Count) return;
+
+        changedMountainTiles.Clear();
+        for (int i = matches; i < mountainStairCuts.Count; i++) MarkMountainTiles(mountainStairCuts[i]);
+        mountainStairCuts.RemoveRange(matches, mountainStairCuts.Count - matches);
+        foreach (var site in sites) {
+            if (site.MountainStairStage == MountainStairStage.Marked) continue;
+            if (matches > 0) { matches--; continue; }
+            var segment = MountainStairSegment.Of(site);
+            mountainStairCuts.Add(segment);
+            MarkMountainTiles(segment);
+        }
+        foreach (var tile in changedMountainTiles) {
+            Vector2 at = tile;
+            float original = GroundHeight(at), rock = original;
+            foreach (var segment in mountainStairCuts)
+                if (segment.Base.DistanceSquaredTo(at) < MountainStairSegment.CutReach * MountainStairSegment.CutReach)
+                    rock = Math.Min(rock, segment.CutHeight(at, original));
+            data.Call("set_height", To3(at), rock);
+        }
+        data.Call("update_maps", HeightMaps);
+    }
+
+    private void MarkMountainTiles(MountainStairSegment segment) {
+        int reach = Mathf.CeilToInt(MountainStairSegment.CutReach);
+        var middle = (Vector2I)segment.Base.Floor();
+        for (int z = -reach; z <= reach + 1; z++)
+            for (int x = -reach; x <= reach + 1; x++) {
+                var tile = middle + new Vector2I(x, z);
+                if (segment.EdgeDistance(tile) <= MountainStairSegment.CutFade) changedMountainTiles.Add(tile);
+            }
+    }
 
     private readonly GodotObject data;
     private static Vector3 To3(Vector2 p) => new(p.X, 0, p.Y);

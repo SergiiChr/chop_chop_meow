@@ -7,13 +7,13 @@ namespace ChopChopMeow;
 /// Where a worker takes a load that no place asking for it and no storage taking everything takes: the nearest building
 /// whose output filter lets the item out, into the box it gives out from, up to one stack of the item.
 /// Storage has the output filter the player sets on it, so a new chest or crate takes back anything.
-/// A building with output slots has one made from what it outputs: a station its recipe's product, a farm plot its yield,
-/// an open mine its ore and stone, and a packing station crates of its good.
+/// A building with output slots has one made from what it outputs: a station its recipe's product, a farm plot its harvest and Organic waste,
+/// and a packing station crates of its good.
 /// </summary>
 internal sealed class TakeBack(World world) {
     /// <summary>Storage whose output filter counts: a barrel or the trading post's market output gives out without taking back.</summary>
     private static readonly ThingKind[] Stores = { ThingKind.Chest, ThingKind.Pile, ThingKind.Crate, ThingKind.Toolstation };
-    private static readonly ThingKind[] Outputs = { ThingKind.Farm, ThingKind.Mine, ThingKind.Packer };
+    private static readonly ThingKind[] Outputs = { ThingKind.Farm, ThingKind.Packer };
 
     /// <summary>
     /// Takes a load nothing else takes to a building that takes it back, as far as that has room.
@@ -59,9 +59,7 @@ internal sealed class TakeBack(World world) {
     /// <summary>A building's output filter: the one set on storage, which also has to hold the item, or for a building with output slots what it outputs.</summary>
     private Inventory? Outbox(Thing t, string item) => t.Kind switch {
         _ when world.IsStation(t.Kind) => world.SelectedRecipe(t)?.Makes(item) == true ? t.Inventory : null,
-        ThingKind.Farm => world.Data.Farm.Yield.ContainsKey(item) ? t.Output : null,
-        // A mine's output shows on its page only once the mine opens.
-        ThingKind.Mine => t.MineStage == MineStage.Open && (item == Mines.Ore(t) || item == "stone") ? t.Output : null,
+        ThingKind.Farm => item == Farms.OrganicWaste || world.Data.Farm.Yield.ContainsKey(item) ? t.Output : null,
         ThingKind.Packer => t.Packs != "" && World.PackedGood(t.Output!.Object(item)) == t.Packs ? t.Output : null,
         ThingKind.Chest or ThingKind.Pile or ThingKind.Crate or ThingKind.Toolstation
             => t.Inventory.Object(item) is var unit && t.Inventory.AllowsWithdrawal(item, unit) && world.Holds(t, item, unit) && !World.Nests(t, item) ? t.Inventory : null,

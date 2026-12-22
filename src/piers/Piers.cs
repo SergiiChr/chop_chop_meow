@@ -74,7 +74,7 @@ public sealed class Piers(World world) : IWalkingSurface {
             if (t.Kind == ThingKind.Pier && (Math.Abs(Terrain.Across(t.Pos - shore)) < 9 || Boats.LaunchesOverlap(shore, rotation, t)))
                 return "Leave room between piers for boats to reach their docks.";
             if (!t.TakesGround || World.BuiltOver(t.Kind) || t.IsResource && t.Kind != ThingKind.Tree && t.Remaining <= 0) continue;
-            if (PierSite.OverlapsSite(shore, rotation, t.Pos, t.Kind))
+            if (PierSite.OverlapsSite(shore, rotation, t.Pos, t.Kind, t.Rotation))
                 return "Leave room around resources and buildings.";
         }
         return null;
@@ -226,7 +226,7 @@ public sealed class Piers(World world) : IWalkingSurface {
         worker.Status = "Building the Pier";
         if (world.Walk(worker, PierSite.Approach(pier), dt, .3f)) {
             worker.WorkState = WorkerWorkState.Hammering;
-            Construct(pier, dt);
+            Construct(pier, dt * worker.WorkRate);
         }
         return true;
     }
@@ -252,7 +252,7 @@ public sealed class Piers(World world) : IWalkingSurface {
             _ => "Launching the boat"
         };
         worker.WorkState = WorkerWorkState.Boatbuilding;
-        worker.Pos = WorkBoat(pier, dt) ? PierSite.Door(pier) : PierSite.BuilderStand(pier);
+        worker.Pos = WorkBoat(pier, dt * worker.WorkRate) ? PierSite.Door(pier) : PierSite.BuilderStand(pier);
         return true;
     }
 

@@ -17,11 +17,11 @@ public static class DailyRoutineChecks {
 
     private static void CheckCrewSignsOutAtDuskKeepingLoadsAndJobs(GameData data) {
         var crew = StartDayCrew(data);
-        var (world, tree, _, _, forge, cutter, pumper, _) = crew;
+        var (world, log, _, _, forge, cutter, pumper, _) = crew;
         var sign = SignOutCrew(crew);
         Require(world.Workers.All(w => !world.Sees(w)), "a worker in Town should be out of sight");
         Require(cutter.Bag["wood"] == 2, "signing out should keep carried items");
-        Require(cutter.Assignment == tree.Id, "signing out should keep the cutter's assignment");
+        Require(cutter.Assignment == log.Id, "signing out should keep the cutter's assignment");
         Require(pumper.Assignment == forge.Id, "signing out should keep the pumper's assignment");
         Require(world.FetchBlock(sign) == "Your workers have signed out until morning.", "nobody should run for prices after signing out");
         var loaded = EmptyWorld(data);
@@ -51,19 +51,19 @@ public static class DailyRoutineChecks {
 
     private static void CheckCrewComesBackAtDawnPaidAndKeepsItsJobs(GameData data) {
         var crew = StartDayCrew(data);
-        var (world, tree, chest, _, forge, cutter, pumper, hauler) = crew;
+        var (world, log, chest, _, forge, cutter, pumper, hauler) = crew;
         SignOutCrew(crew);
         RunUntil(world, data.DaySeconds - 1);
         world.SetFilter(chest, Inventory.Everything, false, true);
         Require(world.Workers.All(w => w.Passage == Passage.Town), "until dawn the crew should stay in Town");
         SafeTick(world, 2);
         Require(world.Workers.All(w => w.Passage == Passage.Aboard), "as dawn breaks the crew should be on the ferry back");
-        Work(world, 400, () => cutter.Pos.DistanceTo(tree.Pos) < 3 && pumper.Pos.DistanceTo(forge.Pos) < 3);
+        Work(world, 400, () => cutter.Pos.DistanceTo(log.Pos) < 3 && pumper.Pos.DistanceTo(forge.Pos) < 3);
         Require(world.Workers.All(w => w.Passage == Passage.None && w.WageDebt == 0),
             "after dawn paid workers should all be back ashore and owed nothing");
-        Require(cutter.Pos.DistanceTo(tree.Pos) < 3, "at dawn the cutter should walk back to work from the ferry");
+        Require(cutter.Pos.DistanceTo(log.Pos) < 3, "at dawn the cutter should walk back to work from the ferry");
         Require(pumper.Pos.DistanceTo(forge.Pos) < 3, "at dawn the pumper should walk back to work from the ferry");
-        Require(cutter.Assignment == tree.Id, "a night away should keep the cutter's assignment");
+        Require(cutter.Assignment == log.Id, "a night away should keep the cutter's assignment");
         Require(pumper.Assignment == forge.Id, "a night away should keep the pumper's assignment");
         Require(hauler.Assignment == forge.Id, "a night away should keep the hauler's assignment");
     }

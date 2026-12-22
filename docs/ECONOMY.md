@@ -31,9 +31,11 @@ Each eight additional bats can leave one more deposit. The full colony of 28 bat
 
 ## 1. Prices and whole chains
 
-Prices live only in the market: each good Town trades has its `Price` in `Market.Goods`, and the crate has `Market.CratePrice`, so nothing else can have one.
+Each good Town trades has its `Price` in `Market.Goods`, and the crate has `Market.CratePrice`.
 A good in the middle of a chain, such as flour, dough or an iron bar, has no value of its own.
 A good is judged by its whole chain: every step from the ground up against what a crate of it sells for.
+
+The Land ownership map lists the separate price of each Badlands claim at 5,000 coins.
 
 A crate's chain cost is:
 
@@ -68,8 +70,8 @@ The `Economy:` lines print this table on every run.
 
 ### Cost
 
-A worker-day costs the lowest daily wage among the hire offers, 18 coins; what an offer pays up front is left out.
-More up front means a lower wage, so a worker kept longer is cheaper, and the dearest wage needs nothing up front.
+The economy checks use the Base daily wage of 18 coins for one worker-day. The downpayment is excluded from that calculation.
+Base hires cost 60 coins up front, Motivated hires cost 120 with a wage of 25 per day, and Skilled hires cost 250 with a wage of 50 per day.
 
 Wages are paid at dawn from the trading posts' wage slots first, where sale coins land, and then from the backpack.
 The slot has no limit, so every sale coin lands there.

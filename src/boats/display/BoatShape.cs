@@ -5,9 +5,9 @@ namespace ChopChopMeow;
 
 /// <summary>A plank-built boat with a narrow bow and a flat transom. Its builder works on the same ribs the hull uses.</summary>
 internal static class BoatShape {
-    internal const float Stern = BoatHullPlan.Stern, Bow = BoatHullPlan.Bow, SeatTop = .375f, FloorTop = .027f;
-    internal const float RowerZ = -.25f, PassengerZ = .75f;
-    internal const float Freeboard = .063f;
+    internal const float Stern = BoatHullPlan.Stern, Bow = BoatHullPlan.Bow, SeatTop = .375f, FloorTop = BoatHullPlan.FloorTop;
+    internal const float RowerZ = BoatHullPlan.RowerZ, PassengerZ = BoatHullPlan.PassengerZ;
+    internal const float Freeboard = BoatHullPlan.Freeboard;
     internal const float GunwaleX = BoatHullPlan.Gunwale, OarlockZ = BoatHullPlan.OarlockZ, OarlockY = .49f;
     internal static float[] Stations => BoatHullPlan.Stations;
     private const int Strakes = 4;
@@ -41,9 +41,8 @@ internal static class BoatShape {
         Add(root, strakes[row], HullWood, Vector3.Zero);
     }
 
-    internal static void AddFittings(Node3D root) {
+    internal static MeshInstance3D AddFittings(Node3D root) {
         Add(root, trim ??= Rails(), DarkTimber, Vector3.Zero);
-        WaterMask.Add(root, opening ??= Opening());
         Box(root, new(1.12f, .067f, .28f), new(0, SeatTop - .0335f, RowerZ), Timber);
         Box(root, new(.99f, .067f, .27f), new(0, SeatTop - .0335f, PassengerZ), Timber);
         foreach (float side in new[] { -1f, 1f }) {
@@ -51,6 +50,7 @@ internal static class BoatShape {
             foreach (float beside in new[] { -.028f, .028f })
                 Box(root, new(.023f, .085f, .081f), new(side * GunwaleX, OarlockY + .034f, OarlockZ + beside), Hardware);
         }
+        return WaterMask.Add(root, opening ??= Opening());
     }
 
     internal static void AddOar(Node3D oar) {

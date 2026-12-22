@@ -19,6 +19,16 @@ public static class SaltpeterChecks {
         Test(CheckRenewalDoesNotReturnToAMinedWallAfterLoading, data);
         Test(CheckANewDepositAvoidsAPlayerAtItsWall, data);
         Test(CheckSleepingThroughDawnClearsABlastedDeposit, data);
+        Test(CheckASaveWithoutItsSiteHistoryIsRefused, data);
+    }
+
+    private static void CheckASaveWithoutItsSiteHistoryIsRefused(GameData data) {
+        var world = new World(data);
+        var save = System.Text.Json.Nodes.JsonNode.Parse(world.Serialize())!.AsObject();
+        Require(save.Remove("UsedSaltpeterSites"), "a furnished world should save which renewal sites it has used");
+        bool refused = false;
+        try { new World(data).Deserialize(save.ToJsonString()); } catch (System.InvalidOperationException) { refused = true; }
+        Require(refused, "a furnished save without its used renewal sites should be refused rather than worked out from its deposits");
     }
 
     private static void CheckDepositsOfManySizesLieSpreadThroughThePassages(GameData data) {

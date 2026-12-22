@@ -53,7 +53,7 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
     /// and for a resource, whose icon is already what it yields.
     /// </summary>
     public static string? Made(World world, Thing at) => at.Kind switch {
-        ThingKind.Mine => Mines.Ore(at),
+        ThingKind.Mine => "stone",
         ThingKind.Packer => at.Packs == "" ? null : at.Packs,
         ThingKind.Farm => world.Farms.Crop,
         _ => world.Data.Recipes.TryGetValue(at.Recipe, out var recipe) ? recipe.Output : null
@@ -61,15 +61,27 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
     public override void _Ready() {
         SetProcessInput(false);
         AddThemeConstantOverride("separation", 6);
+        bool showHaulGroups = ShowsHaulGroups(w);
+        int number = 0;
         for (int i = 0; i < w.Jobs.Count; i++) {
-            if (w.Jobs[i] is HaulGroup group) { AddGroup(group, i); continue; }
+            if (w.Jobs[i] is HaulGroup group) {
+                if (showHaulGroups) AddGroup(group, i, ++number);
+                continue;
+            }
             var duty = (Duty)w.Jobs[i];
             if (world.DutyPlace(w, duty.Thing) is not Thing at) continue;
             if (rows.Count > 0) AddChild(new HSeparator());
-            var line = Line(new JobSpot(i), duty, at);
+            var line = Line(new JobSpot(i), duty, at, ++number);
             AddChild(line); rows.Add(new Row(new JobSpot(i), line, line));
         }
-        if (rows.Count == 0) AddChild(Style.Text("No jobs. Give one with the job buttons at a building, or send them to gather.", 14, Style.Tan, wrap: true));
+        if (rows.Count == 0) {
+            var empty = Style.Text("No jobs assigned", 14, Style.Tan); empty.Name = "no_jobs_assigned";
+            AddChild(empty);
+            return;
+        }
+        var heading = Style.WellLabel("Jobs · first one first");
+        AddChild(heading); MoveChild(heading, 0);
+        if (!showHaulGroups) return;
         var add = kit.Button("+ New haul group", () => world.AddHaulGroup(w)); add.Name = "new_group"; add.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         add.TooltipText = "Hauls dragged into a group count as one job: the next load is picked across all their places";
         Style.Skin(add, Style.OutlinePill, Style.OutlinePillHover);
@@ -78,12 +90,18 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
         AddChild(add);
     }
 
+    /// <summary>Haul groups are shown once the worker has a Haul job, either on its own or in a group.</summary>
+    internal static bool ShowsHaulGroups(Worker worker) {
+        foreach (var duty in worker.Duties) if (duty.Job == JobKind.Haul) return true;
+        return false;
+    }
+
     /// <summary>Adds a haul group's box with its own row and its hauls' rows.</summary>
-    private void AddGroup(HaulGroup group, int entry) {
+    private void AddGroup(HaulGroup group, int entry, int number) {
         var box = new PanelContainer { Name = $"group_{group.Id}" }; box.AddThemeStyleboxOverride("panel", Style.GroupWell);
         var inside = new VBoxContainer(); inside.AddThemeConstantOverride("separation", 2); box.AddChild(inside);
         AddChild(box);
-        var head = Line(new JobSpot(entry), null, null, group);
+        var head = Line(new JobSpot(entry), null, null, number, group);
         inside.AddChild(head); rows.Add(new Row(new JobSpot(entry), head, box));
         for (int h = 0; h < group.Hauls.Count; h++) {
             if (world.DutyPlace(w, group.Hauls[h].Thing) is not Thing at) continue;
@@ -104,12 +122,12 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
     /// One row: grip, the entry's number in the order, its place, what the place is set to make, the job and a button to take it away.
     /// A haul group's own row shows how many places it holds and takes the group apart.
     /// </summary>
-    private HBoxContainer Line(JobSpot spot, Duty? duty, Thing? at, HaulGroup? group = null) {
+    private HBoxContainer Line(JobSpot spot, Duty? duty, Thing? at, int number = 0, HaulGroup? group = null) {
         var row = new HBoxContainer { Name = $"job_{SpotName(spot)}" }; row.AddThemeConstantOverride("separation", 8);
         row.AddChild(new JobGrip(this, spot) { Name = $"grip_{SpotName(spot)}" });
         if (spot.InGroup) row.AddChild(new Control { CustomMinimumSize = new Vector2(12, 0) });
         else {
-            var order = Style.Pill((spot.Entry + 1).ToString(), Style.NumberRing, Style.Ink, 12); order.CustomMinimumSize = new Vector2(22, 22); order.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            var order = Style.Pill(number.ToString(), Style.NumberRing, Style.Ink, 12); order.CustomMinimumSize = new Vector2(22, 22); order.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             row.AddChild(order);
         }
         Summary(row, duty, at, spot.InGroup, group?.Hauls.Count ?? 0);

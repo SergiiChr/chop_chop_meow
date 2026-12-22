@@ -54,8 +54,10 @@ public sealed partial class World {
         if (entry is HaulGroup group) return hauling.Haul(w, group, dt);
         var duty = (Duty)entry;
         var place = Find(duty.Thing);
+        var job = Def(duty.Job);
+        if (place != null && !job.Allows(w, place)) { w.Status = JobDef.SkilledRequired; return false; }
         // Only a gatherer goes on without their place: on to the next spot of the same kind.
-        return (place != null || duty.Job == JobKind.Gather) && Def(duty.Job).Do(this, w, duty, place, dt);
+        return (place != null || duty.Job == JobKind.Gather) && job.Do(this, w, duty, place, dt);
     }
 
     /// <summary>
@@ -124,7 +126,8 @@ public sealed partial class World {
             _ => dest.Pos
         };
         bool wallSpot = dest.Kind == ThingKind.TunnelSpot;
-        if (!Walk(w, stand, dt, wallSpot ? .45f : WalkReach, exact: wallSpot)) return true;
+        if (dest.Kind == ThingKind.MountainStairs ? !MountainStairs.WalkToWork(w, dest, dt)
+            : !Walk(w, stand, dt, wallSpot ? .45f : WalkReach, exact: wallSpot)) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
         else if (wallSpot) Tunnel.PlantCharge(dest, w.Bag);
@@ -165,6 +168,7 @@ public sealed partial class World {
         room = dest.Kind switch {
             ThingKind.Mine => Mines.Need(dest, item),
             ThingKind.Pier => Piers.Need(dest, item, hauling: true),
+            ThingKind.MountainStairs => MountainStairs.Need(dest, item),
             ThingKind.Tunnel when item != Water.Liquid => Tunnel.Need(dest, item),
             ThingKind.Tunnel => 0,
             ThingKind.TunnelSpot => item == Explosives.Item && dest.Remaining == 0 && Tunnel.Stage == TunnelStage.RigExplosives ? 1 : 0,
@@ -231,19 +235,29 @@ public sealed partial class World {
     }
 
     /// <summary>How many pieces one gather cycle yields, for the player and a worker alike.</summary>
-    internal static int GatherYield(ThingKind kind) => kind == ThingKind.WolfCorpse ? 2 : 4;
+    internal static int GatherYield(ThingKind kind) => kind switch { ThingKind.WolfCorpse => 2, ThingKind.Log => 8, _ => 4 };
 
-    private bool Reap(Worker w, Thing farm, float dt) {
-        if (farm.FarmStage != FarmStage.Ripe) {
+    private bool WorkFarm(Worker w, Thing farm, float dt) {
+        if (Farms.ValveNeedsWork(farm)) {
+            w.Status = farm.FarmValveClosed ? "Opening the irrigation valve" : "Closing the irrigation valve";
+            if (Walk(w, farm.Pos, dt)) Farms.TurnValve(farm, !farm.FarmValveClosed);
+            return true;
+        }
+        bool cleanup = Farms.Damaged(farm.FarmStage);
+        if (farm.FarmStage != FarmStage.Ripe && !cleanup) {
             w.Status = farm.FarmStage == FarmStage.Growing && Farms.Dry(farm) ? "Waiting for water" : "Waiting for the wheat to grow";
             return false;
         }
-        if (farm.Progress >= Farms.HarvestSeconds && !Farms.YieldFits(farm)) { w.Status = "Harvest waiting for room on the plot"; return false; }
+        if (farm.Progress >= Farms.HarvestSeconds && !(cleanup ? Farms.WasteFits(farm) : Farms.YieldFits(farm))) {
+            w.Status = cleanup ? "Cleanup waiting for room on the plot" : "Harvest waiting for room on the plot";
+            return false;
+        }
         if (!HandsFree(w, dt)) return true;
-        w.Status = Phrase("Harvesting wheat · ", Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
+        w.Status = Phrase(cleanup ? "Clearing damaged crops · " : "Harvesting wheat · ", Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
         if (!Walk(w, farm.Pos, dt)) return true;
         w.WorkState = WorkerWorkState.Gathering;
-        Farms.Harvest(farm, dt);
+        float worked = dt * w.WorkRate;
+        if (cleanup) Farms.Clear(farm, worked); else Farms.Harvest(farm, worked);
         return true;
     }
 
@@ -261,13 +275,13 @@ public sealed partial class World {
         if (!forge.Processing && !Stocked(forge) || Data.Recipes.TryGetValue(forge.Recipe, out var recipe) && Stalled(forge, recipe)) { w.Status = "Nothing to smelt"; return false; }
         if (!HandsFree(w, dt)) return true;
         w.Status = "Operating bellows";
-        if (Walk(w, forge.ToWorld(BellowsStand), dt, .1f)) { w.WorkState = WorkerWorkState.Pumping; forge.Heat = Math.Min(100, forge.Heat + dt * 18); }
+        if (Walk(w, forge.ToWorld(BellowsStand), dt, .1f)) { w.WorkState = WorkerWorkState.Pumping; forge.Heat = Math.Min(100, forge.Heat + dt * 18 * w.WorkRate); }
         return true;
     }
 
     /// <summary>Whether a worker has a furnace's bellows in hand, on duty and not carrying a load somewhere first; a load nothing takes stays in hand while they pump.</summary>
     private bool AtBellows(Worker w, Thing forge) =>
-        w.Assignment == forge.Id && w.Doing == JobKind.Bellows && (w.Bag.Count == 0 || w.Destination == 0) && w.WageDebt <= 0 && w.WorkState != WorkerWorkState.Blocked && OnDuty(w);
+        w.HeavyCarryId == 0 && w.Assignment == forge.Id && w.Doing == JobKind.Bellows && (w.Bag.Count == 0 || w.Destination == 0) && w.WageDebt <= 0 && w.WorkState != WorkerWorkState.Blocked && OnDuty(w);
 
     /// <summary>A campfire's keeper brings wood from storage once the fire runs low.</summary>
     private bool TendFire(Worker w, Thing fire, float dt) {

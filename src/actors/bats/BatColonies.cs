@@ -37,23 +37,22 @@ public sealed class BatColonies(World world) {
         return (BatActivity.Roosting, 0);
     }
 
+    /// <summary>Gives a world with no colonies yet the colonies its standing forest supports.</summary>
     internal void Initialize() {
+        if (world.S.BatPopulations != null) return;
         var habitats = BatHabitats.Regions;
-        int[] saved = world.S.BatPopulations ?? [];
-        if (saved.Length == habitats.Length) return;
-        var populations = new int[habitats.Length];
-        saved.CopyTo(populations, 0);
-        for (int i = saved.Length; i < populations.Length; i++) populations[i] = Target(habitats[i]);
-        world.S.BatPopulations = populations;
+        world.S.BatPopulations = new int[habitats.Length];
+        for (int i = 0; i < habitats.Length; i++) world.S.BatPopulations[i] = Target(habitats[i]);
     }
 
     internal void AtDawn() {
         var habitats = BatHabitats.Regions;
-        world.S.BatPopulations ??= new int[habitats.Length];
+        Initialize();
+        var populations = world.S.BatPopulations!;
         for (int i = 0; i < habitats.Length; i++) {
             var habitat = habitats[i];
-            int before = Math.Max(habitat.Minimum, world.S.BatPopulations[i]);
-            world.S.BatPopulations[i] = Math.Clamp(Target(habitat), before - habitat.ChangePerNight, before + habitat.ChangePerNight);
+            int before = populations[i];
+            populations[i] = Math.Clamp(Target(habitat), before - habitat.ChangePerNight, before + habitat.ChangePerNight);
         }
     }
 
@@ -69,7 +68,7 @@ public sealed class BatColonies(World world) {
     internal static bool Valid(int[]? populations) {
         if (populations == null) return true;
         var habitats = BatHabitats.Regions;
-        if (populations.Length > habitats.Length) return false;
+        if (populations.Length != habitats.Length) return false;
         for (int i = 0; i < populations.Length; i++)
             if (populations[i] < habitats[i].Minimum || populations[i] > habitats[i].Maximum) return false;
         return true;

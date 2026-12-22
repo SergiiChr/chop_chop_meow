@@ -176,7 +176,7 @@ public sealed class Explosives(World world) {
         // Wolves first: a player's death sends away the wolves that were after them, torn apart or not.
         var wolves = world.S.Wolves;
         for (int i = wolves.Count - 1; i >= 0; i--) {
-            if (!Reaches(charge, wolves[i].Pos, null)) continue;
+            if (!Reaches(charge, wolves[i].Pos, wolves[i].CaveFloor)) continue;
             AddWolf(blast, wolves[i].Pos);
             wolves.RemoveAt(i);
         }
@@ -186,14 +186,8 @@ public sealed class Explosives(World world) {
             if (player.RespawnIn > 0) continue;
             if (!Inside(player) && !Reaches(charge, player.Pos, player.CaveFloor)) continue;
             blast.Victims.Add(new BlastVictim { Kind = BlastVictimKind.Player, X = player.Pos.X, Y = player.Pos.Y, Player = player.Id });
-            using (world.ActAs(player)) world.Die(blown: true);
+            using (world.ActAs(player)) world.Deaths.Die(blown: true);
         }
-        // A den's wolf that is out after a player is torn apart where it stands.
-        foreach (var player in players)
-            if (player.CaveHunt is { WolfOut: true } hunt && Reaches(charge, hunt.Wolf, player.CaveFloor)) {
-                AddWolf(blast, hunt.Wolf);
-                player.CaveHunt = null;
-            }
         var workers = world.S.Workers;
         for (int i = workers.Count - 1; i >= 0; i--) {
             var worker = workers[i];
@@ -233,7 +227,7 @@ public sealed class Explosives(World world) {
                     thing.Fuse = IsLit(thing) ? Math.Min(thing.Fuse, ChainSeconds) : ChainSeconds;
                     break;
                 case ThingKind.Water or ThingKind.Stump or ThingKind.Hole or ThingKind.LeafSpot:
-                case ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse:
+                case ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.MountainStairs:
                 case ThingKind.CaveDiary or ThingKind.CaveAshes or ThingKind.LostPickaxe or ThingKind.LostTorch:
                 case ThingKind.HumanCorpse:
                     break;

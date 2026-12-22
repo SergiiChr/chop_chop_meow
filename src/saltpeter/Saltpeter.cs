@@ -53,7 +53,9 @@ public static class Saltpeter {
     internal static void Furnish(World world) {
         foreach (var site in initialSites.Value) Place(world, site);
         int sites = renewalSites.Value.Length;
-        if (sites > 0) world.S.NextSaltpeterSite = Random.Shared.Next(sites) + 1;
+        if (sites == 0) return;
+        world.S.NextSaltpeterSite = Random.Shared.Next(sites) + 1;
+        world.S.UsedSaltpeterSites = [];
     }
 
     private static Site[] InitialSites() {
@@ -118,7 +120,7 @@ public static class Saltpeter {
     internal static void AtDawn(World world, int population) {
         if (world.Remote || world.S.NextSaltpeterSite == 0) return;
         var sites = renewalSites.Value;
-        var used = world.S.UsedSaltpeterSites ??= SitesWithDeposits(world, sites);
+        var used = world.S.UsedSaltpeterSites!;
         world.S.Things.RemoveAll(ThingKind.Saltpeter, static deposit => deposit.Remaining <= 0);
         if (used.Count == sites.Length) return;
         var habitat = BatHabitats.Regions[BatHabitats.Valley];
@@ -136,15 +138,6 @@ public static class Saltpeter {
         }
     }
 
-    /// <summary>Existing deposits reveal the used renewal sites when a save carries no site history.</summary>
-    private static HashSet<int> SitesWithDeposits(World world, Site[] sites) {
-        var used = new HashSet<int>();
-        foreach (var deposit in world.ThingsOf(ThingKind.Saltpeter))
-            for (int index = 0; index < sites.Length; index++)
-                if (sites[index].Pos == deposit.Pos && sites[index].Floor == deposit.CaveFloor) used.Add(index + 1);
-        return used;
-    }
-
     private static bool Clear(World world, Site site) {
         foreach (var player in world.Players)
             if (player.CaveFloor is float floor && site.Near(player.Pos, floor, PlayerClearance)) return false;
@@ -160,9 +153,9 @@ public static class Saltpeter {
         if (save.NextSaltpeterSite == 0) return save.UsedSaltpeterSites == null;
         uint length = (uint)renewalSites.Value.Length;
         if ((uint)(save.NextSaltpeterSite - 1) >= length) return false;
-        if (save.UsedSaltpeterSites is { } used)
-            foreach (int number in used)
-                if ((uint)(number - 1) >= length) return false;
+        if (save.UsedSaltpeterSites is not { } used) return false;
+        foreach (int number in used)
+            if ((uint)(number - 1) >= length) return false;
         return true;
     }
 

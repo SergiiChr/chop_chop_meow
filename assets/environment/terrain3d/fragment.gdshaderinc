@@ -31,12 +31,14 @@
     float tunnel_across = dot(tunnel_offset, vec2(-tunnel_axis.w, tunnel_axis.z));
     if (tunnel_opening(vec3(tunnel_depth, tunnel_across, v_vertex.y), tunnel_size)) discard;
 
-    // Keep the existing mine tunnel openings beneath their separately modelled rock shells.
+    // Let the camera see through the mountain skin into the rock shell at each mine mouth.
     for (int mine = 0; mine < 5; mine++) {
         vec2 offset = v_vertex.xz - mines[mine].xy;
         vec2 face = mines[mine].zw;
         float depth = dot(offset, face);
-        if (v_vertex.y < 1.83 && abs(dot(offset, vec2(face.y, -face.x))) < 0.77 && depth > -5.5 && depth < -2.15) discard;
+        float throat = clamp((-depth - 2.28) / 1.25, 0.0, 1.0);
+        if (v_vertex.y < mix(1.78, 2.25, throat) && abs(dot(offset, vec2(face.y, -face.x))) < mix(0.74, 1.43, throat)
+            && depth > -7.0 && depth < -2.22) discard;
     }
     // The ground photoscans below lie flat in world x and z, with their height along world up.
     vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xzy);
@@ -65,7 +67,7 @@
         float grain = sin(v_vertex.x * 0.57 + sin(v_vertex.z * 0.31)) * sin(v_vertex.z * 0.63) * 0.5 + 0.5;
         vec3 stone = mix(vec3(0.075, 0.08, 0.065), vec3(0.15, 0.15, 0.13), grain);
         float bare = max(smoothstep(18.0, 35.0, v_vertex.y), 1.0 - smoothstep(0.45, 0.82, w_normal.y));
-        vec3 palette = mix(meadow, stone, bare);
+        vec3 palette = mix(meadow * season_grass_tint, stone, bare);
         palette = mix(palette, vec3(0.24, 0.25, 0.23), smoothstep(38.0, 53.0, v_vertex.y) * 0.55);
         float detail = dot(ALBEDO, LUMA) / MEAN;
         ALBEDO = palette * mix(1.0, detail, DETAIL);
@@ -107,6 +109,14 @@
         float scenery = texture(shade, v_vertex.xz / 216.0).r;
         vec2 objectShade = texture(contact, v_vertex.xz / 216.0).rg;
         ALBEDO = mix(ALBEDO, vec3(0.2, 0.17, 0.11), objectShade.g * 0.6 * (1.0 - bare));
+        // Snow rests more thickly across flat ground, with worn trails and steep rock still visible.
+        if (season_snow) {
+            float snow = smoothstep(0.19, 0.8, w_normal.y + (grain - 0.5) * 0.25);
+            snow *= 0.97 - 0.76 * max(wear, objectShade.g);
+            ALBEDO = mix(ALBEDO, vec3(0.66, 0.73, 0.77) * mix(0.8, 1.13, grain), snow);
+            NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), snow * 0.68);
+            scenery *= 1.0 - snow;
+        }
         ALBEDO *= 1.0 - min(scenery * (1.0 - wear) * 0.6 + objectShade.r * 0.6, 0.65) * (1.0 - bare);
     }
     float approach = tunnel_approach(vec3(tunnel_depth, tunnel_across, v_vertex.y), tunnel_size);

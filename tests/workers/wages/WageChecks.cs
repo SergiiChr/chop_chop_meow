@@ -1,4 +1,3 @@
-using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -19,28 +18,28 @@ public static class WageChecks {
         var sign = world.Add(ThingKind.Signpost, ByTheSea);
         world.Player = sign.Pos;
         RunUntil(world, data.DaySeconds * world.Day - .1f);
-        var cheap = data.HireOffers.OrderBy(o => o.Upfront).First();
-        SetCoins(world, (int)cheap.Upfront);
-        var worker = world.Hire(sign, cheap);
-        Require(worker != null && worker.Wage == cheap.Wage, "player should be able to hire an individually tracked worker");
+        var offer = data.HireOffers[WorkerTier.Base];
+        SetCoins(world, offer.Upfront);
+        var worker = world.Hire(sign);
+        Require(worker != null && worker.Wage == offer.Wage, "player should be able to hire an individually tracked worker");
         var workTarget = world.Add(ThingKind.Tree, new Vector2(12, 10), 6);
         worker!.Tool = "steel_axe";
         world.Assign(worker, workTarget);
         SetCoins(world, 0);
         SafeTick(world, .2f);
-        Require(worker!.WageDebt == cheap.Wage, "an unpaid dawn wage should leave the worker owed their wage");
+        Require(worker!.WageDebt == offer.Wage, "an unpaid dawn wage should leave the worker owed their wage");
         Require(workTarget.Remaining == 6, "a worker on strike should not work the target");
         Require(worker.Bag.Count == 0, "a worker on strike should carry nothing");
-        SetCoins(world, (int)(cheap.Wage - 1));
+        SetCoins(world, offer.Wage - 1);
         world.SettleDebt(worker);
-        Require(worker.WageDebt == cheap.Wage, "insufficient funds must not partly clear wage debt");
-        SetCoins(world, (int)cheap.Wage);
+        Require(worker.WageDebt == offer.Wage, "insufficient funds must not partly clear wage debt");
+        SetCoins(world, offer.Wage);
         world.SettleDebt(worker);
         Require(worker.WageDebt == 0, "paying the full owed wage should clear the strike debt");
         SetCoins(world, 0);
         RunUntilDawn(world);
         RunUntilDawn(world);
-        Require(worker.WageDebt == cheap.Wage, "a striking worker should not keep adding wages to the debt");
+        Require(worker.WageDebt == offer.Wage, "a striking worker should not keep adding wages to the debt");
     }
 
     private static void CheckStrikeResetsWorkState(GameData data) {

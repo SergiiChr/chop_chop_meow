@@ -14,14 +14,15 @@ public abstract record ClickMode {
     public sealed record Container(string Item, int BackpackSlot = -1) : ClickMode;
     /// <summary>Holding right mouse on open ground digs a hole.</summary>
     public sealed record Dig : ClickMode;
+    public sealed record CarryDestination(int Load, bool WithPlayer) : ClickMode;
     /// <summary>Gives this worker a gathering job: from the resource list while it is open, else by a click on a spot.</summary>
     public sealed record Assign(int Worker, bool ResourceListOpen) : ClickMode;
     /// <summary>The remove selector takes down what the player clicks on the selected layer.</summary>
     public sealed record Remove(Layer Layer = Layer.Surface) : ClickMode;
 
-    internal int QuarterTurns { get; init; }
+    internal int Turns { get; init; }
     /// <summary>The turn of the plan or container awaiting placement, in radians.</summary>
-    public float Rotation => QuarterTurns * Mathf.Pi / 2;
+    public float Rotation => Turns * (Placing == ThingKind.MountainStairs ? MountainStairSegment.Turn : Mathf.Pi / 2);
 
     /// <summary>The kind being placed, or null when a click places nothing.</summary>
     public ThingKind? Placing => this switch { Build build => build.Kind, Container container => Barrel.Is(container.Item) ? ThingKind.Barrel : Lanterns.IsItem(container.Item) ? ThingKind.Lantern : container.Item == Explosives.Item ? ThingKind.ExplosiveCharge : ThingKind.Crate, Dig => ThingKind.Hole, _ => null };
@@ -101,6 +102,13 @@ public sealed class PlayerControl {
     public bool Entering(Thing cabin) => cabinApproach.GoesTo(cabin);
     public bool CancelEntry() => cabinApproach.Cancel();
 
+    internal void ChooseHeavyCarry(Thing load, bool withPlayer) {
+        Stop();
+        panel.Close();
+        Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
+        kit.Notify("Choose where to set the load down.");
+    }
+
     /// <summary>Starts or cancels the walk to this cabin's door from its Enter button.</summary>
     public void ToggleEntry(Thing cabin) {
         interactionApproach.Cancel();
@@ -153,6 +161,7 @@ public sealed class PlayerControl {
 
     internal void BoardBoat(Thing boat) {
         if (kit.Paused) { kit.Notify("Resume before boarding."); return; }
+        if (boat.Boat is { Overturned: true }) { world.Boats.Board(boat); return; }
         if (world.Occupied || world.Sheltered != 0) return;
         cabinApproach.Cancel();
         if (panel.Selection.Thing != boat.Id) panel.Select(boat);
@@ -179,6 +188,13 @@ public sealed class PlayerControl {
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel, bool editingText) {
         followingTunnelFace = false;
+        world.Me.HeavyCarryDirection = Vector2.Zero;
+        if (world.Me.HeavyCarryId != 0) {
+            Stop(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
+            world.Me.GatherTarget = 0; view.Gathering = false; view.GatheringTarget = null;
+            world.HeavyCarry.Steer(!editingText && !kit.Paused && !panel.Map.Visible ? HeldDirection() : Vector2.Zero);
+            return;
+        }
         if (world.Me.BoatId != 0) {
             var keys = !editingText && !kit.Paused && !panel.Map.Visible && world.Me.BoatSeat == 0 && world.Me.BoatStep == BoatStep.None ? MovementKeys() : Vector2.Zero;
             (int Boat, int Thrust, int Helm) input = (world.Me.BoatId, -(int)keys.Y, (int)keys.X);
@@ -232,10 +248,11 @@ public sealed class PlayerControl {
         if (selectedLayer == Layer.Surface) Mode = new ClickMode.Dig();
     }
 
-    internal bool CanCancelMode => Mode is not ClickMode.Normal && (Mode is not ClickMode.Dig || world.InHand != "");
+    internal bool CanCancelMode => world.Me.HeavyCarryId != 0 || Mode is not ClickMode.Normal && (Mode is not ClickMode.Dig || world.InHand != "");
 
     internal bool TryCancelMode() {
         if (!CanCancelMode) return false;
+        if (world.Me.HeavyCarryId != 0) world.HeavyCarry.Stop(world.Me.HeavyCarryId);
         if (Mode is ClickMode.Dig) digDismissed = true;
         Mode = new ClickMode.Normal();
         return true;
@@ -258,13 +275,14 @@ public sealed class PlayerControl {
         placingHeld = showing;
     }
 
-    /// <summary>Turns a plan or container by a quarter turn and reports whether placement took the key.</summary>
+    /// <summary>Turns a plan or container by one placement increment and reports whether placement took the key.</summary>
     public bool RotatePlacement(int quarters, bool overPanel) {
         PlaceHeld(overPanel);
         var placement = heldPlacement ?? Mode;
         if (placement.Placing is not ThingKind kind || kind == ThingKind.Hole) return false;
         if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) return true;
-        var turned = placement with { QuarterTurns = (placement.QuarterTurns + quarters + 4) % 4 };
+        int fullTurn = kind == ThingKind.MountainStairs ? MountainStairSegment.HeadingCount : 4;
+        var turned = placement with { Turns = (placement.Turns + quarters + fullTurn) % fullTurn };
         if (heldPlacement != null) heldPlacement = turned;
         if (placingHeld || heldPlacement == null) Mode = turned;
         return true;
@@ -332,6 +350,13 @@ public sealed class PlayerControl {
                 return world.Player.DirectionTo(stand);
             }
         } else aligningTunnelFace = false;
+        if (gathering is { Kind: ThingKind.Mine, MineStage: MineStage.Open } mine) {
+            var passage = new MinePassage(mine);
+            if (!passage.AtFace(world.Player)) {
+                world.ResetGather();
+                return world.Player.DirectionTo(passage.PlayerStand(world.Player));
+            }
+        }
         if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
@@ -346,7 +371,8 @@ public sealed class PlayerControl {
         bool had = gathering.Remaining > 0; world.Gather(gathering, dt); gatherHeld = true;
         // A busy player is told once per click, not every frame the button is held.
         if (world.Occupied) { gathering = null; return direction; }
-        if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel) {
+        if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel ||
+            gathering is { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Carved or MountainStairStage.Built }) {
             world.ResetGather(); gathering = null;
         } else if (world.GatherBlock(gathering) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
         return direction;
@@ -437,7 +463,9 @@ public sealed class PlayerControl {
         // Any blow that lands by the player holds them still for a moment.
         if (hit.CaveFloor.HasValue == world.Caves.Underground && hit.At.DistanceSquaredTo(world.Player) < World.HitStopReach * World.HitStopReach)
             hitStopped = World.HitStopSeconds;
-        if (hit.Kind != CombatantKind.Player || hit.Id != world.Me.Id || hit.Fatal || world.Downed || world.Occupied) return;
+        if (hit.Kind != CombatantKind.Player || hit.Id != world.Me.Id || hit.Fatal) return;
+        if (hit.BoarCharge) { staggered = rooted = asked = 0; return; }
+        if (world.Downed || world.Occupied) return;
         staggered = StaggerSeconds; knock = hit.Direction.Normalized(); rooted = asked = 0;
     }
 
@@ -600,6 +628,7 @@ public sealed class PlayerControl {
             return;
         }
         if (Mode is ClickMode.Remove) { ToggleLayer(); return; }
+        if (Mode is ClickMode.CarryDestination || world.Me.HeavyCarryId != 0) return;
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
@@ -610,7 +639,8 @@ public sealed class PlayerControl {
             world.Shotguns.Shoot(way, pitch, gun);
             return;
         }
-        var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? view.Pick(at) : view.Pick(at);
+        var mineFace = Mode is ClickMode.Normal ? view.PickMineFace(at) : null;
+        var t = Mode is ClickMode.Normal ? view.PickTunnelFace(at) ?? mineFace ?? view.Pick(at) : view.Pick(at);
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.
@@ -630,8 +660,8 @@ public sealed class PlayerControl {
             pouringAt = t?.Pos ?? view.ToWorld(at).Round();
             return;
         }
-        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
-            or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel }) {
+        if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine } mine && (mineFace == mine || mine.MineStage != MineStage.Open) || t is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
+            or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Marked or MountainStairStage.Supplied }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.
             if (!t.IsPage) panel.Mark(t);
@@ -664,6 +694,12 @@ public sealed class PlayerControl {
     }
 
     private void LeftPress(Vector2 at) {
+        if (Mode is ClickMode.CarryDestination carry) {
+            if (!view.TryGroundPoint(at, out var ground, raisedSand: true)) return;
+            Mode = new ClickMode.Normal();
+            if (world.Find(carry.Load) is Thing load) world.HeavyCarry.Start(load, ground, carry.WithPlayer);
+            return;
+        }
         PlaceHeld(false);
         if (Layer == Layer.Underground && Mode is ClickMode.Normal) {
             cursor.Release();
@@ -733,17 +769,17 @@ public sealed class PlayerControl {
     /// </summary>
     private void Place(Vector2 screen) {
         if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
-                tunnelPlan: Mode.Placing == ThingKind.Tunnel)) return;
-        var at = ground.Round();
+                tunnelPlan: Mode.Placing == ThingKind.Tunnel, mountainStairPlan: Mode.Placing == ThingKind.MountainStairs)) return;
+        var at = Mode.Placing == ThingKind.MountainStairs ? ground : ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();
             return;
         }
-        bool sent = Sent(at);
+        bool fits = Fits(at);
         if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!sent || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) && CanPlaceAgain()) return;
+        if (!fits || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();
@@ -764,8 +800,8 @@ public sealed class PlayerControl {
         else Put();
     }
 
-    /// <summary>Whether a placement at <paramref name="at"/> goes to the server, which it does when nothing here blocks it.</summary>
-    private bool Sent(Vector2 at) {
+    /// <summary>Whether a placement at <paramref name="at"/> can go ahead under the rules shown by its preview.</summary>
+    private bool Fits(Vector2 at) {
         var kind = Mode.Placing!.Value;
         return (Mode is ClickMode.Container container ? world.Construction.PlacementBlock(kind, at, container.Item, container.Rotation)
             : world.Construction.PlacementBlock(kind, kind == ThingKind.Pier ? at : world.Construction.Snap(kind, at), rotation: Mode.Rotation, pipeShape: ((ClickMode.Build)Mode).Shape)) == null;

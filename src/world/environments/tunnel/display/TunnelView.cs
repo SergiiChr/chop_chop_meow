@@ -127,12 +127,7 @@ internal sealed partial class TunnelView(TunnelProject project) : Node3D {
         stage.AddChild(node);
     }
 
-    internal static bool Inside(World world) => !world.Caves.Underground && Contains(world, world.Player);
-
-    internal static bool Contains(World world, Vector2 at) {
-        float along = TunnelTerrain.Along(at);
-        return along > 0 && along < TunnelTerrain.Length && world.Tunnel.Stands(at);
-    }
+    internal static bool Inside(World world) => !world.Caves.Underground && world.Tunnel.HasRoofAt(world.Player);
 
     internal void Update(World world, Vector2 viewAt, Vector3 cameraBack, bool cutaway, bool below) {
         var project = world.Tunnel;

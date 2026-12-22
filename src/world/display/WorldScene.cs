@@ -8,6 +8,8 @@ namespace ChopChopMeow;
 /// <summary>Static ground dressing, short-lived particle effects and the developer animation review.</summary>
 public partial class WorldView {
     private MeshInstance3D sandIsland = null!;
+    private readonly Dictionary<Cliff, MeshInstance3D> minePlugs = new();
+    private FishSchoolView lakeFish = null!;
     private readonly Random effectRandom = new(1337);
     private float Jitter() => (float)effectRandom.NextDouble();
 
@@ -22,7 +24,7 @@ public partial class WorldView {
         coast = ShorelineAppearance.BuildCoast(parent, warm, gravelPaths.Texture, EnvironmentReview);
         sandIsland = SandIslandView.Build(parent, warm, gravelPaths.Texture);
         coast.TrackIsland(sandIsland);
-        LakeDressing.Build(parent, EnvironmentReview);
+        lakeFish = LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);
         BuildCaveMouthDark(parent);
         BuildPlacedEnvironment(parent);
@@ -75,7 +77,7 @@ public partial class WorldView {
     private const float Opening = 1.4f, OpeningTop = 2.35f;
 
     /// <summary>A jagged wall of faceted columns with ore seams on the face and scree at its foot.</summary>
-    private static void BuildCliff(Node3D parent, Cliff cliff) {
+    private void BuildCliff(Node3D parent, Cliff cliff) {
         // Host rock follows the mountain; distinctive ore colors remain in the seams.
         (string[] rock, var seam, int seed) = cliff.Ore switch {
             ThingKind.Iron => (new[] { "686650", "716b56", "5b5e4c" }, Stone("b4622a", .5f), 11),
@@ -84,7 +86,10 @@ public partial class WorldView {
         };
         // Local +Z is the face, so everything toward the camera and the deposits is built on the positive side.
         var wall = Pivot(parent, new Vector3(cliff.Center.X, 0, cliff.Center.Y)); wall.Rotation = MineModel.Yaw(cliff.Face);
-        MineModel.Outcrop(parent, cliff, rock);
+        var outcrop = MineModel.Outcrop(parent, cliff, rock);
+        var plug = Add(outcrop, MineShape.Face, MineShape.Rock, new Vector3(0, 0, MineModel.PortalDepth - .035f));
+        plug.Scale = new Vector3(MinePassage.MouthHalfWidth / MinePassage.HalfWidth, 1.77f / MinePassage.Ceiling, 1);
+        minePlugs.Add(cliff, plug);
         var rng = new Random(seed);
         float R() => (float)rng.NextDouble();
         for (float x = -cliff.HalfLength - .4f; x <= cliff.HalfLength + .4f; x += .8f) {
@@ -102,11 +107,12 @@ public partial class WorldView {
         }
     }
 
-    private static void Scatter(Node3D parent, Mesh mesh, List<(Transform3D At, Color Color)> items, ShaderMaterial material) {
+    private static MultiMeshInstance3D Scatter(Node3D parent, Mesh mesh, List<(Transform3D At, Color Color)> items, ShaderMaterial material) {
         var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = items.Count };
         for (int i = 0; i < items.Count; i++) { multi.SetInstanceTransform(i, items[i].At); multi.SetInstanceColor(i, items[i].Color); }
         var instance = new MultiMeshInstance3D { Multimesh = multi, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         parent.AddChild(instance);
+        return instance;
     }
 
     // ---------- Particles: chips, leaves, sparks, splashes, embers and smoke ----------

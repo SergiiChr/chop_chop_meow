@@ -161,6 +161,8 @@ public sealed class TradeDef {
     public float Price { get; set; }
     public DemandDef? Sells { get; set; }
     public int? Buys { get; set; }
+    /// <summary>The goal that must appear in the Goal Log before Town lists and sells this schematic.</summary>
+    public GoalId? SchematicGoal { get; set; }
 }
 /// <summary>
 /// Every good Town trades, each with its price, and the price of the crate goods travel in; nothing else has a price.
@@ -172,18 +174,15 @@ public sealed class MarketDef {
     public Dictionary<string, DemandDef> Sells { get; } = new();
     public Dictionary<string, int> Buys { get; } = new();
 }
-/// <summary>A hiring deal: a larger payment up front buys a lower daily wage.</summary>
-public sealed class HireOffer {
-    public int Upfront { get; set; }
-    public int Wage { get; set; }
-}
-/// <summary>How a mine is built and how fast it yields.</summary>
+/// <summary>A worker tier's payment up front and daily wage.</summary>
+public sealed record HireOffer(int Upfront, int Wage);
+/// <summary>How a mine frame is built and how fast the passage can be excavated.</summary>
 public sealed class MineDef {
     /// <summary>Materials the second stage needs delivered to the site.</summary>
     public Dictionary<string, int> Materials { get; set; } = new();
     /// <summary>Working days of one worker that digging the entrance, and later fitting the frame, each take.</summary>
     public float StageWorkdays { get; set; } = 1;
-    /// <summary>Seconds one miner takes to bring out one ore and one rock.</summary>
+    /// <summary>Seconds one miner takes to excavate one piece of stone.</summary>
     public float Seconds { get; set; } = 2;
     public int Workers { get; set; } = 3;
 }
@@ -296,8 +295,11 @@ public sealed partial class GameData {
         return data;
     }
     private void Validate() {
-        if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || HireOffers.Count == 0 || HireOffers.Exists(o => o.Upfront < 0 || o.Wage < 0) || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
+        if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
             throw new InvalidOperationException("Invalid time or economy balance in GameData.");
+        foreach (var tier in Enum.GetValues<WorkerTier>())
+            if (!HireOffers.TryGetValue(tier, out var offer) || offer.Upfront < 0 || offer.Wage < 0)
+                throw new InvalidOperationException($"Invalid hiring terms for {tier} workers.");
         foreach (var building in Buildings) {
             foreach (var cost in building.Value.Cost)
                 if (!Items.ContainsKey(cost.Key) || cost.Value <= 0) throw new InvalidOperationException($"Invalid cost for {building.Key}: {cost.Key}.");
@@ -327,6 +329,8 @@ public sealed partial class GameData {
         }
         if (!ShotgunParts.ValidRecipe(Recipes[Shotguns.Item])) throw new InvalidOperationException("Every ingredient of the makeshift shotgun needs loose parts.");
         foreach (var (id, trade) in Market.Goods) {
+            if (trade.SchematicGoal is GoalId goal && (trade.Buys == null || !Enum.IsDefined(goal)))
+                throw new InvalidOperationException($"Invalid schematic listing for {id}: it needs a buy lot and a goal.");
             if (trade.Sells is DemandDef demand) Market.Sells.Add(id, demand);
             if (trade.Buys is int lot) Market.Buys.Add(id, lot);
         }
@@ -334,6 +338,8 @@ public sealed partial class GameData {
             throw new InvalidOperationException("Invalid market in GameData: every good it lists has a price and is taken or sold, and the crate has a price.");
         if (Items.Values.Any(i => i.Speed <= 0 || i.LifeDays < 0 || i.Hunger < 0 || i.Thirst < 0 || i.Hunger > 0 && !i.Food || i.Canned && !i.Food) || Market.Goods.Keys.Any(id => !Items.ContainsKey(id) || id == "coins" || id == World.Crate) || Market.Sells.Values.Any(d => d.Daily <= 0 || d.Steady < 0 || d.Steady > d.Daily || d.Drop <= 0 || d.Drop >= .75f) || Market.Buys.Values.Any(n => n <= 0 || n > CrateCapacity))
             throw new InvalidOperationException("Invalid tool speed or market goods in GameData.");
+        if (MountainStairMaterials.Count == 0 || MountainStairMaterials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
+            throw new InvalidOperationException("Mountain stairs need valid materials.");
         if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
             throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
         if (Mine.Materials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Mine.StageWorkdays <= 0 || Mine.Seconds <= 0 || Mine.Workers <= 0 || Goals.DailyProfit <= 0 || Goals.ProfitDays <= 0)
@@ -551,6 +557,8 @@ public sealed partial class GameData {
             ThingKind.TunnelSpot => "Explosive spot",
             ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",
+            ThingKind.Log => "Log",
+            ThingKind.SteelBeam => "Steel beam",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",
             ThingKind.Stump => "Stump",
