@@ -12,7 +12,7 @@ public sealed class DeerHabitat(World world) {
     internal const float BrowseSeconds = 2.8f;
     internal const float WalkPace = 1.35f;
     private const float ShortVisit = 62, LongVisit = 155, ArrivalGap = 7;
-    private static readonly Route[] Routes = [new(188, -1, 20), new(116, -1), new(147, 1), new(196, 1), new(46, -1)];
+    private static readonly Route[] Routes = [new(188, -1, 20), new(116, -1), new(128, 1), new(196, 1), new(46, -1)];
     private static readonly float[] LandingOffsets = [0, 3, -3, 7, -7];
     private static readonly float[] Turns = [0, .58f, -.58f, 1.16f, -1.16f];
     private static readonly Vector2[] Wander = [new(4, 8), new(9, -2), new(6, -12), new(-1, 6)];
