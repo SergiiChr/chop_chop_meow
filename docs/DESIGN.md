@@ -146,6 +146,8 @@ Simulation and data:
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
+| `src/world/environments/weather/Weather.cs`, `src/world/environments/weather/model/Precipitation.cs` | Daily rain, ground exposure and the time exposed campfires stay lit in heavy rain |
+| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/land_claims/LandClaims.cs`, `src/land_claims/model/LandClaim.cs` | Surface claim bounds, prices, settlement ownership and the building footprint check |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
@@ -169,7 +171,7 @@ Simulation and data:
 | `src/actors/wildlife/rats/display/RatBurrowView.cs`, `src/actors/wildlife/rats/display/RatBurrowModel.cs`, `src/actors/wildlife/rats/display/RatModel.cs` | Burrow entrance, the rat's gait and feeding, and the view that draws them |
 | `src/actors/wildlife/rats/display/RatBurrowEntry.cs` | The rat's last steps and descent through the entrance |
 | `src/actors/wildlife/rats/display/RatBurrowReview.cs` | Exported-game review scene with an open food pile or a woodland without exposed food |
-| `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
+| `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
@@ -299,7 +301,7 @@ UI and input:
 | `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
-| `src/farms/display/FarmPanel.cs` | The growing and cleanup views of a farm plot |
+| `src/farms/display/FarmPanel.cs`, `src/farms/display/FarmValveHandle.cs` | A farm plot's stages and cleanup view, input column, harvest row, soil water bar and quarter-turn irrigation valve |
 | `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
 | `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges beside the Layer switch |
 | `src/food/display/FoodDescription.cs` | Hunger and food effects in item tooltips and the Recipe map sidebar |
@@ -469,7 +471,7 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
 | `src/farms/display/FarmShape.cs` | Tilled soil, wheat and damaged crop remains |
-| `src/farms/display/FarmSoil.cs` | Wet patches |
+| `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine as drawn stage by stage |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
 | `src/actors/enemies/wolf/display/TugView.cs` | A wolf tugging a player out of a doorway, wolves reared up onto the player's arms, and the lunge onto them as they fall |
@@ -1134,6 +1136,19 @@ It is silent too, since `SightRadius` (20 metres) lies beyond the 16 metres a so
 
 `WorldView` hides wolves, workers and carts outside sight.
 It draws one screen-wide quad after everything else, placing each pixel in the world from the depth buffer: black on unexplored tiles, a grey wash on explored ones, clear inside the sight circle.
+
+### Rain and exposure
+
+Each day has a 10% chance of rain. Of the rainy days, 70% have light rain and 30% have heavy rain.
+Light rain lasts between one and three in-game hours. Heavy rain lasts between two and four.
+The start time is chosen from the hours that let the shower finish by the next dawn.
+The saved settlement seed and world clock give the server, a reloaded save and every connected player the same rain.
+`Weather.RainAt` gives the rain reaching a point or a thing at ground level.
+It uses the same roof check as `Weather.IsExposed`, which also works in clear weather.
+Caves, the tunnel between its mouths and cabin roofs keep rain off the ground they cover. The surface above a cave remains exposed.
+
+An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
+Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
 
 ### Night and wolves
 
@@ -2130,6 +2145,8 @@ Whole-liter transfer stops when two barrels are within one liter.
 Only a cannery set to can jam draws jam from a pipe.
 A connection keeps fractions in `Thing.PipedWaterRemainder` or `Thing.PipedJamRemainder`.
 A receiver keeps a fraction until it can store a whole liter. A supply barrel can also leave part of a liter at its outlet.
+An open farm valve sends each sprinkler's share straight into the soil reserve, fractions included. Water beyond its capacity runs off.
+A closed farm valve removes only that receiver from the water share. Its inlet and the connected pipes can still fill and feed other receivers.
 The measurements stay separate, even when a building is moved from one line to another.
 A cooking table requests water for the next queued batch, or batch of what it produces.
 A batch already being worked has spent its water.
@@ -2665,14 +2682,16 @@ The ground dressing clears meadow plants across the square.
 
 `Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
 A fallow plot sows itself from its own inventory.
-The water slot stores up to 10 liters, which supply one day of growth.
-A ripe plot keeps any water left for the next crop, and its panel hides the water slot and fill bar.
-The area of dark soil on the bare plot or its tilled rows follows the water level, including the liter in use.
-Each liter in use grants a tenth of a day of growth and counts toward capacity until spent.
-`Thing.FarmWaterLeft` counts the growth seconds still covered by that liter.
-`Thing.Progress` counts completed growth from whole liters, harvest work, or cleanup work on a damaged plot.
-`Farms.Growth` includes work from the liter in use and `Farms.CropLook` uses it to choose bare soil, tilled soil, straws,
-green plants or wheat. A damaged plot shows its kind of remains. Outside direct sight, the plot shows the crop last seen by any player.
+The soil water reserve keeps whole liters in the plot's input inventory and any remaining fraction in `Thing.FarmWaterFraction`.
+It supplies one day of growth for every 10 L. Hand watering tops up to 10 L, and the Farm panel marks the healthy range of 5–10 L.
+`Weather.RainAt` supplies 1 L per in-game hour of light rain or 10 L per hour of heavy rain to an exposed plot. Rain and sprinklers can raise the reserve to 25 L.
+Above 10 L, the panel says Soaked. Shallow puddles collect in low spots and spread as the reserve rises. Crops keep growing at the usual rate while soaked.
+Growing wheat consumes water from the entire reserve. When nothing grows, excess above 10 L drains at the same rate and ordinary water stays available for the next crop.
+`Thing.FarmSoakedSeconds` measures one uninterrupted soaking of a living crop. It continues through ripening and resets when the soil is no longer soaked or the crop is gone.
+After a full in-game day, `Farms.Damage` leaves dead growing wheat or spoiled ripe wheat.
+`Thing.FarmValveClosed` sets whether the connected sprinklers spray. The player turns the handle in the Farm panel, and a worker on Farm walks to close the valve at 10 L or to open it below 5 L.
+`Thing.Progress` counts growing time, harvest work, or cleanup work. Growing time keeps its subsecond part in `Thing.FarmGrowthFraction`.
+`Farms.CropLook` chooses bare soil, tilled soil, straws, green plants, wheat or damaged remains. Outside direct sight, a plot shows the crop last seen by any player.
 
 The player harvests through `World.Gather` and assigned workers through `World.WorkFarm`, both adding to the one progress.
 The yield goes into the plot's `Thing.Output`; nothing moves seed back into the plot's input slots on its own.

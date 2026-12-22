@@ -20,7 +20,7 @@ public partial class Game {
         BoatNetScene, BoatRecoveryNetScene, PierNetScene, FishSchoolNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
-        DiaryNetScene, TunnelNetScene, LandClaimNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene,
+        DiaryNetScene, TunnelNetScene, LandClaimNetScene, IrrigationNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, RainNetScene,
         WinterFoodGoalNetScene,
     ];
 

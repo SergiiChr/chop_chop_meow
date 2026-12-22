@@ -225,7 +225,7 @@ public sealed class FarmProp(int variant) : Prop {
     private int cropLook;
 
     /// <summary>Shows the crop and soil. A remembered crop has no water reading and keeps the soil's look while its crop stays the same.</summary>
-    public void ShowCrop(int look, float? water = null) {
+    public void ShowCrop(int look, double? water = null) {
         if (water.HasValue || cropLook != look) Soil.Show(water ?? 0, look > 0);
         if (cropLook == look) return;
         cropLook = look;
@@ -277,7 +277,7 @@ public static class WorldModels {
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
                 if (prop is FarmProp farm) {
-                    farm.ShowCrop(id == 0 ? 0 : 1, 5);
+                    farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
                     var fieldLooks = new Node3D();
                     for (int look = 2; look <= Farms.LastRemainsLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
                     Stage(fieldLooks);
@@ -1022,7 +1022,7 @@ public static class WorldModels {
         prop.Rows.Visible = false;
         prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
         body.AddChild(prop.Crop);
-        prop.Soil = new FarmSoil(pad, prop.Rows);
+        prop.Soil = new FarmSoil(body, pad, prop.Rows);
         return prop;
     }
 

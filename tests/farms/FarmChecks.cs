@@ -13,6 +13,7 @@ using static WorldSteps;
 
 public static class FarmChecks {
     public static void Run(GameData data) {
+        IrrigationChecks.Run(data);
         Test(CheckDamagedCropSurvivesLoadAndBlocksSowing, data);
         Test(CheckWorkersClearDamageCompostWasteAndSowAgain, data);
         Test(CheckCleanupWaitsForRoomAndDoesNotLoseWaste, data);
@@ -268,12 +269,12 @@ public static class FarmChecks {
         world.Transfer(world.Backpack, farm.Inventory, "wheat_seeds", 1);
         world.Transfer(world.Backpack, farm.Inventory, "fertilizer", 1);
         SafeTick(world, 42);
-        Require(Math.Abs(world.Farms.WaterLevel(farm) - 9.5f) < .001f, "half of the first liter should remain in use");
-        Require(world.Transfer(world.Backpack, farm.Inventory, second, 1) == 0, "the liter in use still counts toward capacity");
+        Require(Math.Abs(world.Farms.WaterLevel(farm) - 9.5f) < .001f, "the first half liter should have gone into growth");
+        Require(world.Transfer(world.Backpack, farm.Inventory, second, 1) == 0, "the fractional liter still counts toward capacity");
         var loaded = EmptyWorld(data);
         loaded.Deserialize(world.Serialize());
         var restored = loaded.Find(farm.Id)!;
-        Require(Math.Abs(loaded.Farms.WaterLevel(restored) - 9.5f) < .001f, "water left in the opened liter survives a load");
+        Require(Math.Abs(loaded.Farms.WaterLevel(restored) - 9.5f) < .001f, "the fractional liter survives a load");
         Work(loaded, data.DaySeconds / 2 - 42);
         Require(Math.Abs(loaded.Farms.Growth(restored) - data.DaySeconds / 2) < .01f && restored.Inventory[Water.Liquid] == 5,
             "a half day of growth consumes five liters");

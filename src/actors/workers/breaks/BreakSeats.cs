@@ -254,7 +254,7 @@ internal sealed class BreakSeats(World world) {
 
     /// <summary>Keeps a campfire a worker sits at on their break burning even with no wood left; one with wood burns it as usual.</summary>
     private void Kindle(Thing fire) {
-        if (fire.Burn >= KindledBurn) return;
+        if (fire.Burn >= KindledBurn || world.Weather.KeepsFireOut(fire)) return;
         if (fire.Burn <= 0) world.Play("start_fire", fire.Pos);
         fire.Burn = KindledBurn;
     }

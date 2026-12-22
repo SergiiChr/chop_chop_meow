@@ -117,6 +117,7 @@ public partial class WorldView : Node3D {
     private ValleyDeerView valleyDeer = null!;
     private BlastView blasts = null!;
     private ShotgunView shotguns = null!;
+    private RainView rain = null!;
     private DenView dens = null!;
     private bool badlandsShown, caveDaylightShown, caveFogShown;
     public bool EntranceDaylight => caves.EntranceDaylight;
@@ -392,6 +393,7 @@ public partial class WorldView : Node3D {
         BlastView.Warm(warmStage);
         shotguns = new ShotgunView(this, scene);
         ShotgunView.Warm(warmStage);
+        rain = new RainView(scene, warmStage);
         WoundView.Warm(warmStage);
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
@@ -1121,6 +1123,8 @@ public partial class WorldView : Node3D {
         if (moved) ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
         if (moved) ShowHeavyCarryHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
+        rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
+            To3(player.Position, player.Ground), Elapsed);
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         playerRig.Lanterns?.FollowHand(playerRig, player);
@@ -1391,7 +1395,7 @@ public partial class WorldView : Node3D {
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);
             entry.Rig.Headlamp?.Light(!World.Ferries.Hides(worker) && worker.WorkState != WorkerWorkState.Underground &&
-                TunnelView.Contains(World, worker.Pos));
+                World.Tunnel.HasRoofAt(worker.Pos));
             if (!atRubble) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment,
                 entry.Rig, CombatantKind.Worker, worker.Id);

@@ -12,7 +12,7 @@ public static class BuildingPlumbingChecks {
         Test(CheckACookingTableDrawsWaterForItsNextBatch, data);
         Test(CheckTheLastDoughBatchDoesNotDrawMoreWater, data);
         Test(CheckExploredBuildingsRememberInstalledPlumbing, data);
-        Test(CheckFullPlotsSpendTheirShareInEveryCropStage, data);
+        Test(CheckSprinklersSoakEachCropStageAndLeaveOtherBranchesUsable, data);
         Test(CheckPlumbingComesBackWithBarrelsAndDismantledBuildings, data);
     }
 
@@ -77,7 +77,7 @@ public static class BuildingPlumbingChecks {
         Require(!Known(loaded).Single(t => t.Id == live.Id).ShowsPlumbing, "Seeing the bare barrel again should clear its remembered plumbing.");
     }
 
-    private static void CheckFullPlotsSpendTheirShareInEveryCropStage(GameData data) {
+    private static void CheckSprinklersSoakEachCropStageAndLeaveOtherBranchesUsable(GameData data) {
         foreach (var stage in new[] { FarmStage.Fallow, FarmStage.Growing, FarmStage.Ripe }) {
             var (world, pump, barrel) = PumpAndBarrel(data);
             var farm = ExtendSouth(world, ThingKind.Farm);
@@ -87,19 +87,19 @@ public static class BuildingPlumbingChecks {
             PumpFully(world, pump); world.Tick(1);
             Require(!farm.ReceivingWater, $"The {stage} plot should wait while the pump fills the line.");
             PumpFully(world, pump); world.Tick(1);
-            Require(farm.ReceivingWater && world.Farms.WaterRoom(farm) == 0 && barrel.Inventory[Water.Liquid] == 2,
-                $"Of four delivered liters, the {stage} plot should spray two, keep its last liter of reserve and leave two for the barrel.");
+            Require(farm.ReceivingWater && world.Farms.Soaked(farm) && barrel.Inventory[Water.Liquid] == 2,
+                $"Of four delivered liters, two should soak the {stage} plot and two should fill the barrel.");
 
+            world.Farms.SetValve(farm, closed: true);
+            double before = world.Farms.WaterLevel(farm);
             PumpFully(world, pump); world.Tick(.25f);
-            Require(farm.ReceivingWater && farm.PipedWaterRemainder == 0 && barrel.PipedWaterRemainder == .625f,
-                $"The full {stage} plot should spend its half of the flow, even for a fraction of a liter.");
-            world.Construction.TakeUpPipe(JunctionTile + Vector2I.Down);
-            world.Tick(.1f);
-            Require(farm.ReceivingWater && world.PipeReading(SouthTankTile).Liters == 0,
-                $"The full {stage} plot should spray the last liter standing in its inlet.");
-            world.Tick(.1f);
-            Require(!farm.ReceivingWater && world.Farms.WaterLevel(farm) is > 9 and <= 10 && farm.FarmStage == stage,
-                $"The {stage} sprinklers should stop when the inlet runs dry, with the soil still wet.");
+            Require(!farm.ReceivingWater && world.Farms.WaterLevel(farm) < before && barrel.Inventory[Water.Liquid] == 3
+                && world.PipeReading(SouthTankTile).Liters == 1,
+                $"Closing the {stage} plot's valve should leave its inlet full and send the water to the barrel alone.");
+            world.Farms.SetValve(farm, closed: false);
+            world.Tick(.25f);
+            Require(farm.ReceivingWater && world.Farms.WaterLevel(farm) > before,
+                $"Reopening the {stage} plot's valve should let that branch spray again.");
         }
     }
 

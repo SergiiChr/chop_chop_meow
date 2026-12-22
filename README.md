@@ -92,6 +92,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
+| `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -1233,11 +1234,11 @@ Taking down the building or picking up a barrel gives the installed steel pipes 
 | Cabin | Fills a mounted roof barrel through a pipe up the outside wall |
 | Tunnel site | Receives 300 L of fresh water for the stone lining |
 | Cooking table | A brass tap over a splash plate fills the water input for the next queued batch, or batch of what it produces |
-| Farm plot | Four low sprinkler heads top up the soil's 10 L water reserve |
+| Farm plot | Four low sprinkler heads water the soil while the irrigation valve is open |
 | Canning station | Berry jam for the next queued can of jam, or the next one it produces |
 
 A cabin can connect to the line before a roof barrel is mounted.
-Farm sprinklers spray whenever water arrives, even on fallow or ripe plots and when the soil reserve is full.
+An open farm valve lets the sprinklers spray whenever water arrives, including on fallow or ripe plots. Closing it leaves water available to the rest of the pipe network.
 Water fills the line outward from each running pump, up to 1 L per tile.
 A nonempty plumbed barrel supplies its liquid at 1 L/s plus 1 L/s for every 10 L it holds.
 It fills empty pipes even with no building drawing liquid. Its own pipe line does not drain straight back into it.
@@ -1451,11 +1452,15 @@ A farm plot (8 wood) is 6×6 tiles and snaps edge to edge with piles and other p
 Put 1 wheat seeds and 1 fertilizer in it and it sows.
 The soil darkens, and over 3 days of watered growth small green straws come up, grow into tall green plants and turn into yellow wheat.
 Wheat uses 10 liters of water per day of growth and pauses when the plot runs dry.
-The plot holds up to 10 liters.
-Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or hold right-click on the plot with a bucket of water selected.
-The blue bar under fertilizer shows how much water is left.
-Dark patches spread across the soil as the bar fills and shrink as the crop uses water.
-When the wheat ripens, the water slot and fill bar hide until the harvest is done.
+Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or water the plot with a selected bucket. A hand watering fills the soil reserve up to 10 L.
+Light rain waters exposed plots. Heavy rain and open sprinklers can push the same reserve past the healthy range of 5–10 L.
+The bar under fertilizer shows how much water is left and marks the healthy range. Damp patches darken the soil. When the panel says **Soaked**, shallow puddles collect in low spots and spread as the reserve rises.
+The crop still grows and uses water while soaked. A full in-game day of continuous soaking kills growing wheat or spoils ripe wheat.
+When the wheat ripens, the water slot hides and the water bar stays visible.
+
+On a plot fitted with sprinklers, turn the **Irrigation valve** in the Farm panel to close or open it.
+The handle lies along the pipe while open and turns a quarter turn when closed.
+A worker on Farm closes it at 10 L and opens it below 5 L when they reach the plot to do the job.
 
 Hold right mouse on a ripe plot to harvest it by hand, no tool needed.
 An assigned worker also harvests, and everyone adds to one shared progress, so you can stop and come back.
@@ -1837,6 +1842,9 @@ Once five or more wolves are near the fire, they attack through its light just a
 A wolf that you hit or that has already turned on you ignores both kinds of light and keeps attacking, even on its own.
 One log burns about 4 in-game hours.
 A campfire with no wood left burns anyway while workers sit at it.
+Heavy rain puts out an exposed campfire after 15 continuous in-game minutes.
+It stays out until the heavy rain lets up, then stored wood or seated workers can relight it.
+Campfires inside caves stay dry.
 Cabin windows glow but do not deter wolves; a campfire whose light reaches a cabin's door keeps them off the door.
 
 ### Torch
@@ -2150,6 +2158,7 @@ The sun crosses the sky from dawn to nightfall, so shadows swing round through t
 Daylight shadows meet the ground at boots, tree trunks and the feet of buildings.
 The moon takes the same path at night and waxes and wanes over a cycle of `MoonCycleDays` (8): a full moon casts a faint blue light, while a new moon leaves only firelight, torches, lanterns and cabin windows to see by.
 Night is lit by the moon, ambient light and real fire light from campfires, furnaces and cabin windows.
+Light rain falls in sparse streaks. Heavy rain is denser.
 Trees in front of the player, a worker or a structure turn see-through.
 
 ### Animation

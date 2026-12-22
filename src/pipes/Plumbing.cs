@@ -299,7 +299,6 @@ public sealed class Plumbing(World world, Barrels barrels) {
             ThingKind.Tunnel when liquid == Water.Liquid => world.Tunnel.Need(receiver, liquid),
             ThingKind.Hut when liquid == Water.Liquid => Barrels.Room(receiver),
             ThingKind.Barrel when TankAccepts(receiver, liquid) => receiver.Inventory.Room(liquid),
-            ThingKind.Farm when liquid == Water.Liquid => Math.Min(world.Farms.WaterRoom(receiver), receiver.Inventory.Room(liquid)),
             ThingKind.Cooktable or ThingKind.Cannery when world.Data.Recipes.TryGetValue(receiver.NextRecipe, out var recipe) =>
                 Math.Clamp(recipe.Inputs.GetValueOrDefault(liquid) - receiver.Inventory[liquid], 0, Math.Max(0, receiver.Inventory.SlotRoom(liquid))),
             _ => 0
@@ -308,7 +307,7 @@ public sealed class Plumbing(World world, Barrels barrels) {
 
     /// <summary>Sprinklers can discharge their entire share even when the soil is full.</summary>
     private double Demand(Thing receiver, string liquid) =>
-        receiver.Kind == ThingKind.Farm && receiver.PlumbingInstalled && liquid == Water.Liquid ? double.PositiveInfinity
+        receiver.Kind == ThingKind.Farm && receiver.PlumbingInstalled && liquid == Water.Liquid && !receiver.FarmValveClosed ? double.PositiveInfinity
         : StorageRoom(receiver, liquid) - (double)Remainder(receiver, liquid);
 
     private static float Remainder(Thing receiver, string liquid) =>
@@ -343,6 +342,13 @@ public sealed class Plumbing(World world, Barrels barrels) {
     }
 
     private void Deliver(Thing receiver, double share, string liquid) {
+        if (receiver.Kind == ThingKind.Farm) {
+            int before = receiver.Inventory[Water.Liquid];
+            world.Farms.Sprinkle(receiver, share);
+            if (receiver.Inventory[Water.Liquid] > before) world.Got(liquid);
+            receiver.ReceivingWater = share > 0;
+            return;
+        }
         double liters = Math.Min(StorageRoom(receiver, liquid), Remainder(receiver, liquid) + share);
         int whole = (int)liters;
         int received = whole == 0 ? 0 : Store(receiver, whole, liquid);

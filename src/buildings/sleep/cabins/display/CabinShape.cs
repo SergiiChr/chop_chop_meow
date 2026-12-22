@@ -102,13 +102,13 @@ internal static class CabinShape {
         const int segments = 60;
         var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
-        float Wave(float x) => Ripple * MathF.Cos((x + 1.45f) * Mathf.Tau / .29f);
-        Vector3 Normal(float x) => new Vector3(Ripple * Mathf.Tau / .29f * MathF.Sin((x + 1.45f) * Mathf.Tau / .29f), 1, 0).Normalized();
+        float Wave(float x) => Ripple * MathF.Cos((x + CabinRoof.HalfWidth) * Mathf.Tau / .29f);
+        Vector3 Normal(float x) => new Vector3(Ripple * Mathf.Tau / .29f * MathF.Sin((x + CabinRoof.HalfWidth) * Mathf.Tau / .29f), 1, 0).Normalized();
         for (int i = 0; i < segments; i++) {
-            float x0 = -1.45f + 2.9f * i / segments, x1 = -1.45f + 2.9f * (i + 1) / segments;
+            float x0 = -CabinRoof.HalfWidth + 2 * CabinRoof.HalfWidth * i / segments, x1 = -CabinRoof.HalfWidth + 2 * CabinRoof.HalfWidth * (i + 1) / segments;
             float y0 = Wave(x0), y1 = Wave(x1);
-            var a = new Vector3(x0, y0 + Thickness / 2, -1.4f); var b = new Vector3(x1, y1 + Thickness / 2, -1.4f);
-            var c = new Vector3(x1, y1 + Thickness / 2, 1.4f); var d = new Vector3(x0, y0 + Thickness / 2, 1.4f);
+            var a = new Vector3(x0, y0 + Thickness / 2, -CabinRoof.HalfDepth); var b = new Vector3(x1, y1 + Thickness / 2, -CabinRoof.HalfDepth);
+            var c = new Vector3(x1, y1 + Thickness / 2, CabinRoof.HalfDepth); var d = new Vector3(x0, y0 + Thickness / 2, CabinRoof.HalfDepth);
             SmoothQuad(surface, a, b, c, d, Normal(x0), Normal(x1));
             Quad(surface, a - Vector3.Up * Thickness, d - Vector3.Up * Thickness, c - Vector3.Up * Thickness, b - Vector3.Up * Thickness);
             Quad(surface, a, a - Vector3.Up * Thickness, b - Vector3.Up * Thickness, b);
