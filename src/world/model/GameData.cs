@@ -176,13 +176,13 @@ public sealed class MarketDef {
 }
 /// <summary>A worker tier's payment up front and daily wage.</summary>
 public sealed record HireOffer(int Upfront, int Wage);
-/// <summary>How a mine is built and how fast it yields.</summary>
+/// <summary>How a mine frame is built and how fast the passage can be excavated.</summary>
 public sealed class MineDef {
     /// <summary>Materials the second stage needs delivered to the site.</summary>
     public Dictionary<string, int> Materials { get; set; } = new();
     /// <summary>Working days of one worker that digging the entrance, and later fitting the frame, each take.</summary>
     public float StageWorkdays { get; set; } = 1;
-    /// <summary>Seconds one miner takes to bring out one ore and one rock.</summary>
+    /// <summary>Seconds one miner takes to excavate one piece of stone.</summary>
     public float Seconds { get; set; } = 2;
     public int Workers { get; set; } = 3;
 }

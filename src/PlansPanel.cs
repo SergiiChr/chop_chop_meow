@@ -66,9 +66,8 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
             body.AddChild(Note("Stage 3 · Fit the steps with a hammer"));
             return body;
         }
-        var (opening, finishing, complete) = PageText.MinePlanStages(world);
-        body.AddChild(Note(opening));
-        body.AddChild(TooltipTemplate.Requirements(world, world.Data.Mine.Materials, "Stage 2\nDeliver"));
+        var (finishing, complete) = PageText.MinePlanStages(world);
+        body.AddChild(TooltipTemplate.Requirements(world, world.Data.Mine.Materials, "Stage 1\nDeliver"));
         body.AddChild(Note(finishing));
         body.AddChild(Note(complete));
         return body;

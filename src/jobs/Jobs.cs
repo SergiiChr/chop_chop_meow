@@ -117,7 +117,7 @@ public sealed partial class World {
             ThingKind.MountainStairs => world.MountainStairs.Build(w, place, dt),
             _ => world.Mines.Build(w, place, dt)
         }),
-        new(JobKind.Mine, "Mine", "Mines ore and stone underground with a pickaxe.", true, true, ["pickaxe"], static (world, w, _, place, dt) => world.Mines.Mine(w, place!, dt)),
+        new(JobKind.Mine, "Mine", "Excavates the mine face with a pickaxe and carries out stone.", true, true, ["pickaxe"], static (world, w, _, place, dt) => world.Mines.Mine(w, place!, dt)),
         new(JobKind.Deliveries, "Manage deliveries", "Fetches fresh prices on request and carries deliveries to storage.", false, true, [], static (world, w, _, place, dt) => world.ManageDeliveries(w, place!, dt)),
         new(JobKind.Fuel, "Tend fire", "Keeps the fire fed with wood from storage.", false, true, [], static (world, w, _, place, dt) => world.TendFire(w, place!, dt)),
         new(JobKind.Stock, "Stock", "Brings tools from storage to the rack.", false, true, [], static (world, w, _, place, dt) => world.StockTools(w, place!, dt)),

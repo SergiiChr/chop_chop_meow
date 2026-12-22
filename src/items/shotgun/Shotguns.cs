@@ -171,7 +171,7 @@ public sealed class Shotguns(World world) {
             var workers = world.Workers;
             for (int i = workers.Count - 1; i >= 0; i--) {
                 var worker = workers[i];
-                if (worker.WorkState != WorkerWorkState.Underground && !world.Ferries.Hides(worker) && InMisfireReach(from, worker.Pos))
+                if (!world.Ferries.Hides(worker) && InMisfireReach(from, worker.Pos))
                     world.HurtWorker(worker, Worker.FullHealth * MisfireDamageShare);
             }
         }
@@ -328,7 +328,7 @@ public sealed class Shotguns(World world) {
         }
         if (floor == null) {
             foreach (var worker in world.Workers)
-                if (worker.Passage is Passage.None or Passage.ToLanding && worker.WorkState != WorkerWorkState.Underground
+                if (worker.Passage is Passage.None or Passage.ToLanding
                     && Meets(flight, worker.Pos, CaveMap.BodyRadius, world.Footing.Of(worker), Swings.TopOf(worker), ref met)) nearest = worker;
         }
         foreach (var player in world.Players) {

@@ -92,6 +92,7 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p)
             ?? (world.LandClaims.OwnsFootprint(PierSite.FootprintAt(PierSite.Snap(p))) ? null : LandClaims.OutsideOwnedLand);
+        if (!below && !world.Mines.ClearsEntrance(kind, p)) return "Leave the mine entrance clear.";
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
         if (!digging)
             foreach (var pier in world.ThingsOf(ThingKind.Pier))
@@ -266,7 +267,7 @@ public sealed class Construction(World world) {
             world.Made?.Invoke(world.S.Actor.Id, t.Id);
         }
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }
-        if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Dig the entrance with a pickaxe, or assign a worker to."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
+        if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Deliver the materials to fit its frame."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
         if (kind == ThingKind.Tunnel) {
             world.Say("Tunnel marked. Digging the utility tunnel requires a pickaxe.");
             world.Made?.Invoke(world.S.Actor.Id, t.Id);
@@ -280,6 +281,7 @@ public sealed class Construction(World world) {
     private string? DismantleBlock(Thing t) {
         if (t.Kind == ThingKind.Tunnel) return "The tunnel is part of the cliff.";
         if (t.Kind == ThingKind.MountainStairs && t.MountainStairStage != MountainStairStage.Marked) return "The mountain stairs are part of the rock face.";
+        if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
         foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";

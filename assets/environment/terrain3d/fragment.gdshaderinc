@@ -31,12 +31,14 @@
     float tunnel_across = dot(tunnel_offset, vec2(-tunnel_axis.w, tunnel_axis.z));
     if (tunnel_opening(vec3(tunnel_depth, tunnel_across, v_vertex.y), tunnel_size)) discard;
 
-    // Keep the existing mine tunnel openings beneath their separately modelled rock shells.
+    // Let the camera see through the mountain skin into the rock shell at each mine mouth.
     for (int mine = 0; mine < 5; mine++) {
         vec2 offset = v_vertex.xz - mines[mine].xy;
         vec2 face = mines[mine].zw;
         float depth = dot(offset, face);
-        if (v_vertex.y < 1.83 && abs(dot(offset, vec2(face.y, -face.x))) < 0.77 && depth > -5.5 && depth < -2.15) discard;
+        float throat = clamp((-depth - 2.28) / 1.25, 0.0, 1.0);
+        if (v_vertex.y < mix(1.78, 2.25, throat) && abs(dot(offset, vec2(face.y, -face.x))) < mix(0.74, 1.43, throat)
+            && depth > -7.0 && depth < -2.22) discard;
     }
     // The ground photoscans below lie flat in world x and z, with their height along world up.
     vec3 view = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xzy);
