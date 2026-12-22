@@ -50,20 +50,23 @@ public partial class Game {
 
     private async Task CheckTheCastDrawsFromTheHostsLureAndStartTime() {
         var home = world.Player;
-        string previous = Hosted.InHand;
+        string previous = world.InHand;
         string rod = GiveFishingRod(Hosted);
         Require(GiveFirebugs(Hosted, 1) == 1 && Hosted.FishingRod.MoveLure(rod, Firebugs.Item, 1, true) == 1,
             "the rod should hold a live firebug");
-        Hosted.SelectInHand(rod);
         var bank = Terrain.WaterPoint(Terrain.Lake + Terrain.Seaward);
         await WarpAndWait(bank);
-        await Until(() => world.InHand == rod, "the loaded rod reaching the window", 3);
+        await ShowBackpack();
+        await DoubleClick(BagCellOf(rod));
+        await CloseWithEsc();
+        await Until(() => world.InHand == rod && Hosted.InHand == rod, "the loaded rod equipped in the window and on the server", 3);
         var target = bank - Terrain.Seaward * 4;
-        await RightClickAt(view.Screen(target, Terrain.LakeLevel));
+        await RightClick(target, Terrain.LakeLevel);
         await Until(() => world.FishingRod.Cast is { Lure: Firebugs.Item } cast
             && Hosted.FishingRod.Cast is FishingCast sent && cast.StartedAt == sent.StartedAt && cast.At.DistanceTo(target) < .1f,
             "the accepted cast carrying the host's start time, target, and firebug to the window", 3);
-        Hosted.SelectInHand(previous);
+        world.SelectInHand(previous);
+        Settle();
         Drop(Hosted, rod);
         await WarpAndWait(home);
         await Until(() => world.FishingRod.Cast == null && world.Backpack[rod] == 0, "the cast and the rod being cleared", 3);
