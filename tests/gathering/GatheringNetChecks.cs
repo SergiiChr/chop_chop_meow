@@ -31,10 +31,10 @@ public partial class Game {
         await Click(await ShownResourceChoice("gather_berries"));
         await Until(() => world.Workers.Single(w => w.Id == worker).Jobs is [Duty { Job: JobKind.Gather, Kind: ThingKind.Berries }],
             "the guest seeing the host's berry-gathering order", 8);
-        // The order names no bush until the worker picks one, and the row's button is named after the bush, so it is found by its row.
-        var drop = await Until(() => OnPage("job_0")?.GetChildren().OfType<Button>().FirstOrDefault(b => b.Name.ToString().StartsWith("drop_gather_")),
-            button => button != null, "the berry order's button to take it away", 3);
-        await Click(drop!);
+        // The order names no bush until the worker picks one, and its row is built again under the bush's name then.
+        int berries = await Until(() => ((Duty)world.Workers.Single(w => w.Id == worker).Jobs[0]).Thing, bush => bush > 0,
+            "the guest seeing the worker pick a bush for the order", 8);
+        await Click($"drop_gather_{berries}");
         await Until(() => world.Workers.Single(w => w.Id == worker).Jobs.Count == 0, "the guest seeing the order removed", 8);
         await CloseWithEsc();
         Signal("gathering-order-cleared");

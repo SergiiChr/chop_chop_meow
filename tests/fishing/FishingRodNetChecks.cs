@@ -14,8 +14,7 @@ public partial class Game {
 
     private async Task HostRunsTheGuestsFishing(PlayerState guest) {
         var home = guest.Pos;
-        // An earlier scene may have sent this school elsewhere, so it starts where it first lies.
-        Hosted.S.FishSchoolRelocations.Clear();
+        ResettleFishSchools(Hosted);
         Require(Hosted.FishSchools.SchoolAt(FishingWater.Lake, FishingSchool) != null, "a lake school should lie off the fishing bank");
         string rod = Hosted.As(guest, () => GiveFishingRod(Hosted));
         Give(guest, FishingRod.Worm, 3);

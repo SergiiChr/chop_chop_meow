@@ -154,6 +154,8 @@ internal static class SetupSteps {
 
     /// <summary>Empties the backpack: the game can only move goods somewhere else.</summary>
     public static void EmptyBackpack(World world) => world.S.Backpack.Clear();
+    /// <summary>Settles every fish school back where it first lies, as an earlier check may have sent one elsewhere.</summary>
+    public static void ResettleFishSchools(World world) => world.S.FishSchoolRelocations.Clear();
 
     /// <summary>Sets the backpack's size so a check can fill it with a few goods: in the game it is always 24 slots.</summary>
     public static void SetBackpackSlots(World world, int slots) => world.S.Backpack.Slots = slots;
