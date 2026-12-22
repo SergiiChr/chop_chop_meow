@@ -2956,10 +2956,9 @@ The population belongs to the host and is shared in world updates and kept in th
 that is not a room or a crawl, each with 10 to 200 saltpeter and more small ones than large.
 A deposit sits in the face of the drawn wall to one side of the passage (`ValleyCaves.Wall`), where there is floor to
 stand on in front of it, and its `Thing.Rotation` points into the rock.
-At dawn `Saltpeter.AtDawn` replaces at most one mined-out or blasted deposit, up to 13 active deposits.
-The server chooses the next free mineable wall site in a shuffled pool, taking care not to place a deposit near
-an existing cave object or player. Each new world starts at a random place in that pool and saves its position there
-as `SaveState.NextSaltpeterSite`. Added deposits travel in ordinary thing updates.
+At dawn `Saltpeter.AtDawn` takes the valley population after `BatColonies.AtDawn`. The minimum colony leaves one small deposit, and larger colonies can leave more and bigger deposits.
+The server chooses unused mineable wall sites in a shuffled pool, taking care to leave room around cave objects and players. Each new world starts at a random place in that pool and saves its next place as `SaveState.NextSaltpeterSite`.
+The server saves which sites have held deposits, so a mined-out wall stays bare. Used sites are skipped and blocked sites can be tried on a later dawn. Added and removed deposits travel in ordinary thing updates.
 It is a resource of the caves (`Thing.CaveFloor`) mined with a pickaxe, drawn at `Saltpeter.Size` of what is left in it.
 Its model is a vein of crusts (`SaltpeterShape.Seam`), each rooted behind the wall's face where that face really is
 (`SaltpeterShape.Wall`), so the crowns stand out of the uneven rock.

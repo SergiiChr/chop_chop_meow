@@ -11,7 +11,8 @@ public static class Saltpeter {
     internal const string Seen = "saw_saltpeter";
     /// <summary>The least and the most saltpeter a deposit starts with.</summary>
     public const int Least = 10, Most = 200;
-    private const int DepositLimit = 13;
+    /// <summary>How many bats above the valley minimum produce one more deposit that night.</summary>
+    private const int BatsPerExtraDeposit = 8;
     /// <summary>Metres of passage between one deposit and the next, about, and how far from a passage's ends they keep.</summary>
     private const float Apart = 24, FromEnds = 5;
     /// <summary>Metres over the floor at which a deposit's place on the wall is found, and how far from the passage's middle the wall is looked for.</summary>
@@ -29,7 +30,7 @@ public static class Saltpeter {
     }
 
     private static readonly Lazy<Site[]> initialSites = new(InitialSites);
-    private static readonly Lazy<Site[]> refillSites = new(RefillSites);
+    private static readonly Lazy<Site[]> renewalSites = new(RenewalSites);
 
     /// <summary>
     /// How large a deposit is drawn for what is left in it, against the largest: its bulk follows the amount, so the
@@ -51,8 +52,10 @@ public static class Saltpeter {
     /// </summary>
     internal static void Furnish(World world) {
         foreach (var site in initialSites.Value) Place(world, site);
-        int sites = refillSites.Value.Length;
-        if (sites > 0) world.S.NextSaltpeterSite = Random.Shared.Next(sites) + 1;
+        int sites = renewalSites.Value.Length;
+        if (sites == 0) return;
+        world.S.NextSaltpeterSite = Random.Shared.Next(sites) + 1;
+        world.S.UsedSaltpeterSites = [];
     }
 
     private static Site[] InitialSites() {
@@ -74,7 +77,7 @@ public static class Saltpeter {
     }
 
     /// <summary>Finds and shuffles fresh wall sites, kept away from the starting deposits and one another.</summary>
-    private static Site[] RefillSites() {
+    private static Site[] RenewalSites() {
         var sites = new List<Site>();
         var random = new Random(7439);
         foreach (var tunnel in ValleyCaves.Map.Tunnels) {
@@ -113,27 +116,25 @@ public static class Saltpeter {
     private static bool NearStory(Site site, Vector3 story) =>
         site.Near(ValleyCaves.Ground(story), story.Y, SiteClearance + 1);
 
-    /// <summary>At dawn the server replaces at most one depleted deposit, up to thirteen active deposits.</summary>
-    internal static void AtDawn(World world) {
+    /// <summary>At dawn the server clears depleted deposits and adds what the valley colony produced at unused wall sites.</summary>
+    internal static void AtDawn(World world, int population) {
         if (world.Remote || world.S.NextSaltpeterSite == 0) return;
-        int active = 0;
-        foreach (var deposit in world.ThingsOf(ThingKind.Saltpeter))
-            if (deposit.Remaining > 0) active++;
-        if (active >= DepositLimit) return;
-        Replenish(world);
-    }
-
-    /// <summary>Places a new deposit at the next unoccupied wall site, skipping sites in use or near a player.</summary>
-    private static void Replenish(World world) {
+        var sites = renewalSites.Value;
+        var used = world.S.UsedSaltpeterSites!;
         world.S.Things.RemoveAll(ThingKind.Saltpeter, static deposit => deposit.Remaining <= 0);
-        var sites = refillSites.Value;
-        for (int checkedSites = 0; checkedSites < sites.Length; checkedSites++) {
-            int index = world.S.NextSaltpeterSite - 1;
-            world.S.NextSaltpeterSite = (index + 1) % sites.Length + 1;
-            var site = sites[index];
-            if (!Clear(world, site)) continue;
-            Place(world, site);
-            return;
+        if (used.Count == sites.Length) return;
+        var habitat = BatHabitats.Regions[BatHabitats.Valley];
+        int extraBats = population - habitat.Minimum;
+        int left = 1 + extraBats / BatsPerExtraDeposit;
+        for (int checkedSites = 0; checkedSites < sites.Length && left > 0; checkedSites++) {
+            int number = world.S.NextSaltpeterSite;
+            world.S.NextSaltpeterSite = number % sites.Length + 1;
+            var site = sites[number - 1];
+            if (used.Contains(number) || !Clear(world, site)) continue;
+            int amount = Least + (site.Amount - Least) * extraBats / (habitat.Maximum - habitat.Minimum);
+            Place(world, site with { Amount = amount });
+            used.Add(number);
+            left--;
         }
     }
 
@@ -141,16 +142,22 @@ public static class Saltpeter {
         foreach (var player in world.Players)
             if (player.CaveFloor is float floor && site.Near(player.Pos, floor, PlayerClearance)) return false;
         foreach (var thing in world.Things)
-            if (thing.CaveFloor is float floor && (thing.Kind != ThingKind.Saltpeter || thing.Remaining > 0)
-                && site.Near(thing.Pos, floor, SiteClearance)) return false;
+            if (thing.CaveFloor is float floor && site.Near(thing.Pos, floor, SiteClearance)) return false;
         return true;
     }
 
     private static void Place(World world, Site site) =>
         world.Add(ThingKind.Saltpeter, site.Pos, site.Amount, site.Rotation).CaveFloor = site.Floor;
 
-    internal static bool Valid(SaveState save) =>
-        save.NextSaltpeterSite == 0 || (uint)(save.NextSaltpeterSite - 1) < (uint)refillSites.Value.Length;
+    internal static bool Valid(SaveState save) {
+        if (save.NextSaltpeterSite == 0) return save.UsedSaltpeterSites == null;
+        uint length = (uint)renewalSites.Value.Length;
+        if ((uint)(save.NextSaltpeterSite - 1) >= length) return false;
+        if (save.UsedSaltpeterSites is not { } used) return false;
+        foreach (int number in used)
+            if ((uint)(number - 1) >= length) return false;
+        return true;
+    }
 
     /// <summary>The point of the wall to one side of a passage's middle that has floor to stand on in front of it.</summary>
     private static bool InWall(Vector3 middle, Vector2 aside, out Vector2 at) =>
