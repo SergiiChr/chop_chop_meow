@@ -27,6 +27,8 @@ public static class WinterEffectsChecks {
         StockNextSowing(world, growing);
 
         SkipClock(world, 90 * data.DaySeconds - world.Time - 1);
+        UseDryWeather(world);
+        empty.Inventory.Add(Water.Liquid, 12);
         Require(world.Season == Season.Autumn && growing.FarmStage == FarmStage.Growing && ripe.FarmStage == FarmStage.Ripe,
             "the last night of autumn should keep both crops alive");
         RunUntilDawn(world);
@@ -34,6 +36,7 @@ public static class WinterEffectsChecks {
             "winter's first dawn should leave both growing and ripe crops dead in their plots");
         Require(ripe.Progress == 0 && ripe.Output!.Count == 0 && empty.FarmStage == FarmStage.Fallow && empty.Output!.Count == 0,
             "frost should replace harvest progress with cleanup work and leave bare soil alone");
+        Require(world.Farms.WaterLevel(empty) is > 11.9 and < 12, "excess water on the bare plot should still drain in winter");
 
         world.SetDuty(worker, growing, JobKind.Farm, true);
         world.SetDuty(worker, growing, JobKind.Haul, true);
