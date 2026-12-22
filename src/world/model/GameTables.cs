@@ -5,7 +5,11 @@ namespace ChopChopMeow;
 
 /// <summary>The game's items, buildings, recipes, trade and work values, in the order the menus show them.</summary>
 public sealed partial class GameData {
-    public List<HireOffer> HireOffers { get; } = new() { new() { Upfront = 60, Wage = 18 }, new() { Upfront = 30, Wage = 22 }, new() { Upfront = 0, Wage = 26 } };
+    public IReadOnlyDictionary<WorkerTier, HireOffer> HireOffers { get; } = new Dictionary<WorkerTier, HireOffer> {
+        [WorkerTier.Base] = new(60, 18),
+        [WorkerTier.Motivated] = new(120, 25),
+        [WorkerTier.Skilled] = new(250, 50)
+    };
     public MarketDef Market { get; } = new() {
         Goods = new() {
             ["raw_meat"] = new() { Price = 1, Sells = new() { Daily = 24, Steady = 24, Drop = .05f } },
@@ -133,7 +137,7 @@ public sealed partial class GameData {
     };
     public Dictionary<string, SourceDef> Sources { get; } = new() {
         [Inventory.Coins] = new() { How = "Sell goods for money" },
-        ["wood"] = new() { How = "Chop trees" },
+        ["wood"] = new() { How = "Cut a felled Log with an axe, pick up sticks, or dig up stumps" },
         ["acorn"] = new() { How = "Chop trees or gather leaves" },
         ["stone"] = new() { How = "Pick up or mine" },
         [Beach.Sand] = new() { How = "Dig at the beach with a shovel" },

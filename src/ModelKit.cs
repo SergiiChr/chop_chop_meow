@@ -257,22 +257,26 @@ public static class ModelKit {
         foreach (var (mesh, material) in parts) SetFade(mesh, material, transparency);
     }
 
-    /// <summary>Keep original cutout shadows when camera occlusion fades the visible material to alpha blending.</summary>
-    public static void PreserveShadows(Node3D node) {
+    /// <summary>Keep original cutout shadows when camera occlusion fades the visible material, returning the proxy for the tracked mesh.</summary>
+    public static MeshInstance3D? PreserveShadows(Node3D node, MeshInstance3D? tracked) {
+        MeshInstance3D? trackedProxy = null;
         int count = node.GetChildCount();
         for (int i = 0; i < count; i++) {
             if (node.GetChild(i) is not Node3D child) continue;
-            PreserveShadows(child);
+            trackedProxy = PreserveShadows(child, tracked) ?? trackedProxy;
             if (child is not MeshInstance3D mesh || mesh.CastShadow != GeometryInstance3D.ShadowCastingSetting.On) continue;
             // Shares geometry/material; one shadow draw replaces the visible mesh's original shadow draw.
-            node.AddChild(new MeshInstance3D {
+            var proxy = new MeshInstance3D {
                 Mesh = mesh.Mesh,
                 MaterialOverride = mesh.MaterialOverride,
                 Transform = mesh.Transform,
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly
-            });
+            };
+            node.AddChild(proxy);
+            if (mesh == tracked) trackedProxy = proxy;
             mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
+        return trackedProxy;
     }
 
     /// <summary>Standard materials and Tree3D foliage, the only shader material with a blended twin.</summary>

@@ -77,6 +77,16 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// </summary>
     private void Stage() {
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
+        if (Launch.Value("--valley-deer") is string deer) {
+            new DeerReview(world, view).Show(deer);
+            panel.Close();
+            if (Launch.Has("--hide-ui")) ui.Visible = false;
+            return;
+        }
+        if (Launch.Has("--heavy-carry")) {
+            HeavyCarryReview.Show(world, view, panel, Launch.Has("--carry-as-player"), Launch.Has("--steel-beam"), Launch.Has("--carry-grounded"));
+            return;
+        }
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
@@ -92,6 +102,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--cave-play") is string caveStart) { CavePlay(caveStart); return; }
         if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
         if (Launch.Value("--campfire-music") is string music) { CampfireMusicScene(music); return; }
+        if (Launch.Value("--rats") is string rats) { RatBurrowReview.Show(world, view, ui, rats); return; }
         Place();
         if (Launch.Has("--food-effects")) {
             world.S.Backpack.Add("meat_stew", 1); world.Consume("meat_stew");
@@ -175,7 +186,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             world.S.Backpack.Add(Inventory.Coins, 2000);
             world.Player = post.Pos + Vector2.One;
             for (int seat = 0; seat < BreakSeats.FireSeats; seat++)
-                if (world.Hire(post, world.Data.HireOffers[1]) is Worker worker)
+                if (world.Hire(post) is Worker worker)
                     worker.Pos = fire.Pos + Vector2.FromAngle(seat * Mathf.Tau / BreakSeats.FireSeats) * BreakSeats.FireRadius;
             stand = fire.Pos + (Launch.Has("--blast-near") ? new Vector2(2.5f, 2) : new Vector2(7, 5));
             world.Player = stand;
@@ -279,7 +290,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
 
     private void CavePlay(string start) {
-        world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", .31f);
+        BatReview.Prepare(world);
+        world.S.Time = world.Data.DaySeconds * (world.Day - 1 + Launch.Number("--day-phase", .31f));
         if (Launch.Has("--cave-lantern")) {
             var lantern = world.Lanterns.NewEmpty();
             world.Lanterns.FillForReview(lantern, Lanterns.Capacity);
@@ -301,6 +313,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "far" => Before(ValleyCaves.FarSide, ValleyCaves.FarSideBack),
                 "dead1" => Before(ValleyCaves.DeadEnds[0], ValleyCaves.DeadEndBacks[0]),
                 "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
+                "roost1" => ByBatRoost(0),
+                "roost2" => ByBatRoost(1),
                 ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(deposit.Length > 0 ? int.Parse(deposit) : 0),
                 ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
                 ['c', 'r', 'a', 'w', 'l', var den] => InCrawl(den - '1'),
@@ -324,6 +338,17 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         view.Zoom = Launch.Number("--zoom", view.Zoom);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
+        if (Launch.Has("--cave-first-person")) {
+            view.FirstPersonPreview = true;
+            view.Face(start == "entrance" ? ValleyCaves.Inward : world.Caves.Heading);
+            float lookUp = Mathf.DegToRad(Launch.Number("--cave-look-up", 0));
+            view.Look(new Vector2(0, -lookUp / FirstPersonCamera.Sensitivity));
+        }
+    }
+
+    private static (Vector3 At, Vector3 Toward) ByBatRoost(int index) {
+        var chamber = ValleyCaves.Map.Places[ValleyCaves.BatRoosts[index].Chamber];
+        return (chamber + new Vector3(1.15f, 0, 1.25f), chamber);
     }
 
     /// <summary>A spot some metres along a passage, written as the passage's number, a colon and the metres, looking on along it.</summary>
@@ -416,8 +441,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         } else if (scene.EndsWith("cart", StringComparison.Ordinal)) world.Buy(post, "steel_axe", 1);
         else {
             int crew = (int)Launch.Number("--ferry-crew", 5);
+            world.S.Backpack.Add(Inventory.Coins, crew * world.Data.HireOffers[WorkerTier.Base].Upfront);
             for (int i = 0; i < crew; i++) {
-                var worker = world.Hire(post, world.Data.HireOffers[^1]) ?? throw new InvalidOperationException("No ferry crew.");
+                var worker = world.Hire(post) ?? throw new InvalidOperationException("No ferry crew.");
                 if (!dusk) continue;
                 worker.Passage = Passage.None;
                 worker.Pos = post.Pos + new Vector2(1 + i % 3, 1 + i / 3) * 1.1f;
@@ -482,7 +508,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 world.S.Backpack.Add(Inventory.Coins, 500);
                 var observer = world.Player;
                 world.Player = post.Pos + Vector2.Right;
-                var builder = world.Hire(post, world.Data.HireOffers[1]) ?? throw new InvalidOperationException("No Pier builder.");
+                var builder = world.Hire(post) ?? throw new InvalidOperationException("No Pier builder.");
                 world.Player = observer;
                 builder.Passage = Passage.None;
                 builder.Pos = PierSite.Door(pier);
@@ -598,7 +624,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         bool trio = music == "trio";
         int count = trio ? 4 : 1;
         for (int i = 0; i < count; i++)
-            if (world.Hire(post, world.Data.HireOffers[1]) is Worker worker)
+            if (world.Hire(post) is Worker worker)
                 worker.Pos = at + Vector2.FromAngle(i * Mathf.Tau / BreakSeats.FireSeats) * BreakSeats.FireRadius;
         world.Player = at + new Vector2(3.2f, 3.2f);
         bool wholeVisit = Launch.Has("--campfire-visit");
@@ -703,7 +729,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         var sign = world.Add(ThingKind.Signpost, at + new Vector2(-4, 1.5f));
         world.Player = sign.Pos;
         world.S.Backpack.Add(Inventory.Coins, 100);
-        if (world.Hire(sign, world.Data.HireOffers[1]) is Worker worker) {
+        if (world.Hire(sign) is Worker worker) {
             worker.Pos = barrel.Pos + BarrelHaul.SpoutApproach;
             worker.Tool = Bucket.Item;
             world.SetDuty(worker, farm, JobKind.Haul, true);
@@ -732,7 +758,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--brickwork-worker") || recipe != "stone_brick") {
             var sign = world.Add(ThingKind.Signpost, at + new Vector2(0, 2.5f));
             world.S.Backpack.Add(Inventory.Coins, 140);
-            if (world.Hire(sign, world.Data.HireOffers[1]) is Worker cutter) {
+            if (world.Hire(sign) is Worker cutter) {
                 cutter.Pos = world.Player;
                 world.SetRecipe(bench, recipe);
                 foreach (var (item, count) in world.Data.Recipes[recipe].Inputs) bench.Inventory.Add(item, count * 8);
@@ -769,7 +795,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         var post = world.Add(ThingKind.Signpost, at + new Vector2(-9, 0));
         world.Player = post.Pos;
         world.S.Backpack.Add(Inventory.Coins, 100);
-        if (world.Hire(post, world.Data.HireOffers[1]) is Worker worker) {
+        if (world.Hire(post) is Worker worker) {
             worker.Pos = forge.ToWorld(manual ? GlassBlowing.BlowStand : World.BellowsStand);
             world.SetDuty(worker, forge, manual ? JobKind.BlowGlass : JobKind.Bellows, true);
         }
@@ -952,7 +978,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         var bellows = world.Add(ThingKind.Reinforced, Terrain.Spawn + new Vector2(6, 1)); bellows.Inventory.Add("iron_bar", 12); bellows.Inventory.Add("coal", 20); bellows.Burner!.Add("coal", 10); bellows.Heat = 100; world.SetRecipe(bellows, "steel_bar");
         var chest = world.Add(ThingKind.Chest, Terrain.Spawn + new Vector2(2, 3)); world.SetFilter(chest, Inventory.Everything, false, true); chest.Inventory.Add("wood", 35); chest.Inventory.Add("coal", 30); chest.Inventory.Add("iron_bar", 15);
         var anvil = world.Add(ThingKind.Anvil, Terrain.Spawn + new Vector2(4, 4)); anvil.Tools!.Add("steel_hammer", 1); world.SetRecipe(anvil, "steel_parts"); var sign = world.Add(ThingKind.Signpost, Terrain.Spawn + new Vector2(-1, 4));
-        world.S.Backpack.Add(Inventory.Coins, 140); world.S.Hunger = 55; world.S.Thirst = 30; for (int i = 0; i < 4; i++) world.S.Backpack.Add(Vessels.Holding(Water.Empty, world.S.NextId++, Water.Capacity, Water.Liquid, Water.Capacity)); world.S.Backpack.Add("steel_pick", 1);
+        world.S.Backpack.Add(Inventory.Coins, 50 + 3 * world.Data.HireOffers[WorkerTier.Base].Upfront); world.S.Hunger = 55; world.S.Thirst = 30; for (int i = 0; i < 4; i++) world.S.Backpack.Add(Vessels.Holding(Water.Empty, world.S.NextId++, Water.Capacity, Water.Liquid, Water.Capacity)); world.S.Backpack.Add("steel_pick", 1);
         var bench = world.Add(ThingKind.Bench, Terrain.Spawn + new Vector2(-4, 1.5f)); world.SetRecipe(bench, "crate"); bench.Inventory.Add("planks", 12); bench.Tools!.Add("stone_chisel", 1); bench.Tools.Add("steel_hammer", 1);
         var rack = world.Add(ThingKind.Toolstation, Terrain.Spawn + new Vector2(-5, -1.5f)); world.SetFilter(rack, Inventory.Everything, false, true); rack.Inventory.Add("steel_axe", 1); rack.Inventory.Add("rake", 1); rack.Inventory.Add("steel_shovel", 1);
         world.Add(ThingKind.LeafSpot, Terrain.Spawn + new Vector2(-3.5f, 5), World.LeavesPerSpot);
@@ -960,8 +986,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         foreach (var (item, count) in new[] { ("steel_axe", 1), ("steel_pick", 1), ("stone_chisel", 1), ("wood", 9), ("planks", 8), ("wood_parts", 3), ("crate", 1), ("torch", 2) }) world.S.Backpack.Add(item, count);
         world.S.Milestones.UnionWith(new[] { "bench", "crate", "sold", "furnace", "iron_bar", "reinforced", "steel_bar", "anvil" });
         // The review fixture is deliberately separate from a fresh playable game.
-        world.Player = sign.Pos + Vector2.One; var offer = world.Data.HireOffers[1];
-        var w1 = world.Hire(sign, offer); var w2 = world.Hire(sign, offer); var w3 = world.Hire(sign, offer);
+        world.Player = sign.Pos + Vector2.One;
+        var w1 = world.Hire(sign); var w2 = world.Hire(sign); var w3 = world.Hire(sign);
         if (w1 != null) world.Assign(w1, bellows); if (w2 != null) world.Assign(w2, bellows); if (w3 != null) world.Assign(w3, sign);
         // Three packed crates leave on the cart, so it should show three crates.
         foreach (var goods in new[] { "steel_axe", "berries", "raw_meat" }) {
@@ -1115,7 +1141,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--crates") || Launch.Has("--unpacked")) { world.Player = at + new Vector2(-1.4f, -1.4f); view.Zoom = 2.6f; }
             // --packer puts a worker at the table packing, with the player stepped back.
             if (Launch.Has("--packer")) { world.S.Backpack.Add(Inventory.Coins, 500); world.Player = sign.Pos + Vector2.One; }
-            if (Launch.Has("--packer") && world.Hire(sign, world.Data.HireOffers[1]) is Worker packing) {
+            if (Launch.Has("--packer") && world.Hire(sign) is Worker packing) {
                 world.SetDuty(packing, packer, JobKind.Produce, true); packing.Pos = at + World.PackStand;
                 world.Player = at + new Vector2(.4f, -2.6f); view.Zoom = 3.4f; world.Tick(.1f);
             }

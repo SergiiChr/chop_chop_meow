@@ -98,7 +98,7 @@ public sealed class Shotguns(World world) {
     /// <summary>
     /// Whether a player can hold a shotgun up at the pointer: not while sprinting, downed, at a door, asleep, in a boat or on hands and knees.
     /// </summary>
-    public static bool Ready(PlayerState player) => !player.Sprinting && player.RespawnIn <= 0 && !player.Mauled
+    public static bool Ready(PlayerState player) => !player.Sprinting && player.RespawnIn <= 0 && !player.Mauled && !player.BoarHit.HasValue
         && player.Sheltered == 0 && player.Door == Doorway.None && player.SleepingAt == 0 && player.BoatId == 0
         && Caves.StanceOf(player) != CaveStance.Crawling;
 
@@ -303,6 +303,7 @@ public sealed class Shotguns(World world) {
         Wound Rolled(Vector2 at) => from.DistanceTo(at) <= CloseRange ? Roll() : Wound.None;
         switch (body) {
             case Wolf wolf: world.Strike(wolf, damage, wound: Rolled(wolf.Pos)); break;
+            case BadlandsBoar boar: world.BadlandsBoars.Hit(boar, damage, from); break;
             case PlayerState player: world.HurtByPlayer(player, damage, Rolled(player.Pos)); break;
             case Worker worker: world.HurtWorker(worker, damage, Rolled(worker.Pos)); break;
         }
@@ -312,7 +313,7 @@ public sealed class Shotguns(World world) {
         : (Wound)(1 + rolls.Next(4));
 
     /// <summary>
-    /// The first body a pellet meets within <paramref name="reach"/> metres over the ground, and how far off it is: a wolf, another player or a worker on the shooter's own level.
+    /// The first body a pellet meets within <paramref name="reach"/> metres, and how far off it is.
     /// </summary>
     private object? Nearest(PlayerState shooter, in Flight flight, float reach, out float met) {
         object? nearest = null;
@@ -338,6 +339,18 @@ public sealed class Shotguns(World world) {
             float feet = world.Footing.Of(player);
             for (int part = 0; part < (player.Mauled ? World.BodyParts : 1); part++)
                 if (Meets(flight, world.BodyPart(player, part), CaveMap.BodyRadius, feet, Swings.TopOf(player), ref met)) nearest = player;
+        }
+        if (floor == null && BadlandsTerrain.Contains(flight.From)) {
+            int boarHit = -1;
+            foreach (int index in BadlandsWildlife.BoarIndices) {
+                var boar = world.BadlandsAnimalAt(index);
+                if (boar.Mode == BoarMode.Dead || boar.Position.DistanceSquaredTo(flight.From) > (reach + 1) * (reach + 1)) continue;
+                for (int section = 0; section < BadlandsBoars.Sections; section++) {
+                    var (at, radius, top) = BadlandsBoars.Body(boar, section);
+                    if (Meets(flight, at, radius, Ground(at), top, ref met)) boarHit = index;
+                }
+            }
+            if (boarHit >= 0) nearest = world.BadlandsBoars.Remember(boarHit);
         }
         return nearest;
     }

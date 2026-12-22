@@ -174,11 +174,8 @@ public sealed class MarketDef {
     public Dictionary<string, DemandDef> Sells { get; } = new();
     public Dictionary<string, int> Buys { get; } = new();
 }
-/// <summary>A hiring deal: a larger payment up front buys a lower daily wage.</summary>
-public sealed class HireOffer {
-    public int Upfront { get; set; }
-    public int Wage { get; set; }
-}
+/// <summary>A worker tier's payment up front and daily wage.</summary>
+public sealed record HireOffer(int Upfront, int Wage);
 /// <summary>How a mine is built and how fast it yields.</summary>
 public sealed class MineDef {
     /// <summary>Materials the second stage needs delivered to the site.</summary>
@@ -298,8 +295,11 @@ public sealed partial class GameData {
         return data;
     }
     private void Validate() {
-        if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || HireOffers.Count == 0 || HireOffers.Exists(o => o.Upfront < 0 || o.Wage < 0) || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
+        if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
             throw new InvalidOperationException("Invalid time or economy balance in GameData.");
+        foreach (var tier in Enum.GetValues<WorkerTier>())
+            if (!HireOffers.TryGetValue(tier, out var offer) || offer.Upfront < 0 || offer.Wage < 0)
+                throw new InvalidOperationException($"Invalid hiring terms for {tier} workers.");
         foreach (var building in Buildings) {
             foreach (var cost in building.Value.Cost)
                 if (!Items.ContainsKey(cost.Key) || cost.Value <= 0) throw new InvalidOperationException($"Invalid cost for {building.Key}: {cost.Key}.");
@@ -557,6 +557,8 @@ public sealed partial class GameData {
             ThingKind.TunnelSpot => "Explosive spot",
             ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",
+            ThingKind.Log => "Log",
+            ThingKind.SteelBeam => "Steel beam",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",
             ThingKind.Stump => "Stump",

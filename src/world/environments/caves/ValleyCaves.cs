@@ -27,6 +27,8 @@ internal static class ValleyCaves {
     public static Vector3 Mouth { get; }
     /// <summary>The middle of the campfire room, X3.</summary>
     public static Vector3 Campfire { get; }
+    private static readonly BatRoost[] batRoosts;
+    public static ReadOnlySpan<BatRoost> BatRoosts => batRoosts;
     /// <summary>The end of the side passage where the skeleton lies with the diary, X2.</summary>
     public static Vector3 Diary { get; }
     /// <summary>The blocked end under the cliff on the far side of the range.</summary>
@@ -161,6 +163,12 @@ internal static class ValleyCaves {
         // A short apron belongs to both floors so walking can cross the mouth in either direction.
         int farOutside = Place(Steppe(opening, 1.6f));
         tunnels.Add(new CaveTunnel(mouth, farOutside, places[mouth], places[farOutside], 1.05f, 1.05f, 2.5f));
+        // The side passage opens into a high blind chamber beyond its crawl.
+        int sideChamber = Place(At(2, 52));
+        int sideWall = Place(At(1, 54));
+        tunnels.Add(new CaveTunnel(upperEnd, sideChamber, places[upperEnd], places[sideChamber], 1.1f, 3.4f, 4.1f));
+        tunnels.Add(new CaveTunnel(sideChamber, sideWall, places[sideChamber], places[sideWall], 3.4f, 1.4f, 4.1f));
+        batRoosts = [new BatRoost(BatHabitats.Valley, roomMiddle, x1), new BatRoost(BatHabitats.Valley, sideChamber, x1)];
         Map = new CaveMap(places.ToArray(), tunnels.ToArray());
         DiaryBack = Back(diary);
         FarSideBack = Back(far);

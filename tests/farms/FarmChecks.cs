@@ -72,6 +72,7 @@ public static class FarmChecks {
 
     private static void CheckCleanupWaitsForRoomAndDoesNotLoseWaste(GameData data) {
         var (world, _, farm) = FarmBesideCompost(data);
+        world.QuietNights = true; // Keep rats out while the old harvest waits during cleanup.
         DamageRipeWheat(world, farm);
         farm.Output!.Add("wheat", 4); farm.Output.Add("wheat_seeds", 2); farm.Output.Add("grass", 1);
         Give(world, Inventory.Coins, 25);
@@ -206,6 +207,7 @@ public static class FarmChecks {
 
     private static void CheckRipeWheatKeepsStoredWater(GameData data) {
         var world = EmptyWorld(data);
+        world.QuietNights = true; // Keep rats out while the ripe wheat waits overnight.
         var farm = world.Add(ThingKind.Farm, new Vector2(20, 14));
         farm.FarmStage = FarmStage.Ripe;
         farm.Inventory.Add(Water.Liquid, 4);

@@ -87,11 +87,14 @@ These came from the user; change them only after asking.
   Building pages have no take-down button.
 - **Carried items:** never deleted when a worker is reassigned, fired, blocked or rerouted.
 - **Survival:** food, water, day and night, wolves that fear light, sleeping in cabins or straw beds, wages, saves and recovery after death.
+- **Seasons:** settlements start in spring, and each season lasts 30 days. The valley's ground and tree canopies show the seasons, and the clock names the current season.
 - **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random among those with a wolf inside lets one more out every hour; the same wolves live in the dens from night to night.
+- **Valley deer:** one or two visit while wolves are plentiful, crossing slopes a player cannot walk on. More stay to feed when wolf numbers fall. Deer browse nearby berry bushes and leave hoofprints through the following morning.
 - **Canning:** meat stew and jam are canned; raw meat is not, and sells in crates as it is.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
 - **Workers:** hired individually, paid daily, assigned, reassigned and dismissed; they carry station inputs and outputs, preferring matching filtered storage.
+- **Hiring tiers:** every worker is Base, Motivated or Skilled from hiring onward. The trading post shows one offer per tier, each with its own downpayment and daily wage. Motivated workers walk and work faster than Base workers. Skilled workers keep Base pace and can do jobs that require specialist knowledge, as can the player. All current jobs are open to every tier.
 - **Pacing:** 10–15 minutes to the first goal is a target, not a measured playthrough.
 - **Out of scope:** pollution, vampires, terraforming and technology beyond steel.
 
@@ -99,6 +102,13 @@ These came from the user; change them only after asking.
 
 The project targets Godot 4.7.2 .NET with C#.
 `scenes/Main.tscn` is the project entry point and references `src/Game.cs`.
+
+### Season calendar
+
+The season and its day come from the same world clock that a save keeps and the server sends to every player.
+`World.SeasonChanged` runs on the simulation's first tick in a new season, after the clock advances and before dawn and outdoor work.
+When a world is started, loaded or received from the server, its current season is available from `World.Season`.
+The window reads that season for the clock and landscape.
 
 ### Interface parts
 
@@ -130,12 +140,14 @@ Simulation and data:
 | File | Owns |
 | --- | --- |
 | `src/world/World.cs` | The `World` simulation and `SaveState` |
+| `src/world/seasons/SeasonCalendar.cs` | The season and day within it, derived from the settlement day |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
+| `src/land_claims/LandClaims.cs`, `src/land_claims/model/LandClaim.cs` | Surface claim bounds, prices, settlement ownership and the building footprint check |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
 | `src/paths/GravelPaths.cs` | Gravel path tiles: where one may go, laying and taking one up, and how much faster walkers are on gravel |
 | `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
@@ -152,11 +164,16 @@ Simulation and data:
 | `src/pipes/display/InstalledPlumbingShape.cs` | Plumbing on buildings and placed barrels |
 | `src/pipes/display/FarmSpray.cs` | Water from working sprinklers |
 | `src/paths/GravelOutline.cs` | The outline gravel is drawn with and walked by, from the tiles laid |
+| `src/actors/wildlife/rats/RatBurrows.cs` | Nightly burrow placement, rat movement, feeding, reproduction, and empty burrows |
+| `src/actors/wildlife/rats/model/RatBurrow.cs`, `src/actors/wildlife/rats/model/Rat.cs` | Saved and shared burrow and resident, including the rat's place and activity |
+| `src/actors/wildlife/rats/display/RatBurrowView.cs`, `src/actors/wildlife/rats/display/RatBurrowModel.cs`, `src/actors/wildlife/rats/display/RatModel.cs` | Burrow entrance, the rat's gait and feeding, and the view that draws them |
+| `src/actors/wildlife/rats/display/RatBurrowEntry.cs` | The rat's last steps and descent through the entrance |
+| `src/actors/wildlife/rats/display/RatBurrowReview.cs` | Exported-game review scene with an open food pile or a woodland without exposed food |
 | `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
-| `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
-| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its freeboard and floor, and the clearance checks for rowing and turning against Pier decks |
+| `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
+| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its floating pose and floor, and the clearance checks for rowing and turning against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
 | `src/ferry/Ferries.cs` | The ferries to Town: one for each finished Pier or one off the open shore, their rounds, who boards and gets off when, and the choice of the soonest ferry |
@@ -189,6 +206,7 @@ Simulation and data:
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
+| `src/jobs/heavy_carry/HeavyCarry.cs`, `src/jobs/heavy_carry/HeavyCarryRoute.cs` | Reserve both ends of a heavy load, join the carry, then route and move the load and carriers as one. |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
 | `src/jobs/hauling/PlaceHaul.cs` | The part of the Haul job each kind of place extends, and the four haul rules its carries come under |
 | `src/jobs/hauling/TakeBack.cs` | Where a worker takes a load nothing else takes: the nearest building whose output filter lets it out |
@@ -199,7 +217,7 @@ Simulation and data:
 | `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
 | `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Produce job at a station, and the packing station's version of it, which packs crates |
 | `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
-| `src/actors/player/death/Deaths.cs`, `src/actors/player/death/model/DeathCause.cs` | A player falling, the recovery box their belongings wait in, the respawn countdown and skipping to dawn while downed without a cabin |
+| `src/actors/player/death/Deaths.cs`, `src/actors/player/death/model/DeathCause.cs` | A player falling or drowning, the recovery box their belongings wait in, the respawn countdown and skipping to dawn while downed without a cabin |
 | `src/items/containers/bottles/Water.cs` | The refillable three-liter bottle and drinking at a water source |
 | `src/items/containers/barrel/Barrels.cs`, `src/items/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
 | `src/items/containers/buckets/model/Bucket.cs`, `src/items/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
@@ -228,7 +246,7 @@ UI and input:
 | `src/ui/UiKit.cs` | What the interface's parts share: `UiKit` (the world, the pause, how a player action runs, the buttons), `LiveUpdates`, `LiveText` and `MovableWindow`, a window the player drags into place |
 | `src/ui/PageHeader.cs` | The icon, title and actions at the top of a page |
 | `src/Icons.cs` | Item and building icons, cached as they are first asked for |
-| `src/ui/Hud.cs` | The top-right corner with the clock plate and frame rate counter, and the mode and death labels |
+| `src/ui/Hud.cs` | The top-right corner with the clock, season and frame rate counter, and the mode and death labels |
 | `src/ui/ToolsWindow.cs` | The Tools window beside a building's page, which unrolls from a roll |
 | `src/ui/TapeWindow.cs` | The window in the left third of the screen that shows a picture drawn on the side as an old tape would: a cabin's door from inside, and a den's wolf in a crawl |
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
@@ -261,6 +279,7 @@ UI and input:
 | `src/buildings/stations/display/RecipeBoard.cs` | The recipe board the crafting menu and every station show, a recipe's hover popup, and the crafting menu's queue strip under the work |
 | `src/buildings/stations/display/RecipeDetails.cs` | A recipe's details shown larger beside the panel when the player selects a recipe card |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
+| `src/land_claims/display/LandOwnershipMap.cs`, `src/land_claims/display/LandOwnershipChart.cs` | The Land ownership overlay, explored terrain, claim boundaries and hovered claim details |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
@@ -277,6 +296,7 @@ UI and input:
 | `src/trade/display/MarketPanel.cs` | The trading post market, hiring offers and price sheet |
 | `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's page, with their hands and tool slot |
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
+| `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs` | The growing and cleanup views of a farm plot |
@@ -296,6 +316,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
 | `src/actors/enemies/wolf/WolfTurns.cs` | How a wolf's body turns, as it is drawn: a calm one turning round where it stands, about its hips, before it walks off |
 | `src/actors/player/model/Knockdown.cs` | Where a player knocked or tugged off their feet is as they go over onto their back: tip, hips and throat |
+| `src/actors/player/model/BoarHit.cs` | The push and recovery a boar charge leaves on the player |
 | `src/buildings/sleep/cabins/model/CabinTreads.cs` | How high a cabin's step and floor stand at a spot |
 | `src/buildings/sleep/cabins/model/CabinRoof.cs`, `src/buildings/sleep/cabins/model/CabinLadder.cs` | The plane of a cabin's roof, and its ladder with the way a worker hauling water goes up it and across the roof |
 | `src/actors/enemies/wolf/model/DoorCheckPath.cs` | Where a wolf checking a cabin's door stands at each moment of it |
@@ -306,8 +327,14 @@ UI and input:
 | `src/actors/Momentum.cs` | How the player's movement answers the keys with a runner's weight: setting off, halting, swinging round to a new way and turning round |
 | `src/actors/player/model/PlayerState.cs`, `src/actors/player/model/HeldStack.cs`, `src/actors/player/model/Command.cs` | One player's saved body and belongings, a held stack, and the commands a guest sends its host |
 | `src/world/environments/badlands/model/BadlandsTerrain.cs` | The Badlands ground survey, the far mouth, the river and streams, walkable ground and matching ground heights |
-| `src/world/environments/badlands/model/BadlandsGrowth.cs` | What grows on each square of the Badlands: grass and reeds to draw, and the birches, rocks and bushes a new world gets as real resources, some with dry leaves |
-| `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and each animal's place from the world's clock |
+| `src/world/environments/badlands/model/BadlandsExploration.cs` | Which Badlands tiles the settlement has seen |
+| `src/world/environments/badlands/model/BadlandsGrowth.cs` | Badlands grass, reeds, birches, oak groves, rocks and bushes |
+| `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and how far each animal walks on the world's clock |
+| `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, charge or react to a shot |
+| `src/actors/bats/BatColonies.cs`, `src/actors/bats/model/BatHabitats.cs` | Bat habitats and colony sizes, shared between the cave roosts |
+| `src/actors/bats/model/BatFlightPath.cs`, `src/actors/bats/display/BatView.cs`, `src/actors/bats/display/BatModel.cs` | Bats hanging from the rock, flying through the caves and foraging outside |
+| `src/actors/wildlife/deer/DeerHabitat.cs`, `src/actors/wildlife/deer/model/ValleyDeer.cs`, `src/actors/wildlife/deer/model/DeerHoofprints.cs` | Valley deer visiting and feeding, each deer's saved identity and movement, and hoofprints at the bush |
+| `src/actors/wildlife/deer/display/ValleyDeerView.cs`, `src/actors/wildlife/deer/display/ValleyDeerModel.cs`, `src/actors/wildlife/deer/display/ValleyDeerShape.cs` | The valley deer and hoofprints, and the red deer model and its gait |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
@@ -368,7 +395,7 @@ UI and input:
 | `src/items/containers/barrel/display/BarrelPanel.cs`, `src/items/containers/barrel/display/CarriedBarrelPanel.cs` | Water and hauling on a placed barrel and the water slot in a backpack barrel |
 | `src/items/containers/crates/display/CratePanel.cs` | A placed crate with its filters and Haul job, and a packed crate opened from the backpack |
 | `src/actors/player/death/display/RecoveryBoxPanel.cs` | A recovery box |
-| `src/WelcomePage.cs`, `src/PlansPanel.cs`, `src/BackpackPage.cs` | The welcome page, the building plans and the backpack page |
+| `src/PlansPanel.cs`, `src/BackpackPage.cs` | The building plans and the backpack page |
 | `src/StoragePanel.cs` | A chest or other plain storage |
 | `src/packing/display/PackerPanel.cs` | The packing station panel and its good picker |
 | `src/ui/NeedsPlate.cs` | The HUD health, hunger and thirst vials, the bank and the red damage edges |
@@ -381,12 +408,14 @@ UI and input:
 | `src/actors/player/WorkSpotPull.cs` | The walk at a worker's pace to the work spot of a station whose page is open, after half a second without input |
 | `src/actors/player/WalkKeys.cs` | The movement keys and Shift held by code that plays the player: the performance run and the firebug chase |
 | `src/ui/Hotbar.cs` | The tool belt: illustrated menu badges and nine saved item/plan references, assignment and use |
+| `src/ui/BadgeStamp.cs` | The stamp animation shared by toolbar badges revealed during play |
 
 Rendering and sound:
 
 | File | Owns |
 | --- | --- |
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
+| `src/world/seasons/display/SeasonLandscape.cs` | The season's colours, wildflowers, tree canopies and snow |
 | `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
@@ -407,6 +436,7 @@ Rendering and sound:
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
+| `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
 | `src/world/environments/water/model/ShoreLook.cs`, `src/world/environments/water/model/WaterBody.cs` | The shore photoscans' looks, and the sea's and the lake's waves and colours |
 | `src/paint_filter/display/PaintFilter.cs` | The paint filter over the drawn world ([assets/environment/paint_filter](../assets/environment/paint_filter/README.md)) |
@@ -429,6 +459,7 @@ Rendering and sound:
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
 | `src/actors/player/display/FallBackView.cs` | A player knocked or tugged off their feet falling onto their back, and their hands at the wolf |
+| `src/actors/player/display/BoarHitView.cs` | The swept boot, stumble, fall and get-up after a boar charge |
 | `src/buildings/sleep/cabins/display/DoorwayView.cs`, `src/buildings/sleep/cabins/model/DoorShown.cs` | Players at cabin doors: stepping in and out, following, knocking, standing aside and squeezing past with a palm on the frame |
 | `src/buildings/sleep/cabins/display/CabinModel.cs`, `src/buildings/sleep/cabins/display/CabinShape.cs`, `src/buildings/sleep/cabins/display/HutProp.cs` | Builds the cabin's model, its wall shell, roof and interior, and the cabin as drawn: its door, window and lamp |
 | `src/buildings/sleep/cabins/display/CabinWaterModel.cs` | Exterior ladder, roof walk points and the mounted barrel's feet and fill opening |
@@ -864,6 +895,20 @@ Wolf eyes glow faintly, so they show in the dark.
 
 ## Gameplay
 
+### Valley deer
+
+Deer climb between their mountain refuges and the lower ledges over rock steps. Wider slopes below the ledges lead into the valley.
+While wolves are plentiful, two deer make short visits.
+Each visit lasts longer and up to five deer can visit when there are fewer wolves.
+During patrols the count is the wolves out plus those due from dens that have yet to open.
+By day and when wolves head home, the count comes from the standing dens.
+A deer looks for berries in reach of its part of the valley and walks up to the bush to browse.
+It takes up to three berries and leaves hoofprints there until noon of the next day.
+Browsed bushes fruit again on the usual berry regrowth schedule.
+
+The server saves and sends each deer's identity, location, facing, walking distance and activity.
+`DeerHabitat.Find` looks up a deer by ID. `DeerHabitat.Browse` takes berries from a reachable surface berry bush and records the hoofprints.
+
 ### Player loop
 
 The intended fresh-start loop starts by securing water, shelter and fire, then uses the steel axe the player carries:
@@ -877,9 +922,17 @@ The intended fresh-start loop starts by securing water, shelter and fire, then u
 7. Build and operate a reinforced furnace (`reinforced`) to make steel.
 8. Buy a steel hammer with more crates of berries, slot it in the anvil, hammer steel into steel parts there and make
    steel tools.
-9. Pack a steel tool into a crate, sell it with another crate of berries through the trading post and use the proceeds to hire and assign a worker, with enough left for their first wage.
+9. Pack two steel tools into a crate, sell it with another crate of berries through the trading post and use the proceeds to hire and assign a Base worker, with enough left for their first wage.
 
 There are no iron tools; iron bars only go into buildings and steel.
+
+#### Heavy carrying
+
+`HeavyLoad.Of` supplies the physical dimensions and weight of a world Log or Steel beam. `Strength.Meets` compares the combined Strength of a crew against the weight of a lift or the resistance of a push. One ordinary person supplies one unit and either heavy load requires two. Digging continues to use its own work rates.
+
+Felling creates `ThingKind.Log` with its Wood yield in `Thing.Remaining`. The server gives that Wood to the player or worker who cuts the grounded Log with an axe. A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
+
+`HeavyCarry.Start` assigns the two ends, then `HeavyCarryRoute` checks the two standing spaces and the length and width between them while translating or turning. The server applies the carrying player's movement input to the formation. The worker resumes the route after half a second without input. Carry orders are cleared when loading while the same load stays at its saved position.
 
 #### Water
 
@@ -949,6 +1002,11 @@ The first steel bar reveals Too soft and the first steel parts reveal Infinite p
 The first time a player sees a mineable ore deposit, the server records the discovery in `SaveState.Milestones` and
 Steel tools appears for the settlement.
 Finding loose ore on the ground leaves that goal hidden.
+
+The first autumn dawn reveals Winter is coming. The goal reads the saved day and the local player's backpack, including contents of carried crates.
+Every item marked canned in the item table contributes what eating it from empty would restore, including the extra hunger from Well fed.
+Dividing by one day of normal hunger drain gives the displayed days covered. The goal is complete while that supply covers at least 30 days.
+Each window calculates the goal from the synchronized clock and its own player's backpack.
 
 Each goal's `Goal.Items` holds the buildings and items its text names, buildings first, and its details link each to
 the recipe map.
@@ -1049,6 +1107,8 @@ A player's **line of sight** is the circle of `SightRadius` (20 metres) around t
 
 Fog of war is simulation state.
 `World.Look` runs every tick: it marks tiles within `SightRadius` of the player in `SaveState.Explored` and replaces `SaveState.Remembered` entries in sight with snapshots of the live things there.
+`BadlandsExploration` remembers surface tiles in the same sight circle in `SaveState.BadlandsExplored`.
+Both regions' explored tiles reach players on joining. Each window updates its fog as players explore.
 
 `World.CollectKnown` gives what the overhead view draws and picks: live things in sight, snapshots elsewhere, nothing never seen.
 The first-person view draws live objects across the valley. Picking and small details such as fitted tools use the nearby sight circle.
@@ -1342,8 +1402,8 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   or a boat, or crawl (`Shotguns.Ready`, `Shotguns.Aims`). The window sends the way it points on the ground and how
   steeply up with each movement report (`PlayerState.Aim`, `PlayerState.AimPitch`), keeps its own, and moves its
   player without `Momentum` (`PlayerControl.ArmedWith`).
-- **Aim.** The window finds the spot under the dot (`WorldView.AimPoint`): in the nearest wolf, worker or other
-  player its line of sight passes through, else on the ground or water it meets, else, looking over the horizon in
+- **Aim.** The window finds the spot under the dot (`WorldView.AimPoint`): in the nearest wolf, boar, worker or
+  other player its line of sight passes through, else on the ground or water it meets, else, looking over the horizon in
   first person, as far off as the player sees. `Shotguns.AimAt` turns that spot into the way and the tilt from the
   muzzles, which are `Shotguns.MuzzleHeight` over the shooter's ground (`Shotguns.Muzzles`); the tilt stays within
   `Shotguns.MostPitch`, as far as first person looks up and down.
@@ -1365,12 +1425,12 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   the ground or the water where it comes down (`PelletEnd.Ground`).
   A shooter standing inside a trunk shoots out of it.
   Nearer than that it stops in the first body it passes through (`Shotguns.Nearest`, `Shotguns.Meets`): a wolf's line
-  of round sections, a worker or another player on the shooter's level, from where their feet are (`Footing`) up as
+  of round sections, a boar's body, a worker or another player on the shooter's level, from where their feet are (`Footing`) up as
   high as they stand for a swing (`Swings.TopOf`).
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `World.HurtByPlayer` or `World.HurtWorker`.
+  `BadlandsBoars.Hit`, `World.HurtByPlayer` or `World.HurtWorker`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
@@ -1509,8 +1569,9 @@ Cabin occupants are moved outside, stored items go to a recovery box, and any ca
 `LeafSpots` gives each leaf spot a capacity of one or two acorns.
 Each spot keeps its tree's id and growth stage. Its ground area widens with the tree and stays at its last size after felling.
 When a player gathers leaves, they also take the acorns that fit in their backpack.
+Foraging boars eat an acorn from the same stock without taking any leaves.
 Leaves refill at dawn under live oaks. Leaves already on the ground can still be gathered after felling.
-Missing acorns refill one at a time, every ten days from the first gather that took one.
+Missing acorns refill one at a time, every ten days from when the first acorn was taken.
 Chopping out all its current wood fells the tree and leaves its stump.
 
 ### Lanterns
@@ -1533,6 +1594,25 @@ The Recipe map branches from Lantern to Firebug lantern.
 The card shows its name and Firebug shortcut, and its details explain how to give the lantern light.
 The first refill records that the settlement has made a Firebug lantern.
 A carried or visible lantern with a live firebug also shows that entry as made.
+
+### Rats and burrows
+
+At nightfall, `RatBurrows` tries to put two occupied burrows on dry valley ground outside the players' sight.
+Burrows stay at least 2.5 m apart and at most four can stand within 24 m of any burrow, including empty burrows.
+If a building covers the entrance, its resident stays underground.
+Each resident looks for a meal within 33 m of its burrow, takes one loose portion, nibbles, and returns.
+Exposed food includes ordinary and compost piles, station input and output trays, and ripe wheat still in the field.
+The latter returns the plot to fallow and leaves previously harvested goods untouched.
+The rats leave covered chests, wood crates, steel barrels, and sealed cans alone.
+
+At dawn, each rat that ate and survived stays and can establish one new burrow between 4 and 12 m away.
+A fed rat that is still outside at dawn finishes walking home if the entrance is open.
+It abandons the burrow if the entrance is blocked or it cannot get home in the first 35 seconds of the day.
+Its resident comes out the next night.
+A burrow without a rat shrinks until the soil has filled it two days later.
+The server runs the nightly cycle and shares each burrow, including the resident's position and activity.
+When a returning rat reaches home, the view carries its last steps through the opening with a forepaw reach, a hind-paw push, and the tail following into the soil.
+A predator can find above-ground residents through `RatBurrows.Burrows` and remove one by its burrow's id through `RatBurrows.TryHunt`.
 
 ### Nettles and firebugs
 
@@ -2206,7 +2286,8 @@ Its rack hangs whatever each slot holds.
 ### Workers
 
 Workers are tracked individually.
-`HireOffers` in `GameTables` lists hiring deals, and each worker keeps the daily wage of the deal they were hired on (`Worker.Wage`).
+`HireOffers` in `GameTables` gives each hiring tier its own downpayment and daily wage. Each worker keeps the wage they were hired on (`Worker.Wage`).
+The current Motivated pace is 1.25 times Base for walking and active work.
 The worker page reserves two rows for the carrying slots, and the grid shows the current `Inventory.ShownSlots`.
 
 #### Jobs
@@ -2242,6 +2323,7 @@ A haul group counts as one job, and its next carry is picked across all its plac
 A command names the entry it moves (`World.JobKey`), so a move sent before the list changed is dropped rather than moving another entry.
 
 On a worker's page `JobList` draws the list and turns a row dragged by its `JobGrip` into a `MoveJob`; each row shows what its place is set to make (`JobList.Made`).
+The worker page and crew overview show haul groups while the worker has at least one Haul job, either on its own or in a group.
 
 #### Hauling
 
@@ -2558,6 +2640,17 @@ A boat alongside the island or mainland stays afloat while its crew steps onto t
 
 The sand island rises offshore within the valley's exploration map. Its walking surface, the shape that stops a hull, and the drawn sand share the same shoreline.
 The island comes into view as a boat approaches. The floating hull samples the wave phases used by the sea shader.
+Beyond the sand island and ferry lanes, `OffshoreWater` sets the warning line, the rising swell and the end of navigable sea.
+The sea shader and floating hulls use the same swells and shorter waves arriving from different directions.
+The swells have sharper crests and broader troughs. They rise higher where they meet and break in patches of foam.
+`BoatHullPlan.RoughWaterLimit` sets where a rowboat starts counting its time in dangerous water.
+For sea routes, `OffshoreWater.IsDangerous` takes each position of the hull's centre and its hull's limit. A safe route stays shoreward of the limit for the entire trip, including the return.
+This test covers the swell. The boat's movement still checks water boundaries, the island, decks and other hulls.
+Returning to safe water clears that time. After four continuous seconds the hull overturns and every rider drowns, including a rider who disconnected aboard it.
+The recovery boxes use the spot where each rider boarded. The overturned boat drifts shoreward until it is just outside the danger for its hull.
+Once the overturned boat has finished drifting, a seated passenger in a stopped boat alongside can right it and cross to its oars.
+The second boat keeps its rower. Each hull then moves and moors separately.
+The exposure, the overturned hull's position and a player crossing for recovery use the same state in a save and in the guest's updates.
 The island's low shelf exposes sand at low tide. Shovel work gives the mainland sand yield and writes to the same
 stripped sand square set. Tide checks compare the island ground height with the same sea height the coast view draws.
 A square that stays above high water does not refill. The shovel pointer and sand cut follow the raised island mesh.
@@ -2778,6 +2871,17 @@ The world is a fixed 216-tile valley defined in `src/world/environments/terrain/
 - mountain ranges beyond a valley half-width that narrows inland;
 - a lake whose shore function bounds both walking and the drawn water.
 
+### Land ownership
+
+`LandClaims` defines the starting claim over the Valley and gives the Badlands three comparable areas: a northern band and two claims across the rest.
+`LandClaims.At` returns a claim by surface point. `LandClaim` exposes its fixed ID, name, bounds and price. `World.LandClaims` supplies settlement ownership and the footprint check.
+Surface construction checks the footprint at the snapped site. Caves keep their existing placement rules. Claim ownership is independent of movement, hand gathering and survey eligibility.
+`Construction.Build` records the first Badlands build attempt and any build refused for ownership. The server records those milestones before returning a refusal to the player.
+The first Badlands build attempt stamps the **Land ownership** badge into the toolbar using the same animation as the Diary. An ownership refusal reveals **Private property** in the Goal Log.
+`LandOwnershipMap` shows the owner and price of the claim under the pointer or the claim the player has selected.
+`LandOwnershipChart` opens centered on the player, supports panning and zooming, and can fit both regions at the same scale.
+It draws claim boundaries only where their inside edge has been explored.
+
 ### Caves
 
 `ValleyCaves` lays the caves out in the rock round the valley's inland end and behind both cliffs, from the hand-drawn
@@ -2801,12 +2905,36 @@ Its birches, rocks and bushes are world things a new world gets (`BadlandsGrowth
 and reeds come from, each on dry ground off the pass's trail and at least `Room` from anything else.
 Their ids are bumped to the birch species, and some birches off the water's green and some bushes have dry leaves,
 picked by id (`BadlandsGrowth.Dry`).
+Small oak groves stand on dry ground at the edges of the cliffs in a new world.
+Each oak starts with an ordinary leaf spot beside it.
 A river and two streams run through it as short straight reaches (`BadlandsTerrain.Channels`).
 Their beds are part of the surveyed ground, so the water's surface is the ground mesh's triangles cut at
 `BadlandsTerrain.WaterLevel`, and a player wades wherever the bed lies within `WadeDepth` of it: along the banks.
 The river is deeper than that all the way across the map, so nobody crosses it on foot.
-Deer and boars take their places from the world's clock (`BadlandsWildlife.At`), so every window sees the same walk and
-no animal is saved.
+Deer and roaming boars take their places from the world's clock (`BadlandsWildlife.At`).
+A boar leaves its route to reach a nearby leaf spot with acorns, and returns to its route after eating one.
+It lowers its head once it can reach the leaves and waits three in-game days after eating before foraging again.
+A nearby player on a clear stretch of dry ground draws it away from roaming or foraging.
+It turns toward the player, braces, then charges along that line. Its tusks hurt a player they reach, and it pauses before moving again.
+A surviving player stumbles for two-thirds of a second, or falls and gets back up over 1.5 seconds if the hit leaves them
+below half normal health. The host moves them along the charge on dry ground and holds their controls until recovery.
+`BoarHit` carries the struck side, push and recovery into saves and player updates so each window can draw the same steps and fall.
+Pellets hit the same parts of the boar the aim dot picks. A hit makes it reel, and a fatal hit leaves it where it fell.
+The host saves the location, health and current action of each boar that leaves its route, and sends them when a player is on the Badlands surface.
+
+### Bat roosts
+
+The campfire room and the high chamber at the end of the inland side passage hold the valley's bat roosts (`ValleyCaves.BatRoosts`).
+The underground layer shows the number of bats belonging to each roost.
+By day bats hang from the drawn ceiling. At dusk they drop and fly along the passages through X1 into the valley.
+They forage outside at night and return through X1 before dawn. Bats leave and return at slightly different times.
+Their route and wing motion come from the shared clock, so players see the same bats (`BatFlightPath`, `BatView`).
+
+`BatHabitats` gives each region its extent along and across the valley's axes, minimum and maximum bat population, the number of trees per additional bat, and the largest change per night.
+`BatColonies` counts standing trees. A tree's contribution grows with its age up to adulthood, and an acorn or stump contributes nothing.
+The valley starts at the size its forest supports. At dawn, the colony moves toward the size the current forest supports by up to three bats, with four surviving even when there are no trees left.
+The population belongs to the host and is shared in world updates and kept in the save. If the save has no population for a habitat, it starts from that habitat's current trees.
+`BatColonies.Population` gives the population for a habitat after that dawn's change.
 
 ### Saltpeter
 

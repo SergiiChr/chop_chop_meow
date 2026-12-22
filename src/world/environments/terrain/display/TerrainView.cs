@@ -13,6 +13,7 @@ namespace ChopChopMeow;
 internal sealed class TerrainView {
     private static readonly StringName Traffic = "traffic", Gravel = "gravel", CoastalTide = "coastal_tide";
     private static readonly StringName OverheadMountainCutaway = "overhead_mountain_cutaway";
+    private static readonly StringName GrassTint = "season_grass_tint", Snow = "season_snow";
     private bool overheadMountainCutaway;
     private readonly Rid materialRid;
     private readonly Node3D target;
@@ -237,6 +238,11 @@ internal sealed class TerrainView {
 
     /// <summary>Draws gravel where <paramref name="gravel"/>, the map of how far each spot is inside the gravel paths' edge, says.</summary>
     public void SetGravel(Texture2D gravel) => RenderingServer.MaterialSetParam(materialRid, Gravel, gravel.GetRid());
+
+    public void SetSeason(Vector3 grassTint, bool snow) {
+        RenderingServer.MaterialSetParam(materialRid, GrassTint, grassTint);
+        RenderingServer.MaterialSetParam(materialRid, Snow, snow);
+    }
 
     /// <summary>Keeps Terrain3D's finest detail under <paramref name="at"/>.</summary>
     public void Follow(Vector2 at) => target.Position = To3(at);

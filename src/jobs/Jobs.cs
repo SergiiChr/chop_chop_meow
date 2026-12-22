@@ -21,7 +21,14 @@ public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNaming
 /// <param name="Hands">Whether the job carries loads in the worker's hands, so it waits while they hold a load nothing takes.</param>
 /// <param name="Tools">The tool kinds the job itself takes; a gather job takes what its spot needs.</param>
 /// <param name="Do">Does the job for a tick at its place, which is null only for a gather job whose spot is gone; tells whether there was anything to do.</param>
-public sealed record JobDef(JobKind Job, string Title, string Hint, bool Rounds, bool Hands, string[] Tools, Func<World, Worker, Duty, Thing?, float, bool> Do);
+/// <param name="RequiresSkilled">Whether the job at this place needs specialist knowledge, including when the requirement depends on its current work.</param>
+public sealed record JobDef(JobKind Job, string Title, string Hint, bool Rounds, bool Hands, string[] Tools, Func<World, Worker, Duty, Thing?, float, bool> Do,
+    Func<Thing, bool>? RequiresSkilled = null) {
+    internal const string SkilledRequired = "This job needs a Skilled worker.";
+
+    /// <summary>Whether the worker, or the player when no worker is given, can do this job at the place.</summary>
+    public bool Allows(Worker? worker, Thing place) => worker == null || worker.Tier == WorkerTier.Skilled || RequiresSkilled?.Invoke(place) != true;
+}
 
 /// <summary>One entry of a worker's job list: a job at one place, or a haul group.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "Entry")]
@@ -188,7 +195,7 @@ public sealed partial class World {
         bool mineFull = target != null && NoMiningRoom(w, target);
         w.Jobs.Clear(); ListChanged(w);
         if (target != null) foreach (var job in Jobs(target))
-            if (job != JobKind.Mine || !mineFull) GiveDuty(w, target, job);
+            if ((job != JobKind.Mine || !mineFull) && Def(job).Allows(w, target)) GiveDuty(w, target, job);
         Started(w, target);
     }
 
@@ -216,6 +223,7 @@ public sealed partial class World {
     public void SetDuty(Worker w, Thing target, JobKind job, bool on) {
         if (on && target.CaveFloor != null) { Say(WorkersStayAbove); return; }
         if (on == HasDuty(w, target.Id, job) || on && Array.IndexOf(Jobs(target), job) < 0) return;
+        if (on && !Def(job).Allows(w, target)) { Say(JobDef.SkilledRequired); return; }
         if (on && job == JobKind.TunnelWork && NoTunnelRoom(w, target)) return;
         if (on && job == JobKind.Mine && NoMiningRoom(w, target)) return;
         if (Busy() || Forwarded(Verb.Duty, target.Id, w.Id, job.Id(), on ? 1 : 0)) return;

@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty, WinterFood }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -12,9 +12,10 @@ public enum GoalStatus { Hidden, Active, Completed }
 /// </summary>
 public sealed record Goal(GoalId Id, string Title, string Description, params string[] Items);
 
-/// <summary>The settlement's goal log, read from what its players have seen, built, made and traded; the diary's goal is each player's own.</summary>
+/// <summary>The log of settlement goals and the goals each player pursues on their own.</summary>
 public sealed class Goals(World world) {
     internal const string OreSeen = "ore_seen";
+    public const int WinterFoodTargetDays = SeasonCalendar.DaysPerSeason;
 
     private static readonly Goal[] entries = [
         new(GoalId.Campfire, "Light in the dark", "Build and light a campfire. Fire keeps wolves back until five or more are near.", ThingKind.Campfire.Id()),
@@ -31,6 +32,8 @@ public sealed class Goals(World world) {
         new(GoalId.Diary, "A success story", "Find all the diary pages."),
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
+        new(GoalId.PrivateProperty, "Private property", "Can't just build stuff wherever you please. Buy new land to expand your build area."),
+        new(GoalId.WinterFood, "Winter is coming", $"Stock up on food to last you the whole winter ({WinterFoodTargetDays} days)."),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
@@ -45,6 +48,8 @@ public sealed class Goals(World world) {
             GoalId.Diary => Diary.Started(world.Me),
             GoalId.Lantern => world.Me.CaveBurns > 0,
             GoalId.BuildTunnel => world.Reached(TunnelProject.Discovery),
+            GoalId.PrivateProperty => world.Reached(LandClaims.PrivateProperty),
+            GoalId.WinterFood => world.Day >= SeasonCalendar.FirstDayOf(Season.Autumn),
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -63,9 +68,23 @@ public sealed class Goals(World world) {
             GoalId.Diary => Diary.FoundDays(world.Me) == DiaryDay.All.Length,
             GoalId.Lantern => world.Reached(Lanterns.Item),
             GoalId.BuildTunnel => world.Tunnel.Stage == TunnelStage.Complete,
+            GoalId.PrivateProperty => false,
+            GoalId.WinterFood => CannedFoodDays >= WinterFoodTargetDays,
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;
+    }
+
+    /// <summary>Days of normal hunger drain covered by the local player's canned food, including cans in carried crates.</summary>
+    public double CannedFoodDays => CannedFoodHunger(world.Me.Backpack) / (world.Data.HungerPerSecond * world.Data.DaySeconds);
+
+    private double CannedFoodHunger(Inventory supply) {
+        double hunger = 0;
+        foreach (var (item, count) in supply.Items) {
+            if (world.Data.Items.TryGetValue(item, out var food) && food.Canned) hunger += count * (double)FoodEffects.HungerRestoredFromEmpty(food);
+            else if (World.IsPacked(item) && supply.Object(item)?.Contents is Inventory crate) hunger += CannedFoodHunger(crate);
+        }
+        return hunger;
     }
 
     /// <summary>Every kind of ore in the cliffs has an open mine.</summary>

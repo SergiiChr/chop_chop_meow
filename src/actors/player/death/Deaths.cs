@@ -17,10 +17,20 @@ public sealed class Deaths(World world) {
     /// </summary>
     public void Die(bool blown = false) => Die(blown ? DeathCause.Blast : DeathCause.Collapse);
 
+    internal void Drown(PlayerState player) {
+        using var acting = world.ActAs(player);
+        S.Health = S.Actor.BonusHealth = 0;
+        S.Actor.Drowned = true;
+        Die(DeathCause.Drowning);
+    }
+
     internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
         bool blown = cause == DeathCause.Blast;
-        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true;
-        if (cause == DeathCause.FriendlyFire) S.Mauled = false;
+        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge;
+        bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true
+            || S.Actor.BoarHit is { Knockdown: true, Age: >= BoarHit.Land and < BoarHit.GetUp };
+        S.Actor.BoarHit = null;
+        if (combat) S.Mauled = false;
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) world.Boats.FellOverboard(S.Actor);
         world.Piers.Release(S.Actor);
@@ -32,7 +42,7 @@ public sealed class Deaths(World world) {
         var killer = S.Mauled && !world.Caves.Underground && !blown ? world.Hunters.FirstOrDefault(w => w.Pinning) : null;
         var downed = killer == null ? Vector2.Zero : S.Actor.DownedToward != Vector2.Zero ? S.Actor.DownedToward : (killer.Pos - world.Player).Normalized();
         int corpseId = 0;
-        if (!blown && (cause == DeathCause.FriendlyFire || S.Actor.FatalWolfBlow != null || S.Mauled)) {
+        if (!blown && (combat || S.Actor.FatalWolfBlow != null || S.Mauled)) {
             var toward = fallAway != Vector2.Zero ? fallAway
                 : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
             corpseId = world.CombatCorpses.Leave(S.Actor, world.Player, toward, S.Mauled ? world.Data.RespawnSeconds : 0,
@@ -62,7 +72,8 @@ public sealed class Deaths(World world) {
         if (corpseId != 0 || S.Players.Contains(S.Actor)) world.WolfMeals.Release(S.Actor.Id);
         if (S.Mauled) { world.Say(ate); return; }
         string location = aboard ? "where you boarded the boat" : "where you fell";
-        world.Say(wolfKill ? ate : $"You collapsed. Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
+        string causeText = cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
+        world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
     }
 
     /// <summary>Counts down the acting player's respawn and brings them back once it runs out.</summary>
@@ -80,6 +91,7 @@ public sealed class Deaths(World world) {
         string where = cabin == null ? "You wake in the clearing." : "You wake in the cabin.";
         world.Say(S.Actor.Blown ? where : $"{where} Recover your belongings from the box.");
         S.Actor.Blown = false;
+        S.Actor.Drowned = false;
     }
 
     /// <summary>A recovery box for what the acting player cannot carry, on the ground they stand on: in the caves, on the cave floor there.</summary>
