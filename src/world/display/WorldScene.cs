@@ -9,6 +9,7 @@ namespace ChopChopMeow;
 public partial class WorldView {
     private MeshInstance3D sandIsland = null!;
     private readonly Dictionary<Cliff, MeshInstance3D> minePlugs = new();
+    private FishSchoolView lakeFish = null!;
     private readonly Random effectRandom = new(1337);
     private float Jitter() => (float)effectRandom.NextDouble();
 
@@ -23,7 +24,7 @@ public partial class WorldView {
         coast = ShorelineAppearance.BuildCoast(parent, warm, gravelPaths.Texture, EnvironmentReview);
         sandIsland = SandIslandView.Build(parent, warm, gravelPaths.Texture);
         coast.TrackIsland(sandIsland);
-        LakeDressing.Build(parent, EnvironmentReview);
+        lakeFish = LakeDressing.Build(parent, EnvironmentReview);
         foreach (var cliff in Cliff.All) BuildCliff(parent, cliff);
         BuildCaveMouthDark(parent);
         BuildPlacedEnvironment(parent);
@@ -106,11 +107,12 @@ public partial class WorldView {
         }
     }
 
-    private static void Scatter(Node3D parent, Mesh mesh, List<(Transform3D At, Color Color)> items, ShaderMaterial material) {
+    private static MultiMeshInstance3D Scatter(Node3D parent, Mesh mesh, List<(Transform3D At, Color Color)> items, ShaderMaterial material) {
         var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, Mesh = mesh, InstanceCount = items.Count };
         for (int i = 0; i < items.Count; i++) { multi.SetInstanceTransform(i, items[i].At); multi.SetInstanceColor(i, items[i].Color); }
         var instance = new MultiMeshInstance3D { Multimesh = multi, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
         parent.AddChild(instance);
+        return instance;
     }
 
     // ---------- Particles: chips, leaves, sparks, splashes, embers and smoke ----------

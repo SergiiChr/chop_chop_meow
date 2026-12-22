@@ -125,12 +125,15 @@ public sealed class Swings(World world) {
     internal static bool IsAxe(ActorAction action) =>
         action is ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep;
 
-    /// <summary>Whether a swing from <paramref name="from"/> along <paramref name="aim"/>, a unit vector, touches a wolf's body.</summary>
-    public static bool Touches(SwingShape shape, Vector2 from, Vector2 aim, Wolf wolf) {
+    /// <summary>
+    /// Whether a swing from <paramref name="from"/> along <paramref name="aim"/>, a unit vector, touches a wolf's body,
+    /// whose feet stand <paramref name="rise"/> metres above the swinger's.
+    /// </summary>
+    public static bool Touches(SwingShape shape, Vector2 from, Vector2 aim, Wolf wolf, float rise = 0) {
         var (tail, nose) = WolfBodies.Body(wolf);
         float top = WolfBodies.Top(wolf);
         for (int i = 0; i < BodySections; i++)
-            if (shape.Touches(from, aim, tail.Lerp(nose, i / (BodySections - 1f)), WolfBodies.WolfHalfWidth, top)) return true;
+            if (shape.Touches(from, aim, tail.Lerp(nose, i / (BodySections - 1f)), WolfBodies.WolfHalfWidth, rise + top, rise)) return true;
         return false;
     }
 
@@ -227,9 +230,7 @@ public sealed class Swings(World world) {
 
     /// <summary>Deals damage to those the swing touches, or uses a net to catch firebugs.</summary>
     private void Land(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed, SwingShape? peopleShape = null) {
-        // No wolf of the valley is in the caves: the only one to hit there is the den's.
-        if (world.Caves.Underground) world.CaveDens.Struck(swing, shape, weapon, elapsed);
-        else if (swing.Action == ActorAction.NetSwing) world.Firebugs.Sweep(swing.Aim);
+        if (swing.Action == ActorAction.NetSwing && !world.Caves.Underground) world.Firebugs.Sweep(swing.Aim);
         else LandOnWolves(swing, shape, weapon, elapsed);
         var people = peopleShape ?? shape;
         if (swing.Damage > 0 && people.Near <= people.Far) LandOnPeople(swing, people, weapon, elapsed);
@@ -242,23 +243,27 @@ public sealed class Swings(World world) {
     private void LandOnWolves(Swing swing, SwingShape shape, WeaponSwing? weapon, float elapsed) {
         bool torch = swing.Action == ActorAction.TorchSwing;
         bool traced = weapon != null || IsAxe(swing.Action);
+        // Under a low ceiling a tool is swung bent over.
+        bool bent = world.Caves.Underground && world.Caves.Stance == CaveStance.Bent;
         var hits = world.S.Actor.SwingHits;
         var wolves = world.S.Wolves;
         // A wolf that falls leaves the list, so it is walked from its end.
         for (int i = wolves.Count - 1; i >= 0; i--) {
             var wolf = wolves[i];
+            if (!Shotguns.Level(world.S.Actor.CaveFloor, wolf.CaveFloor)) continue;
             if (torch && (wolf.Leap > 0 && WolfSnap.InAir(wolf) || wolf.Feeding)) continue;
             if (traced && hits.Contains(wolf)) continue;
-            // A traced tool is followed from the player's feet, and the wolf may stand on higher or lower ground.
-            float rise = traced ? world.WalkingHeight(wolf.Pos) - world.WalkingHeight(world.Player) : 0;
-            bool touches = weapon != null ? weapon.GapDuring(world.Player, swing.Aim, wolf, swing.Elapsed, elapsed, rise: rise) <= 0
+            // A swing is followed from the player's feet, and the wolf's may be higher or lower: on other ground, or in a jump.
+            float rise = world.Footing.Of(wolf) - world.Footing.Of(world.S.Actor);
+            bool touches = weapon != null ? weapon.GapDuring(world.Player, swing.Aim, wolf, swing.Elapsed, elapsed, bent, rise) <= 0
                 : IsAxe(swing.Action) ? BladeGap(swing.Action, world.Player, swing.Aim, wolf, swing.Elapsed, elapsed, rise) <= 0
-                : Touches(shape, world.Player, swing.Aim, wolf);
+                : Touches(shape, world.Player, swing.Aim, wolf, rise);
             if (!touches) continue;
             if (traced) hits.Add(wolf);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", wolf.Pos);
             world.Strike(wolf, Damage(swing, rolls), burnt: torch);
-            if (torch) wolf.Flee = World.FleeSeconds;
+            if (torch && wolf.DenHunt != null) CaveDens.Burnt(wolf);
+            else if (torch) wolf.Flee = World.FleeSeconds;
         }
     }
 
@@ -270,10 +275,10 @@ public sealed class Swings(World world) {
         float? floor = attacker.CaveFloor;
         bool bent = floor != null && world.Caves.Stance == CaveStance.Bent;
         float reach = weapon?.ReachToPerson ?? shape.Far + CaveMap.BodyRadius;
-        float startHeight = floor ?? world.WalkingHeight(from);
-        bool Touches(Vector2 at, float? targetFloor, float top) {
+        float startHeight = world.Footing.Of(attacker);
+        bool Touches(Vector2 at, float footing, float top) {
             if (from.DistanceSquaredTo(at) > reach * reach) return false;
-            float feet = (targetFloor ?? world.WalkingHeight(at)) - startHeight;
+            float feet = footing - startHeight;
             return weapon != null ? weapon.TouchesDuring(from, swing, at, feet, top, elapsed, bent)
                 : shape.Touches(from, swing.Aim, at, CaveMap.BodyRadius, top + feet, feet);
         }
@@ -282,9 +287,9 @@ public sealed class Swings(World world) {
             if (player == attacker || player.RespawnIn > 0 || Doorways.Indoors(player) || hits.Contains(player)) continue;
             if (floor.HasValue != player.CaveFloor.HasValue ||
                 (floor, player.CaveFloor) is (float here, float there) && Math.Abs(here - there) >= CaveMap.StepHeight) continue;
-            float top = TopOf(player);
+            float top = TopOf(player), footing = world.Footing.Of(player);
             bool touched = false;
-            for (int part = 0; part < (player.Mauled ? World.BodyParts : 1) && !touched; part++) touched = Touches(world.BodyPart(player, part), player.CaveFloor, top);
+            for (int part = 0; part < (player.Mauled ? World.BodyParts : 1) && !touched; part++) touched = Touches(world.BodyPart(player, part), footing, top);
             if (!touched) continue;
             hits.Add(player);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", player.Pos);
@@ -297,7 +302,7 @@ public sealed class Swings(World world) {
             var worker = workers[i];
             // A worker boarding a ferry, aboard it or coming off it is out of a swing's way, as one in Town is.
             if (worker.Passage is not (Passage.None or Passage.ToLanding) || hits.Contains(worker)) continue;
-            if (!Touches(worker.Pos, null, TopOf(worker))) continue;
+            if (!Touches(worker.Pos, world.Footing.Of(worker), TopOf(worker))) continue;
             hits.Add(worker);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", worker.Pos);
             world.HurtWorker(worker, Damage(swing, friendlyRolls));

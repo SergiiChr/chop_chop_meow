@@ -20,11 +20,13 @@ internal sealed class CoastView {
     private readonly HashSet<int> stripped = [];
     private int gravelRevision = -1;
     private float lastTide = -1;
+    internal FishSchoolView Fish { get; }
 
     internal CoastView(Node3D parent, Node3D warm, Node3D water, ShaderMaterial bank, ShaderMaterial waves) {
         this.water = water;
         this.bank = bank;
         this.waves = waves;
+        Fish = new FishSchoolView(waves, FishingWater.Sea);
 
         cornerImage = Image.CreateFromData(CornerMapSize, CornerMapSize, false, Image.Format.R8, corners);
         cornerTexture = ImageTexture.CreateFromImage(cornerImage);

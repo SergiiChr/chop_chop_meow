@@ -460,6 +460,53 @@ internal sealed class CaveMap {
         return metres;
     }
 
+    /// <summary>
+    /// Where a walker at <paramref name="from"/> gets to after <paramref name="metres"/> down the middle of the passages
+    /// on the shortest way to <paramref name="to"/>, where it stops: the point on the floor under it.
+    /// </summary>
+    public Vector3 Walk(CaveSpot from, CaveSpot to, float metres) {
+        int tunnel = from.Tunnel, way = 0;
+        float at = from.Metres;
+        // Whether it has come along the tunnel it is on, which it then never turns back down at a place.
+        bool came = false;
+        for (int turns = 0; turns <= tunnels.Length && metres > 0; turns++) {
+            var t = tunnels[tunnel];
+            if (tunnel == to.Tunnel) { at = Mathf.MoveToward(at, to.Metres, metres); break; }
+            if (way == 0) way = at + Rest(t.From, to) <= t.Length - at + Rest(t.To, to) ? -1 : 1;
+            float room = way < 0 ? at : t.Length - at;
+            if (room >= metres) { at += way * metres; break; }
+            metres -= room;
+            came |= room > 0;
+            // At the place the tunnel ends, the next is the one with the shortest way on from there.
+            int place = way < 0 ? t.From : t.To, next = -1;
+            float best = float.PositiveInfinity;
+            for (int k = 0; k < tunnels.Length; k++) {
+                var other = tunnels[k];
+                if (k == tunnel && came || other.From != place && other.To != place) continue;
+                float rest = k == to.Tunnel ? (other.From == place ? to.Metres : other.Length - to.Metres)
+                    : other.Length + Rest(other.From == place ? other.To : other.From, to);
+                if (rest < best) (best, next) = (rest, k);
+            }
+            if (next < 0) { at = way < 0 ? 0 : t.Length; break; }
+            (tunnel, way, came) = (next, tunnels[next].From == place ? 1 : -1, true);
+            at = way > 0 ? 0 : tunnels[next].Length;
+        }
+        return tunnels[tunnel].At(at);
+    }
+
+    /// <summary>Metres along the passages between two spots, by the shortest way.</summary>
+    public float Route(CaveSpot from, CaveSpot to) {
+        if (from.Tunnel == to.Tunnel) return Math.Abs(from.Metres - to.Metres);
+        var tunnel = tunnels[from.Tunnel];
+        return Math.Min(from.Metres + Rest(tunnel.From, to), tunnel.Length - from.Metres + Rest(tunnel.To, to));
+    }
+
+    /// <summary>Metres along the passages from a place to a spot, by the shortest way.</summary>
+    private float Rest(int place, CaveSpot to) {
+        var tunnel = tunnels[to.Tunnel];
+        return Math.Min(routes[place, tunnel.From] + to.Metres, routes[place, tunnel.To] + tunnel.Length - to.Metres);
+    }
+
     /// <summary>Metres along the passages from a spot to a place, by the shortest way.</summary>
     public float Route(CaveSpot from, int to) {
         var tunnel = tunnels[from.Tunnel];

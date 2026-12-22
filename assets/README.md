@@ -43,11 +43,29 @@ Keep each model under its triangle ceiling, counting everything visible:
 
 Detail past these does not show at the game's camera distance and costs frame time across many instances.
 
+### Station scale and work areas
+
+Use these small stations alongside a standing player about 1.65 m tall when laying out new buildings.
+Measurements are in metres. Work spots are measured from the station's center to where the operator plants their feet.
+
+| Station | Model at work height | Parts and working space |
+| --- | --- | --- |
+| Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
+| Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
+| Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
+
+Lay out each new station with its largest input, tool, mold and finished part at their in-game size.
+Place the standing operators with their hands on the controls or part, and check the tool swing, lift or pour through its full motion.
+Allow for about 0.44 m across a standing body at floor level, then use the loaded person's or crew's full width at turns and exits.
+Check the path from outside to each work spot and out with the finished part, including when another operator is at work.
+Turn the station through every allowed placement angle and compare the walking footprint with the visible equipment from above and at the gameplay camera angle.
+
 ### Assembly and shared helpers
 
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
+- `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -61,6 +79,13 @@ Models are assembled from code-built or baked Godot meshes.
   References are the [NPS mule deer](https://www.nps.gov/articles/000/mule-deer.htm),
   [Animal Diversity Web's wild boar](https://www.biokids.umich.edu/critters/Sus_scrofa/) and
   [Muybridge's sow walk](https://www.nga.gov/artworks/220463-plate-number-673-sow-walking).
+- `src/actors/bats/display/BatModel.cs` — small brown cave bats with scalloped two-part wings that fold around the body when they hang from the rock.
+- `src/actors/wildlife/deer/display/ValleyDeerShape.cs` and `ValleyDeerModel.cs` — red deer with a four-beat gait on jointed legs.
+  Stags have a heavier chest, a dark neck and broad branching antlers.
+  The legs support the deer as it walks upright on the rock, and the neck bends from the shoulder as it browses.
+  References are the [British Wildlife Centre red deer](https://britishwildlifecentre.co.uk/planyourvisit/animals/red-deer/) and
+  [NPS mountain goats](https://www.nps.gov/articles/mountain-goats.htm).
+- `src/actors/wildlife/deer/display/ValleyDeerView.cs` — deer plant their hooves beside a bush, reach for the berries and lift their heads to chew. Pairs of dark, split hoofprints follow the ground beside a browsed bush.
 - `src/world/environments/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
@@ -199,6 +224,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   `JoinedTrunk` holds the trunk's rings and where the limbs meet them.
 - `src/ActorShape.cs` — profile, skinning and curved strap builders. Outfit colors use cached palette materials rather than duplicating body geometry. These meshes are cached across actors while each rig poses its own joints.
 - `CourierShape` — fits a reflective hi-vis vest and curved cap to the same core, with the common face details.
+- `RatModel` shares low-poly body and tail meshes with separate paws for the running gait and a head for feeding.
+  `RatBurrowModel` makes the bare earth rim and shaded opening, which shrink together after the resident leaves.
 - `src/actors/enemies/wolf/display/WolfShape.cs` — one cached skinned wolf mesh on a skeleton: deep chest, full belly with a slight tuck, a croup sloping into heavy thighs, thick maned neck, wedge muzzle with a jaw and teeth, upright ears, legs with elbows, hocks and paws, and a three-bone brush tail. The coat darkens along the back, warms to tan on the flanks and pales underneath.
 - `src/actors/enemies/wolf/display/WolfModel.cs` — poses the wolf skeleton for gaits, standing, leaping, pinning, feeding, recoil and falling, with IK legs and blending between motions.
 
@@ -234,10 +261,12 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   If the remembered compost mode changes, the old heap is hidden until the pile is in sight again.
   A compost pile adds a raised border of two stacked planks on each side and shows one mound for all it holds.
   The 6×6 farm yard has a dirt pad inside a fitted log frame.
+- `MountainStairProp` draws the survey marker, stone treads, masonry support and downhill guard rail. The treads share their dimensions with the walking surface.
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).
-- `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants and ripe wheat. Leaves are tapered and two-sided, stems are triangular and grain heads are shaped. One crop mesh is shown per growth stage under the `Crops` handles.
+- `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants and ripe wheat. Leaves are tapered and two-sided, stems are triangular and grain heads are shaped. A plot uses one crop mesh for its current stage.
+  Dead crops have short, wilted leaves. Spoiled wheat droops with dark heads. Uprooted crops lie among churned clods and a trail of split hoofprints.
   `FarmSoil` darkens irregular patches on the pad or rows as the plot fills with water, retaining the soil scan.
 - `MineShape` builds a portal frame, a tapered entrance, the recessed rock walls and floor, and the fractured rock face.
   The mine uses the cave rock scan and an uneven rim. `MinePassageView` reveals rock in place as the face advances.
@@ -576,6 +605,7 @@ them out of the game.
   [Pixabay recording](https://pixabay.com/sound-effects/film-special-effects-tinnitus-7048/) ·
   [Original recording, CC0](https://freesound.org/people/Klangkobold/sounds/455304/).
 - `train.mp3` — six seconds of "Inside old train" by kokoreli777 (Pixabay 169418).
+- `slow_motion.ogg` — the slow-motion sound under the bat swing, synthesized for this project from descending harmonics and filtered noise.
 - `office.mp3` — thirteen seconds of "IT office 3" by thellywellyn (Pixabay 535970).
 - `office_room.mp3` — thirteen seconds of "Office ambience 01 (owi)" by freesound_community (Pixabay 57193), laid over
   it.

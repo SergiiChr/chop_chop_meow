@@ -5,7 +5,11 @@ namespace ChopChopMeow;
 
 /// <summary>The game's items, buildings, recipes, trade and work values, in the order the menus show them.</summary>
 public sealed partial class GameData {
-    public List<HireOffer> HireOffers { get; } = new() { new() { Upfront = 60, Wage = 18 }, new() { Upfront = 30, Wage = 22 }, new() { Upfront = 0, Wage = 26 } };
+    public IReadOnlyDictionary<WorkerTier, HireOffer> HireOffers { get; } = new Dictionary<WorkerTier, HireOffer> {
+        [WorkerTier.Base] = new(60, 18),
+        [WorkerTier.Motivated] = new(120, 25),
+        [WorkerTier.Skilled] = new(250, 50)
+    };
     public MarketDef Market { get; } = new() {
         Goods = new() {
             ["raw_meat"] = new() { Price = 1, Sells = new() { Daily = 24, Steady = 24, Drop = .05f } },
@@ -27,6 +31,7 @@ public sealed partial class GameData {
         CratePrice = 3.15f,
     };
     public Dictionary<string, int> PierMaterials { get; } = new() { ["planks"] = 100, ["stone_brick"] = 100 };
+    public Dictionary<string, int> MountainStairMaterials { get; } = new() { ["stone"] = 16 };
     public Dictionary<string, int> BoatMaterials { get; } = new() { ["planks"] = 30, ["wood_parts"] = 10, ["steel_parts"] = 5 };
     public MineDef Mine { get; } = new() { Materials = new() { ["wood"] = 50, ["iron_bar"] = 10, ["stone"] = 50 }, StageWorkdays = 1, Seconds = 1.6f, Workers = 3 };
     public FarmDef Farm { get; } = new() { Sow = new() { ["wheat_seeds"] = 1, ["fertilizer"] = 1 }, GrowDays = 3, HarvestWorkdays = 1, Yield = new() { ["wheat"] = 4, ["wheat_seeds"] = 2, ["grass"] = 1 } };
@@ -80,6 +85,7 @@ public sealed partial class GameData {
         ["mortar"] = new() { Name = "Mortar and pestle", Color = "9aa29f", Tool = "mortar" },
         ["leaves"] = new() { Name = "Leaves", Color = "c08a3a" },
         ["grass"] = new() { Name = "Grass", Color = "8fae55" },
+        [Farms.OrganicWaste] = new() { Name = "Organic waste", Color = "94714c", Description = "Dead, spoiled or uprooted crops cleared from a farm plot. A compost pile turns them into fertilizer." },
         ["fertilizer"] = new() { Name = "Fertilizer", Color = "6b5233" },
         ["wheat_seeds"] = new() { Name = "Wheat seeds", Color = "d9c27a" },
         ["wheat"] = new() { Name = "Wheat", Color = "e2c25b", Food = true },
@@ -109,10 +115,11 @@ public sealed partial class GameData {
         [ThingKind.Anvil] = new() { Name = "Anvil", Cost = new() { ["iron_bar"] = 4, ["stone"] = 6 }, ToolSlots = [new("hammer", 2)] },
         [ThingKind.Bench] = new() { Name = "Crafting bench", Cost = new() { ["planks"] = 10 }, Description = "Crafts planks, crates and tools twice as fast as by hand. Slot a chisel, a hammer and a mortar; someone has to work at it.", ToolSlots = [new("chisel"), new("hammer"), new("mortar")] },
         [ThingKind.Reinforced] = new() { Name = "Reinforced furnace", Cost = new() { ["stone"] = 20, ["iron_bar"] = 5, ["wood"] = 8 }, Description = "Smelts steel and makes glass jars. Burn coal and pump the bellows to keep the right heat.", ToolSlots = [new(GlassBlowing.Tool, Item: "steel_pipe")] },
+        [ThingKind.MountainStairs] = new() { Name = "Mountain stairs", Description = "Mark a segment along the rock face or from the upper tread. Trim the rock, deliver stone and fit the steps yourself or with workers." },
         [ThingKind.Tunnel] = new() { Name = "Tunnel", Description = "Mark the valley entrance shown by GPS in the tunnel goal." },
         [ThingKind.Pier] = new() { Name = "Pier", Description = "Mark an open part of the sea shore for free. A finished Pier has a shed, a dry dock and three boat berths." },
         [ThingKind.Mine] = new() { Name = "Mine", Description = "Marking is free and snaps to an ore cliff, one mine per cliff. Walk into its entrance, fit the frame and excavate the passage for stone." },
-        [ThingKind.Pile] = new() { Name = "Pile", Cost = new() { ["planks"] = 12 }, Description = "A 3\u00d73 yard holding 14 stacks of one resource, named by its filter or by the first one in; it stays when emptied. Snaps edge to edge with other piles. Tick Compost on an empty pile with no filter to turn leaves, grass and food into fertilizer." },
+        [ThingKind.Pile] = new() { Name = "Pile", Cost = new() { ["planks"] = 12 }, Description = "A 3\u00d73 yard holding 14 stacks of one resource, named by its filter or by the first one in; it stays when emptied. Snaps edge to edge with other piles. Tick Compost on an empty pile with no filter to turn leaves, grass, Organic waste and food into fertilizer." },
         [ThingKind.Farm] = new() { Name = "Farm plot", Cost = new() { ["wood"] = 8 }, Description = "A 6\u00d76 field that snaps edge to edge with piles and other plots. Wheat seeds and fertilizer sow it; the wheat grows for 3 days with 10L of water per day and is harvested by hand, by you or a worker, for wheat, more seeds and grass." },
         [ThingKind.Toolstation] = new() {
             Name = "Tool station",
@@ -130,7 +137,7 @@ public sealed partial class GameData {
     };
     public Dictionary<string, SourceDef> Sources { get; } = new() {
         [Inventory.Coins] = new() { How = "Sell goods for money" },
-        ["wood"] = new() { How = "Chop trees" },
+        ["wood"] = new() { How = "Cut a felled Log with an axe, pick up sticks, or dig up stumps" },
         ["acorn"] = new() { How = "Chop trees or gather leaves" },
         ["stone"] = new() { How = "Pick up or mine" },
         [Beach.Sand] = new() { How = "Dig at the beach with a shovel" },
@@ -143,9 +150,10 @@ public sealed partial class GameData {
         ["raw_meat"] = new() { How = "Hunt animals" },
         ["leaves"] = new() { How = "Under oaks or bushes" },
         ["grass"] = new() { How = "From harvest" },
+        [Farms.OrganicWaste] = new() { How = "Farm cleanup" },
         ["wheat_seeds"] = new() { How = "Buy, or from harvest" },
         [Water.Liquid] = new() { How = "Pour from a bottle", From = new() { Water.Empty } },
-        ["fertilizer"] = new() { How = "Compost pile", From = new() { "leaves", "grass" } },
+        ["fertilizer"] = new() { How = "Compost pile", From = new() { "leaves", "grass", Farms.OrganicWaste } },
         ["nettle"] = new() { How = "Pick; more come up each night" },
         ["firebug"] = new() { How = "Catch with a bug net after dark" },
         ["wheat"] = new() { How = "Farm plot", From = new() { "wheat_seeds" }, Also = new() { "fertilizer", Water.Liquid } },
@@ -162,7 +170,7 @@ public sealed partial class GameData {
         new() { Title = "Blasting", Roots = new() { Saltpeter.Item } },
         new() { Title = "Metals", Roots = new() { "iron_ore", "coal", "tin_ore" } },
         new() { Title = "Food", Roots = new() { "berries", "raw_meat", "wheat_seeds" } },
-        new() { Title = "Farm", Roots = new() { "leaves", "grass" } },
+        new() { Title = "Farm", Roots = new() { "leaves", "grass", Farms.OrganicWaste } },
         new() { Title = "Nettle and firebugs", Roots = new() { "nettle", "firebug" } },
         new() { Title = "Trade", Roots = new() { Inventory.Coins } },
     };

@@ -40,7 +40,7 @@ public partial class Game {
         Require(!startMenu.Visible, "Confirming a new game must close the start menu.");
         Require(!menu.Visible, "Confirming a new game must close the pause menu.");
         Require(!view.Paused, "Confirming a new game must resume the world.");
-        Require(ShownPage() == "A new beginning", "Confirming a new game must show the welcome page.");
+        Require(!panel.Visible && !bag.Visible, "Confirming a new game must leave the side panel and backpack closed.");
         Require(world.Player == Terrain.Spawn, "Confirming a new game must put the player back at the spawn.");
         await CloseWithEsc();
         await KeyStroke(Key.Escape);
@@ -60,9 +60,7 @@ public partial class Game {
         Require(Math.Abs(furnace.Heat - heatBeforePausedActions) < .001f, "Space must not pump or attack while paused.");
         // The pause menu holds world clicks, so a player cannot get here; this proves the button stays dead if a panel ever is open.
         panel.Select(Shown(furnace));
-        var pumpButton = Named("pump");
-        Require(pumpButton != null, "The selected furnace should still expose its pump control while paused.");
-        await Click(pumpButton!);
+        await Click("pump");
         Require(Math.Abs(furnace.Heat - heatBeforePausedActions) < .001f, "The pump button must not change heat while paused.");
         Require(view.PlayerAnimation == actionBeforePausedActions && Math.Abs(view.PlayerAnimationTime - pausedActionTime) < .001f, "Paused Space and pump-button input must not start an animation pulse.");
         await Click("close");

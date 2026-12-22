@@ -4,10 +4,29 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// A farm plot with its growth, sowing slots, water level and harvest.
+/// A farm plot's growing and harvest controls, or its cleanup controls while damaged.
 /// </summary>
 public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
+    private bool Damaged => Farms.Damaged(thing.FarmStage);
+    protected override bool ShowsPlumbing => !Damaged;
+
     protected override void Body() {
+        if (!Damaged) AddChild(GrowthStages());
+        AddStatus();
+        if (Damaged) AddCleanup();
+        else {
+            var row = Well(new HBoxContainer());
+            row.AddThemeConstantOverride("separation", 16);
+            row.AddChild(Inputs());
+            row.AddChild(Outputs());
+        }
+        ValveRow();
+        if (!Damaged) StoreBagGrid(id => world.Holds(thing, id));
+        JobButtons();
+        RedrawOnChange(() => Damaged);
+    }
+
+    private StageTrack GrowthStages() {
         string?[] looks = { null, "wheat_seeds", "grass", "wheat" };
         string[] names = { "Fallow", "Sown", "Growing", "Ripe" };
         var nodes = new PanelContainer[4];
@@ -15,24 +34,50 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
             nodes[i] = new PanelContainer { CustomMinimumSize = new Vector2(44, 44), TooltipText = names[i], MouseFilter = Control.MouseFilterEnum.Pass };
             nodes[i].AddChild(looks[i] is string look ? Style.Icon(Icons.Of(look), 30) : new ColorRect { Color = new Color("8a6a48"), CustomMinimumSize = new Vector2(24, 10), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
         }
-        var track = new StageTrack(nodes); AddChild(track);
-        var ripe = Style.Text("", 14, Style.Rim); ripe.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd; AddChild(ripe);
+        var track = new StageTrack(nodes) { Name = "farm_stages" };
         live.Watch(() => thing.FarmStage == FarmStage.Ripe ? 3 : Math.Min(2, world.Farms.CropLook(thing)), track.At);
-        live.Watch(() => (thing.FarmStage, HoursUntilRipe(), world.Farms.Dry(thing)), now => {
-            var (stage, hours, dry) = now;
-            ripe.Text = stage switch {
+        return track;
+    }
+
+    private void AddStatus() {
+        var status = Style.Text("", 14, Style.Rim, wrap: true); status.Name = "farm_status"; AddChild(status);
+        live.Watch(() => (thing.FarmStage, HoursUntilRipe(), world.Farms.Dry(thing), CleanupBlocked()), now => {
+            var (stage, hours, dry, blocked) = now;
+            status.AddThemeColorOverride("font_color", Farms.Damaged(stage) ? Style.Warn : Style.Rim);
+            status.Text = stage switch {
                 FarmStage.Growing when dry => $"Needs water · {Until(hours)} of growth left",
                 FarmStage.Growing => $"Growing, {Until(hours)} until ripe",
                 FarmStage.Ripe => "Ripe · hold right mouse on the plot to harvest",
+                FarmStage.Dead => DamageStatus("Dead crops", blocked),
+                FarmStage.Spoiled => DamageStatus("Spoiled crops", blocked),
+                FarmStage.Uprooted => DamageStatus("Uprooted crops", blocked),
                 _ => "Sows once seeds and fertilizer are in"
             };
         });
-        var row = Well(new HBoxContainer());
+    }
+
+    private void AddCleanup() {
+        var column = Well(new VBoxContainer());
+        column.AddThemeConstantOverride("separation", 12);
+        var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 16);
-        row.AddChild(Inputs());
-        row.AddChild(Harvest());
-        StoreBagGrid(id => world.Holds(thing, id));
-        JobButtons();
+        column.AddChild(row);
+        var progress = ProcessRow.ProgressColumn(live, "Cleanup", () => thing.Progress / world.Farms.HarvestSeconds, barName: "cleanup_progress");
+        progress.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(progress);
+        var waste = WasteSlot();
+        waste.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        row.AddChild(StationSlots.Labelled(waste, world.Data.Name(Farms.OrganicWaste)));
+
+        var stock = new HBoxContainer();
+        stock.AddThemeConstantOverride("separation", 10);
+        column.AddChild(stock);
+        live.Watch(CleanupBlocked, blocked => stock.Visible = blocked);
+        foreach (string item in world.Data.Farm.Yield.Keys) {
+            var slot = OutputSlot(item, StationSlots.SlotHint);
+            stock.AddChild(slot);
+            live.Watch(() => thing.Output![item] > 0, filled => slot.Visible = filled);
+        }
     }
 
     private VBoxContainer Inputs() {
@@ -53,52 +98,99 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         return column;
     }
 
-    private VBoxContainer Harvest() {
+    private VBoxContainer Outputs() {
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 12);
         var outputs = new HBoxContainer();
         outputs.AddThemeConstantOverride("separation", 10);
-        foreach (var (item, count) in world.Data.Farm.Yield)
-            outputs.AddChild(StationSlots.Labelled(OutputSlot(item), $"×{count}"));
+        foreach (var (item, count) in world.Data.Farm.Yield) {
+            string hint = item == "wheat_seeds" ? $"{StationSlots.SlotHint} · put seeds back in the input slot" : StationSlots.SlotHint;
+            outputs.AddChild(StationSlots.Labelled(OutputSlot(item, hint), $"×{count}"));
+        }
         column.AddChild(outputs);
 
-        var growth = new VBoxContainer { SizeFlagsVertical = SizeFlags.Expand | SizeFlags.ShrinkCenter };
-        growth.AddThemeConstantOverride("separation", 8);
+        var details = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        details.AddThemeConstantOverride("separation", 10);
+        var waste = WasteSlot();
+        live.Watch(() => thing.Output![Farms.OrganicWaste] > 0, showing => waste.Visible = showing);
+        details.AddChild(waste);
+        var progress = new VBoxContainer { SizeFlagsVertical = SizeFlags.Expand | SizeFlags.ShrinkCenter };
+        progress.AddThemeConstantOverride("separation", 8);
         var clock = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         clock.AddChild(Style.Glyph("line_clock", 16, Style.Ink));
         clock.AddChild(Style.Text($"{world.Data.Farm.GrowDays:0} d", 14, Style.Ink));
-        growth.AddChild(clock);
+        progress.AddChild(clock);
         var bar = new ProgressBar { Name = "progress", MaxValue = 1, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 14) };
         live.Watch(() => thing.FarmStage switch {
             FarmStage.Growing => (int)(world.Farms.Growth(thing) / world.Farms.GrowSeconds * 200),
             FarmStage.Ripe => 200,
             _ => 0
         }, at => bar.Value = at / 200f);
-        growth.AddChild(bar);
-        column.AddChild(growth);
+        progress.AddChild(bar);
+        details.AddChild(progress);
+        column.AddChild(details);
         return column;
     }
 
     private int HoursUntilRipe() => thing.FarmStage == FarmStage.Growing
         ? (int)((world.Farms.GrowSeconds - world.Farms.Growth(thing)) / world.Data.DaySeconds * 24) : -1;
 
+    private bool CleanupBlocked() => Damaged && thing.Progress >= world.Farms.HarvestSeconds && !Farms.WasteFits(thing);
+    private static string DamageStatus(string remains, bool blocked) => blocked ? $"{remains} · make room in the output" : $"{remains} · cleanup required";
+
     private HBoxContainer WaterRow() {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 8);
-        string controls = $"{StationSlots.SlotHint} · put a filled vessel here to pour";
+        string controls = $"{StationSlots.SlotHint} · put a filled vessel here to water up to {Farms.HealthyFull} L";
         var slot = stationSlots.Slot(thing.Inventory, Water.Liquid, true,
             takes: held => held.Stack is { Box: 0 } stack && Barrels.CanPourWater(world.Data, stack.Item, world.S.Backpack.Object(stack.Item)),
-            status: count => $"{count}/{Farms.LitersPerDay} L", controls: controls);
+            controls: controls);
         row.AddChild(slot);
         var level = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        level.AddChild(Style.Text($"{Farms.LitersPerDay} L per day", 13, Style.Ink));
-        var bar = new ProgressBar { Name = "farm_water", MaxValue = Farms.LitersPerDay, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 12) };
+        var water = Style.Text("", 13, Style.Ink);
+        level.AddChild(water);
+        var bar = new ProgressBar { Name = "farm_water", MaxValue = Farms.WaterCapacity, ShowPercentage = false, CustomMinimumSize = new Vector2(88, 12) };
         bar.AddThemeStyleboxOverride("fill", Style.Flat(new Color("78b9d6"), 7, 0));
-        live.Watch(() => (int)(world.Farms.WaterLevel(thing) * 20), at => bar.Value = at / 20f);
+        var band = new ColorRect { Color = new Color(Style.Ready, .65f), MouseFilter = MouseFilterEnum.Ignore };
+        bar.AddChild(band);
+        band.AnchorLeft = (float)Farms.HealthyMinimum / Farms.WaterCapacity;
+        band.AnchorRight = (float)Farms.HealthyFull / Farms.WaterCapacity;
+        band.AnchorBottom = 1;
+        band.AnchorTop = 1;
+        band.OffsetTop = -4;
+        live.Watch(() => ((int)(world.Farms.WaterLevel(thing) * 20), world.Farms.Soaked(thing)), now => {
+            bar.Value = now.Item1 / 20d;
+            water.Text = now.Item2 ? $"Soaked · {bar.Value:0.#} L" : $"{bar.Value:0.#} L left";
+            water.AddThemeColorOverride("font_color", now.Item2 ? Style.Brick : Style.Ink);
+        });
         level.AddChild(bar);
+        level.AddChild(Style.Text($"Healthy {Farms.HealthyMinimum}–{Farms.HealthyFull} L", 12, Style.Tan));
         row.AddChild(level);
-        live.Watch(() => thing.FarmStage != FarmStage.Ripe, showing => row.Visible = showing);
+        live.Watch(() => thing.FarmStage != FarmStage.Ripe, showing => slot.Visible = showing);
         return row;
+    }
+
+    private void ValveRow() {
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", 8);
+        AddChild(row);
+        var valve = kit.Button("", () => world.Farms.SetValve(thing, !thing.FarmValveClosed));
+        valve.Name = "farm_valve";
+        valve.Flat = true;
+        valve.CustomMinimumSize = new Vector2(52, 40);
+        row.AddChild(valve);
+        var handle = new FarmValveHandle(thing.FarmValveClosed) { MouseFilter = MouseFilterEnum.Ignore };
+        valve.AddChild(handle);
+        handle.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var status = Style.Text("", 14, Style.Rim);
+        status.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(status);
+        live.Watch(() => thing.PlumbingInstalled, fitted => row.Visible = fitted);
+        live.Watch(() => thing.FarmValveClosed, closed => {
+            handle.Turn(closed);
+            status.Text = closed ? "Irrigation valve closed" : "Irrigation valve open";
+            valve.TooltipText = closed ? "Open the irrigation valve" : "Close the irrigation valve";
+        });
     }
 
     /// <summary>Whole days left while a day or more remains, then hours.</summary>
@@ -113,8 +205,6 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
             controls: controls);
     }
 
-    private ItemSlot OutputSlot(string item) {
-        string controls = $"{StationSlots.SlotHint} · put seeds back in the input slot";
-        return stationSlots.Slot(thing.Output ?? thing.Inventory, item, false, controls: controls);
-    }
+    private ItemSlot WasteSlot() => OutputSlot(Farms.OrganicWaste, $"{StationSlots.SlotHint} · use Organic waste to make compost");
+    private ItemSlot OutputSlot(string item, string controls) => stationSlots.Slot(thing.Output ?? thing.Inventory, item, false, controls: controls);
 }

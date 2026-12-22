@@ -16,11 +16,12 @@ public partial class Game {
     private static readonly Vector2 NetOre = Terrain.Spawn + new Vector2(2.5f, 2), NetCoal = Terrain.Spawn + new Vector2(-1.5f, 3.5f), NetChest = Terrain.Spawn + new Vector2(.5f, 3), NetAnvil = Terrain.Spawn + new Vector2(1.2f, -.6f);
     /// <summary>The session's scenes in the order both sides play them: a feature adds its own here.</summary>
     private NetScene[] NetScenes => [
-        OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
-        BoatNetScene, PierNetScene, SurfaceCrossingNetScene, GoalNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
-        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene,
+        DeerNetScene, HiringNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
+        BoatNetScene, BoatRecoveryNetScene, PierNetScene, FishSchoolNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
+        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
-        DiaryNetScene, TunnelNetScene, MineNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene,
+        DiaryNetScene, TunnelNetScene, MineNetScene, LandClaimNetScene, IrrigationNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, RainNetScene,
+        WinterFoodGoalNetScene,
     ];
 
     private async void RunNetCheck(bool hosting) {
@@ -150,7 +151,7 @@ public partial class Game {
         var sign = Hosted.Add(ThingKind.Signpost, world.Player + new Vector2(2, 0));
         await Until(() => world.Find(sign.Id) != null, "this window showing the signpost");
         await Click(view.Screen(sign.Pos, .8f)); await Click("hardhat");
-        await Click($"hire_{world.Data.HireOffers[0].Upfront:0}");
+        await Click("hire_base");
         await Until(() => panel.Selection.Worker != 0, "the panel opening on the worker the server hired");
         Hosted.Fire(Hosted.Workers[^1]);
         // The page closes by itself once this window hears of it; an Esc pressed just before that would land after it and open the pause menu.

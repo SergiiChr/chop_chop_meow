@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
@@ -17,12 +18,12 @@ internal static class FerrySteps {
         return (world, post);
     }
 
-    /// <summary>The player hires workers at a trading post for no downpayment; each starts in Town.</summary>
+    /// <summary>The player hires Base workers at a trading post. Each starts in Town.</summary>
     public static List<Worker> HireCrew(World world, Thing post, int count) {
         var crew = new List<Worker>();
         world.Player = post.Pos + new Vector2(-1, 1);
         for (int i = 0; i < count; i++) {
-            var hired = world.Hire(post, world.Data.HireOffers.First(offer => offer.Upfront == 0));
+            var hired = world.Hire(post);
             Require(hired is { Passage: Passage.Town }, "a new hire should start in Town");
             crew.Add(hired!);
         }
@@ -40,6 +41,18 @@ internal static class FerrySteps {
     public static void UntilLanded(World world, FerryState ferry) {
         Work(world, 90, () => ferry.Leg == FerryLeg.Landed);
         Require(ferry.Leg == FerryLeg.Landed, $"the ferry should land within 90 seconds, not be {ferry.Leg} {ferry.Out:0.0} m out");
+    }
+
+    /// <summary>Checks the entire approach including the stern as the ferry turns around the sand island.</summary>
+    public static void RequireLaneInsideCalmWater(World world, FerryState ferry) {
+        var landing = Ferries.LandingOf(ferry);
+        float length = new FerryLane(landing.Dock, landing.Seaward).End;
+        int samples = (int)MathF.Ceiling(length * 2);
+        for (int sample = 0; sample <= samples; sample++) {
+            float outward = length * sample / samples;
+            var (at, bow) = world.Ferries.PoseAt(ferry, outward);
+            Require(!OffshoreWater.WarnsAt(at - bow * FerryPlan.Reach), $"the ferry's lane should stay inside calm water, including {Terrain.Along(at):0.0} m offshore");
+        }
     }
 
     /// <summary>

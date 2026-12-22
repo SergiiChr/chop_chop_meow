@@ -184,7 +184,7 @@ public sealed class Mines(World world) {
         w.Status = "Fitting the mine frame";
         if (!world.Walk(w, Door(mine), dt, .5f)) return true;
         w.WorkState = WorkerWorkState.Hammering;
-        FitFrame(mine, dt);
+        FitFrame(mine, dt * w.WorkRate);
         return true;
     }
 
@@ -225,7 +225,7 @@ public sealed class Mines(World world) {
         } else if (passage.AtFace(w.Pos)) {
             w.Status = "Excavating the mine face";
             w.WorkState = WorkerWorkState.Digging;
-            Excavate(mine, dt);
+            Excavate(mine, dt * w.WorkRate);
         }
         return true;
     }

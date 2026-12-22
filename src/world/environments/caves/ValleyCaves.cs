@@ -23,8 +23,12 @@ internal static class ValleyCaves {
     private const float CrawlLength = 8;
     /// <summary>Metres of crawl in the middle of a passage that gates what lies beyond it.</summary>
     private const float GateLength = 6;
+    /// <summary>The floor at X1, the way in from the valley.</summary>
+    public static Vector3 Mouth { get; }
     /// <summary>The middle of the campfire room, X3.</summary>
     public static Vector3 Campfire { get; }
+    private static readonly BatRoost[] batRoosts;
+    public static ReadOnlySpan<BatRoost> BatRoosts => batRoosts;
     /// <summary>The end of the side passage where the skeleton lies with the diary, X2.</summary>
     public static Vector3 Diary { get; }
     /// <summary>The blocked end under the cliff on the far side of the range.</summary>
@@ -54,6 +58,7 @@ internal static class ValleyCaves {
 
         // West of X1: the low way in, the campfire room and the passages round it.
         int x1 = Place(new Vector3(Entrance.X, 0, Entrance.Y));
+        Mouth = places[x1];
         var inside = Entrance + Inward * 4;
         int a = Place(At(29, -29)), b = Place(At(34, -42));
         int roomLow = Place(At(30.5f, -63)), roomMiddle = Place(At(25.5f, -61.5f)), roomHigh = Place(At(21, -58));
@@ -158,6 +163,12 @@ internal static class ValleyCaves {
         // A short apron belongs to both floors so walking can cross the mouth in either direction.
         int farOutside = Place(Steppe(opening, 1.6f));
         tunnels.Add(new CaveTunnel(mouth, farOutside, places[mouth], places[farOutside], 1.05f, 1.05f, 2.5f));
+        // The side passage opens into a high blind chamber beyond its crawl.
+        int sideChamber = Place(At(2, 52));
+        int sideWall = Place(At(1, 54));
+        tunnels.Add(new CaveTunnel(upperEnd, sideChamber, places[upperEnd], places[sideChamber], 1.1f, 3.4f, 4.1f));
+        tunnels.Add(new CaveTunnel(sideChamber, sideWall, places[sideChamber], places[sideWall], 3.4f, 1.4f, 4.1f));
+        batRoosts = [new BatRoost(BatHabitats.Valley, roomMiddle, x1), new BatRoost(BatHabitats.Valley, sideChamber, x1)];
         Map = new CaveMap(places.ToArray(), tunnels.ToArray());
         DiaryBack = Back(diary);
         FarSideBack = Back(far);

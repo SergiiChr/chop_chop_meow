@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 /// something rooted that is dug out of the ground whole, a plant plucked whole after one gather's time,
 /// or a creature caught whole in one go.
 /// </summary>
-public enum GatherShape { Patch, Deposit, Loose, Dug, Plucked, Caught }
+public enum GatherShape { Patch, Deposit, Loose, Dug, Plucked, Caught, Log }
 
 /// <summary>A gathering action shared by resources taken with the same kind of work.</summary>
 public enum GatherAction { DigUpThings, ChopTrees, MineOres, RakeLeaves, CatchFirebugs }
@@ -35,7 +35,7 @@ public readonly record struct GatherRule(string Item, string? Needs = null, stri
     /// <summary>Whether a worker takes all of it the moment they reach it, with no gather's time.</summary>
     public bool TakenAtOnce => Shape is GatherShape.Loose or GatherShape.Caught;
     /// <summary>Whether it leaves the world once nothing is left of it.</summary>
-    public bool GoneWhenSpent => Shape is GatherShape.Loose or GatherShape.Plucked or GatherShape.Caught;
+    public bool GoneWhenSpent => Shape is GatherShape.Loose or GatherShape.Plucked or GatherShape.Caught or GatherShape.Log;
     /// <summary>Whether it moves about, so no player remembers where one is and a worker goes to any that is out.</summary>
     public bool Roams => Shape == GatherShape.Caught;
 }
@@ -51,6 +51,7 @@ public static class GatherRules {
 
     private static readonly Dictionary<ThingKind, GatherRule> All = new() {
         [ThingKind.Tree] = new("wood", Needs: "axe", Chip: ThingKind.Acorn, ToolAction: GatherAction.ChopTrees),
+        [ThingKind.Log] = new("wood", Needs: "axe", Shape: GatherShape.Log, ToolAction: GatherAction.ChopTrees),
         [ThingKind.Stone] = new("stone", Needs: "pickaxe", Chip: ThingKind.LooseStone, ToolAction: GatherAction.MineOres),
         [ThingKind.Saltpeter] = new(Saltpeter.Item, Needs: "pickaxe", ToolAction: GatherAction.MineOres, UndergroundOnly: true),
         [ThingKind.LooseSaltpeter] = new(Saltpeter.Item, Shape: GatherShape.Loose, UndergroundOnly: true),

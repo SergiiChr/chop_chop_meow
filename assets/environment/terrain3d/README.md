@@ -27,8 +27,8 @@ Terrain detail follows the viewed ground rather than the distant orthographic ca
 
 Collision mode zero is enabled.
 Terrain collision does not drive walking, building placement or other simulation rules.
-The simulation owns the level floor and mountain checks.
-There are no walkable hills, sculpting UI or digging.
+The simulation owns the valley floor and mountain checks. It opens finished mountain stairs to walking.
+For a carved segment, the Terrain3D heightmap is lowered below its treads and blended into the nearby rock.
 
 The ground keeps the project's own meadow and stone colours and takes grain and bump from two photoscan sets in
 `textures/`, each an albedo PNG with the height in its alpha and an OpenGL normal PNG with the roughness in its alpha,

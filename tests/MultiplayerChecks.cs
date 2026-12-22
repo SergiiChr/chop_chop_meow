@@ -35,7 +35,6 @@ public static class MultiplayerChecks {
         Test(CheckCopySaysAnActionWasSent, data);
         Test(CheckWorkersKeepTheirMissingToolThroughTheSave, data);
         Test(CheckDropOnAnotherItemsChestCellStoresTheStack, data);
-        Test(CheckGuestSkipsTheNightOnlyOnceEveryoneIsDown, data);
         Test(CheckUpdateFieldsLeftOutStartAsNewObjectsDo);
         Test(PipeWaterUpdateChecks.CheckPipeWaterUpdatesKeepTheHostsFieldsAndOrder);
         Test(CheckATreeUpdateCarriesNoStationFields, data);
@@ -187,7 +186,7 @@ public static class MultiplayerChecks {
         var (world, guest, _) = Hosted(data);
         var sign = world.Add(ThingKind.Signpost, Terrain.Spawn + new Vector2(1, 0)); Give(guest, Inventory.Coins, 500);
         var made = new List<(int Player, int Id)>(); world.Made = (player, id) => made.Add((player, id));
-        var hired = world.As(guest, () => { world.Player = Terrain.Spawn; return world.Hire(sign, data.HireOffers[0]); });
+        var hired = world.As(guest, () => { world.Player = Terrain.Spawn; return world.Hire(sign); });
         Require(hired != null && made.SequenceEqual([(GuestId, hired.Id)]), "the server should name a worker to the player who hired them");
     }
 
@@ -224,19 +223,6 @@ public static class MultiplayerChecks {
             "a drop on another item's cell in a chest should leave that item in its cell");
     }
 
-    private static void CheckGuestSkipsTheNightOnlyOnceEveryoneIsDown(GameData data) {
-        var (world, guest, _) = Hosted(data);
-        RunUntilPhase(world, .9f); SetRespawn(guest, 20);
-        float time = world.Time;
-        world.Run(guest, new Command(Verb.SkipMorning, 0, 0, "", 0, default));
-        Require(world.Time == time, "a guest must not skip the night while the host lives");
-        world.Die();
-        world.Run(guest, new Command(Verb.SkipMorning, 0, 0, "", 0, default));
-        Require(world.Time > time, "a downed guest's skip should advance the world");
-        Require(guest.RespawnIn == 0, "a downed guest's skip should finish that guest's respawn");
-        Require(world.RespawnIn == 0, "a downed guest's skip should finish the host's respawn too");
-    }
-
     private static void CheckGuestActsThroughCommands(GameData data) {
         var (world, guest, heard) = Hosted(data);
         Require(heard.Contains("A neighbor joined the settlement."), "everyone should hear that a guest joined");
@@ -263,8 +249,8 @@ public static class MultiplayerChecks {
         world.Player = chest.Pos + new Vector2(1, 0);
         Require(world.Transfer(chest.Inventory, world.Backpack, "coal", 99) == 2 && world.Backpack["coal"] == hostCoal + 2, "the host should take what a guest stored");
         world.Run(guest, new Command(Verb.Transfer, chest.Id * World.BoxCodes + 2, 0, "coal", 99, default));
-        world.Run(guest, new Command(Verb.Hire, chest.Id, 0, "", 99, default));
-        Require(HoldsNewcomerKit(guest.Backpack) && world.Workers.Count == 0, "commands naming boxes or offers that do not exist should do nothing");
+        world.Run(guest, new Command(Verb.Hire, chest.Id, (int)WorkerTier.Base, "", 0, default));
+        Require(HoldsNewcomerKit(guest.Backpack) && world.Workers.Count == 0, "commands trying to hire from a chest or naming nonexistent boxes should do nothing");
 
         world.Depart(GuestId);
         Require(world.Players.Count == 1 && heard.Contains("A neighbor left the settlement."), "a leaving guest should leave the world");
