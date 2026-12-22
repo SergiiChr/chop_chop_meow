@@ -3645,7 +3645,7 @@ public sealed partial class World {
             // Batches wait only for the recipe asked for, which is the one in progress when there is one.
             if (t.Batches is < 0 or > MaxQueued || t.Asked != "" && !Makes(t, t.Asked) || t.Batches > 0 && (t.Asked == "" || t.Making != "" && t.Making != t.Asked)) return false;
         }
-        int day = (int)(save.Time / Data.DaySeconds) + 1;
+        int day = DayAt(save.Time);
         foreach (var w in save.Workers)
             if (w == null || !Enum.IsDefined(w.Tier) || w.HealthLost is not (>= 0 and < Worker.FullHealth)
                 || !MedicalLeave.Valid(w, day)
