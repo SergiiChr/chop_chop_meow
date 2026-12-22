@@ -248,7 +248,7 @@ public sealed partial class World {
 
     private int CarryItems(Inventory from, Inventory to, Thing? into, string item, int quantity, int room) {
         if (into?.Kind == ThingKind.Farm && to == into.Inventory)
-            room = Math.Min(room, Barrels.CanPourWater(Data, item, from.Object(item)) ? Farms.WaterRoom(into) : to.SlotRoom(item));
+            room = Math.Min(room, item == Water.Liquid || Barrels.CanPourWater(Data, item, from.Object(item)) ? Farms.WaterRoom(into) : to.SlotRoom(item));
         if (into?.Kind == ThingKind.Packer && to == into.Inventory) room = Math.Min(room, PackingRoom(into, item));
         // Each of a station's slots holds one stack, its output slot too; a vessel pours into the stack of its liquid.
         if (into != null && IsStation(into.Kind) && to == into.Inventory) room = Math.Min(room, to.SlotRoom(PoursInto(into, to, item, from.Object(item))?.Liquid ?? item));

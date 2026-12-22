@@ -111,9 +111,13 @@ public sealed partial class World {
         new(JobKind.Bellows, "Bellows", "Keeps the fire hot. Only one worker pumps at a time.", true, false, [], static (world, w, _, place, dt) => world.Pump(w, place!, dt)),
         new(JobKind.BlowGlass, "Glass blower", "Works the glass blowing pipe at the front of the furnace while another person pumps the bellows.", true, true, [], static (world, w, _, place, dt) => world.glassBlowing.Blow(w, place!, dt)),
         new(JobKind.Pump, "Pump", "Works the handle to keep water flowing.", true, false, [], static (world, w, _, place, dt) => WaterPumps.Work(world, w, place!, dt)),
-        new(JobKind.Farm, "Farm", "Harvests ripe wheat and clears damaged crops.", true, false, [], static (world, w, _, place, dt) => world.WorkFarm(w, place!, dt)),
-        new(JobKind.Build, "Build", "Works on construction at the assigned site.", true, false, ["pickaxe", "hammer"], static (world, w, _, place, dt) => place!.Kind == ThingKind.Pier ? world.Piers.Build(w, place, dt) : world.Mines.Build(w, place, dt)),
-        new(JobKind.Mine, "Mine", "Mines ore and stone underground with a pickaxe.", true, true, ["pickaxe"], static (world, w, _, place, dt) => world.Mines.Mine(w, place!, dt)),
+        new(JobKind.Farm, "Farm", "Tends the irrigation valve, harvests ripe wheat and clears damaged crops.", true, false, [], static (world, w, _, place, dt) => world.WorkFarm(w, place!, dt)),
+        new(JobKind.Build, "Build", "Works on construction at the assigned site.", true, false, ["pickaxe", "hammer"], static (world, w, _, place, dt) => place!.Kind switch {
+            ThingKind.Pier => world.Piers.Build(w, place, dt),
+            ThingKind.MountainStairs => world.MountainStairs.Build(w, place, dt),
+            _ => world.Mines.Build(w, place, dt)
+        }),
+        new(JobKind.Mine, "Mine", "Excavates the mine face with a pickaxe and carries out stone.", true, true, ["pickaxe"], static (world, w, _, place, dt) => world.Mines.Mine(w, place!, dt)),
         new(JobKind.Deliveries, "Manage deliveries", "Fetches fresh prices on request and carries deliveries to storage.", false, true, [], static (world, w, _, place, dt) => world.ManageDeliveries(w, place!, dt)),
         new(JobKind.Fuel, "Tend fire", "Keeps the fire fed with wood from storage.", false, true, [], static (world, w, _, place, dt) => world.TendFire(w, place!, dt)),
         new(JobKind.Stock, "Stock", "Brings tools from storage to the rack.", false, true, [], static (world, w, _, place, dt) => world.StockTools(w, place!, dt)),
@@ -145,7 +149,8 @@ public sealed partial class World {
         ThingKind.Campfire => FireJobs,
         ThingKind.Farm => FarmJobs,
         ThingKind.Mine => t.MineStage == MineStage.Open ? OpenMineJobs : MineSiteJobs,
-        ThingKind.Pier => PierJobs,
+        ThingKind.Pier => ConstructionJobs,
+        ThingKind.MountainStairs when t.MountainStairStage != MountainStairStage.Built => ConstructionJobs,
         ThingKind.Tunnel => t.TunnelStage is TunnelStage.RigExplosives or TunnelStage.SupplyMaterials ? HaulJobs
             : TunnelJobs.WorkerLimit(Tunnel.Stage) > 0 ? TunnelWorkJobs : NoJobs,
         ThingKind.Toolstation => StockJobs,
@@ -154,7 +159,7 @@ public sealed partial class World {
     };
     private static readonly JobKind[] GatherJobs = [JobKind.Gather], BellowsJobs = [JobKind.Bellows, JobKind.BlowGlass, JobKind.Haul], ProduceJobs = [JobKind.Produce, JobKind.Haul], HaulJobs = [JobKind.Haul],
         DeliveryJobs = [JobKind.Deliveries], FireJobs = [JobKind.Fuel], FarmJobs = [JobKind.Farm, JobKind.Haul], StockJobs = [JobKind.Stock],
-        OpenMineJobs = [JobKind.Haul, JobKind.Mine], PierJobs = [JobKind.Build, JobKind.Haul],
+        OpenMineJobs = [JobKind.Haul, JobKind.Mine], ConstructionJobs = [JobKind.Build, JobKind.Haul],
         TendJobs = [JobKind.Tend], PumpJobs = [JobKind.Pump], TunnelWorkJobs = [JobKind.TunnelWork], NoJobs = [];
     /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
     internal static readonly JobKind[] MineSiteJobs = [JobKind.Build, JobKind.Haul, JobKind.Mine];

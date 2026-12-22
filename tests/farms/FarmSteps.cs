@@ -11,7 +11,7 @@ public static class FarmSteps {
             "the plot should accept seeds and fertilizer for its next sowing");
     }
 
-    /// <summary>Marks ripe wheat as spoiled before rain and overwatering are available in the game.</summary>
+    /// <summary>Sets up damaged wheat so a check can focus on what happens after spoilage.</summary>
     public static void DamageRipeWheat(World world, Thing farm) {
         farm.FarmStage = FarmStage.Ripe;
         Require(world.Farms.Damage(farm, FarmStage.Spoiled), "ripe wheat should be able to spoil");

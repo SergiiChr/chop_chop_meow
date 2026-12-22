@@ -78,10 +78,16 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
 - `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a broken rock and fade away. A torn person is the game's own person model taken apart.
 - `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.
-- `src/actors/bats/display/BatModel.cs` — small brown cave bats with scalloped two-part wings that fold around the body when they hang from the rock.
   References are the [NPS mule deer](https://www.nps.gov/articles/000/mule-deer.htm),
   [Animal Diversity Web's wild boar](https://www.biokids.umich.edu/critters/Sus_scrofa/) and
   [Muybridge's sow walk](https://www.nga.gov/artworks/220463-plate-number-673-sow-walking).
+- `src/actors/bats/display/BatModel.cs` — small brown cave bats with scalloped two-part wings that fold around the body when they hang from the rock.
+- `src/actors/wildlife/deer/display/ValleyDeerShape.cs` and `ValleyDeerModel.cs` — red deer with a four-beat gait on jointed legs.
+  Stags have a heavier chest, a dark neck and broad branching antlers.
+  The legs support the deer as it walks upright on the rock, and the neck bends from the shoulder as it browses.
+  References are the [British Wildlife Centre red deer](https://britishwildlifecentre.co.uk/planyourvisit/animals/red-deer/) and
+  [NPS mountain goats](https://www.nps.gov/articles/mountain-goats.htm).
+- `src/actors/wildlife/deer/display/ValleyDeerView.cs` — deer plant their hooves beside a bush, reach for the berries and lift their heads to chew. Pairs of dark, split hoofprints follow the ground beside a browsed bush.
 - `src/world/environments/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
@@ -257,13 +263,16 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   If the remembered compost mode changes, the old heap is hidden until the pile is in sight again.
   A compost pile adds a raised border of two stacked planks on each side and shows one mound for all it holds.
   The 6×6 farm yard has a dirt pad inside a fitted log frame.
+- `MountainStairProp` draws the survey marker, stone treads, masonry support and downhill guard rail. The treads share their dimensions with the walking surface.
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).
 - `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants and ripe wheat. Leaves are tapered and two-sided, stems are triangular and grain heads are shaped. A plot uses one crop mesh for its current stage.
   Dead crops have short, wilted leaves. Spoiled wheat droops with dark heads. Uprooted crops lie among churned clods and a trail of split hoofprints.
   `FarmSoil` darkens irregular patches on the pad or rows as the plot fills with water, retaining the soil scan.
-- `MineShape` — caches the mine's plan outline, inward-facing tunnel shell, spoil pad, fitted portal and sloped board hood, inner supports and rail runs. The cart has a continuous flared tub, inner lining and rim, and axles and wheels seated on the rail tops. Its load reuses loose-ore geometry. Construction pivots, cart/load visibility, lantern fire/light and tunnel glow are independent. Each cave site rotates with its own cliff face, projecting from the mountain foot with a matching blocked rock footprint. Grass is cleared only inside the cave/rail approaches.
+- `MineShape` builds a portal frame, a tapered entrance, the recessed rock walls and floor, and the fractured rock face.
+  The mine uses the cave rock scan and an uneven rim. `MinePassageView` reveals rock in place as the face advances.
+  Crossing the mouth switches to the underground view and lights the opening with `CaveMouthLight`, shared with the utility tunnel.
 - `MineRockShape` — a continuous single-mesh outcrop at the cave mouth. Its rear is embedded beneath the mountain triangles sampled by `MountainShape`. The middle cliff columns are removed, and the mountain triangles are clipped around the tunnel to leave its interior clear.
 - `CrateShape` — shared hollow shipping-crate body and lid meshes: chamfered slats with real gaps, end handholds, fitted corner battens, nail heads, floor planks and two low runners. Each crate has its own rear lid hinge and lifting body transform.
 - `SignpostShape` — the market post's shared fitted signboard, mounted blackboard, pallet, rounded sheet-metal mailbox and separate order flag. Two decorative storage crates reuse `CrateShape`. The chalkboard uses a static generic price label, without live market values. The mailbox flag animates with the order state. The picking volume covers the board and storage.

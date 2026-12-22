@@ -36,26 +36,32 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--hide-ui")) ui.Visible = false;
     }
 
-    /// <summary>Mine review at the near cliff of <c>--mine-ore</c>, iron by default: <c>--mine-stage N</c> sets the finished stages, and a finished mine gets a crew underground and some output.</summary>
+    /// <summary>Review a mine with a real crew excavating and carrying stone to accepting storage.</summary>
     private void MineReview(Thing sign) {
-        var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) ? (MineStage)n : MineStage.Open;
+        var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) && Enum.IsDefined((MineStage)n) ? (MineStage)n : MineStage.Open;
         var cliff = Cliff.Of(Kinds.Parse(Launch.Value("--mine-ore")) ?? ThingKind.Iron);
         world.Player = cliff.MineSpot + cliff.Face * 3;
         var mine = world.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
-        mine.MineStage = stage; mine.Progress = stage is MineStage.Marked or MineStage.Supplied ? world.Mines.StageSeconds / 2 : 0;
-        if (stage == MineStage.Dug) mine.Inventory.Add("wood", 20);
-        // The scene's storage takes what the crew brings, as a player would set it.
+        mine.MineStage = stage;
+        if (stage == MineStage.Supplied) mine.Progress = world.Mines.StageSeconds / 2;
         world.SetFilter(world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3 + cliff.Along * 2), Inventory.Everything, false, true);
-        foreach (var w in world.Workers.ToArray()) world.Assign(w, null);
-        foreach (var w in world.Workers.Take(stage == MineStage.Open ? 3 : 1)) { w.Pos = world.Player; world.Assign(w, mine); }
-        if (stage == MineStage.Open && !Launch.Has("--idle")) mine.Output!.Add(Mines.Ore(mine), 20);
-        if (Launch.Has("--idle")) { foreach (var w in world.Workers) world.Assign(w, null); mine.Output!.Add(Mines.Ore(mine), 12); mine.Output.Add("stone", 12); }
+        foreach (var w in world.Workers) world.Assign(w, null);
+        if (!Launch.Has("--idle")) foreach (var w in world.Workers.Take(3)) {
+            w.Passage = Passage.None;
+            w.Ferry = 0;
+            w.Pos = world.Player + cliff.Along * (w.Id % 3 - 1);
+            if (stage == MineStage.Open) w.Tool = "steel_pick";
+            world.Assign(w, mine);
+        }
         world.S.Time = world.Data.DaySeconds * (Launch.Has("--night") ? .55f : .2f);
-        for (int i = 0; i < 80; i++) world.Tick(.25f);
+        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", 20), 0, 75));
+        for (int i = 0; i < steps; i++) world.Tick(.25f);
         if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
-        // Review from between the cart and portal, so either cliff-facing orientation fits in view.
-        world.Player = mine.Pos - cliff.Face * .8f;
-        view.Zoom = 1.25f;
+        var passage = new MinePassage(mine);
+        world.Player = Launch.Has("--mine-exterior") ? passage.At(-5.3f) : passage.At(passage.OpenLength - 2.2f);
+        view.Zoom = Launch.Number("--zoom", 1.25f);
+        view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+        if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
     }
     private void Press(string button) => panel.FindChild(button, true, false).EmitSignal(BaseButton.SignalName.Pressed);
 
@@ -77,13 +83,21 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// </summary>
     private void Stage() {
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
+        if (Launch.Value("--valley-deer") is string deer) {
+            new DeerReview(world, view).Show(deer);
+            panel.Close();
+            if (Launch.Has("--hide-ui")) ui.Visible = false;
+            return;
+        }
         if (Launch.Has("--heavy-carry")) {
             HeavyCarryReview.Show(world, view, panel, Launch.Has("--carry-as-player"), Launch.Has("--steel-beam"), Launch.Has("--carry-grounded"));
             return;
         }
+        if (Launch.Value("--rain-review") is string rain) { RainReview(rain); return; }
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
+        if (Launch.Value("--mountain-stairs") is string stairs) { MountainStairsReview.Show(world, view, panel, ui, stairs); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
         if (Launch.Value("--fish-school-scatter") is string water) { FishSchoolReview(water == "sea"); return; }
         if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }
@@ -126,6 +140,25 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         panel.Close(); ui.Visible = false;
         view.GetTree().CreateTimer(.8).Timeout += () => view.ReviewMovement = direction;
         view.GetTree().CreateTimer(sea ? 4.2 : 1.6).Timeout += () => view.ReviewMovement = null;
+    }
+
+    /// <summary>Shows the same outdoor campfire under clear skies, in light rain or at the start of heavy rain.</summary>
+    private void RainReview(string rain) {
+        world.S.WeatherSeed = 17;
+        float start = world.Weather.RainWindow(1).Start;
+        world.S.Time = start - 1;
+        world.S.WeatherSeed = rain switch { "clear" => 0, "light" => 253, "heavy" => 17, _ => throw new ArgumentException("Use clear, light or heavy for --rain-review.") };
+        var at = Terrain.Spawn;
+        world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Pos.DistanceTo(at) < 7);
+        var fire = world.Add(ThingKind.Campfire, at + new Vector2(-1, -1.7f));
+        fire.Burn = world.Data.CampfireSeconds;
+        fire.Inventory.Add("wood", 2);
+        world.Add(ThingKind.Hut, at + new Vector2(-3.4f, -3.8f));
+        world.Player = at;
+        world.Tick(0);
+        view.Zoom = Launch.Number("--zoom", 1.25f);
+        if (Launch.Has("--panel")) panel.Select(fire); else panel.Close();
+        if (Launch.Has("--hide-ui")) ui.Hide();
     }
 
     /// <summary>Playable mining at the blocked exit, with optional automatic mining for a recording.</summary>
@@ -266,10 +299,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.Look();
     }
 
-    /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
-    /// <summary>A step from one of the cave's saltpeter deposits, largest first, looking at it.</summary>
-    private (Vector3 At, Vector3 Toward) BySaltpeter(int number) {
-        var deposit = world.ThingsOf(ThingKind.Saltpeter).OrderByDescending(thing => thing.Remaining).ElementAt(number);
+    /// <summary>A step from a saltpeter deposit, looking at it.</summary>
+    private static (Vector3 At, Vector3 Toward) BySaltpeter(Thing deposit) {
         float floor = deposit.CaveFloor!.Value;
         var lies = new Vector3(deposit.Pos.X, floor, deposit.Pos.Y);
         // Out from the wall and a little along it, so the vein shows against the rock.
@@ -282,8 +313,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         return (lies, lies + Vector3.Right);
     }
 
+    /// <summary>Puts the player by X1 or at a named spot in the caves, with a lit torch unless <c>--unlit</c> is given, or with a full lantern in hand for <c>--cave-lantern</c>.</summary>
     private void CavePlay(string start) {
-        BatReview.Prepare(world);
+        var newest = BatReview.Prepare(world);
         world.S.Time = world.Data.DaySeconds * (world.Day - 1 + Launch.Number("--day-phase", .31f));
         if (Launch.Has("--cave-lantern")) {
             var lantern = world.Lanterns.NewEmpty();
@@ -308,7 +340,9 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 "dead2" => Before(ValleyCaves.DeadEnds[1], ValleyCaves.DeadEndBacks[1]),
                 "roost1" => ByBatRoost(0),
                 "roost2" => ByBatRoost(1),
-                ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(deposit.Length > 0 ? int.Parse(deposit) : 0),
+                "salt-new" => BySaltpeter(newest ?? throw new ArgumentException("Use --bat-nights to reach a dawn with a new saltpeter deposit.")),
+                ['s', 'a', 'l', 't', .. var deposit] => BySaltpeter(world.ThingsOf(ThingKind.Saltpeter)
+                    .OrderByDescending(thing => thing.Remaining).ElementAt(deposit.Length > 0 ? int.Parse(deposit) : 0)),
                 ['d', 'e', 'n', var den] => BeforeDen(den - '1'),
                 ['c', 'r', 'a', 'w', 'l', var den] => InCrawl(den - '1'),
                 ['t', .. var passage] => Along(passage),
@@ -318,6 +352,10 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             world.Player = ValleyCaves.Ground(at);
             world.Me.CaveYaw = Launch.Value("--cave-facing") is string degrees ? Mathf.DegToRad(float.Parse(degrees))
                 : ValleyCaves.Ground(toward - at).Angle();
+        }
+        if (start == "salt-new") {
+            world.S.Backpack.Add("steel_pick", 1);
+            world.SetHotbar(1, "steel_pick");
         }
         // What a chest, a campfire and a bench cost, for trying out building underground.
         if (Launch.Has("--cave-build")) { world.S.Backpack.Add("wood", 40); world.S.Backpack.Add("stone", 20); world.S.Backpack.Add("planks", 20); }
@@ -893,7 +931,6 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             } else if (location == "mine") {
                 var mine = world.Construction.Build(ThingKind.Mine, reviewCliff.MineSpot)!;
                 mine.MineStage = MineStage.Open;
-                mine.Output!.Add(Mines.Ore(mine), 12);
             }
             // The wide terrain camera must sit above the peaks rather than inside a near mountain face.
             if (location is "terrain" or "coast" or "mine") view.EnvironmentCameraDistance = 140;

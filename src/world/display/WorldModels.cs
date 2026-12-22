@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, int MineExcavated, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -225,7 +225,7 @@ public sealed class FarmProp(int variant) : Prop {
     private int cropLook;
 
     /// <summary>Shows the crop and soil. A remembered crop has no water reading and keeps the soil's look while its crop stays the same.</summary>
-    public void ShowCrop(int look, float? water = null) {
+    public void ShowCrop(int look, double? water = null) {
         if (water.HasValue || cropLook != look) Soil.Show(water ?? 0, look > 0);
         if (cropLook == look) return;
         cropLook = look;
@@ -271,12 +271,13 @@ public static class WorldModels {
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind });
                 if (prop is PierProp pier) pier.WarmConstruction();
+                if (prop is MountainStairProp) Stage(Build(new Thing { Kind = kind, MountainStairStage = MountainStairStage.Built }).Root);
                 if (prop is BenchProp bench) StoneBrickCutting.Warm(bench.Body);
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
                 if (prop is FarmProp farm) {
-                    farm.ShowCrop(id == 0 ? 0 : 1, 5);
+                    farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
                     var fieldLooks = new Node3D();
                     for (int look = 2; look <= Farms.LastRemainsLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
                     Stage(fieldLooks);
@@ -387,6 +388,7 @@ public static class WorldModels {
         ThingKind.Saltpeter => [new Hit(.55f, 0, 1.1f)],
         ThingKind.LooseCoal or ThingKind.LooseStone or ThingKind.IronChip or ThingKind.TinChip or ThingKind.LooseSaltpeter => new[] { new Hit(.45f, 0, .35f) },
         ThingKind.ExplosiveCharge => [new Hit(.3f, 0, .3f)],
+        ThingKind.MountainStairs => [new Hit(.49f, 0, .92f)],
         ThingKind.Tunnel => [new Hit(.48f, 0, .9f)],
         ThingKind.TunnelSpot => [new Hit(.29f, TunnelTerrain.ChargeHeight - .22f, TunnelTerrain.ChargeHeight + .22f)],
         ThingKind.TunnelFuse => [new Hit(.32f, 0, .31f)],
@@ -461,6 +463,7 @@ public static class WorldModels {
             case ThingKind.LooseCoal: prop = new LooseProp(); Add(prop.Body, NatureShape.Lumps(t.Id % NatureShape.Variants, 1), NatureShape.CoalRock, Vector3.Zero); break;
             case ThingKind.LooseSaltpeter: prop = new LooseProp(); Add(prop.Body, SaltpeterShape.Piece, SaltpeterShape.Material, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.ExplosiveCharge: prop = new ChargeProp(); break;
+            case ThingKind.MountainStairs: var stairs = new MountainStairProp(t); stairs.Show(t.MountainStairStage); prop = stairs; break;
             case ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse: prop = new TunnelMarkerProp(t.Kind); break;
             case ThingKind.LooseStone: prop = new LooseProp(); Add(prop.Body, NatureShape.Pebble(t.Id % NatureShape.Variants), NatureShape.PlainRock, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.IronChip: prop = new LooseProp(); LooseOre(prop.Body, "loose_iron", t.Id, "a35a2e", "8b4f2b"); break;
@@ -506,7 +509,7 @@ public static class WorldModels {
             case ThingKind.StrawBed: prop = StrawBedModel.Build(); break;
             case ThingKind.Pier: prop = new PierProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
-            case ThingKind.Mine: prop = MineModel.Build(Cliff.Nearest(t.Pos).Ore); break;
+            case ThingKind.Mine: prop = MineModel.Build(); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");
         }
@@ -572,10 +575,11 @@ public static class WorldModels {
             case "iron_ore": { var lump = new Node3D(); LooseOre(lump, "loose_iron", 0, "a35a2e", "8b4f2b"); return lump; }
             case "charcoal": { var heap = new Node3D(); Add(heap, CharcoalShape.Heap, CharcoalShape.Material, Vector3.Zero); return heap; }
             case "coal" or "tin_ore": return Build(new Thing { Kind = id == "coal" ? ThingKind.LooseCoal : ThingKind.Tin }).Root;
+            case "mountain_stairs": return MountainStairProp.Icon();
             case "tunnel": return TunnelMarkerProp.Icon();
             case "mine": {
-                    var prop = MineModel.Build(ThingKind.Iron);
-                    prop.Outline.Visible = prop.Supplies.Visible = prop.Glow.Visible = prop.Fire.Visible = false;
+                    var prop = MineModel.Build();
+                    prop.Outline.Visible = prop.Supplies.Visible = prop.Fire.Visible = false;
                     return prop.Root;
                 }
         }
@@ -1019,7 +1023,7 @@ public static class WorldModels {
         prop.Rows.Visible = false;
         prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
         body.AddChild(prop.Crop);
-        prop.Soil = new FarmSoil(pad, prop.Rows);
+        prop.Soil = new FarmSoil(body, pad, prop.Rows);
         return prop;
     }
 

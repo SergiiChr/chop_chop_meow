@@ -8,6 +8,16 @@ internal static class SaltpeterSteps {
     internal static Thing[] Active(World world) =>
         world.ThingsOf(ThingKind.Saltpeter).Where(deposit => deposit.Remaining > 0).ToArray();
 
+    /// <summary>Skips to just before dawn so one check can exercise many nights of renewal.</summary>
+    internal static Thing[] AtNextDawn(World world) {
+        var before = Active(world);
+        int day = world.Day;
+        SkipClock(world, day * world.Data.DaySeconds - world.Time - .25f);
+        world.Tick(.5f, sleeping: true);
+        Require(world.Day == day + 1, "the clock must cross dawn");
+        return Active(world).Where(deposit => before.All(old => old.Id != deposit.Id)).ToArray();
+    }
+
     internal static Vector3 Front(Thing deposit) {
         var front = deposit.Pos - Vector2.FromAngle(deposit.Rotation) * Saltpeter.StandOff;
         return new Vector3(front.X, deposit.CaveFloor!.Value, front.Y);
@@ -35,6 +45,6 @@ internal static class SaltpeterSteps {
         PutInCave(world, Front(deposit));
         if (world.Backpack["steel_pick"] == 0) Give(world, "steel_pick");
         for (int hit = 0; hit <= Saltpeter.Most && deposit.Remaining > 0; hit++) world.Gather(deposit, world.Data.GatherSeconds);
-        Require(deposit.Remaining == 0, "the player must mine the deposit out before testing its replacement");
+        Require(deposit.Remaining == 0, "the player must mine the deposit out before the next dawn");
     }
 }

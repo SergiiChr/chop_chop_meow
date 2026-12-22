@@ -89,6 +89,7 @@ These came from the user; change them only after asking.
 - **Survival:** food, water, day and night, wolves that fear light, sleeping in cabins or straw beds, wages, saves and recovery after death.
 - **Seasons:** settlements start in spring, and each season lasts 30 days. The valley's ground and tree canopies show the seasons, and the clock names the current season.
 - **Wolves:** the same every night, never stronger or faster with the days; three or four bites bring a healthy player to half health. After the five let out at dusk, one den picked at random among those with a wolf inside lets one more out every hour; the same wolves live in the dens from night to night.
+- **Valley deer:** one or two visit while wolves are plentiful, crossing slopes a player cannot walk on. More stay to feed when wolf numbers fall. Deer browse nearby berry bushes and leave hoofprints through the following morning.
 - **Canning:** meat stew and jam are canned; raw meat is not, and sells in crates as it is.
 - **Saves:** a save from another version is refused, and no code converts old saves; the user's own save is fixed by hand when asked.
 - **Market:** reached at a trading post; selling lowers a price, which recovers over time; deeper goods are worth more; orders settle when their cart is home from Town by the ferry.
@@ -145,6 +146,8 @@ Simulation and data:
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
+| `src/world/environments/weather/Weather.cs`, `src/world/environments/weather/model/Precipitation.cs` | Daily rain, ground exposure and the time exposed campfires stay lit in heavy rain |
+| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/land_claims/LandClaims.cs`, `src/land_claims/model/LandClaim.cs` | Surface claim bounds, prices, settlement ownership and the building footprint check |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
@@ -168,11 +171,11 @@ Simulation and data:
 | `src/actors/wildlife/rats/display/RatBurrowView.cs`, `src/actors/wildlife/rats/display/RatBurrowModel.cs`, `src/actors/wildlife/rats/display/RatModel.cs` | Burrow entrance, the rat's gait and feeding, and the view that draws them |
 | `src/actors/wildlife/rats/display/RatBurrowEntry.cs` | The rat's last steps and descent through the entrance |
 | `src/actors/wildlife/rats/display/RatBurrowReview.cs` | Exported-game review scene with an open food pile or a woodland without exposed food |
-| `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
+| `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
-| `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
-| `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
-| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its freeboard and floor, and the clearance checks for rowing and turning against Pier decks |
+| `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
+| `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
+| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its floating pose and floor, and the clearance checks for rowing and turning against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
 | `src/ferry/Ferries.cs` | The ferries to Town: one for each finished Pier or one off the open shore, their rounds, who boards and gets off when, and the choice of the soonest ferry |
@@ -186,7 +189,8 @@ Simulation and data:
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
 | `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
-| `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far a mine is built |
+| `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
+| `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
 | `src/actors/player/actions/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
@@ -216,7 +220,7 @@ Simulation and data:
 | `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
 | `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Produce job at a station, and the packing station's version of it, which packs crates |
 | `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
-| `src/actors/player/death/Deaths.cs`, `src/actors/player/death/model/DeathCause.cs` | A player falling, the recovery box their belongings wait in, the respawn countdown and skipping to dawn while downed without a cabin |
+| `src/actors/player/death/Deaths.cs`, `src/actors/player/death/model/DeathCause.cs` | A player falling or drowning, the recovery box their belongings wait in, the respawn countdown and skipping to dawn while downed without a cabin |
 | `src/items/containers/bottles/Water.cs` | The refillable three-liter bottle and drinking at a water source |
 | `src/items/containers/barrel/Barrels.cs`, `src/items/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
 | `src/items/containers/buckets/model/Bucket.cs`, `src/items/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
@@ -298,7 +302,7 @@ UI and input:
 | `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
-| `src/farms/display/FarmPanel.cs` | The growing and cleanup views of a farm plot |
+| `src/farms/display/FarmPanel.cs`, `src/farms/display/FarmValveHandle.cs` | A farm plot's stages and cleanup view, input column, harvest row, soil water bar and quarter-turn irrigation valve |
 | `src/buildings/sleep/cabins/display/CabinPanel.cs` | A cabin: its door and key, the roof barrel and the shared sleep controls |
 | `src/food/model/FoodEffects.cs`, `src/food/display/FoodEffectRow.cs`, `src/food/display/FoodEffectBadge.cs` | Reusable effects from eating, their live countdown and the active badges beside the Layer switch |
 | `src/food/display/FoodDescription.cs` | Hunger and food effects in item tooltips and the Recipe map sidebar |
@@ -332,6 +336,8 @@ UI and input:
 | `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, charge or react to a shot |
 | `src/actors/bats/BatColonies.cs`, `src/actors/bats/model/BatHabitats.cs` | Bat habitats and colony sizes, shared between the cave roosts |
 | `src/actors/bats/model/BatFlightPath.cs`, `src/actors/bats/display/BatView.cs`, `src/actors/bats/display/BatModel.cs` | Bats hanging from the rock, flying through the caves and foraging outside |
+| `src/actors/wildlife/deer/DeerHabitat.cs`, `src/actors/wildlife/deer/model/ValleyDeer.cs`, `src/actors/wildlife/deer/model/DeerHoofprints.cs` | Valley deer visiting and feeding, each deer's saved identity and movement, and hoofprints at the bush |
+| `src/actors/wildlife/deer/display/ValleyDeerView.cs`, `src/actors/wildlife/deer/display/ValleyDeerModel.cs`, `src/actors/wildlife/deer/display/ValleyDeerShape.cs` | The valley deer and hoofprints, and the red deer model and its gait |
 | `src/saltpeter/Saltpeter.cs`, `src/saltpeter/display/SaltpeterShape.cs` | The saltpeter deposits set in the walls of the cave's passages, their drawn size and their meshes |
 | `src/explosives/Explosives.cs`, `src/explosives/model/Blast.cs`, `src/explosives/model/BlastVictim.cs`, `src/explosives/model/BlastVictimKind.cs`, `src/explosives/model/BlastRock.cs` | Explosive charges: putting down, picking up, lighting the fuse with a torch or flint and steel, and what a blast kills, destroys and breaks |
 | `src/explosives/display/ChargeProp.cs`, `src/explosives/display/ChargeShape.cs`, `src/explosives/display/ChargePanel.cs`, `src/explosives/display/FuseGauge.cs` | A charge on the ground with the spark on its fuse, its panel and the burning fuse drawn in it |
@@ -418,6 +424,8 @@ Rendering and sound:
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
+| `src/world/environments/mountain_stairs/MountainStairs.cs`, `src/world/environments/mountain_stairs/model/MountainStairSegment.cs` | Mountain stairs placement, carving, construction and walking geometry |
+| `src/world/environments/mountain_stairs/display/MountainStairProp.cs`, `src/world/environments/mountain_stairs/display/MountainStairsPanel.cs` | Survey marker, treads, landing and the segment’s construction page |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
 | `src/world/environments/scenery/display/EnvironmentPlacement.cs`, `src/world/environments/scenery/display/GroundDressing.cs` | Grass, ferns and flowers from the baked placement, cleared around buildings and paths |
 | `src/paths/display/GravelPathView.cs` | Laid gravel paths as the ground draws them: the map of how far each spot is from the gravel's edge |
@@ -433,6 +441,7 @@ Rendering and sound:
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
+| `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
 | `src/world/environments/water/model/ShoreLook.cs`, `src/world/environments/water/model/WaterBody.cs` | The shore photoscans' looks, and the sea's and the lake's waves and colours |
 | `src/paint_filter/display/PaintFilter.cs` | The paint filter over the drawn world ([assets/environment/paint_filter](../assets/environment/paint_filter/README.md)) |
@@ -465,8 +474,9 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
 | `src/farms/display/FarmShape.cs` | Tilled soil, wheat and damaged crop remains |
-| `src/farms/display/FarmSoil.cs` | Wet patches |
-| `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine as drawn stage by stage |
+| `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
+| `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine portal and outcrop |
+| `src/mines/display/MinePassageView.cs` | The walkable mine, its moving rock face and the overhead cutaway |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
 | `src/actors/enemies/wolf/display/TugView.cs` | A wolf tugging a player out of a doorway, wolves reared up onto the player's arms, and the lunge onto them as they fall |
 | `src/actors/enemies/wolf/display/FeedingSpots.cs` | Where a pinning wolf's forepaws stand on the chest |
@@ -607,7 +617,7 @@ The welcome is a guest's first update, with the fog uncovered so far.
 - An action's result comes back with a later update. A window checks what it can before sending, and `Net.Made` names a new mine or worker so the panel opens on it. Panels refresh with every update while `Net.AwaitingAnswer` holds, and a page draws itself again when what sets its layout changes (`PagePanel.RedrawOnChange`), since drawing it right after an action would show the world before the answer.
 - Leaving waits for the server to confirm before the line closes, so actions still in flight arrive; the owner's server closes instead, and the line going is the confirmation.
 - Joining another game from your own autosaves it and leaves with `Game.StepAway`, which keeps its server up: a failed or cancelled join goes back to it, and after a good one it ends with nobody in it, 30 seconds later.
-- Everything the view drives from a count the server keeps is drawn at the last value the window received, on the game's own time, never run on by a clock of the window's own: a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's hole and frame, a forge's heat and gauge, a ferry's way along its lane, a worker's water and tunnel work, a Pier's building, the time of day the sun and light show, and the sea's and lake's waves (`LakeAppearance.Advance`, `WaterBody.SeaRise`). On a guest's window such a motion moves with each update, thirty times a second.
+- Everything the view drives from a count the server keeps is drawn at the last value the window received, on the game's own time, never run on by a clock of the window's own: a stump or bush leaning as it is dug, a thrown wolf carcass, a mine's frame, a forge's heat and gauge, a ferry's way along its lane, a worker's water and tunnel work, a Pier's building, the time of day the sun and light show, and the sea's and lake's waves (`LakeAppearance.Advance`, `WaterBody.SeaRise`). On a guest's window such a motion moves with each update, thirty times a second.
 - A player whose line drops lets `Net.Retry` join the same address again until `Net.ReconnectLimit` runs out. A new connection gets a new id, and takes the machine's player over from the old line, which the server may not have noticed has gone. Only the same window can: each sends its process id, because two windows on one computer share a key. It goes on trying while the server says the game is not open yet, as after the host loads a save.
 - Until the owner opens the game, the server refuses peers that are not on this computer. Only the owner can save; any player can hold the world, and it stands still while all of them do.
 - The server's welcome says whether the player owns the game, from their machine's key, so an owner who types their own game's address into the join popup still owns it.
@@ -822,7 +832,7 @@ Each striking work action has an impact moment that shakes its target and spawns
 The axe, pick and hammer land there (`ActorAnimation.ChopStrike`, `MineStrike`, `HammerStrike`), speeding up all the way into the blow; a punch draws the fist back first.
 A dig strikes at `ActorAnimation.DigStrike` and throws its soil off the blade (`ActorRig.ShovelTip`) at `DigToss`.
 
-A blow lands its tool's working end on what is worked, wherever within reach the worker stands (`StrikePoints`, `ActorState.Mark`): the axe's head on the trunk's side, the pick's point where its swing first meets the rock as it rests, leaving out the shake a blow gives it, or on the cliff's rock face beside a marked mine's cave mouth (`Mines.DigFace`), the hammer's face on the anvil's or bench's work top, and the shovel's blade in the ground at a stump's or bush's foot.
+A blow lands its tool's working end on what is worked, wherever within reach the worker stands (`StrikePoints`, `ActorState.Mark`): the axe's head on the trunk's side, the pick's point where its swing first meets the rock as it rests, leaving out the shake a blow gives it, or on the mine's advancing rock face (`MinePassage.Face`), the hammer's face on the anvil's or bench's work top, and the shovel's blade in the ground at a stump's or bush's foot.
 Chips and soil fly from there.
 Where the blow's own swing meets what is worked, the swing is cut short there (`ActorAnimation.Swing`).
 Where it passes it by, the right arm is solved to reach it with the tool held in line with the forearm (`ArmReach.ArmTo`), the trunk turning to face it and leaning in or back as far as the arm needs; an arm that would have to swing behind the trunk or fold its elbow tight stops where its swing passes nearest instead.
@@ -890,6 +900,20 @@ The path is the simulation's, unchanged: the brake is only drawn.
 Wolf eyes glow faintly, so they show in the dark.
 
 ## Gameplay
+
+### Valley deer
+
+Deer climb between their mountain refuges and the lower ledges over rock steps. Wider slopes below the ledges lead into the valley.
+While wolves are plentiful, two deer make short visits.
+Each visit lasts longer and up to five deer can visit when there are fewer wolves.
+During patrols the count is the wolves out plus those due from dens that have yet to open.
+By day and when wolves head home, the count comes from the standing dens.
+A deer looks for berries in reach of its part of the valley and walks up to the bush to browse.
+It takes up to three berries and leaves hoofprints there until noon of the next day.
+Browsed bushes fruit again on the usual berry regrowth schedule.
+
+The server saves and sends each deer's identity, location, facing, walking distance and activity.
+`DeerHabitat.Find` looks up a deer by ID. `DeerHabitat.Browse` takes berries from a reachable surface berry bush and records the hoofprints.
 
 ### Player loop
 
@@ -984,6 +1008,11 @@ The first steel bar reveals Too soft and the first steel parts reveal Infinite p
 The first time a player sees a mineable ore deposit, the server records the discovery in `SaveState.Milestones` and
 Steel tools appears for the settlement.
 Finding loose ore on the ground leaves that goal hidden.
+
+The first autumn dawn reveals Winter is coming. The goal reads the saved day and the local player's backpack, including contents of carried crates.
+Every item marked canned in the item table contributes what eating it from empty would restore, including the extra hunger from Well fed.
+Dividing by one day of normal hunger drain gives the displayed days covered. The goal is complete while that supply covers at least 30 days.
+Each window calculates the goal from the synchronized clock and its own player's backpack.
 
 Each goal's `Goal.Items` holds the buildings and items its text names, buildings first, and its details link each to
 the recipe map.
@@ -1111,6 +1140,19 @@ It is silent too, since `SightRadius` (20 metres) lies beyond the 16 metres a so
 
 `WorldView` hides wolves, workers and carts outside sight.
 It draws one screen-wide quad after everything else, placing each pixel in the world from the depth buffer: black on unexplored tiles, a grey wash on explored ones, clear inside the sight circle.
+
+### Rain and exposure
+
+Each day has a 10% chance of rain. Of the rainy days, 70% have light rain and 30% have heavy rain.
+Light rain lasts between one and three in-game hours. Heavy rain lasts between two and four.
+The start time is chosen from the hours that let the shower finish by the next dawn.
+The saved settlement seed and world clock give the server, a reloaded save and every connected player the same rain.
+`Weather.RainAt` gives the rain reaching a point or a thing at ground level.
+It uses the same roof check as `Weather.IsExposed`, which also works in clear weather.
+Caves, the tunnel between its mouths and cabin roofs keep rain off the ground they cover. The surface above a cave remains exposed.
+
+An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
+Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
 
 ### Night and wolves
 
@@ -1893,8 +1935,7 @@ Alt-click on a discovered item's card, chip or detail thumbnail opens its Item t
 product under each role the selected item plays in that recipe. The same tree branches to buildings that primarily
 cost that material and lists the item's direct actions. Packing is not listed. `GatherRules` gives the gathering
 actions one name for each kind of work. Digging up stumps, bushes, nettles and beach sand shares **Dig up things.**
-Digging a hole stays a separate action because it yields nothing. Surface deposits and open mines share **Mine ores**.
-Digging an entrance and fitting a mine's frame and rails share **Building a mine**.
+Digging a hole stays a separate action because it yields nothing. Surface deposits use **Mine ores**, the mine face uses **Excavating a mine**, and fitting the frame uses **Building a mine**.
 `GameData.MapEntryOf` resolves every container fill to its base entry, so every fill of a bottle links to **Bottle**.
 `ItemTreeActions` uses the vessel table to give Bottle and Steel bucket the same **Transport liquids** action.
 Liquids list **Drink** or **Food** based on what their filled vessels provide, not how to fill them.
@@ -1997,6 +2038,22 @@ A click runs `Construction.Remove` at once.
 Right-click switches between the surface and underground.
 Esc exits.
 
+### Mountain stairs
+
+A Mountain stairs plan places a survey marker at reachable dry ground on a valley rock face or snaps to the upper tread.
+The player turns the segment in 15° increments. Placement samples the rock beneath the centre and both edges so the stairs follow the slope.
+A turn of up to 45° joins the preceding segment. Its first treads change shape to meet the full width of the previous tread.
+Marking is free. The panel shows the three stages with the same `StageTrack` as a mine. Players and workers share progress while trimming the rock with a pickaxe and fitting the steps with a hammer.
+In between, the site accepts `MountainStairMaterials` from the player’s backpack or a worker hauling from output-enabled storage. Builders and haulers reach a joined site from the preceding upper tread. Both jobs end when the steps open.
+
+`MountainStairSegment` defines the footprint and height at every tread. Each segment runs 7 m and rises 2.2 m in sixteen steps.
+`Landing` and `LandingHeight` give the centre and height of the upper edge for connecting a destination.
+`MountainStairs` supplies the completed treads to `WalkingSurfaces` for player movement, worker routes and boot placement.
+`TerrainView` trims rock below the treads and blends the edge into the hillside.
+`MountainStairProp` builds a masonry support that follows the ground and a guard rail on the downhill side.
+The placement preview and the marked site show that same model as a translucent overlay, including any turn from the preceding tread.
+The survey, trimming progress and direction of the turn save and travel with the segment.
+
 ### Gravel paths
 
 The Gravel recipe (`gravel`, a steel hammer at the bench) makes 10 gravel from 1 stone.
@@ -2091,6 +2148,8 @@ Whole-liter transfer stops when two barrels are within one liter.
 Only a cannery set to can jam draws jam from a pipe.
 A connection keeps fractions in `Thing.PipedWaterRemainder` or `Thing.PipedJamRemainder`.
 A receiver keeps a fraction until it can store a whole liter. A supply barrel can also leave part of a liter at its outlet.
+An open farm valve sends each sprinkler's share straight into the soil reserve, fractions included. Water beyond its capacity runs off.
+A closed farm valve removes only that receiver from the water share. Its inlet and the connected pipes can still fill and feed other receivers.
 The measurements stay separate, even when a building is moved from one line to another.
 A cooking table requests water for the next queued batch, or batch of what it produces.
 A batch already being worked has spent its water.
@@ -2167,7 +2226,7 @@ Storage with a filter window has `Inventory.Gated` set: there an empty list lets
 `World.Add` gives a chest and tool station an empty input list and `Everything` as output (`Inventory.GateNew`), and a pile, barrel and trading post empty lists; every crate's contents get the chest's lists when made (`World.NewCrate`), packed or not.
 Any other box, such as a station's slots or a worker's hands, is not gated, and lets anything through its empty lists.
 Automated deposits go to the nearest place that asks for the item, then to the nearest storage taking everything (`World.DepositFor`).
-A load nothing takes goes back to the nearest building whose output filter lets it out, up to one stack of it (`TakeBack`, which `World` holds): storage by the output filter set on it (`Inventory.AllowsWithdrawal`), and a building with output slots by what it outputs, worked out from the building rather than stored (`TakeBack.Outbox`): a station its recipe's product, a farm plot its harvest and Organic waste, an open mine its ore and stone (a mine's output shows only once it opens), a packing station crates of its good.
+A load nothing takes goes back to the nearest building whose output filter lets it out, up to one stack of it (`TakeBack`, which `World` holds): storage by the output filter set on it (`Inventory.AllowsWithdrawal`), and a building with output slots by what it outputs, worked out from the building rather than stored (`TakeBack.Outbox`): a station its recipe's product, a farm plot its harvest and Organic waste, a packing station crates of its good.
 A station's slots hold inputs and leftovers of other recipes as well as its product, so a stored output filter there would also stop haulers carrying the leftovers out.
 With no taker found, a worker looks again every `JobListSeconds` (`Worker.LookAgain`) rather than every tick.
 With none, the load stays in hand while the worker does only the jobs that need no hands: the job table's `JobDef.Hands` says which jobs carry loads (`World.NeedsHands`).
@@ -2458,30 +2517,24 @@ When the lining is complete, the site's tunnel work and Haul jobs come off every
 
 ### Mines
 
-A mine (`src/mines/`, `Mine` in `GameTables`) is marked free and snaps to `Cliff.MineSpot`, in front of the middle of an ore cliff's face between its two deposits, one per cliff.
-Each portal follows its own cliff face, its tunnel runs into the rock, and its rails point outward toward the valley.
-A continuous outcrop extends from the mountain foot, blocks walking with a matching footprint (`Mines.InOutcrop`), and holds the tunnel, which `MineModel.Build` darkens step by step to black.
+A mine (`src/mines/`, `Mine` in `GameTables`) is marked free and snaps to `Cliff.MineSpot`, between the cliff's two deposits.
+The marked site opens a starter passage. The surrounding cliff and outcrop continue to block movement.
+Delivering `Mine.Materials` moves it to `MineStage.Supplied`. A player or worker with a hammer fits the frame in `StageWorkdays` and opens it.
 
-`Thing.MineStage` counts finished stages from `MineStage.Marked`:
+`MinePassage` measures depth inward from the mouth and distance across the passage from its centreline.
+`At`, `Depth` and `Across` convert between mine coordinates and the valley map. `Contains` follows the widening entrance and stops at `OpenLength`.
+`Face` gives the centre of the rock face. The floor is level with the valley, so players and workers walk across the mouth on the same map.
+Like the utility tunnel, the mine switches to an underground view as soon as the player crosses its mouth.
+The overhead view takes off the roof and leaves the broken rim of the far wall. First person shows the whole passage and its arched ceiling.
+The rock walls have cave-like recesses outside the walkable floor. Excavation reveals them in place as the face advances.
+The passage uses the same daylight through the mouth as the utility tunnel. Stepping outside restores the valley view.
 
-| Stage | Done by | Check |
-| --- | --- | --- |
-| Dug | a worker with a pickaxe | `MineStage.Dug` |
-| Supplied | `Mine.Materials` delivered | `MineStage.Supplied` |
-| Fitted | a worker with a hammer | `MineStage.Open` |
-
-The two worker stages take `StageWorkdays` of `GameData.WorkdaySeconds`.
-The player holding a gather on the mine (`World.Gather`, standing at `Mines.WorkSpot`) adds to the same progress with a pickaxe or hammer carried (`Mines.Work`), swinging the pickaxe or hammering (`ActorAnimation.PlayerAction`).
-Workers fetch the pickaxe or hammer a stage needs from a tool station, like any other job.
-
-Up to `Mine.Workers` workers can be assigned to `JobKind.Mine`. Build and Haul jobs do not count toward this limit.
-An open mine offers Haul and Mine, without Build. `World.Assign` skips Mine when no slot is available and adds the other offered jobs.
-When the frame is fitted, `World.DropJob` takes Build at that mine off every worker.
-Miners work underground (`WorkerWorkState.Underground`, hidden by the view).
-`MinePanel` lights the hard hats for workers underground at that mine and names them on hover. Empty slots stay dim.
-Each adds one ore and one stone to the mine's two-slot `Thing.Output` every `Mine.Seconds`.
-Mining stops while either slot holds a full stack.
-A miner then carries a load of it to the nearest place that takes it (`Mines.Mine`), and with none the mine reports once that it is full and the mine job has nothing to do.
+Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
+`Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
+The host saves and sends `Thing.MineExcavated` and partial work in `Thing.Progress`.
+Workers use different places across the face, visibly step forward as it recedes, then walk out through the mouth when carrying stone.
+The mine stops advancing when stone output is full and reports once if there is nowhere to take it.
+The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.
 
 ### The ferry to Town
 
@@ -2616,6 +2669,17 @@ A boat alongside the island or mainland stays afloat while its crew steps onto t
 
 The sand island rises offshore within the valley's exploration map. Its walking surface, the shape that stops a hull, and the drawn sand share the same shoreline.
 The island comes into view as a boat approaches. The floating hull samples the wave phases used by the sea shader.
+Beyond the sand island and ferry lanes, `OffshoreWater` sets the warning line, the rising swell and the end of navigable sea.
+The sea shader and floating hulls use the same swells and shorter waves arriving from different directions.
+The swells have sharper crests and broader troughs. They rise higher where they meet and break in patches of foam.
+`BoatHullPlan.RoughWaterLimit` sets where a rowboat starts counting its time in dangerous water.
+For sea routes, `OffshoreWater.IsDangerous` takes each position of the hull's centre and its hull's limit. A safe route stays shoreward of the limit for the entire trip, including the return.
+This test covers the swell. The boat's movement still checks water boundaries, the island, decks and other hulls.
+Returning to safe water clears that time. After four continuous seconds the hull overturns and every rider drowns, including a rider who disconnected aboard it.
+The recovery boxes use the spot where each rider boarded. The overturned boat drifts shoreward until it is just outside the danger for its hull.
+Once the overturned boat has finished drifting, a seated passenger in a stopped boat alongside can right it and cross to its oars.
+The second boat keeps its rower. Each hull then moves and moors separately.
+The exposure, the overturned hull's position and a player crossing for recovery use the same state in a save and in the guest's updates.
 The island's low shelf exposes sand at low tide. Shovel work gives the mainland sand yield and writes to the same
 stripped sand square set. Tide checks compare the island ground height with the same sea height the coast view draws.
 A square that stays above high water does not refill. The shovel pointer and sand cut follow the raised island mesh.
@@ -2630,14 +2694,16 @@ The ground dressing clears meadow plants across the square.
 
 `Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
 A fallow plot sows itself from its own inventory.
-The water slot stores up to 10 liters, which supply one day of growth.
-A ripe plot keeps any water left for the next crop, and its panel hides the water slot and fill bar.
-The area of dark soil on the bare plot or its tilled rows follows the water level, including the liter in use.
-Each liter in use grants a tenth of a day of growth and counts toward capacity until spent.
-`Thing.FarmWaterLeft` counts the growth seconds still covered by that liter.
-`Thing.Progress` counts completed growth from whole liters, harvest work, or cleanup work on a damaged plot.
-`Farms.Growth` includes work from the liter in use and `Farms.CropLook` uses it to choose bare soil, tilled soil, straws,
-green plants or wheat. A damaged plot shows its kind of remains. Outside direct sight, the plot shows the crop last seen by any player.
+The soil water reserve keeps whole liters in the plot's input inventory and any remaining fraction in `Thing.FarmWaterFraction`.
+It supplies one day of growth for every 10 L. Hand watering tops up to 10 L, and the Farm panel marks the healthy range of 5–10 L.
+`Weather.RainAt` supplies 1 L per in-game hour of light rain or 10 L per hour of heavy rain to an exposed plot. Rain and sprinklers can raise the reserve to 25 L.
+Above 10 L, the panel says Soaked. Shallow puddles collect in low spots and spread as the reserve rises. Crops keep growing at the usual rate while soaked.
+Growing wheat consumes water from the entire reserve. When nothing grows, excess above 10 L drains at the same rate and ordinary water stays available for the next crop.
+`Thing.FarmSoakedSeconds` measures one uninterrupted soaking of a living crop. It continues through ripening and resets when the soil is no longer soaked or the crop is gone.
+After a full in-game day, `Farms.Damage` leaves dead growing wheat or spoiled ripe wheat.
+`Thing.FarmValveClosed` sets whether the connected sprinklers spray. The player turns the handle in the Farm panel, and a worker on Farm walks to close the valve at 10 L or to open it below 5 L.
+`Thing.Progress` counts growing time, harvest work, or cleanup work. Growing time keeps its subsecond part in `Thing.FarmGrowthFraction`.
+`Farms.CropLook` chooses bare soil, tilled soil, straws, green plants, wheat or damaged remains. Outside direct sight, a plot shows the crop last seen by any player.
 
 The player harvests through `World.Gather` and assigned workers through `World.WorkFarm`, both adding to the one progress.
 The yield goes into the plot's `Thing.Output`; nothing moves seed back into the plot's input slots on its own.
@@ -2794,7 +2860,7 @@ A sound within a metre of the player plays with no place too, so a long one such
 Sounds come from three places:
 
 - The simulation names discrete events through `World.Sound` (a fire catching, a wolf bite, a cart's payment). Extra sleep steps do not play sped-up sounds.
-- The view plays sounds tied to animation timing: footsteps by ground type (`Footsteps.Sound`: gravel paths, water, rock, grass), axe, pickaxe, anvil and bench impacts, a shovel going into the soil and throwing it aside, rail clinks while fitting a mine, rustles of hand picking and packing, butchering, the mortar, blows landing on wolves, bellows pumps, storage lids, the cabin door and a felled tree.
+- The view plays sounds tied to animation timing: footsteps by ground type (`Footsteps.Sound`: gravel paths, water, rock, grass), axe, pickaxe, anvil and bench impacts, a shovel going into the soil and throwing it aside, hammer blows on a mine's frame, rustles of hand picking and packing, butchering, the mortar, blows landing on wolves, bellows pumps, storage lids, the cabin door and a felled tree.
 - `Net.Do` gives a player's inventory moves and spending a sound by item kind, sent to that player, when the action made none of its own.
 
 A tree felled in sight takes about 1.7 seconds to come to rest when it is among the shortest and 2.5 when among the tallest, depending on the way it falls, its top landing at 6 to 13 metres a second (`TreeFall`).
@@ -2907,10 +2973,9 @@ The population belongs to the host and is shared in world updates and kept in th
 that is not a room or a crawl, each with 10 to 200 saltpeter and more small ones than large.
 A deposit sits in the face of the drawn wall to one side of the passage (`ValleyCaves.Wall`), where there is floor to
 stand on in front of it, and its `Thing.Rotation` points into the rock.
-At dawn `Saltpeter.AtDawn` replaces at most one mined-out or blasted deposit, up to 13 active deposits.
-The server chooses the next free mineable wall site in a shuffled pool, taking care not to place a deposit near
-an existing cave object or player. Each new world starts at a random place in that pool and saves its position there
-as `SaveState.NextSaltpeterSite`. Added deposits travel in ordinary thing updates.
+At dawn `Saltpeter.AtDawn` takes the valley population after `BatColonies.AtDawn`. The minimum colony leaves one small deposit, and larger colonies can leave more and bigger deposits.
+The server chooses unused mineable wall sites in a shuffled pool, taking care to leave room around cave objects and players. Each new world starts at a random place in that pool and saves its next place as `SaveState.NextSaltpeterSite`.
+The server saves which sites have held deposits, so a mined-out wall stays bare. Used sites are skipped and blocked sites can be tried on a later dawn. Added and removed deposits travel in ordinary thing updates.
 It is a resource of the caves (`Thing.CaveFloor`) mined with a pickaxe, drawn at `Saltpeter.Size` of what is left in it.
 Its model is a vein of crusts (`SaltpeterShape.Seam`), each rooted behind the wall's face where that face really is
 (`SaltpeterShape.Wall`), so the crowns stand out of the uneven rock.

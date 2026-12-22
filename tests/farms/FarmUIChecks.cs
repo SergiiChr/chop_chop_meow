@@ -7,9 +7,11 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunFarmUIChecks() {
-        await TestClean(CheckFarmPageSaysWhenTheWheatRipensAndOnlyThenHarvest);
+        var restoreWeather = UseDryWeather(Hosted);
+        try { await TestClean(CheckFarmPageSaysWhenTheWheatRipensAndOnlyThenHarvest); } finally { restoreWeather(); }
         await TestClean(CheckFarmPageShowsDamageFromTheServer);
         await TestClean(CheckDamagedFarmShowsStockThatBlocksCleanup);
+        await TestClean(CheckFarmPageShowsSoakedSoilAndTurnsTheValve);
     }
 
     private async Task CheckFarmPageShowsDamageFromTheServer() {
@@ -104,11 +106,29 @@ public partial class Game {
         await Until(() => HasLabel(panel, "Ripe") && HasLabel(panel, "harvest"), "a ripe plot's page offering the harvest", 2);
         var farCrop = view.Screen(farm.Pos - new Vector2(2.3f, 2.3f), .8f);
         Require(view.Pick(farCrop)?.Id == farm.Id, "clicks on the far corner's ripe wheat should reach the plot");
-        Require(OnPage($"input_{Water.Liquid}")?.IsVisibleInTree() != true && OnPage("farm_water")?.IsVisibleInTree() != true,
-            "a ripe crop should hide both its water slot and its fill bar");
+        Require(OnPage($"input_{Water.Liquid}")?.IsVisibleInTree() != true && OnPage("farm_water")?.IsVisibleInTree() == true,
+            "a ripe crop should still show how wet the soil is, with no slot to pour into");
         farm.FarmStage = FarmStage.Fallow;
         await Until(() => HasLabel(panel, "Sows once") && OnPage($"input_{Water.Liquid}")?.IsVisibleInTree() == true
             && OnPage("farm_water")?.IsVisibleInTree() == true, "the water controls returning for the next crop", 2);
+        await CloseWithEsc();
+        RemoveThings(Hosted, t => t == farm);
+    }
+
+    private async Task CheckFarmPageShowsSoakedSoilAndTurnsTheValve() {
+        var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3));
+        Give(Hosted, "steel_pipe", 10);
+        Require(Hosted.Transfer(Hosted.Backpack, farm.PlumbingSlot!, "steel_pipe", 10) == 10, "the fixture should install the sprinklers");
+        farm.Inventory.Add(Water.Liquid, 14);
+        await Until(() => view.PropOf(farm.Id) is { Shown: true } prop && prop.Body.FindChild("FarmPuddles", true, false) is MeshInstance3D { Visible: true },
+            "standing water showing on the soaked plot", 2);
+        await Click(view.Screen(farm.Pos + new Vector2(2.5f, 2.5f), .03f));
+        await Until(() => HasLabel(panel, "Soaked") && HasLabel(panel, "Healthy 5–10 L") && HasLabel(panel, "Irrigation valve open"),
+            "the water reserve showing the healthy range and Soaked state", 2);
+        await Click("farm_valve");
+        await Until(() => farm.FarmValveClosed && HasLabel(panel, "Irrigation valve closed"), "closing the valve on the server", 2);
+        await Click("farm_valve");
+        await Until(() => !farm.FarmValveClosed && HasLabel(panel, "Irrigation valve open"), "reopening the valve on the server", 2);
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == farm);
     }

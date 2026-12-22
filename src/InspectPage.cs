@@ -20,6 +20,7 @@ public static class InspectPage {
             { Kind: ThingKind.Hut } t => new CabinPanel(tools, t),
             { Kind: ThingKind.Signpost } t => new MarketPanel(tools, t),
             { Kind: ThingKind.Mine } t => new MinePanel(tools, t),
+            { Kind: ThingKind.MountainStairs } t => new MountainStairsPanel(tools, t),
             { Kind: ThingKind.Tunnel } t => new TunnelPanel(tools, t),
             { Kind: ThingKind.TunnelSpot } t => new TunnelSpotPanel(tools, t),
             { Kind: ThingKind.TunnelFuse } t => new ChargePanel(tools, t),

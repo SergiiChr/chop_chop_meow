@@ -13,10 +13,22 @@ public static class SaltpeterChecks {
         Test(CheckThePlayerMinesSaltpeterWithAPickaxe, data);
         Test(CheckADepositIsDrawnSmallerTheLessItHolds, data);
         Test(CheckAMinedDepositStaysMinedAfterALoad, data);
-        Test(CheckDawnReplacesAtMostOneDepositAtADifferentWall, data);
-        Test(CheckTheNextDepositSurvivesSavingWithAVacancy, data);
+        Test(CheckDawnAddsMoreSaltpeterInAForestedValley, data);
+        Test(CheckMiningLeavesTheOldWallBare, data);
+        Test(CheckTheNextDepositsSurviveSaving, data);
+        Test(CheckRenewalDoesNotReturnToAMinedWallAfterLoading, data);
         Test(CheckANewDepositAvoidsAPlayerAtItsWall, data);
-        Test(CheckSleepingThroughDawnReplacesABlastedDeposit, data);
+        Test(CheckSleepingThroughDawnClearsABlastedDeposit, data);
+        Test(CheckASaveWithoutItsSiteHistoryIsRefused, data);
+    }
+
+    private static void CheckASaveWithoutItsSiteHistoryIsRefused(GameData data) {
+        var world = new World(data);
+        var save = System.Text.Json.Nodes.JsonNode.Parse(world.Serialize())!.AsObject();
+        Require(save.Remove("UsedSaltpeterSites"), "a furnished world should save which renewal sites it has used");
+        bool refused = false;
+        try { new World(data).Deserialize(save.ToJsonString()); } catch (System.InvalidOperationException) { refused = true; }
+        Require(refused, "a furnished save without its used renewal sites should be refused rather than worked out from its deposits");
     }
 
     private static void CheckDepositsOfManySizesLieSpreadThroughThePassages(GameData data) {
@@ -78,65 +90,83 @@ public static class SaltpeterChecks {
             "a load should bring the deposit back as it was saved, with what was mined still out of it");
     }
 
-    private static void CheckDawnReplacesAtMostOneDepositAtADifferentWall(GameData data) {
+    private static void CheckDawnAddsMoreSaltpeterInAForestedValley(GameData data) {
+        var forested = new World(data);
+        var logged = new World(data);
+        BatColonySteps.FellValleyTrees(logged);
+        for (int night = 1; night <= 10; night++) {
+            var newForested = AtNextDawn(forested);
+            var newLogged = AtNextDawn(logged);
+            Require(newForested.Length == 4, $"the full colony should leave four new deposits on night {night}, got {newForested.Length}");
+            if (night == 1)
+                Require(newLogged.Length == 3, "the first dawn after logging should use the smaller, updated colony");
+            if (night >= 8)
+                Require(logged.Bats.Population(BatHabitats.Valley) == 4 && newLogged.Length == 1 && newLogged[0].Remaining == 10,
+                    $"the minimum colony should leave one small deposit on night {night}");
+        }
+    }
+
+    private static void CheckMiningLeavesTheOldWallBare(GameData data) {
         var world = new World(data);
         var original = Active(world);
         MineOut(world, original[0]);
         MineOut(world, original[1]);
         Require(Active(world).Length == 11, "two mined deposits must stay empty until dawn");
-        RunUntilDawn(world);
-        var afterOne = Active(world);
-        Require(afterOne.Length == 12 && world.Find(original[0].Id) == null && world.Find(original[1].Id) == null,
-            "one dawn should add just one deposit and discard the spent records");
-        RunUntilDawn(world);
-        var afterTwo = Active(world);
-        var replacement = afterTwo.Where(deposit => !original.Any(old => old.Id == deposit.Id)).ToArray();
-        Require(afterTwo.Length == 13 && replacement.Length == 2 && DifferentWall(replacement[0], replacement[1])
-            && replacement.All(deposit => original.All(old => DifferentWall(old, deposit))),
-            "two dawns should fill the vacancies at distinct new walls, without restoring the old deposits");
-        foreach (var deposit in replacement) {
+        var added = AtNextDawn(world);
+        Require(world.Find(original[0].Id) == null && world.Find(original[1].Id) == null, "dawn should discard mined-out deposits");
+        Require(added.Length == 4 && added.All(deposit => original.All(old => DifferentWall(old, deposit))),
+            "dawn should give the forested valley four deposits at fresh walls and leave the old walls bare");
+        foreach (var deposit in added) {
             var front = Front(deposit);
             Require(ValleyCaves.Map.Stand(ValleyCaves.Ground(front), front.Y, out var spot) && spot.Stance != CaveStance.Crawling,
-                "a replacement deposit must have a walkable or crouching floor in front of it");
+                "a new deposit must have a walkable or crouching floor in front of it");
             int held = deposit.Remaining;
             PutInCave(world, front);
             world.Gather(deposit, data.GatherSeconds);
-            Require(deposit.Remaining < held, "a pickaxe must mine the replacement deposit from the floor by its wall");
+            Require(deposit.Remaining < held, "a pickaxe must mine the new deposit from the floor by its wall");
         }
-        RunUntilDawn(world);
-        Require(Active(world).Length == 13, "once there are thirteen active deposits, dawn must not add another");
     }
 
-    private static void CheckTheNextDepositSurvivesSavingWithAVacancy(GameData data) {
+    private static void CheckTheNextDepositsSurviveSaving(GameData data) {
         var world = new World(data);
         var initial = Active(world);
         MineOut(world, initial[0]);
         string save = world.Serialize();
-        RunUntilDawn(world);
-        var expected = Active(world).Single(deposit => initial.All(old => old.Id != deposit.Id));
+        var expected = AtNextDawn(world);
         world.Deserialize(save);
-        Require(Active(world).Length == 12, "loading before dawn must restore the vacancy, not add a deposit early");
-        RunUntilDawn(world);
-        var restored = Active(world).Single(deposit => initial.All(old => old.Id != deposit.Id));
-        Require(restored.Pos == expected.Pos && restored.CaveFloor == expected.CaveFloor && restored.Remaining == expected.Remaining,
-            "reloading must keep the same next deposit location and amount");
+        Require(Active(world).Length == 12, "loading before dawn must leave the mined deposit empty and wait for dawn");
+        var restored = AtNextDawn(world);
+        Require(restored.Select(deposit => (deposit.Pos, deposit.CaveFloor, deposit.Remaining))
+            .SequenceEqual(expected.Select(deposit => (deposit.Pos, deposit.CaveFloor, deposit.Remaining))),
+            "reloading must keep the next dawn's deposit locations and amounts");
+    }
+
+    private static void CheckRenewalDoesNotReturnToAMinedWallAfterLoading(GameData data) {
+        var world = new World(data);
+        var first = AtNextDawn(world)[0];
+        MineOut(world, first);
+        WarpOutOfCave(world.Me, Terrain.Spawn);
+        world.Deserialize(world.Serialize());
+        for (int night = 0; night < 100; night++) {
+            var added = AtNextDawn(world);
+            Require(added.All(deposit => DifferentWall(first, deposit)), "a mined wall must remain bare when the search returns to it");
+            if (added.Length == 0) return;
+        }
+        Require(false, "the check must reach a dawn that examines every renewal site");
     }
 
     private static void CheckANewDepositAvoidsAPlayerAtItsWall(GameData data) {
         var world = new World(data);
-        var initial = Active(world);
-        MineOut(world, initial[0]);
         string save = world.Serialize();
-        RunUntilDawn(world);
-        var expected = Active(world).Single(deposit => initial.All(old => old.Id != deposit.Id));
+        var expected = AtNextDawn(world)[0];
         world.Deserialize(save);
         PutInCave(world, Front(expected));
-        RunUntilDawn(world);
-        var away = Active(world).Single(deposit => initial.All(old => old.Id != deposit.Id));
-        Require(away.Pos != expected.Pos, "dawn must choose a different wall when a player is standing at the next one");
+        var away = AtNextDawn(world);
+        Require(away.Length == 4 && away.All(deposit => DifferentWall(deposit, expected)),
+            "dawn should add the full four deposits while skipping the wall a player is standing at");
     }
 
-    private static void CheckSleepingThroughDawnReplacesABlastedDeposit(GameData data) {
+    private static void CheckSleepingThroughDawnClearsABlastedDeposit(GameData data) {
         var world = new World(data);
         var initial = Active(world);
         var deposit = initial.First(deposit => {
@@ -148,7 +178,7 @@ public static class SaltpeterChecks {
         ExplosiveSteps.LightFuse(world, charge);
         WarpOutOfCave(world.Me, Terrain.Spawn);
         ExplosiveSteps.Burn(world, Explosives.FuseSeconds + .3f);
-        Require(deposit.Remaining == 0 && Active(world).Length == 12, "a blast must leave one vacant deposit slot");
+        Require(deposit.Remaining == 0 && Active(world).Length == 12, "a blast must exhaust the deposit");
         var bed = StrawBedSteps.Build(world);
         RunUntilPhase(world, .72f);
         RemoveWolves(world, _ => true);
@@ -157,7 +187,7 @@ public static class SaltpeterChecks {
         world.Tick(.5f);
         Require(world.Me.SleepingAt == bed.Id, "the player must fall asleep before dawn");
         UntilAllAwake(world);
-        Require(world.Day == 2 && Active(world).Length == 13 && world.Find(deposit.Id) == null,
-            "crossing dawn during sleep must add one new deposit in place of the blasted one");
+        Require(world.Day == 2 && Active(world).Length == 16 && world.Find(deposit.Id) == null,
+            "crossing dawn during sleep must add four deposits and discard the blasted one");
     }
 }

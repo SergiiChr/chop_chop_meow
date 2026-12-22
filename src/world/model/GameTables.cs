@@ -32,6 +32,7 @@ public sealed partial class GameData {
         CratePrice = 3.15f,
     };
     public Dictionary<string, int> PierMaterials { get; } = new() { ["planks"] = 100, ["stone_brick"] = 100 };
+    public Dictionary<string, int> MountainStairMaterials { get; } = new() { ["stone"] = 16 };
     public Dictionary<string, int> BoatMaterials { get; } = new() { ["planks"] = 30, ["wood_parts"] = 10, ["steel_parts"] = 5 };
     public MineDef Mine { get; } = new() { Materials = new() { ["wood"] = 50, ["iron_bar"] = 10, ["stone"] = 50 }, StageWorkdays = 1, Seconds = 1.6f, Workers = 3 };
     public FarmDef Farm { get; } = new() { Sow = new() { ["wheat_seeds"] = 1, ["fertilizer"] = 1 }, GrowDays = 3, HarvestWorkdays = 1, Yield = new() { ["wheat"] = 4, ["wheat_seeds"] = 2, ["grass"] = 1 } };
@@ -119,9 +120,10 @@ public sealed partial class GameData {
         [ThingKind.Anvil] = new() { Name = "Anvil", Cost = new() { ["iron_bar"] = 4, ["stone"] = 6 }, ToolSlots = [new("hammer", 2)] },
         [ThingKind.Bench] = new() { Name = "Crafting bench", Cost = new() { ["planks"] = 10 }, Description = "Crafts planks, crates and tools twice as fast as by hand. Slot a chisel, a hammer and a mortar; someone has to work at it.", ToolSlots = [new("chisel"), new("hammer"), new("mortar")] },
         [ThingKind.Reinforced] = new() { Name = "Reinforced furnace", Cost = new() { ["stone"] = 20, ["iron_bar"] = 5, ["wood"] = 8 }, Description = "Smelts steel and makes glass jars. Burn coal and pump the bellows to keep the right heat.", ToolSlots = [new(GlassBlowing.Tool, Item: "steel_pipe")] },
+        [ThingKind.MountainStairs] = new() { Name = "Mountain stairs", Description = "Mark a segment along the rock face or from the upper tread. Trim the rock, deliver stone and fit the steps yourself or with workers." },
         [ThingKind.Tunnel] = new() { Name = "Tunnel", Description = "Mark the valley entrance shown by GPS in the tunnel goal." },
         [ThingKind.Pier] = new() { Name = "Pier", Description = "Mark an open part of the sea shore for free. A finished Pier has a shed, a dry dock and three boat berths." },
-        [ThingKind.Mine] = new() { Name = "Mine", Description = "Marking is free and snaps to an ore cliff, one mine per cliff. It is built in stages, then miners with pickaxes bring out ore and rocks for good." },
+        [ThingKind.Mine] = new() { Name = "Mine", Description = "Marking is free and snaps to an ore cliff, one mine per cliff. Walk into its entrance, fit the frame and excavate the passage for stone." },
         [ThingKind.Pile] = new() { Name = "Pile", Cost = new() { ["planks"] = 12 }, Description = "A 3\u00d73 yard holding 14 stacks of one resource, named by its filter or by the first one in; it stays when emptied. Snaps edge to edge with other piles. Tick Compost on an empty pile with no filter to turn leaves, grass, Organic waste and food into fertilizer." },
         [ThingKind.Farm] = new() { Name = "Farm plot", Cost = new() { ["wood"] = 8 }, Description = "A 6\u00d76 field that snaps edge to edge with piles and other plots. Wheat seeds and fertilizer sow it; the wheat grows for 3 days with 10L of water per day and is harvested by hand, by you or a worker, for wheat, more seeds and grass." },
         [ThingKind.Toolstation] = new() {

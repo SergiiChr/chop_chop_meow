@@ -126,7 +126,8 @@ public sealed partial class World {
             _ => dest.Pos
         };
         bool wallSpot = dest.Kind == ThingKind.TunnelSpot;
-        if (!Walk(w, stand, dt, wallSpot ? .45f : WalkReach, exact: wallSpot)) return true;
+        if (dest.Kind == ThingKind.MountainStairs ? !MountainStairs.WalkToWork(w, dest, dt)
+            : !Walk(w, stand, dt, wallSpot ? .45f : WalkReach, exact: wallSpot)) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
         else if (wallSpot) Tunnel.PlantCharge(dest, w.Bag);
@@ -167,6 +168,7 @@ public sealed partial class World {
         room = dest.Kind switch {
             ThingKind.Mine => Mines.Need(dest, item),
             ThingKind.Pier => Piers.Need(dest, item, hauling: true),
+            ThingKind.MountainStairs => MountainStairs.Need(dest, item),
             ThingKind.Tunnel when item != Water.Liquid => Tunnel.Need(dest, item),
             ThingKind.Tunnel => 0,
             ThingKind.TunnelSpot => item == Explosives.Item && dest.Remaining == 0 && Tunnel.Stage == TunnelStage.RigExplosives ? 1 : 0,
@@ -236,6 +238,11 @@ public sealed partial class World {
     internal static int GatherYield(ThingKind kind) => kind switch { ThingKind.WolfCorpse => 2, ThingKind.Log => 8, _ => 4 };
 
     private bool WorkFarm(Worker w, Thing farm, float dt) {
+        if (Farms.ValveNeedsWork(farm)) {
+            w.Status = farm.FarmValveClosed ? "Opening the irrigation valve" : "Closing the irrigation valve";
+            if (Walk(w, farm.Pos, dt)) Farms.TurnValve(farm, !farm.FarmValveClosed);
+            return true;
+        }
         bool cleanup = Farms.Damaged(farm.FarmStage);
         if (farm.FarmStage != FarmStage.Ripe && !cleanup) {
             w.Status = farm.FarmStage == FarmStage.Growing && Farms.Dry(farm) ? "Waiting for water" : "Waiting for the wheat to grow";

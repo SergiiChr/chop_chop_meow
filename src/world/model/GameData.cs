@@ -176,13 +176,13 @@ public sealed class MarketDef {
 }
 /// <summary>A worker tier's payment up front and daily wage.</summary>
 public sealed record HireOffer(int Upfront, int Wage);
-/// <summary>How a mine is built and how fast it yields.</summary>
+/// <summary>How a mine frame is built and how fast the passage can be excavated.</summary>
 public sealed class MineDef {
     /// <summary>Materials the second stage needs delivered to the site.</summary>
     public Dictionary<string, int> Materials { get; set; } = new();
     /// <summary>Working days of one worker that digging the entrance, and later fitting the frame, each take.</summary>
     public float StageWorkdays { get; set; } = 1;
-    /// <summary>Seconds one miner takes to bring out one ore and one rock.</summary>
+    /// <summary>Seconds one miner takes to excavate one piece of stone.</summary>
     public float Seconds { get; set; } = 2;
     public int Workers { get; set; } = 3;
 }
@@ -339,6 +339,8 @@ public sealed partial class GameData {
             throw new InvalidOperationException("Invalid market in GameData: every good it lists has a price and is taken or sold, and the crate has a price.");
         if (Items.Values.Any(i => i.Speed <= 0 || i.LifeDays < 0 || i.Hunger < 0 || i.Thirst < 0 || i.Hunger > 0 && !i.Food || i.Canned && !i.Food) || Market.Goods.Keys.Any(id => !Items.ContainsKey(id) || id == "coins" || id == World.Crate) || Market.Sells.Values.Any(d => d.Daily <= 0 || d.Steady < 0 || d.Steady > d.Daily || d.Drop <= 0 || d.Drop >= .75f) || Market.Buys.Values.Any(n => n <= 0 || n > CrateCapacity))
             throw new InvalidOperationException("Invalid tool speed or market goods in GameData.");
+        if (MountainStairMaterials.Count == 0 || MountainStairMaterials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
+            throw new InvalidOperationException("Mountain stairs need valid materials.");
         if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
             throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
         if (Mine.Materials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Mine.StageWorkdays <= 0 || Mine.Seconds <= 0 || Mine.Workers <= 0 || Goals.DailyProfit <= 0 || Goals.ProfitDays <= 0)

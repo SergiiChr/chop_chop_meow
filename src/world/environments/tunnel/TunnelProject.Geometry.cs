@@ -67,6 +67,12 @@ public sealed partial class TunnelProject {
     internal bool Stands(Vector2 at) => !RubbleBlocks(at)
         && TunnelTerrain.OnBed(at, HalfWidthAt(at, TunnelTerrain.WallClearance) - TunnelTerrain.WallClearance);
 
+    /// <summary>Whether the tunnel encloses the walkable ground at this point, between its two mouths.</summary>
+    internal bool HasRoofAt(Vector2 at) {
+        float along = TunnelTerrain.Along(at);
+        return along > 0 && along < TunnelTerrain.Length && Stands(at);
+    }
+
     /// <summary>While the fallen rock divides the two regions, a carrier can only reach stores on their side.</summary>
     internal bool RubbleSeparates(Vector2 from, Vector2 to) {
         if (Stage != TunnelStage.ClearRubble || ClearingProgress >= 1) return false;

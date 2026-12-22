@@ -56,6 +56,7 @@ Play accepts Godot arguments after `--`:
 | Option | Effect |
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
+| `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `hoofprints` to see the browsed bush the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -68,10 +69,11 @@ Play accepts Godot arguments after `--`:
 | `--showcase --firebugs` | Show a night meadow with three nettles, a tool station holding a bug net, firebugs hovering round a player who carries a bug net, and one firebug darting off; `--day-phase 0.3` shows the nettles by day, and `--chase` has the player run the firebugs down and net them |
 | `--showcase --rats clearing` | Follow a burrow beside an open berry pile and a covered chest, or use `forest` beside trees without exposed food. `--rat-nights 3` runs three complete nights first, `--rat-seconds` advances into the current night, and `--rat-daylight` shows the morning instead. |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
+| `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
-| `--showcase --cave-play roost1` | Start at the campfire room's bat roost. `roost2` starts at the inland bat roost. Add `--cave-first-person --cave-look-up 65` to look up at the ceiling from the player's eyes. `--bat-nights 8` runs eight dawns before opening the view and reports the valley's bat population at each dawn. `--bat-logged` clears its trees before the first of those dawns. |
+| `--showcase --cave-play roost1` | Start at the campfire room's bat roost. `roost2` starts at the inland bat roost. Add `--cave-first-person --cave-look-up 65` to look up at the ceiling from the player's eyes. `--bat-nights 8` runs eight dawns before opening the view and reports the valley's bat population and new saltpeter deposits at each dawn. `--bat-logged` clears its trees before the first of those dawns. `--cave-play salt-new` starts beside the last new deposit with a pickaxe. |
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
 | `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
 | `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast den` starts at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--strike` starts with the charge unlit and has the player squat by it and light it with flint and steel, `--panel` opens the charge's panel and `--blast-near` stands the player in reach |
@@ -83,6 +85,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
+| `--showcase --mountain-stairs marked\|carved\|supplied\|built` | Show the stages of a stair segment, or two completed segments. Add `--panel` to show the first segment’s page |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -90,6 +93,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
+| `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -219,7 +223,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Left mouse button | Select a resource, building, crate or worker, or place a selected building. Put a held stack into the storage clicked, or let go of it anywhere else. On a piece of paper, walk over and pick it up |
 | B | Open building plans, and the remove selector that takes buildings down |
 | Tab | Open or close the backpack. With a page open, show or hide it under that page |
-| C / V during placement | Turn a building, crate, barrel or pipe 90° |
+| C / V during placement | Turn mountain stairs 15°, or turn another building, a crate, a barrel or a pipe 90° |
 | C outside placement | Open crafting |
 | LMB / RMB while placing steel pipes | Lay a pipe / take up the pipe under the pointer |
 | R / T while placing steel pipes | Turn 90° / cycle the pipe type |
@@ -245,7 +249,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | RMB or double LMB on a hotbar slot | Do the action shown for that item, such as equip a tool, eat food or open a crate |
 | Drag an empty spot on a panel | Move the side panel or the backpack drawer |
 
-Mines face their cliff and open their panel as soon as you place them.
+Mines face their cliff and open their panel as soon as you place them. Mountain stairs also open their panel when marked.
 Other plans and crates stay active until you press Esc or run out of materials or crates.
 Steel pipe placement stays active for removal when you run out of pipes.
 The hotbar starts with an axe, pickaxe, chest, campfire, furnace, anvil, crafting bench, berries and water.
@@ -731,7 +735,7 @@ Those spots stay clear of other buildings.
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
 | Canning station | 2 steel bars, 8 planks |
 | Weapon station | 10 planks, 2 steel sheets, 4 steel parts |
-| Mine | free to mark; its second stage takes 50 wood, 10 iron bars and 50 stone |
+| Mine | free to mark; the frame takes 50 wood, 10 iron bars and 50 stone |
 
 ### Goal Log
 
@@ -749,6 +753,10 @@ Getting a steel bar reveals **Too soft**.
 Completing it reveals **Infinite power**.
 Reaching the Badlands reveals **Build a tunnel** for the settlement. Open the goal and click **GPS · Show tunnel site**
 to point to the exact marking spot in the valley. Finishing the stone lining completes the goal.
+
+The first autumn dawn reveals **Winter is coming**. Each player sees how many of the 30 days their own canned food covers at the normal hunger rate.
+Cans in your backpack count, including those in crates you carry.
+The goal moves to **Completed** once you have enough and returns to the active list if your supply drops below 30 days.
 
 Your first diary page reveals **A success story**, which is yours alone: it counts the pages you have found, and the
 diary in its details opens your Diary as its badge does.
@@ -847,7 +855,7 @@ An item discovered while the map is open reveals its name and icon without reope
   **Ingredient** or **Tool**, and can appear under more than one use. **Buildings** shows what primarily costs this
   material. **Actions** shows what the item is for. A shovel separates **Dig up things.** for stumps, bushes,
   nettles and beach sand from **Dig holes** on open ground. The pickaxe lists **Mine ores** for extracting resources.
-  The pickaxe and hammers share **Building a mine** for preparing it.
+  The pickaxe lists **Excavating a mine** and hammers list **Building a mine**.
   All bottle fills share a single **Bottle** card. Bottle and Steel bucket both show **Transport liquids**.
   Water shows **Drink**, **Water farm plots** and **Water saplings**. Berry jam shows **Food**.
   Routine container handling is not listed.
@@ -1129,7 +1137,7 @@ A load a worker carries goes to the nearest place that asks for it:
 Only when none of those has room does it go to the nearest storage taking everything (A).
 With none of those either, the load goes back, wherever it came from, to the nearest building whose output filter lets it out, up to one stack of it.
 Storage counts by the output filter set on it, so a new chest or placed crate, whose output row holds A, takes back anything it holds.
-A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest and Organic waste, an open mine its ore and stone, and a packing station crates of its good.
+A building with output slots has an output filter of what it outputs: a station its recipe's product, a farm plot its harvest and Organic waste, and a packing station crates of its good.
 With no such place, the load stays in hand: the worker says "Holding … · no accepting storage" and goes on with the jobs of their list that need no hands, such as Produce, Bellows and Farm, until something takes it.
 Workers send a load elsewhere when a filter changes or a slot fills while they carry it.
 A hauler sizes a load carried out again when picking it up, to what the place it goes to still has room for.
@@ -1245,11 +1253,11 @@ Taking down the building or picking up a barrel gives the installed steel pipes 
 | Cabin | Fills a mounted roof barrel through a pipe up the outside wall |
 | Tunnel site | Receives 300 L of fresh water for the stone lining |
 | Cooking table | A brass tap over a splash plate fills the water input for the next queued batch, or batch of what it produces |
-| Farm plot | Four low sprinkler heads top up the soil's 10 L water reserve |
+| Farm plot | Four low sprinkler heads water the soil while the irrigation valve is open |
 | Canning station | Berry jam for the next queued can of jam, or the next one it produces |
 
 A cabin can connect to the line before a roof barrel is mounted.
-Farm sprinklers spray whenever water arrives, even on fallow or ripe plots and when the soil reserve is full.
+An open farm valve lets the sprinklers spray whenever water arrives, including on fallow or ripe plots. Closing it leaves water available to the rest of the pipe network.
 Water fills the line outward from each running pump, up to 1 L per tile.
 A nonempty plumbed barrel supplies its liquid at 1 L/s plus 1 L/s for every 10 L it holds.
 It fills empty pipes even with no building drawing liquid. Its own pipe line does not drain straight back into it.
@@ -1349,8 +1357,8 @@ As new trees grow, the colony grows again.
 
 Pale saltpeter deposits sit in the walls of the passages where you can walk or bend, as veins of crusts climbing the rock.
 Each holds from 10 to 200 saltpeter and is drawn larger the more it holds, shrinking as you mine it.
-Mine one with a pickaxe. Workers do not go underground for it.
-Depleted deposits do not fill back up. At dawn, one new deposit can grow elsewhere on a random cave wall, up to 13 active deposits.
+Mine one with a pickaxe. Workers do not go underground for it. A deposit vanishes when you mine its last piece.
+At dawn, the bats leave new deposits on unused stretches of cave wall. The few bats left after heavy logging produce one small deposit per night where there is room. A larger colony produces more saltpeter.
 
 ## Badlands
 
@@ -1417,6 +1425,19 @@ Outside, the excavated mouths open directly in the mountainside. The retaining w
 The overhead view opens the near wall and follows the far wall up to the crown. Each end arch frames the daylight.
 Beyond the reach of daylight, torches and lamps, both your character and the rock disappear into darkness.
 
+## Mountain stairs
+
+Choose **Mountain stairs** in Building plans. Marking is free. Walk to a dry, clear spot at the foot of a valley rock face.
+Turn the preview with **C** or **V** until it follows the slope uphill. The preview shows the finished steps and railing, and stays visible after you place the survey marker.
+The site panel shows three stages. Hold the right mouse button on the survey marker with a pickaxe to trim the rock.
+Deliver 16 stone to the panel’s supply slot, then hold the right mouse button on the marker with a hammer to fit the steps.
+Use **Worker assignment** to give a worker **Build** or **Haul**. Builders get a pickaxe or hammer from the tool station as the work changes.
+Haulers bring stone from output-enabled storage. One worker can take both jobs. The jobs end when the steps open.
+
+Walk up and mark the next segment at the upper tread. Turn it by up to 45° to follow a bend in the slope.
+The treads meet across the full width of the stairs. Workers can use the steps in either direction while carrying a barrel.
+A survey marker can be removed before the rock is trimmed.
+
 ## Gravel paths
 
 Crush rocks at a bench with a steel hammer for 10 gravel per stone, or cut stone bricks for 1 gravel alongside each pair.
@@ -1450,11 +1471,15 @@ A farm plot (8 wood) is 6×6 tiles and snaps edge to edge with piles and other p
 Put 1 wheat seeds and 1 fertilizer in it and it sows.
 The soil darkens, and over 3 days of watered growth small green straws come up, grow into tall green plants and turn into yellow wheat.
 Wheat uses 10 liters of water per day of growth and pauses when the plot runs dry.
-The plot holds up to 10 liters.
-Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or hold right-click on the plot with a bucket of water selected.
-The blue bar under fertilizer shows how much water is left.
-Dark patches spread across the soil as the bar fills and shrink as the crop uses water.
-When the wheat ripens, the water slot and fill bar hide until the harvest is done.
+Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or water the plot with a selected bucket. A hand watering fills the soil reserve up to 10 L.
+Light rain waters exposed plots. Heavy rain and open sprinklers can push the same reserve past the healthy range of 5–10 L.
+The bar under fertilizer shows how much water is left and marks the healthy range. Damp patches darken the soil. When the panel says **Soaked**, shallow puddles collect in low spots and spread as the reserve rises.
+The crop still grows and uses water while soaked. A full in-game day of continuous soaking kills growing wheat or spoils ripe wheat.
+When the wheat ripens, the water slot hides and the water bar stays visible.
+
+On a plot fitted with sprinklers, turn the **Irrigation valve** in the Farm panel to close or open it.
+The handle lies along the pipe while open and turns a quarter turn when closed.
+A worker on Farm closes it at 10 L and opens it below 5 L when they reach the plot to do the job.
 
 Hold right mouse on a ripe plot to harvest it by hand, no tool needed.
 An assigned worker also harvests, and everyone adds to one shared progress, so you can stop and come back.
@@ -1605,33 +1630,22 @@ An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wage
 
 ## Mines
 
-A mine is marked for free from the building plans, which list what each of its stages takes and what the finished mine brings out.
-The plan snaps to the nearest ore cliff, in front of the middle of its face between its two deposits, and shows a see-through green outline.
-Each cliff takes one mine.
+Mark a mine for free from the building plans. The plan snaps to a cliff between its two deposits, with one mine per cliff.
+Walk through the entrance as soon as it is marked. The overhead view switches to the underground cutaway as you cross the entrance. The valley comes back into view as you step outside.
 
-Clicking the mine shows its three stages:
+Deliver 50 wood, 10 iron bars and 50 stone from the backpack or assign workers to haul them.
+Hold the right mouse button on the supplied mine with a hammer or assign a builder to fit the frame. One builder takes about a working day.
+Workers fetch their hammer or pickaxe from a tool station.
 
-1. A worker with a pickaxe digs the entrance in about one working day.
-2. 50 wood, 10 iron bars and 50 stone go in, hauled from storage by assigned workers or delivered from the backpack.
-3. A worker with a hammer fits the timber frame and the rails, which run into the dark tunnel, in another working day.
+Once the frame is fitted, hold the right mouse button on the rock face with a pickaxe or assign up to three workers to Mine.
+Each piece of stone opens another quarter metre of passage until it reaches 30 metres from the entrance.
+You can follow the face as it moves. The mine panel shows the length of the passage, its stone output, and a lit hard hat for each miner at the face.
+Hover a lit hat for the worker’s name.
 
-You can dig and fit too: hold right mouse on the mine with a pickaxe or a hammer in your backpack, and your work adds to the workers'.
-The entrance is dug at the rock face beside the cave mouth, so you and the workers step up to it.
-
-Workers take the pickaxe and hammer from a tool station.
-
-Up to 3 workers can be assigned to Mine. They mine out of sight underground with pickaxes.
-The mine panel lights a hard hat for each worker underground. Hover a lit hat to see the worker's name.
-Build and Haul jobs do not use those slots. Once the mine is open, its page offers Haul and Mine instead of Build.
-Workers who had Build there lose it when the mine opens and keep their other jobs.
-Assigning a worker to a mine with all three slots taken still gives them Haul, and gives them Build only if the mine is unfinished.
-The cart goes underground with them, and the lantern on the frame lights the area like a torch.
-When nobody is working, the cart stands outside, loaded once there is output.
-
-Each miner brings out one ore and one rock every 1.6 seconds, about half what a worker gets from a deposit, but a mine never runs out.
-Output fills two slots, ore and rocks, of one stack each.
-When either is full, mining stops and a miner carries a load of 12 out to the nearest place that takes it.
-With none, a message says the mine is full with no output available.
+Build and Haul use separate job slots. Fitting the frame removes the Build job and keeps other assignments.
+When the stone output fills, or the miners reach the end, they carry loads out through the entrance to the nearest place that accepts stone.
+The mine reports when they have nowhere to put it. You can take stone from the mine panel.
+An excavated passage stays part of the cliff.
 
 ## Crossing raised and recessed surfaces
 
@@ -1717,6 +1731,24 @@ When the rower steps off alongside a free berth, the boat stays where they tied 
 A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand
 and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.
 The tide refills squares it covers on the island's low shelf. Squares above the high-tide line stay stripped.
+
+### Rough water and boat recovery
+
+You can row beyond the island. Farther offshore, long swells and shorter crossing waves rock the boat from side to side.
+Turn back when the rough-water warning appears.
+Spend a few seconds in the roughest water and the rowboat overturns, drowning everyone aboard.
+Your belongings go into recovery boxes where you boarded.
+
+An overturned rowboat drifts back to the edge of safe water. Take two people in a second boat, row alongside the
+overturned hull and come to a stop. The passenger selects the hull and chooses **Recover boat** to right it and step
+aboard. Each person can then row a boat home.
+
+## Valley deer
+
+Even with wolves in the valley, one or two deer visit from the mountains to feed.
+Deer use narrow ledges and rock steps on mountain faces you cannot walk on. With fewer wolves, more deer come down and stay longer.
+A deer reaches into a bush, pulls back to chew, and leaves a trail of split hoofprints beside it.
+The hoofprints last through the following morning.
 
 ## Wolves and night
 
@@ -1818,6 +1850,9 @@ Once five or more wolves are near the fire, they attack through its light just a
 A wolf that you hit or that has already turned on you ignores both kinds of light and keeps attacking, even on its own.
 One log burns about 4 in-game hours.
 A campfire with no wood left burns anyway while workers sit at it.
+Heavy rain puts out an exposed campfire after 15 continuous in-game minutes.
+It stays out until the heavy rain lets up, then stored wood or seated workers can relight it.
+Campfires inside caves stay dry.
 Cabin windows glow but do not deter wolves; a campfire whose light reaches a cabin's door keeps them off the door.
 
 ### Torch
@@ -2131,6 +2166,7 @@ The sun crosses the sky from dawn to nightfall, so shadows swing round through t
 Daylight shadows meet the ground at boots, tree trunks and the feet of buildings.
 The moon takes the same path at night and waxes and wanes over a cycle of `MoonCycleDays` (8): a full moon casts a faint blue light, while a new moon leaves only firelight, torches, lanterns and cabin windows to see by.
 Night is lit by the moon, ambient light and real fire light from campfires, furnaces and cabin windows.
+Light rain falls in sparse streaks. Heavy rain is denser.
 Trees in front of the player, a worker or a structure turn see-through.
 
 ### Animation
@@ -2162,7 +2198,7 @@ Animations pause with gameplay.
 Sound effects follow the same actions:
 
 - footsteps change on grass, rock, the lake shore and gravel paths;
-- axes, pickaxes, benches and swings have impacts, and fitting a mine's frame clinks on its rails;
+- axes, pickaxes, benches and swings have impacts, and hammer blows land on the mine's frame;
 - hammer blows at the anvil and weapon station land with a short steel clack;
 - a bench crushing rocks rings like a pickaxe on stone in place of its knock;
 - a felled tree cracks as it breaks, a tall one tearing at length, and crashes as it reaches the ground;

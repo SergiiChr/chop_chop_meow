@@ -49,7 +49,11 @@ public static class ProgressionChecks {
             foreach (var (id, b) in data.Buildings) if (b.Cost.Keys.All(have.Contains)) grew |= built.Add(id);
             if (built.Contains(ThingKind.Pile) && have.Any(data.IsFood)) grew |= have.Add("fertilizer");
             // Seeds are bought with berry money to start the first plot.
-            if (built.Contains(ThingKind.Farm) && data.Farm.Sow.Keys.All(id => have.Contains(id) || data.Market.Buys.ContainsKey(id))) foreach (var item in data.Farm.Yield.Keys) grew |= have.Add(item);
+            if (built.Contains(ThingKind.Farm) && data.Farm.Sow.Keys.All(id => have.Contains(id) || data.Market.Buys.ContainsKey(id))) {
+                foreach (var item in data.Farm.Yield.Keys) grew |= have.Add(item);
+                // Rain can soak the first crop, and a hired worker on Farm clears the dead wheat.
+                if (built.Contains(ThingKind.Signpost) && have.Contains("crate") && have.Contains("berries")) grew |= have.Add(Farms.OrganicWaste);
+            }
             foreach (var r in data.Recipes.Values) {
                 bool hasTool = r.Tool == "" || have.Any(id => r.MadeWith(data.Items[id]));
                 bool byHand = r.Hand && hasTool;
@@ -60,8 +64,6 @@ public static class ProgressionChecks {
             }
         }
         var unreachable = data.Items.Keys.Where(id => id != Inventory.Coins && !data.Market.Buys.ContainsKey(id) && !have.Contains(id)).Concat(data.Buildings.Keys.Where(kind => !built.Contains(kind)).Select(kind => kind.Id())).ToList();
-        // The farm checks exercise Organic waste from focused crop damage until normal play has a damage source.
-        unreachable.Remove(Farms.OrganicWaste);
         Require(unreachable.Count == 0, $"everything should be reachable from a fresh start: {string.Join(", ", unreachable)}");
         // Town never takes the tools that make crates, so selling cannot strand the player.
         Require(!data.Market.Sells.Keys.Any(id => id is "stone_chisel" or "wood_hammer"), "bootstrap tools must not be sellable");
@@ -98,9 +100,11 @@ public static class ProgressionChecks {
             "the cave lantern goal should stay hidden in surface progression");
         Require(world.Goals.Status(GoalId.PrivateProperty) == GoalStatus.Hidden,
             "settlement building within the starting claim should leave Private property hidden");
-        // Diary finds, cave burns, and Badlands exploration and build attempts happen outside the route to first automation.
+        Require(world.Goals.Status(GoalId.WinterFood) == GoalStatus.Hidden,
+            "reaching first automation before autumn should leave the winter food goal hidden");
+        // Diary finds, cave burns, Badlands exploration, build attempts on unclaimed land, and autumn are outside the route to first automation.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty or GoalId.WinterFood))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }
