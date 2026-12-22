@@ -421,6 +421,8 @@ Rendering and sound:
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
 | `src/world/environments/terrain/display/TerrainView.cs` | Mountain and valley terrain through the Terrain3D plugin |
+| `src/world/environments/mountain_stairs/MountainStairs.cs`, `src/world/environments/mountain_stairs/model/MountainStairSegment.cs` | Mountain stairs placement, carving, construction and walking geometry |
+| `src/world/environments/mountain_stairs/display/MountainStairProp.cs`, `src/world/environments/mountain_stairs/display/MountainStairsPanel.cs` | Survey marker, treads, landing and the segment’s construction page |
 | `src/world/environments/terrain/display/BedMap.cs` | The baked map of where the drawn water lies, which the terrain draws its beds by |
 | `src/world/environments/scenery/display/EnvironmentPlacement.cs`, `src/world/environments/scenery/display/GroundDressing.cs` | Grass, ferns and flowers from the baked placement, cleared around buildings and paths |
 | `src/paths/display/GravelPathView.cs` | Laid gravel paths as the ground draws them: the map of how far each spot is from the gravel's edge |
@@ -2017,6 +2019,22 @@ For a target within reach (`Construction.InReach`), `RemovalMark.Update` marks t
 A click runs `Construction.Remove` at once.
 Right-click switches between the surface and underground.
 Esc exits.
+
+### Mountain stairs
+
+A Mountain stairs plan places a survey marker at reachable dry ground on a valley rock face or snaps to the upper tread.
+The player turns the segment in 15° increments. Placement samples the rock beneath the centre and both edges so the stairs follow the slope.
+A turn of up to 45° joins the preceding segment. Its first treads change shape to meet the full width of the previous tread.
+Marking is free. The panel shows the three stages with the same `StageTrack` as a mine. Players and workers share progress while trimming the rock with a pickaxe and fitting the steps with a hammer.
+In between, the site accepts `MountainStairMaterials` from the player’s backpack or a worker hauling from output-enabled storage. Builders and haulers reach a joined site from the preceding upper tread. Both jobs end when the steps open.
+
+`MountainStairSegment` defines the footprint and height at every tread. Each segment runs 7 m and rises 2.2 m in sixteen steps.
+`Landing` and `LandingHeight` give the centre and height of the upper edge for connecting a destination.
+`MountainStairs` supplies the completed treads to `WalkingSurfaces` for player movement, worker routes and boot placement.
+`TerrainView` trims rock below the treads and blends the edge into the hillside.
+`MountainStairProp` builds a masonry support that follows the ground and a guard rail on the downhill side.
+The placement preview and the marked site show that same model as a translucent overlay, including any turn from the preceding tread.
+The survey, trimming progress and direction of the turn save and travel with the segment.
 
 ### Gravel paths
 

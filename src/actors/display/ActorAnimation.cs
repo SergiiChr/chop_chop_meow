@@ -1419,7 +1419,7 @@ public static class ActorAnimation {
         new ToolSwing(ChopKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
     private static readonly Blow CuttingLog = new([ThingKind.Log],
         new ToolSwing(MineKeys, 2, ActorRig.AxeHeadPoint, TwoHanded: true, ChopElbowMost));
-    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine, ThingKind.Tunnel },
+    private static readonly Blow Picking = new(new[] { ThingKind.Stone, ThingKind.Iron, ThingKind.Coal, ThingKind.Tin, ThingKind.Saltpeter, ThingKind.Mine, ThingKind.Tunnel, ThingKind.MountainStairs },
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
     private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier, ThingKind.WeaponStation },
         new ToolSwing(HammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
@@ -1614,7 +1614,8 @@ public static class ActorAnimation {
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
             // A mine is dug with a pickaxe, then its frame and rails are hammered in.
             ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
-            ThingKind.Tunnel when backpack["steel_pick"] > 0 => ActorAction.SteelMine,
+            ThingKind.MountainStairs when fitting => ActorAction.Hammer,
+            ThingKind.Tunnel or ThingKind.MountainStairs when backpack["steel_pick"] > 0 => ActorAction.SteelMine,
             ThingKind.Pier => fitting ? ActorAction.Hammer : ActorAction.Idle,
             _ => ActorAction.Idle
         };
@@ -1678,7 +1679,8 @@ public static class ActorAnimation {
 
         return worker.WorkState switch {
             WorkerWorkState.Pumping => assignment?.Kind == ThingKind.Pump ? ActorAction.PumpWater : ActorAction.Pump,
-            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) => StationAction(assignment, data),
+            WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs) => StationAction(assignment, data),
+            WorkerWorkState.Digging when assignment?.Kind == ThingKind.MountainStairs => ActorAction.SteelMine,
             WorkerWorkState.Digging when assignment?.Kind == ThingKind.Tunnel && worker.Tool == "steel_shovel" => ActorAction.Dig,
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle

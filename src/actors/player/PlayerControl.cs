@@ -20,9 +20,9 @@ public abstract record ClickMode {
     /// <summary>The remove selector takes down what the player clicks on the selected layer.</summary>
     public sealed record Remove(Layer Layer = Layer.Surface) : ClickMode;
 
-    internal int QuarterTurns { get; init; }
+    internal int Turns { get; init; }
     /// <summary>The turn of the plan or container awaiting placement, in radians.</summary>
-    public float Rotation => QuarterTurns * Mathf.Pi / 2;
+    public float Rotation => Turns * (Placing == ThingKind.MountainStairs ? MountainStairSegment.Turn : Mathf.Pi / 2);
 
     /// <summary>The kind being placed, or null when a click places nothing.</summary>
     public ThingKind? Placing => this switch { Build build => build.Kind, Container container => Barrel.Is(container.Item) ? ThingKind.Barrel : Lanterns.IsItem(container.Item) ? ThingKind.Lantern : container.Item == Explosives.Item ? ThingKind.ExplosiveCharge : ThingKind.Crate, Dig => ThingKind.Hole, _ => null };
@@ -275,13 +275,14 @@ public sealed class PlayerControl {
         placingHeld = showing;
     }
 
-    /// <summary>Turns a plan or container by a quarter turn and reports whether placement took the key.</summary>
+    /// <summary>Turns a plan or container by one placement increment and reports whether placement took the key.</summary>
     public bool RotatePlacement(int quarters, bool overPanel) {
         PlaceHeld(overPanel);
         var placement = heldPlacement ?? Mode;
         if (placement.Placing is not ThingKind kind || kind == ThingKind.Hole) return false;
         if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) return true;
-        var turned = placement with { QuarterTurns = (placement.QuarterTurns + quarters + 4) % 4 };
+        int fullTurn = kind == ThingKind.MountainStairs ? MountainStairSegment.HeadingCount : 4;
+        var turned = placement with { Turns = (placement.Turns + quarters + fullTurn) % fullTurn };
         if (heldPlacement != null) heldPlacement = turned;
         if (placingHeld || heldPlacement == null) Mode = turned;
         return true;
@@ -363,7 +364,8 @@ public sealed class PlayerControl {
         bool had = gathering.Remaining > 0; world.Gather(gathering, dt); gatherHeld = true;
         // A busy player is told once per click, not every frame the button is held.
         if (world.Occupied) { gathering = null; return direction; }
-        if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel) {
+        if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel ||
+            gathering is { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Carved or MountainStairStage.Built }) {
             world.ResetGather(); gathering = null;
         } else if (world.GatherBlock(gathering) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
         return direction;
@@ -651,7 +653,7 @@ public sealed class PlayerControl {
             return;
         }
         if (t?.IsResource == true || t?.IsPage == true || t?.Kind == ThingKind.Farm || t is { Kind: ThingKind.Mine, MineStage: not MineStage.Open } or { Kind: ThingKind.Pier, PierStage: not PierStage.Open }
-            or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel }) {
+            or { Kind: ThingKind.Tunnel, TunnelStage: TunnelStage.UtilityTunnel } or { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Marked or MountainStairStage.Supplied }) {
             gathering = t; gatherHeld = false;
             // A page has no page of its own to mark.
             if (!t.IsPage) panel.Mark(t);
@@ -759,8 +761,8 @@ public sealed class PlayerControl {
     /// </summary>
     private void Place(Vector2 screen) {
         if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
-                tunnelPlan: Mode.Placing == ThingKind.Tunnel)) return;
-        var at = ground.Round();
+                tunnelPlan: Mode.Placing == ThingKind.Tunnel, mountainStairPlan: Mode.Placing == ThingKind.MountainStairs)) return;
+        var at = Mode.Placing == ThingKind.MountainStairs ? ground : ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();
             return;
@@ -769,7 +771,7 @@ public sealed class PlayerControl {
         if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!fits || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) && CanPlaceAgain()) return;
+        if (!fits || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();
