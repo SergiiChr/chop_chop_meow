@@ -11,7 +11,6 @@ internal sealed class FishingRodView {
     private const float Hang = .20f, WaterContact = .035f;
     private readonly Node3D rod, crank, floatBody, worm, firebug, fish;
     private readonly MeshInstance3D line;
-    private readonly LocalClock castClock = new(.16f);
     private FishingCast? lastCast;
     private Vector3? releasePoint;
 
@@ -49,13 +48,13 @@ internal sealed class FishingRodView {
     internal static Vector2? TargetOnFoot(PlayerState player) => player.FishingCast is { Boat: 0 } cast ? cast.At
         : player.FishingCatch is { Boat: 0 } caught ? caught.At : null;
 
-    internal void Sync(World world, PlayerState player, string? selected, ActorRig rig, float dt, bool usingOars = false) {
+    internal void Sync(World world, PlayerState player, string? selected, ActorRig rig, bool usingOars = false) {
         bool outside = rig.Root.Visible && player.CaveFloor == null && player.RespawnIn <= 0 && !player.Mauled
             && player.SleepingAt == 0 && player.BoatStep == BoatStep.None && player.HeavyCarryId == 0 && !player.BoarHit.HasValue;
         var cast = outside ? player.FishingCast : null;
         rod.Visible = outside && !usingOars && HoldsRod(player, selected);
         if (rod.Visible && cast == null && player.FishingCatch is FishingCatch caught && caught.Rod == selected
-            && caught.Boat == player.BoatId && DrawCatch(world, player, rig, caught, dt)) {
+            && caught.Boat == player.BoatId && DrawCatch(world, player, rig, caught)) {
             lastCast = null;
             return;
         }
@@ -64,7 +63,7 @@ internal sealed class FishingRodView {
         fish.Hide();
         if (crank.Rotation.X != 0) crank.Rotation = Vector3.Zero;
         if (cast is FishingCast water) {
-            DrawCast(world, player, rig, water, dt);
+            DrawCast(world, player, rig, water);
             return;
         }
         lastCast = null;
@@ -74,14 +73,11 @@ internal sealed class FishingRodView {
         }
     }
 
-    private void DrawCast(World world, PlayerState player, ActorRig rig, FishingCast cast, float dt) {
-        float now = world.Time;
-        if (lastCast is not FishingCast last || last.StartedAt != cast.StartedAt || last.At != cast.At || last.Rod != cast.Rod) {
+    private void DrawCast(World world, PlayerState player, ActorRig rig, FishingCast cast) {
+        if (lastCast is not FishingCast last || last.StartedAt != cast.StartedAt || last.At != cast.At || last.Rod != cast.Rod)
             releasePoint = null;
-            castClock.Set(now, now);
-        }
         lastCast = cast;
-        float time = world.Remote ? castClock.Follow(now, now, dt) : now;
+        float time = world.Time;
         float age = Math.Max(0, time - cast.StartedAt);
         var delta = cast.At - player.Pos;
         var forward = delta.LengthSquared() > .0001f ? new Vector3(delta.X, 0, delta.Y).Normalized() : rig.Root.GlobalBasis.Z;
@@ -119,9 +115,8 @@ internal sealed class FishingRodView {
         if (line.Visible) DrawLine(tip, end);
     }
 
-    private bool DrawCatch(World world, PlayerState player, ActorRig rig, FishingCatch caught, float dt) {
-        float now = world.Time;
-        float age = Math.Max(0, (world.Remote ? castClock.Follow(now, now, dt) : now) - caught.StartedAt);
+    private bool DrawCatch(World world, PlayerState player, ActorRig rig, FishingCatch caught) {
+        float age = Math.Max(0, world.Time - caught.StartedAt);
         if (age >= FishingCatch.Seconds) return false;
 
         var delta = caught.At - player.Pos;
