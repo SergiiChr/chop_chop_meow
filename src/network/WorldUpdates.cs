@@ -412,7 +412,7 @@ public sealed class WorldUpdates {
             return changedNumbers.Count == 0 && SetNumbers(rat, Value(then, resident.Then), Value(now, resident.Now));
         if (boatMotion is Range motion && target is Thing { Boat: { } boat }) {
             // The compact writer leaves zeros out. A hull that slows to a stop must drop the previous update's speed.
-            boat.Heading = boat.Speed = boat.TurnSpeed = boat.LaunchLeft = 0;
+            boat.Heading = boat.Speed = boat.TurnSpeed = boat.LaunchLeft = boat.RoughSeconds = 0;
             boat.Helm = boat.Thrust = boat.PierId = boat.Berth = 0;
             var reader = new Utf8JsonReader(Value(now, motion));
             if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return false;

@@ -59,6 +59,33 @@ internal static class BoatSteps {
         return (pier, boat, rower, passenger);
     }
 
+    /// <summary>Starts a rowing crew offshore so exposure checks can focus on the sea they are in.</summary>
+    internal static (Thing Pier, Thing Boat, PlayerState Rower, PlayerState Passenger) OffshoreCrewAt(World world, float along) {
+        var crew = BoardBothAt(world, new Vector2(2.35f, 6.55f), Mathf.Pi / 2);
+        crew.Boat.Pos = Terrain.Point(along, -20);
+        crew.Boat.Boat!.Heading = Terrain.Seaward.Angle();
+        world.Tick(.01f);
+        return crew;
+    }
+
+    /// <summary>Returns a boat down the open side of the Pier so its rower can tie up and step onto the deck.</summary>
+    internal static void RowHome(World world, PlayerState rower, Thing boat, Thing pier, int berth) {
+        using var acting = world.ActAs(rower);
+        // Back out alongside the other hull before turning the bow across it.
+        var departure = boat.Pos;
+        world.Boats.Row(-1, 0);
+        world.Tick(2.3f);
+        Checks.Require(boat.Pos.DistanceTo(departure) > 2, "each boat must be able to back clear after the crossing");
+        RowToward(world, boat, Terrain.Point(271, -17));
+        RowToward(world, boat, pier.ToWorld(new Vector2(2.35f, PierSite.Finger.End.Y + 4)));
+        RowToward(world, boat, world.Boats.DockPoint(pier, berth));
+        var local = (boat.Pos - pier.Pos).Rotated(-pier.Rotation);
+        Checks.Require(world.Boats.Leave(), $"the recovered crew must be able to step onto the Pier from berth {berth + 1}, hull at {local}");
+        world.Tick(Boats.StepSeconds + .01f);
+        Checks.Require(world.Boats.Docked(pier, berth) == boat && rower.BoatId == 0 && world.CanStand(rower.Pos),
+            $"each boat must be moored with its rower on the Pier, hull at {local}, berth {boat.Boat!.Berth + 1}, rider on boat {rower.BoatId}");
+    }
+
     /// <summary>Steer with exactly the same forward and turn commands as WASD, stopping when the bow reaches its destination.</summary>
     internal static void RowToward(World world, Thing boat, Vector2 goal) {
         for (int frame = 0; frame < 2400; frame++) {
