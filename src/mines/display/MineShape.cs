@@ -129,8 +129,9 @@ internal static class MineShape {
                     Quad(s, Behind(Point(x, y)), Behind(Point(x + 1, y)), Behind(Point(x + 1, y + 1)), Behind(Point(x, y + 1)),
                         Vector3.Forward, "5f584f");
             }
-        Vector3 Behind(Vector3 p) => p with { Z = excavated
-            ? -FaceThickness + .125f * (1 + CaveNoise.Ground(p.X * 1.9f, p.Y * 1.9f, 113)) : -FaceThickness };
+        Vector3 Behind(Vector3 p) => p with {
+            Z = excavated ? -FaceThickness + .125f * (1 + CaveNoise.Ground(p.X * 1.9f, p.Y * 1.9f, 113)) : -FaceThickness
+        };
         // The cut reveals some rock beyond the front of the face, so it can be seen from above or from the side.
         for (int x = 0; x < cols; x++) {
             var a = Point(x, rows); var b = Point(x + 1, rows);
