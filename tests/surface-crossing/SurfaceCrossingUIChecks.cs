@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
@@ -10,6 +13,45 @@ public partial class Game {
         await TestClean(CheckAClimbStowsAndRestoresTheSelectedTool);
         await TestClean(CheckAHandStepKeepsABottleSteadyWithALitTorch);
         await TestClean(CheckAHandLandingRecoversToTheHeldMovement);
+        await TestClean(CheckAClimbingWorkerIsDrawnWhereTheGameHasThem);
+    }
+
+    private async Task CheckAClimbingWorkerIsDrawnWhereTheGameHasThem() {
+        var edge = Terrain.Spawn + new Vector2(9, 14);
+        var start = edge - Vector2.Right * 1.3f;
+        var serverPlatform = new WalkingSurfaceSteps.FlatSurface(edge) { Height = 1.5f };
+        var clientPlatform = new WalkingSurfaceSteps.FlatSurface(edge) { Height = 1.5f };
+        Hosted.WalkingSurfaces.Add(serverPlatform);
+        world.WalkingSurfaces.Add(clientPlatform);
+        var worker = AddWorker(Hosted, start);
+        try {
+            await Until(() => world.Workers.Any(copy => copy.Id == worker.Id), "the window's copy of the worker at the ledge", 3);
+            float drawnOff = 0, heightOff = 0;
+            int frames = 0;
+            await Until(() => {
+                // The check walks the worker at the wall until the climb begins: the game carries them through it.
+                if (worker.SurfaceCrossing.Crossing == null && worker.Pos.X < edge.X) Hosted.Walk(worker, edge + Vector2.Right * 1.3f, (float)GetProcessDeltaTime(), .08f, exact: true);
+                var copy = world.Workers.First(candidate => candidate.Id == worker.Id);
+                var report = world.ReportedCrossings.GetValueOrDefault(-worker.Id);
+                if (report.Valid && SurfaceCrossing.Observe(world, report) is SurfaceCrossing crossing) {
+                    float height = crossing.BodyAt(world, report.Phase, report.TravelOn).Height;
+                    var root = view.WorkerRig(worker.Id).Root.GlobalPosition;
+                    // Drawn at the window's copy of the worker's place, eased between updates, and as high as the server's crossing has their feet.
+                    drawnOff = Math.Max(drawnOff, new Vector2(root.X, root.Z).DistanceTo(copy.Pos));
+                    heightOff = Math.Max(heightOff, Math.Abs(root.Y - height));
+                    frames++;
+                }
+                return frames > 0 && worker.SurfaceCrossing.Crossing == null && worker.Pos.X > edge.X && !report.Valid;
+            }, "the worker pulling up onto the 1.5 m ledge", 6);
+            Require(frames > 20, $"the window must follow the worker's climb, saw it on {frames} frames");
+            Require(drawnOff < .001f && heightOff < .001f,
+                $"the window must draw the climbing worker where its copy of the game has them: {drawnOff:F3} m off their place and {heightOff:F3} m off the height of the reported climb");
+        } finally {
+            Hosted.Fire(worker);
+            Hosted.WalkingSurfaces.Remove(serverPlatform);
+            world.WalkingSurfaces.Remove(clientPlatform);
+        }
+        await Until(() => world.Workers.All(copy => copy.Id != worker.Id), "the worker gone from the window", 3);
     }
 
     private async Task CheckAClimbStowsAndRestoresTheSelectedTool() {

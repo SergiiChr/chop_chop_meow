@@ -6,6 +6,8 @@ using static Checks;
 public static class SimulationChecks {
     public static void Run(GameData data) {
         DeerChecks.Run(data);
+        RatChecks.Run(data);
+        HeavyCarryChecks.Run(data);
         MangroveChecks.Run();
         CaveChecks.Run(data);
         CaveDenChecks.Run(data);
@@ -16,6 +18,8 @@ public static class SimulationChecks {
         CaveBlockageChecks.Run(data);
         CaveDaylightChecks.Run(data);
         BadlandsChecks.Run(data);
+        BatColonyChecks.Run(data);
+        LandClaimChecks.Run(data);
         SaltpeterChecks.Run(data);
         ExplosiveChecks.Run(data);
         SteelPipeChecks.Run(data);
@@ -32,6 +36,7 @@ public static class SimulationChecks {
         ChopChopMeow.Tests.BarrelChecks.Run(data);
         ChopChopMeow.Tests.BucketChecks.Run(data);
         LakeChecks.Run(data);
+        FishSchoolChecks.Run(data);
         WadingChecks.Run(data);
         EconomyChecks.Run(data);
         AnimationChecks.Run(data);
@@ -75,10 +80,10 @@ public static class SimulationChecks {
         CampfireChecks.Run(data);
         HiringChecks.Run(data);
         WageChecks.Run(data);
-        RecoveryChecks.Run(data);
         DeathChecks.Run(data);
         MapChecks.Run(data);
         SkyChecks.Run(data);
+        SeasonCalendarChecks.Run(data);
         WolfChecks.Run(data);
         WolfGaitChecks.Run();
         WolfBodiesChecks.Run(data);

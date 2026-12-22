@@ -12,7 +12,7 @@ internal static class TunnelPlaythroughChecks {
 
     private static void CheckTheCrewBuildsTheTunnelFromTheSurveyToAnOpenPassage(GameData data) {
         var world = EmptyWorld(data);
-        var offer = data.HireOffers[0];
+        var offer = data.HireOffers[WorkerTier.Base];
         // Cover all five hires and wages through the day and night shifts in the bounded run.
         Give(world, Inventory.Coins, 5 * (offer.Upfront + 22 * offer.Wage));
         var approach = BadlandsTerrain.Mouth + BadlandsTerrain.Inward * .8f;
@@ -27,7 +27,7 @@ internal static class TunnelPlaythroughChecks {
         var tunnel = site!;
         var sign = world.Add(ThingKind.Signpost, TunnelTerrain.At(-8, -.9f));
         WalkStraightTo(world, TunnelTerrain.At(-8));
-        var crew = Enumerable.Range(0, 5).Select(_ => world.Hire(sign, offer)
+        var crew = Enumerable.Range(0, 5).Select(_ => world.Hire(sign)
             ?? throw new InvalidOperationException("the player must hire each tunnel worker from the signpost")).ToArray();
         WalkStraightTo(world, TunnelProject.Marker);
         Tools(world, TunnelTerrain.At(-7, 1.8f), "steel_pick", 2);

@@ -75,8 +75,9 @@ public sealed partial class CaveTour : Node {
         if (walk >= walks.Count) return;
         float dt = (float)delta;
         if (Hitch > 0) OS.DelayMsec(Hitch);
-        // The tour is about walking: den wolves stay home and the player stays well.
-        World.Me.CaveHunt = null;
+        // The tour is about walking: the dens have no guards and the player stays well.
+        World.S.Wolves.RemoveAll(wolf => wolf.Guard);
+        World.S.DenWolves.RemoveAll(wolf => wolf.Guard);
         (World.Me.Health, World.Me.Hunger, World.Me.Thirst, World.Me.RespawnIn) = (100, 100, 100, 0);
         if ((settle -= dt) > 0) return;
         clock += dt;

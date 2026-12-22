@@ -58,6 +58,8 @@ public sealed class WolfJumps(World world) {
     /// <summary>Moves every jumping wolf on through its jump and notes where each wolf starts the tick.</summary>
     internal void Begin(float dt) {
         foreach (var wolf in world.S.Wolves) {
+            // A wolf in the caves moves on the cave floor, where there are no ledges to jump.
+            if (wolf.CaveFloor != null) { wolf.TickFrom = null; continue; }
             if (wolf.Jump is WolfJump jump) Advance(wolf, jump, dt);
             wolf.TickFrom = wolf.Pos;
         }

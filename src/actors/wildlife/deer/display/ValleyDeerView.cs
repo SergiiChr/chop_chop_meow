@@ -100,7 +100,7 @@ internal sealed class ValleyDeerView {
     }
 
     private sealed class DeerModel {
-        private readonly WildlifeModel doe, stag;
+        private readonly ValleyDeerModel doe, stag;
         private int id;
         private Vector2 pos;
         private double distance, strideDistance;
@@ -108,8 +108,8 @@ internal sealed class ValleyDeerView {
         public bool Seen { get; set; }
 
         public DeerModel(Node3D scene) {
-            doe = new WildlifeModel(WildlifeKind.Deer, false, TerrainView.CliffHeight);
-            stag = new WildlifeModel(WildlifeKind.Deer, true, TerrainView.CliffHeight);
+            doe = new ValleyDeerModel(false, TerrainView.CliffHeight);
+            stag = new ValleyDeerModel(true, TerrainView.CliffHeight);
             scene.AddChild(doe.Root);
             scene.AddChild(stag.Root);
             Reset();

@@ -6,8 +6,7 @@ using static Checks;
 public static class FarmSprayModelChecks {
     public static void Run() {
         var farm = (FarmProp)WorldModels.Build(new Thing { Id = 1, Kind = ThingKind.Farm });
-        farm.Crops[0].Visible = farm.Crops[3].Visible = true;
-        farm.Crops[1].Free(); farm.Crops[2].Free();
+        farm.ShowCrop(Farms.RipeLook);
         var plumbing = farm.Plumbing!;
         plumbing.Show(true);
         Require(farm.Body.FindChild("FarmSpray", true, false) is MeshInstance3D, "A plumbed farm should have a spray mesh.");
@@ -17,6 +16,11 @@ public static class FarmSprayModelChecks {
         Require(spray.Visible, "A receiving farm should show its spray.");
         int triangles = ModelSteps.Triangles(farm.Root);
         Require(triangles <= 2500, $"The fitted mature farm with active spray must stay within 2,500 triangles, got {triangles}.");
+        for (int look = Farms.FirstRemainsLook; look <= Farms.LastRemainsLook; look++) {
+            farm.ShowCrop(look);
+            triangles = ModelSteps.Triangles(farm.Root);
+            Require(triangles <= 2500, $"The fitted damaged farm with active spray must stay within 2,500 triangles, got {triangles}.");
+        }
 
         var arrays = spray.Mesh!.SurfaceGetArrays(0);
         var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();

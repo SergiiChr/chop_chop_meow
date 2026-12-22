@@ -71,7 +71,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
 
     /// <summary>What a job does here: the table's words, with a haul's goods and a mine's crew named for the place.</summary>
     private string Hint(JobKind job) => job switch {
-        JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters wheat with a steel bucket and carries the harvest to storage.",
+        JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters wheat with a steel bucket and carries out the harvest and Organic waste.",
         JobKind.Build when BuildsBoats(job, t) => "Finishes boats in the shed. Starts new boats when the Pier is producing Boat and a berth is free.",
         JobKind.Build when t.Kind == ThingKind.Pier => "Builds the supplied Pier with a hammer, then works on boats in the shed.",
         JobKind.Build when t.Kind == ThingKind.Mine => "Digs the entrance and fits the frame. Needs a pickaxe, then a hammer.",
@@ -153,6 +153,11 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         tick.AddThemeFontOverride("font", Style.Bold);
         // A full mine refuses the worker, so the box shows what actually happened.
         ticks.Tick(tick, () => World.HasDuty(worker, t.Id, job), on => world.SetDuty(worker, t, job, on));
+        var definition = World.Def(job);
+        if (definition.RequiresSkilled != null) ticks.Watch(() => !World.HasDuty(worker, t.Id, job) && !definition.Allows(worker, t), blocked => {
+            tick.Disabled = blocked;
+            tick.TooltipText = blocked ? JobDef.SkilledRequired : "";
+        });
         line.AddChild(tick);
         var elsewhere = new List<Duty>();
         foreach (var duty in worker.Duties) if (duty.Thing != t.Id) elsewhere.Add(duty);

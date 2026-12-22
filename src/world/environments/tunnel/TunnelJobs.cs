@@ -82,8 +82,9 @@ internal sealed class TunnelJobs(World world) {
             w.TunnelRepositioning = false;
         }
         w.WorkState = lining ? WorkerWorkState.Hammering : WorkerWorkState.Digging;
-        w.TunnelWorkClock = Math.Min(w.TunnelWorkClock + dt, stroke);
-        project.Work(site, dt);
+        float worked = dt * w.WorkRate;
+        w.TunnelWorkClock = Math.Min(w.TunnelWorkClock + worked, stroke);
+        project.Work(site, worked);
         return true;
     }
 
@@ -133,10 +134,10 @@ internal sealed class TunnelJobs(World world) {
         if (starting) w.TunnelWorkClock = index % 3 * ShovelStrokeSeconds / 3;
         w.TunnelPile = pile;
         w.TunnelPickup = false;
-        float worked = Math.Min(dt, project.StageSeconds - site.Progress);
+        float worked = Math.Min(dt * w.WorkRate, project.StageSeconds - site.Progress);
         w.TunnelWorkClock = (w.TunnelWorkClock + worked) % ShovelStrokeSeconds;
         Shovel(w, site, worked);
-        dt -= worked;
+        dt -= worked / w.WorkRate;
         if (dt > 0) FinishShovelStroke(w, site, ref dt);
         return true;
     }
@@ -160,10 +161,10 @@ internal sealed class TunnelJobs(World world) {
     private bool FinishShovelStroke(Worker w, Thing site, ref float dt) {
         if (!ShovellingAtFace(w)) return false;
         float left = ShovelStrokeSeconds - w.TunnelWorkClock;
-        float worked = Math.Min(dt, left);
+        float worked = Math.Min(dt * w.WorkRate, left);
         w.TunnelWorkClock = worked == left ? 0 : (w.TunnelWorkClock + worked) % ShovelStrokeSeconds;
         Shovel(w, site, worked);
-        dt -= worked;
+        dt -= worked / w.WorkRate;
         if (dt > 0) w.WorkState = WorkerWorkState.Idle;
         return dt <= 0;
     }
@@ -222,7 +223,7 @@ internal sealed class TunnelJobs(World world) {
             else w.TunnelWorkClock = stagger;
             return true;
         }
-        w.TunnelWorkClock += dt;
+        w.TunnelWorkClock += dt * w.WorkRate;
         if (w.TunnelWorkClock < 0) return true;
         w.WorkState = WorkerWorkState.TunnelPicking;
         if (w.TunnelWorkClock < PickUpSeconds) return true;

@@ -22,53 +22,45 @@ public static class LakeAppearance {
     /// </summary>
     private const double WaterLoop = 800;
     private static readonly StringName WavesUniform = "water_waves", TimeUniform = "water_time";
-    /// <summary>Seconds the water has moved for, kept in double precision so it never loses its step however long the game runs.</summary>
+    /// <summary>Seconds into the game the water is drawn at.</summary>
     private static double clock;
 
     /// <summary>
-    /// Moves every water surface on by <paramref name="dt"/> seconds: by the game's own clock, so the water stands still
-    /// while the game is paused, and with each wave's phase kept below a turn, so nothing jumps however long it runs.
+    /// Shows every water surface as it is <paramref name="time"/> seconds into the game, the game's own time, so a hull
+    /// rides the same waves the game floats it on, with each wave's phase kept below a turn so nothing jumps.
     /// </summary>
-    internal static void Advance(float dt) {
-        clock += dt;
+    internal static void Advance(double time) {
+        clock = time;
         // The sea and the lake share their waves' lengths, and so their speeds.
         var waves = WaterBody.Sea.Waves;
         RenderingServer.GlobalShaderParameterSet(WavesUniform, new Vector3(Phase(waves[0].W), Phase(waves[1].W), Phase(waves[2].W)));
         RenderingServer.GlobalShaderParameterSet(TimeUniform, (float)(clock % WaterLoop));
     }
 
-    /// <summary>How far round its turn a wave of <paramref name="length"/> metres is: its crests run at the speed deep water gives that length, slowed to the water's speed.</summary>
-    private static float Phase(float length) {
-        double k = Math.Tau / length;
-        return (float)(Math.Sqrt(Movement.Gravity * k) * WaterBody.Speed * clock % Math.Tau);
-    }
+    private static float Phase(float length) => WaterBody.Phase(length, clock);
+
+    /// <summary>The time the water is drawn at: the game's, or the review's fixed moment for a still view.</summary>
+    internal static double WaveTime(bool still) => still ? ReviewSeconds : clock;
 
     /// <summary>The sea waves under a floating hull, using the phases and vertical displacement of waves.gdshaderinc.</summary>
-    internal static float SeaHeight(Vector2 at, bool still = false) {
-        float height = Level;
-        foreach (var wave in WaterBody.Sea.Waves) {
-            float k = MathF.Tau / wave.W;
-            float phase = still ? MathF.Sqrt(9.8f * k) * WaterBody.Speed * ReviewSeconds : Phase(wave.W);
-            var direction = new Vector2(wave.X, wave.Y).Normalized();
-            height += .25f * wave.Z / k * MathF.Sin(k * direction.Dot(at) - phase);
-        }
-        return height;
-    }
+    internal static float SeaHeight(Vector2 at, bool still = false) => Level + WaterBody.SeaRise(at, WaveTime(still));
 
     /// <summary>Adds the lake's water surface, which ends at the shore that bounds walking.</summary>
-    public static void BuildLakeAppearance(Node3D parent, bool still) {
+    internal static FishSchoolView BuildLakeAppearance(Node3D parent, bool still) {
         float reach = Terrain.LakeRadius * 1.05f;
         var mesh = Grid(Steps(0, Mathf.Tau, WaterBody.Spacing / reach), Steps(0, 1, WaterBody.Spacing / reach), (angle, share) => {
             float shore = Terrain.Shore(angle) * share;
             return new Vector3(MathF.Cos(angle) * shore, 0, MathF.Sin(angle) * shore);
         });
+        var material = CreateMaterial(WaterBody.Lake, still);
         parent.AddChild(new MeshInstance3D {
             Name = "lake_water_surface",
             Mesh = mesh,
-            MaterialOverride = CreateMaterial(WaterBody.Lake, still),
+            MaterialOverride = material,
             Position = new Vector3(Terrain.Lake.X, Level, Terrain.Lake.Y),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
+        return new FishSchoolView(material, FishingWater.Lake);
     }
 
     /// <summary>The material of <paramref name="body"/>'s water; <paramref name="still"/> holds its waves at one moment.</summary>

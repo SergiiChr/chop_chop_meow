@@ -96,7 +96,10 @@ public sealed class DeerHabitat(World world) {
         int standing = ((1 << WolfPatrols.Dens.Length) - 1) & ~world.S.DensDestroyed;
         // In daylight and when the wolves head home, count the dens that will send wolves out again.
         if (!world.Dusk || world.WolfPatrols.WolvesRetreat) return BitOperations.PopCount((uint)standing) * world.Data.WolvesPerDen;
-        return world.Wolves.Count + BitOperations.PopCount((uint)(standing & ~world.S.DensOut)) * world.Data.WolvesPerDen;
+        int patrolling = 0;
+        foreach (var wolf in world.Wolves)
+            if (wolf.CaveFloor == null) patrolling++;
+        return patrolling + BitOperations.PopCount((uint)(standing & ~world.S.DensOut)) * world.Data.WolvesPerDen;
     }
 
     internal void Tick(float dt) {

@@ -9,7 +9,7 @@ public partial class Game {
     private Task RunDebugChestUIChecks() => TestClean(CheckDebugChestShowsANewSlotWhileOpen);
 
     private async Task CheckDebugChestShowsANewSlotWhileOpen() {
-        var at = FreeSpotNearby(ThingKind.Chest);
+        var at = ClearSpotNearby(.3f);
         var chest = Hosted.Add(ThingKind.Chest, at);
         chest.Inventory.UnlimitedSlots = true;
         chest.Inventory.Add("wood", 320);
