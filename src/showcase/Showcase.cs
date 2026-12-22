@@ -77,6 +77,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// </summary>
     private void Stage() {
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
+        if (Launch.Value("--valley-deer") is string deer) {
+            new DeerReview(world, view).Show(deer);
+            panel.Close();
+            if (Launch.Has("--hide-ui")) ui.Visible = false;
+            return;
+        }
         if (Launch.Has("--heavy-carry")) {
             HeavyCarryReview.Show(world, view, panel, Launch.Has("--carry-as-player"), Launch.Has("--steel-beam"), Launch.Has("--carry-grounded"));
             return;
@@ -85,6 +91,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
+        if (Launch.Value("--mountain-stairs") is string stairs) { MountainStairsReview.Show(world, view, panel, ui, stairs); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
         if (Launch.Value("--fish-school-scatter") is string water) { FishSchoolReview(water == "sea"); return; }
         if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }

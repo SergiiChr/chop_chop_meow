@@ -69,6 +69,9 @@ public sealed class Thing {
     [JsonInclude, JsonPropertyName("Keep"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal string? SavedKeep { get => keep; set => Keep = value ?? ""; }
     [JsonInclude, JsonPropertyName("Asked"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal string? SavedAsked { get => asked; set => Asked = value ?? ""; }
     public float Progress { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public MountainStairStage MountainStairStage { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float MountainStairBaseHeight { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MountainStairBend { get; set; }
     /// <summary>Whether a batch is in progress; setting it starts one for what the station produces unless one is already going, as a packing station packs.</summary>
     [JsonIgnore] public bool Processing { get => Batch != BatchFor.None; set => Batch = !value ? BatchFor.None : Batch == BatchFor.None ? BatchFor.Mark : Batch; }
     /// <summary>Rounds of work ended here since the world loaded; a worker reads their job list again after each.</summary>
@@ -405,6 +408,10 @@ public sealed class SaveState {
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
+    public List<ValleyDeer> ValleyDeer { get; set; } = new(DeerHabitat.RouteCount);
+    public List<DeerHoofprints> DeerHoofprints { get; set; } = new(24);
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int NextDeerRoute { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextDeerVisit { get; set; }
     public List<RatBurrow> RatBurrows { get; set; } = new();
     /// <summary>The day whose rats are out this night, or zero between nights.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RatNight { get; set; }
@@ -535,7 +542,8 @@ public sealed partial class World {
         Bats = new BatColonies(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
         LandClaims = new LandClaims(this);
-        WalkingSurfaces.Add(Piers);
+        MountainStairs = new MountainStairs(this);
+        WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs);
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SteelPipes = new SteelPipes(this);
         Holes = new GroundHoles(this); Replaced += Holes.Reset;
@@ -547,6 +555,7 @@ public sealed partial class World {
         Nettles = new Nettles(this);
         RatBurrows = new RatBurrows(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
+        Deer = new DeerHabitat(this); Replaced += Deer.Reset;
         Diary = new Diary(this); Replaced += Diary.Reset;
         Lanterns = new Lanterns(this);
         LeafSpots = new LeafSpots(this); Replaced += LeafSpots.Reset;
@@ -589,6 +598,7 @@ public sealed partial class World {
     public Nettles Nettles { get; }
     public RatBurrows RatBurrows { get; }
     public Firebugs Firebugs { get; }
+    public DeerHabitat Deer { get; }
     public Diary Diary { get; }
     public Lanterns Lanterns { get; }
     /// <summary>
@@ -639,6 +649,7 @@ public sealed partial class World {
     public Mines Mines { get; }
     public Piers Piers { get; }
     public TunnelProject Tunnel { get; }
+    public MountainStairs MountainStairs { get; }
     internal WalkingSurfaces WalkingSurfaces { get; } = new();
     internal Dictionary<int, CrossingRange> ReportedCrossings { get; } = new();
     /// <summary>Cabin doors: stepping in and out, the queue at the door and knocking.</summary>
@@ -1009,7 +1020,7 @@ public sealed partial class World {
     public static readonly ThingKind[] Structures = Array.FindAll(Kinds.All,
         kind => kind != ThingKind.HumanCorpse && HeavyLoad.Of(kind) == null && GatherRules.Of(kind) == null && !Diary.IsPage(kind));
     /// <summary>The kinds that stand in the way; resources, yards, campfires, graves, signposts and mines are walked past.</summary>
-    private static readonly ThingKind[] Blockers = Array.FindAll(Structures, kind => !Construction.IsZone(kind) && kind != ThingKind.Boat && kind is not (ThingKind.Campfire or ThingKind.StrawBed or ThingKind.Grave or ThingKind.Signpost or ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.Hole or ThingKind.Lantern));
+    private static readonly ThingKind[] Blockers = Array.FindAll(Structures, kind => !Construction.IsZone(kind) && kind != ThingKind.Boat && kind is not (ThingKind.Campfire or ThingKind.StrawBed or ThingKind.Grave or ThingKind.Signpost or ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.Hole or ThingKind.Lantern or ThingKind.MountainStairs));
     internal static ReadOnlySpan<ThingKind> WalkBlockers => Blockers;
     /// <summary>Whether a thing of one of the <see cref="Blockers"/> kinds stands on a spot.</summary>
     private static bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
@@ -1048,6 +1059,7 @@ public sealed partial class World {
         ThingKind.Mine => Mines.Task(t),
         ThingKind.Tunnel => TunnelJobs.Task(Tunnel.Stage),
         ThingKind.Pier => "build the Pier",
+        ThingKind.MountainStairs => t.MountainStairStage == MountainStairStage.Marked ? "trim the rock for the stairs" : "fit the steps",
         _ => Phrase("mine ", t.Kind.Id())
     };
     // Status lines are made of a few phrases, names and small numbers, so each line is built once and reused rather than on every tick.
@@ -1123,6 +1135,7 @@ public sealed partial class World {
     }
     public string? GatherBlock(Thing t, bool worker = false) {
         if (t.Kind == ThingKind.Water && !worker && Water.FindBottle(S.Backpack) == null && Vessels.Count(S.Backpack, Water.Empty, Water.Liquid, Water.Capacity) > 0 && !Water.HasBucketRoom(S.Backpack)) return "Your bottles are filled.";
+        if (t.Kind == ThingKind.MountainStairs) return MountainStairs.BuildBlock(t);
         if (t.Kind == ThingKind.Mine) return Mines.BuildBlock(t);
         if (t.Kind == ThingKind.Tunnel) return t.TunnelStage != TunnelStage.UtilityTunnel ? "The utility tunnel is already dug."
             : BestTool(Mines.DiggingTool) == null ? "A pickaxe is required to dig the utility tunnel." : null;
@@ -1175,6 +1188,7 @@ public sealed partial class World {
         var blocked = GatherBlock(t);
         if (blocked != null) { gatherClock = 0; return; }
         if (t.IsLoose) { PickUp(t); return; }
+        if (t.Kind == ThingKind.MountainStairs) { MountainStairs.Work(t, dt); return; }
         if (t.Kind == ThingKind.Mine) { Mines.Work(t, dt); return; }
         if (t.Kind == ThingKind.Tunnel) {
             if (Tunnel.AtDigFace(Player)) Tunnel.Work(t, dt);
@@ -2038,6 +2052,7 @@ public sealed partial class World {
         box == t.Wages && item != Inventory.Coins ? "The wage slot only holds coins." :
         box == t.Burner ? FuelBlock(t, item) :
         box == t.Output ? "Things only come out of here." :
+        box == t.Inventory && t.Kind == ThingKind.MountainStairs ? "Deliver supplies through the mountain stairs panel." :
         box == t.Inventory ? HoldBlock(t, item) :
         box == t.Tools ? SlotBlock(t, item) :
         box == t.WeaponService?.Output ? "Things only come out of here." :
@@ -2744,7 +2759,7 @@ public sealed partial class World {
         }
         // A station, farm plot or mine site that uses the item takes it as storage asking for it does: its input slots, its fuel slot, the materials it lacks.
         foreach (var kind in stationKinds) Users(kind);
-        Users(ThingKind.Farm); Users(ThingKind.Mine); Users(ThingKind.Pier); Users(ThingKind.Tunnel);
+        Users(ThingKind.Farm); Users(ThingKind.Mine); Users(ThingKind.Pier); Users(ThingKind.Tunnel); Users(ThingKind.MountainStairs);
         if (Barrels.PouredLiquid(Data, item, unit) == BerryJam.Liquid) Users(ThingKind.Barrel);
         return best;
 
@@ -3273,6 +3288,7 @@ public sealed partial class World {
         foreach (var t in S.Things.Of(ThingKind.WolfCorpse)) t.Progress = Math.Min(60, t.Progress + dt);
         foreach (var t in Ticking(ThingKind.Mine)) Mines.Tick(t, dt);
         foreach (var t in Ticking(ThingKind.Pier)) Piers.Tick(t);
+        foreach (var t in S.Things.Of(ThingKind.MountainStairs)) MountainStairs.Tick(t);
         foreach (var t in Ticking(ThingKind.Barrel)) PileFilters(t);
         foreach (var t in Ticking(ThingKind.Pile)) { PileFilters(t); if (t.Compost) CompostTick(t, dt); }
         foreach (var t in Ticking(ThingKind.Farm)) Farms.Tick(t, dt);
@@ -3321,6 +3337,7 @@ public sealed partial class World {
         bool wolvesMove = (Dusk || WolfPatrols.AnyOut()) && (!sleeping || Sleep.Recovering);
         if (wolvesMove) { WolfJumps.Begin(dt); WolfPatrols.TickDens(dt); }
         if (!sleeping || Sleep.Recovering) CaveDens.Tick(dt);
+        Deer.Tick(dt);
         acting.Clear(); acting.AddRange(S.Players);
         foreach (var p in acting)
             using (ActAs(p)) {
@@ -3479,6 +3496,11 @@ public sealed partial class World {
             }
             if (!S.Remembered.TryGetValue(t.Id, out var memory)) S.Remembered[t.Id] = memory = new Thing { Id = t.Id, Kind = t.Kind, Rotation = t.Rotation, BedBuiltAt = t.BedBuiltAt };
             memory.RememberedPlumbing = t.PlumbingInstalled;
+            if (t.Kind == ThingKind.MountainStairs) {
+                memory.MountainStairBaseHeight = t.MountainStairBaseHeight;
+                memory.MountainStairBend = t.MountainStairBend;
+                memory.MountainStairStage = t.MountainStairStage;
+            }
             memory.Compost = t.Compost;
             if (HeavyLoad.Of(t.Kind) != null) memory.Rotation = t.Rotation;
             memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
@@ -3558,7 +3580,7 @@ public sealed partial class World {
     /// </summary>
     private bool ValidSettlement(SaveState save) {
         if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
-            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations)) return false;
+            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || !float.IsFinite(t.RainDousesAt) || t.RainDousesAt < 0 || t.Kind != ThingKind.Campfire && t.RainDousesAt != 0
@@ -3637,7 +3659,7 @@ public sealed partial class World {
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !Enum.IsDefined(t.MineStage) || !Piers.Valid(t) || !MountainStairs.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.RatBurrows == null || loaded.RatNight < 0 || loaded.RatNight > (int)(loaded.Time / Data.DaySeconds) + 1
             || loaded.RatBurrows.Any(b => b == null || !b.Valid() || b.Id >= loaded.NextId)
             || loaded.RatBurrows.Select(b => b.Id).Distinct().Count() != loaded.RatBurrows.Count)

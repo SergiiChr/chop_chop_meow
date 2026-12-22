@@ -17,6 +17,13 @@ public sealed class Deaths(World world) {
     /// </summary>
     public void Die(bool blown = false) => Die(blown ? DeathCause.Blast : DeathCause.Collapse);
 
+    internal void Drown(PlayerState player) {
+        using var acting = world.ActAs(player);
+        S.Health = S.Actor.BonusHealth = 0;
+        S.Actor.Drowned = true;
+        Die(DeathCause.Drowning);
+    }
+
     internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
         bool blown = cause == DeathCause.Blast;
         bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge;
@@ -65,7 +72,8 @@ public sealed class Deaths(World world) {
         if (corpseId != 0 || S.Players.Contains(S.Actor)) world.WolfMeals.Release(S.Actor.Id);
         if (S.Mauled) { world.Say(ate); return; }
         string location = aboard ? "where you boarded the boat" : "where you fell";
-        world.Say(wolfKill ? ate : $"You collapsed. Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
+        string causeText = cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
+        world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
     }
 
     /// <summary>Counts down the acting player's respawn and brings them back once it runs out.</summary>
@@ -83,6 +91,7 @@ public sealed class Deaths(World world) {
         string where = cabin == null ? "You wake in the clearing." : "You wake in the cabin.";
         world.Say(S.Actor.Blown ? where : $"{where} Recover your belongings from the box.");
         S.Actor.Blown = false;
+        S.Actor.Drowned = false;
     }
 
     /// <summary>A recovery box for what the acting player cannot carry, on the ground they stand on: in the caves, on the cave floor there.</summary>

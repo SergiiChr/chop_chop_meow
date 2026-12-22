@@ -14,7 +14,7 @@ public sealed class Construction(World world) {
     internal const float ShoreRoom = .8f;
     /// <summary>Ground the middle of a building or a yard, or a cabin's door, can go on: open, and <see cref="ShoreRoom"/> back from the lake's shore.</summary>
     /// <summary>For a player underground it is open cave floor on their level, where they could stand upright.</summary>
-    internal bool DryOpen(Vector2 p) => world.Caves.Underground ? world.Caves.Open(p) : DryGround(p) && !world.Piers.Walkable(p);
+    internal bool DryOpen(Vector2 p) => world.Caves.Underground ? world.Caves.Open(p) : DryGround(p) && !world.Piers.Walkable(p) && !world.MountainStairs.Reserved(p, 0);
     private bool DryGround(Vector2 p) => world.CanStand(p) && !Terrain.Sea(p) && !Terrain.InLake(p, ShoreRoom) && !BadlandsTerrain.InWater(p);
     /// <summary>
     /// The spots each kind of building is worked from, relative to it as placed unturned, each with what refuses a placement that leaves it off dry, open ground:
@@ -33,11 +33,12 @@ public sealed class Construction(World world) {
     public const float ZoneSize = 3;
     internal static bool IsQuarterTurn(float rotation) => rotation is 0 or Mathf.Pi / 2 or Mathf.Pi or 3 * Mathf.Pi / 2;
     internal static bool ValidRotation(ThingKind kind, float rotation) => rotation == 0 ||
-        (kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel) && IsQuarterTurn(rotation));
+        (kind == ThingKind.MountainStairs ? MountainStairSegment.ValidRotation(rotation) : kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel) && IsQuarterTurn(rotation));
     /// <summary>
     /// Snaps a mine to its cliff, a yard to a neighboring yard's grid, and gravel paths and pipes to tile centers.
     /// </summary>
     public Vector2 Snap(ThingKind kind, Vector2 p) {
+        if (kind == ThingKind.MountainStairs) return world.MountainStairs.Snap(p);
         if (kind == ThingKind.Tunnel) return p.DistanceSquaredTo(TunnelProject.Marker) <= 1.5f * 1.5f ? TunnelProject.Marker : p;
         if (kind == ThingKind.Mine) return Mines.Snap(p);
         if (kind == ThingKind.Pier) return PierSite.Snap(p);
@@ -85,6 +86,8 @@ public sealed class Construction(World world) {
         }
         // A charge may go by a den's mouth: its blast brings the den down.
         if (!below && kind != ThingKind.ExplosiveCharge && world.WolfPatrols.NearStandingDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
+        if (kind == ThingKind.MountainStairs) return world.MountainStairs.PlacementBlock(p, rotation);
+        if (!below && world.MountainStairs.Reserved(p, World.Footprint(kind))) return "Leave the mountain stairs clear.";
         if (kind == ThingKind.Tunnel) return world.Tunnel.PlacementBlock(p);
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p)
@@ -258,6 +261,10 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.GravelPath) { world.GravelPaths.Lay(Terrain.TileAt(p)); world.Play("place_building", p); return null; }
         if (kind == ThingKind.SteelPiping) { world.SteelPipes.Lay(Terrain.TileAt(p), rotation, pipeShape); world.Play("place_building", p); return null; }
         var t = world.Add(kind, p, rotation: rotation); world.Settle(t); world.Play("place_building", p);
+        if (kind == ThingKind.MountainStairs) {
+            world.MountainStairs.SetStart(t);
+            world.Made?.Invoke(world.S.Actor.Id, t.Id);
+        }
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }
         if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Dig the entrance with a pickaxe, or assign a worker to."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
         if (kind == ThingKind.Tunnel) {
@@ -272,6 +279,7 @@ public sealed class Construction(World world) {
     /// </summary>
     private string? DismantleBlock(Thing t) {
         if (t.Kind == ThingKind.Tunnel) return "The tunnel is part of the cliff.";
+        if (t.Kind == ThingKind.MountainStairs && t.MountainStairStage != MountainStairStage.Marked) return "The mountain stairs are part of the rock face.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
         foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";
@@ -317,7 +325,7 @@ public sealed class Construction(World world) {
             var buildings = world.ThingsOf(kind);
             for (int i = buildings.Count - 1; i >= 0; i--) {
                 var building = buildings[i];
-                if (TrunkOverlaps(building.Pos - centre, kind, radius)) Crush(building);
+                if (kind != ThingKind.MountainStairs && TrunkOverlaps(building.Pos - centre, kind, radius)) Crush(building);
             }
         }
     }

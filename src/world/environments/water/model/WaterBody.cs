@@ -37,7 +37,20 @@ internal sealed record WaterBody(Vector4[] Waves, Color Deep, Color Shallow, flo
             var direction = new Vector2(wave.X, wave.Y).Normalized();
             rise += .25f * wave.Z / k * Mathf.Sin(k * direction.Dot(at) - Phase(wave.W, time));
         }
-        return rise;
+        float share = OffshoreWater.SwellShare(at);
+        if (share <= 0) return rise;
+        float offshore = OffshoreRise(at, OffshoreWater.Swell, OffshoreWater.CrestSharpness, time)
+            + OffshoreRise(at, OffshoreWater.CrossSwell, OffshoreWater.CrestSharpness * .5f, time)
+            + OffshoreRise(at, OffshoreWater.Chop, 0, time);
+        return rise * Mathf.Lerp(1, OffshoreWater.HighestWaveScale, share) + offshore * share;
+    }
+
+    // The same sharpened crests and phases as the sea shader.
+    private static float OffshoreRise(Vector2 at, Vector4 wave, float sharpness, double time) {
+        float k = Mathf.Tau / wave.W;
+        var direction = new Vector2(wave.X, wave.Y).Normalized();
+        float crest = Mathf.Sin(k * direction.Dot(at) - Phase(wave.W, time));
+        return wave.Z * (crest + sharpness * (crest * crest - .5f));
     }
     /// <summary>World units between a water surface's vertices: three to the shortest wave.</summary>
     internal static readonly float Spacing = Sea.Waves.Concat(Lake.Waves).Min(wave => wave.W) / 3;

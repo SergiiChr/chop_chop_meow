@@ -33,6 +33,7 @@ public static class FerryChecks {
         var crew = HireCrew(world, post, 3);
         var ferry = TheFerry(world);
         Require(ferry.Id == Ferries.Shore, "with no Pier the ferry should land off the open shore");
+        RequireLaneInsideCalmWater(world, ferry);
         UntilLanded(world, ferry);
         Require(crew.All(w => w.Passage == Passage.Aboard), $"the crew should still be aboard as the ferry stops, not {string.Join(", ", crew.Select(w => $"{w.Passage} on {w.Ferry}: {w.Status}"))}");
         var (at, bow) = world.Ferries.PoseOf(ferry);
@@ -53,6 +54,7 @@ public static class FerryChecks {
             var pier = withPier ? PlaceFinishedPier(world) : null;
             var crew = HireCrew(world, post, 4);
             var ferry = TheFerry(world);
+            RequireLaneInsideCalmWater(world, ferry);
             float hired = world.Time;
             UntilLanded(world, ferry);
             if (pier != null) {

@@ -101,6 +101,7 @@ public partial class ModeLabel : VBoxContainer {
             ClickMode.Remove => "REMOVE · Surface · Right click for underground · Esc to finish",
             { Placing: ThingKind.Pier } => "PLACE PIER · Left click sea shore · Esc to cancel",
             { Placing: ThingKind.Tunnel } => "MARK TUNNEL · Left click the cliff outline or GPS site · Esc to cancel",
+            { Placing: ThingKind.MountainStairs } => "MARK MOUNTAIN STAIRS · C / V to turn uphill · Esc to cancel",
             { Placing: ThingKind.Mine } => "PLACE MINE · Left click ground · Esc to cancel",
             ClickMode.Dig => "DIG · Hold right mouse on open ground",
             { Placing: ThingKind kind } => $"PLACE {world.Data.Name(kind).ToUpperInvariant()} · Left click ground · C / V to turn · Esc to cancel",
@@ -109,10 +110,10 @@ public partial class ModeLabel : VBoxContainer {
     }
 }
 
-/// <summary>The respawn countdown, under "You collapsed" for a player no wolf pinned.</summary>
+/// <summary>The respawn countdown and what happened to the player.</summary>
 public partial class DeathLabel : Label {
     private readonly World world;
-    private (bool Dead, bool Mauled, int Seconds) shown;
+    private (bool Dead, bool Mauled, bool Drowned, int Seconds) shown;
 
     public DeathLabel(World world) {
         this.world = world;
@@ -124,9 +125,10 @@ public partial class DeathLabel : Label {
     }
 
     public void Refresh() {
-        var now = (world.Dead, world.Mauled, Seconds: (int)MathF.Ceiling(world.RespawnIn));
+        var now = (world.Dead, world.Mauled, world.Me.Drowned, Seconds: (int)MathF.Ceiling(world.RespawnIn));
         if (now == shown) return;
         shown = now;
-        Text = world.Dead ? $"{(world.Mauled ? "" : "You collapsed\n")}Respawning in {now.Seconds}s" : "";
+        string cause = world.Me.Drowned ? "You drowned\n" : world.Mauled ? "" : "You collapsed\n";
+        Text = world.Dead ? $"{cause}Respawning in {now.Seconds}s" : "";
     }
 }

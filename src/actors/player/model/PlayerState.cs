@@ -64,6 +64,7 @@ public sealed class PlayerState {
     /// <summary>The charge whose fuse this player is striking a light at.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FuseCharge { get; set; }
     public float RespawnIn { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Drowned { get; set; }
     /// <summary>A blast tore this player apart, so on waking they are not told of a box of belongings to recover.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Blown { get; set; }
     /// <summary>A wolf has pinned the player; it stays set through the following death until respawn.</summary>

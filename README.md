@@ -56,6 +56,7 @@ Play accepts Godot arguments after `--`:
 | Option | Effect |
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
+| `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `hoofprints` to see the browsed bush the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -83,6 +84,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
+| `--showcase --mountain-stairs marked\|carved\|supplied\|built` | Show the stages of a stair segment, or two completed segments. Add `--panel` to show the first segment’s page |
 | `--showcase --paths` | Show gravel paths in every shape their tiles join into, two staircases, a path under a chest and a pile of gravel; `--top` looks straight down with the tiles square on screen |
 | `--showcase --hide-ui` | Hide the interface, leaving only the world in a screenshot |
 | `--showcase --steel-vessels` | Show a cabin's ladder and roof barrel, standing and stacked barrels, and vessels on the tool rack, with `--zoom`, `--camera-turn` and `--camera-pitch` for a closer look |
@@ -220,7 +222,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Left mouse button | Select a resource, building, crate or worker, or place a selected building. Put a held stack into the storage clicked, or let go of it anywhere else. On a piece of paper, walk over and pick it up |
 | B | Open building plans, and the remove selector that takes buildings down |
 | Tab | Open or close the backpack. With a page open, show or hide it under that page |
-| C / V during placement | Turn a building, crate, barrel or pipe 90° |
+| C / V during placement | Turn mountain stairs 15°, or turn another building, a crate, a barrel or a pipe 90° |
 | C outside placement | Open crafting |
 | LMB / RMB while placing steel pipes | Lay a pipe / take up the pipe under the pointer |
 | R / T while placing steel pipes | Turn 90° / cycle the pipe type |
@@ -245,7 +247,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | RMB or double LMB on a hotbar slot | Do the action shown for that item, such as equip a tool, eat food or open a crate |
 | Drag an empty spot on a panel | Move the side panel or the backpack drawer |
 
-Mines face their cliff and open their panel as soon as you place them.
+Mines face their cliff and open their panel as soon as you place them. Mountain stairs also open their panel when marked.
 Other plans and crates stay active until you press Esc or run out of materials or crates.
 Steel pipe placement stays active for removal when you run out of pipes.
 The hotbar starts with an axe, pickaxe, chest, campfire, furnace, anvil, crafting bench, berries and water.
@@ -733,6 +735,10 @@ Getting a steel bar reveals **Too soft**.
 Completing it reveals **Infinite power**.
 Reaching the Badlands reveals **Build a tunnel** for the settlement. Open the goal and click **GPS · Show tunnel site**
 to point to the exact marking spot in the valley. Finishing the stone lining completes the goal.
+
+The first autumn dawn reveals **Winter is coming**. Each player sees how many of the 30 days their own canned food covers at the normal hunger rate.
+Cans in your backpack count, including those in crates you carry.
+The goal moves to **Completed** once you have enough and returns to the active list if your supply drops below 30 days.
 
 Your first diary page reveals **A success story**, which is yours alone: it counts the pages you have found, and the
 diary in its details opens your Diary as its badge does.
@@ -1400,6 +1406,19 @@ Outside, the excavated mouths open directly in the mountainside. The retaining w
 The overhead view opens the near wall and follows the far wall up to the crown. Each end arch frames the daylight.
 Beyond the reach of daylight, torches and lamps, both your character and the rock disappear into darkness.
 
+## Mountain stairs
+
+Choose **Mountain stairs** in Building plans. Marking is free. Walk to a dry, clear spot at the foot of a valley rock face.
+Turn the preview with **C** or **V** until it follows the slope uphill. The preview shows the finished steps and railing, and stays visible after you place the survey marker.
+The site panel shows three stages. Hold the right mouse button on the survey marker with a pickaxe to trim the rock.
+Deliver 16 stone to the panel’s supply slot, then hold the right mouse button on the marker with a hammer to fit the steps.
+Use **Worker assignment** to give a worker **Build** or **Haul**. Builders get a pickaxe or hammer from the tool station as the work changes.
+Haulers bring stone from output-enabled storage. One worker can take both jobs. The jobs end when the steps open.
+
+Walk up and mark the next segment at the upper tread. Turn it by up to 45° to follow a bend in the slope.
+The treads meet across the full width of the stairs. Workers can use the steps in either direction while carrying a barrel.
+A survey marker can be removed before the rock is trimmed.
+
 ## Gravel paths
 
 Crush rocks at a bench with a steel hammer for 10 gravel per stone, or cut stone bricks for 1 gravel alongside each pair.
@@ -1704,6 +1723,24 @@ When the rower steps off alongside a free berth, the boat stays where they tied 
 A small sand island lies out past the middle of the mainland beach. Row out until it appears, land on the sand
 and board the same boat for the return. A shovel gathers 10 sand from each dry square, as on the mainland.
 The tide refills squares it covers on the island's low shelf. Squares above the high-tide line stay stripped.
+
+### Rough water and boat recovery
+
+You can row beyond the island. Farther offshore, long swells and shorter crossing waves rock the boat from side to side.
+Turn back when the rough-water warning appears.
+Spend a few seconds in the roughest water and the rowboat overturns, drowning everyone aboard.
+Your belongings go into recovery boxes where you boarded.
+
+An overturned rowboat drifts back to the edge of safe water. Take two people in a second boat, row alongside the
+overturned hull and come to a stop. The passenger selects the hull and chooses **Recover boat** to right it and step
+aboard. Each person can then row a boat home.
+
+## Valley deer
+
+Even with wolves in the valley, one or two deer visit from the mountains to feed.
+Deer use narrow ledges and rock steps on mountain faces you cannot walk on. With fewer wolves, more deer come down and stay longer.
+A deer reaches into a bush, pulls back to chew, and leaves a trail of split hoofprints beside it.
+The hoofprints last through the following morning.
 
 ## Wolves and night
 
