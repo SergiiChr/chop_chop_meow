@@ -14,6 +14,9 @@ internal static class ItemTreeActions {
         if (item == World.TorchItem) yield return "Source of light";
         if (item == World.CampfireFuel) yield return "Feed campfires";
         if (item == TreePlanting.Acorn) yield return "Plant acorn";
+        if (FishingRod.IsLure(item)) yield return "Load into a Fishing rod";
+        if (item == FishingRod.NettleFishLine) yield return "Restring a Fishing rod";
+        if (item == FishingRod.Item) yield return "Fish in the lake or sea";
         if (data.Farm.Sow.ContainsKey(item)) yield return "Sow wheat";
         if (world.Compostable(item)) yield return "Make compost";
         if (def.Hunger > 0) yield return "Eat";

@@ -555,6 +555,7 @@ public sealed partial class World {
         Beach = new Beach(this);
         FishSchools = new FishSchools(this);
         Weather = new Weather(this);
+        FishingRod = new FishingRod(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         RatBurrows = new RatBurrows(this);
@@ -637,6 +638,7 @@ public sealed partial class World {
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
     public Beach Beach { get; }
     public FishSchools FishSchools { get; }
+    public FishingRod FishingRod { get; }
     public SteelPipes SteelPipes { get; }
     private readonly Plumbing plumbing;
     private readonly TunnelJobs tunnelJobs;
@@ -1209,7 +1211,7 @@ public sealed partial class World {
         HurtPlayer(dt * sting);
         if (t.IsDug) {
             t.Progress += dt * Speed(tool);
-            if (DugOut(t)) Unearth(t, S.Backpack);
+            if (DugOut(t) && Unearth(t, S.Backpack)) FishingRod.FindWorm();
             return;
         }
         if (gatherClock < GatherTime(t.Kind, tool)) return;
@@ -1231,7 +1233,7 @@ public sealed partial class World {
         if (amount == 0) { Say("Backpack full. Store or sell some supplies."); return; }
         if (t.Remaining <= 0 && rule?.GoneWhenSpent == true) S.Things.Remove(t);
         Chip(t, tool);
-        if (t.Kind == ThingKind.LeafSpot) LeafSpots.Gather(t, S.Backpack);
+        if (t.Kind == ThingKind.LeafSpot) { LeafSpots.Gather(t, S.Backpack); FishingRod.FindWorm(); }
         Got(item);
         if (Diary.HiddenIn(t.Kind) is var find and not DiaryFind.None) Diary.Roll(find, t.Pos);
     }
@@ -2165,11 +2167,15 @@ public sealed partial class World {
         if (lots <= 0 || !CanBuy(item)) return false;
         if (CartBlock(sign) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.Buy, sign.Id, item: item, count: lots)) return false;
-        int price = LotPrice(item) * lots, units = Lot(item) * lots;
-        if (!Pay(price)) { Say("Not enough coins in your backpack."); return false; }
+        int pricePerLot = LotPrice(item);
+        int lot = Lot(item);
+        if (lots > Coins / pricePerLot || lots > int.MaxValue / lot || !Pay(pricePerLot * lots)) {
+            Say("Not enough coins in your backpack."); return false;
+        }
+        int price = pricePerLot * lots, units = lot * lots;
         Play("buy_coins", sign.Pos);
-        S.Orders.Add(new TradeOrder { Goods = new() { [item] = units }, Buying = true, Value = price, Signpost = sign.Id, Crates = Lot(item) > 1 ? lots : 0, Pos = sign.Pos + Carts.Stand });
-        Say($"Ordered {(Lot(item) > 1 ? $"{lots} {(lots == 1 ? "crate" : "crates")} of " : "")}{units} {Data.Name(item)} for {price} coins."); return true;
+        S.Orders.Add(new TradeOrder { Goods = new() { [item] = units }, Buying = true, Value = price, Signpost = sign.Id, Crates = lot > 1 ? lots : 0, Pos = sign.Pos + Carts.Stand });
+        Say($"Ordered {(lot > 1 ? $"{lots} {(lots == 1 ? "crate" : "crates")} of " : "")}{units} {Data.Name(item)} for {price} coins."); return true;
     }
     // ---------- Crates ----------
     /// <summary>An empty crate, a plain item; a crate holding goods is an <see cref="Item"/> object found by its key, such as <c>crate#17</c>.</summary>
@@ -3183,16 +3189,17 @@ public sealed partial class World {
         }
         if (order.Buying) foreach (string item in order.Goods.Keys) Got(item);
         foreach (var (item, quantity) in goods) {
-            // A full vessel Town sells, such as a water bottle, comes as the vessel holding its liquid.
-            if (Data.Items.GetValueOrDefault(item)?.FullOf is string liquid && Data.VesselFor(liquid) is VesselDef full) {
+            string? liquid = Data.Items.GetValueOrDefault(item)?.FullOf;
+            var full = liquid == null ? null : Data.VesselFor(liquid);
+            if (full != null || Item.IsObject(item)) {
                 // The ones that do not fit wait together in one box, as other goods do.
                 Thing? spare = null;
                 for (int i = 0; i < quantity; i++) {
-                    var bottle = Vessels.Holding(full.Empty, S.NextId++, full.Capacity, liquid, full.Capacity);
-                    if (output.Add(bottle)) continue;
+                    var unit = full == null ? Item.Empty(item, S.NextId++) : Vessels.Holding(full.Empty, S.NextId++, full.Capacity, liquid!, full.Capacity);
+                    if (output.Add(unit)) continue;
                     spare ??= Add(ThingKind.Grave, sign?.Pos + Vector2.One ?? Terrain.Spawn);
                     spare.Inventory.Slots = spare.Inventory.UsedSlots + 1;
-                    spare.Inventory.Add(bottle);
+                    spare.Inventory.Add(unit);
                 }
                 continue;
             }
@@ -3445,6 +3452,7 @@ public sealed partial class World {
         Lanterns.KeepInHand(S.Actor);
         Swings.Tick(dt);
         Shotguns.Tick(dt);
+        FishingRod.Tick();
         if (S.Actor.Id != LocalId) {
             // A guest's window sends the gather they hold until word that they are busy, such as with a find's pop-up, reaches it: until then it stops without a word.
             if (!Occupied && Find(S.Actor.GatherTarget) is { IsLoose: false } held) Gather(held, dt);
@@ -3527,10 +3535,14 @@ public sealed partial class World {
     }
     public string Serialize() => JsonSerializer.Serialize(S, GameData.Json);
     // ---------- Validation of saves and guests ----------
-    /// <summary>Whether an order holds positive counts of known items; one Town is filling may also name a full vessel it sells, such as a water bottle.</summary>
+    /// <summary>Whether the order holds known goods, with individually delivered purchases named by kind and unboxed.</summary>
     private bool ValidOrder(TradeOrder order) {
-        foreach (var (item, count) in order.Goods)
-            if (count <= 0 || !KnownItem(item, true) && !(order.Buying && Data.Items.GetValueOrDefault(item)?.FullOf != null)) return false;
+        foreach (var (item, count) in order.Goods) {
+            if (count <= 0) return false;
+            if (order.Buying && (Item.IsObject(item) || Data.Items.GetValueOrDefault(item)?.FullOf != null)) {
+                if (order.Crates != 0 || !Data.Market.Buys.ContainsKey(item)) return false;
+            } else if (!KnownItem(item, true)) return false;
+        }
         return true;
     }
     /// <summary>
@@ -3561,6 +3573,7 @@ public sealed partial class World {
     private bool ValidObject(Item unit) => unit.Kind switch {
         Lanterns.Item => Lanterns.Valid(unit),
         Shotguns.Item => Shotguns.Valid(unit),
+        ChopChopMeow.FishingRod.Item => ChopChopMeow.FishingRod.Valid(unit),
         Crate => unit.Id > 0 && unit.Contents is { Count: > 0 } goods && ValidInventory(goods, false) && goods.Count <= Data.CrateCapacity && Barrel.In(goods) == null,
         _ => unit.Id > 0 && unit.Contents is { Count: > 0, Items.Count: 1, Slots: 1 } held && held.Layout.Count == 1 && Vessels.LiquidIn(unit) is string liquid
             && Data.CapacityOf(unit.Kind, liquid) is int capacity && held.StackSize == capacity && held.Capacity == capacity && held.Count <= capacity
@@ -3689,7 +3702,7 @@ public sealed partial class World {
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         Tunnel.ClearEmbeddedActors();
-        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); }
+        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); p.FishingCast = null; p.FishingCatch = null; }
         // A server sends this player away again until each player joins.
         var local = loaded.Actor;
         loaded.Absent.Remove(local.Key);

@@ -12,8 +12,8 @@ namespace ChopChopMeow;
 public sealed class Item {
     /// <summary>Puts units in the order takes use them: the soonest to expire first.</summary>
     internal static readonly IComparer<Item> Soonest = Comparer<Item>.Create((a, b) => a.Expires.CompareTo(b.Expires));
-    /// <summary>The kinds whose every unit is an object found by its key: a lantern with its firebugs and a shotgun with its shells.</summary>
-    internal static readonly string[] Keyed = [Lanterns.Item, Shotguns.Item];
+    /// <summary>The kinds whose every unit is an object found by its key.</summary>
+    internal static readonly string[] Keyed = [Lanterns.Item, Shotguns.Item, FishingRod.Item];
     /// <summary>
     /// The kinds that are objects only while they hold something, such as a packed crate, and plain units of their kind
     /// once empty: the crate, the barrel and every vessel's container, filled from the data when it loads.
@@ -25,6 +25,7 @@ public sealed class Item {
     internal static Item Empty(string kind, int id) => kind switch {
         Shotguns.Item => Shotguns.Empty(id),
         Lanterns.Item => Lanterns.Empty(id),
+        FishingRod.Item => new Item { Kind = kind, Id = id },
         _ => throw new ArgumentException($"{kind} is not a kind whose units are objects.", nameof(kind))
     };
 
@@ -35,6 +36,8 @@ public sealed class Item {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float Expires { get; set; }
     /// <summary>How many rounds this shotgun fired since service, stopping at the shot that left it Damaged.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public byte ShotsSinceService { get; set; }
+    /// <summary>Whether this Fishing rod needs new line before it can cast again.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool LineSnapped { get; set; }
     /// <summary>What it holds, such as a lantern's firebugs, or null for nothing.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Inventory? Contents { get; set; }
 

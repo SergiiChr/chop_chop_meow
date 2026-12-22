@@ -50,6 +50,7 @@ public sealed class ActorRig {
     internal const float TorchLightRange = 5, TorchLightAttenuation = 1.4f;
     internal static float TorchLightEnergy(float night) => .3f + night * 1.3f;
     internal LanternWear? Lanterns { get; }
+    internal FishingRodView? Fishing { get; }
     /// <summary>The torso and head, for a film to dress and turn beyond what a <see cref="Pose"/> holds.</summary>
     public Node3D Torso => torso;
     /// <summary>
@@ -101,6 +102,7 @@ public sealed class ActorRig {
 
     internal ActorRig(ActorSkin skin, string? shirtColor, bool lostHands)
         : this(Dressed(skin, shirtColor), lostHands ? HumanShape.WithoutHands : HumanShape.Standard) {
+        if (skin == ActorSkin.Player) Fishing = new FishingRodView(Root);
         if (skin is ActorSkin.Player or ActorSkin.Worker) {
             barrel = VesselShape.AddBarrel(torso, new Vector3(0, -.02f, .36f)).Vessel;
             barrel.Name = "CarriedBarrel";
@@ -371,6 +373,19 @@ public sealed class ActorRig {
 
     /// <summary>Where a fist is from the rig's root, under the pose just shown.</summary>
     public Vector3 Fist(bool left) => FromForearm(left, new Vector3(0, -build.Forearm, Palm));
+
+    /// <summary>Moves a fist with the Fishing rod or its reel while the rest of the pose supports the player.</summary>
+    internal void ReachFishingGrip(Vector3 worldGrip, bool left = false) {
+        var body = hips.Transform * torso.Transform * chest.Transform;
+        var at = body.AffineInverse() * Root.ToLocal(worldGrip);
+        var (raise, outward, bend, roll) = ArmReach.ArmTo(at, left, new Vector3(left ? .8f : -.8f, -1, -.25f),
+            Palm, build.Shoulder(left), build.UpperArm, build.Forearm);
+        var elbow = left ? elbowL : elbowR;
+        (left ? shoulderL : shoulderR).RotationDegrees = new Vector3(-raise, 0, left ? outward : -outward);
+        elbow.RotationDegrees = new Vector3(-bend, 0, 0);
+        RollArm(left, roll);
+        foreach (var (skeleton, joint) in limbs) if (joint == elbow) skeleton.SetBonePoseRotation(1, joint.Quaternion);
+    }
 
     private Vector3 WristCutPoint => Vector3.Down * (HumanShape.WristCut - build.UpperArm);
     /// <summary>Where an arm ends once the hand is gone, measured from the rig's root.</summary>

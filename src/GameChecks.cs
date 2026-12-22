@@ -336,6 +336,7 @@ public partial class Game {
             await RunLakeUIChecks();
             await RunDiaryUIChecks();
             await RunLanternUIChecks();
+            await RunFishingRodUIChecks();
             await RunExplosiveUIChecks();
             await RunDebugChestUIChecks();
             await RunBuildingRemovalUIChecks();

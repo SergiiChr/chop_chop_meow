@@ -53,6 +53,7 @@ public sealed class GroundHoles(World world) {
         if (world.Player.DistanceTo(at) > Reach) return false;
         if (Block(at) is string blocked) { world.Say(blocked); return false; }
         if (Beach.IsSand(at)) world.Beach.Strip(at); else world.Add(ThingKind.Hole, at);
+        world.FishingRod.FindWorm();
         world.Play("dig_toss", at);
         return true;
     }

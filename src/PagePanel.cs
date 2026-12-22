@@ -94,7 +94,7 @@ public abstract partial class PagePanel : VBoxContainer {
             else batch(id);
         };
         panel.Bag.Content.AddChild(NewInventoryGrid(() => world.S.Backpack, null, spared, hint, takes, wanted, BagColumns,
-            use: UseFromBag, put: put, open: panel.OpenLantern, doubleClickLabel: BackpackDoubleClick, updates: panel.Bag.Updates));
+            use: UseFromBag, put: put, open: panel.OpenCarriedItem, doubleClickLabel: BackpackDoubleClick, updates: panel.Bag.Updates));
         panel.Bag.ShowIfOpened();
         if (StoresFromHotbar) panel.Bag.Store = batch;
     }

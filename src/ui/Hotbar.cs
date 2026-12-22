@@ -104,7 +104,7 @@ public partial class Hotbar : PanelContainer {
             RightClick = () => {
                 string id = world.HotbarItem(slot);
                 if (id == World.TorchItem && world.TorchLit) Select(slot);
-                else if (!panel.OpenLantern(id)) Use(slot);
+                else if (!panel.OpenCarriedItem(id)) Use(slot);
             },
         };
         kit.LinkRecipeMap(button, () => world.HotbarItem(slot));
@@ -157,7 +157,7 @@ public partial class Hotbar : PanelContainer {
             bool lantern = Lanterns.IsItem(id);
             var unit = world.S.Backpack.Object(id);
             int bugs = count > 0 && lantern ? Lanterns.BugCount(unit) : -1;
-            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit), id == World.TorchItem && world.TorchLit, Vessels.LiquidIn(unit));
+            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit) || unit?.LineSnapped == true, id == World.TorchItem && world.TorchLit, Vessels.LiquidIn(unit));
             if (shownSlots[slot] == shown) continue;
             shownSlots[slot] = shown;
             button.Controls!.SetItem(world.Data, id);
@@ -192,7 +192,8 @@ public partial class Hotbar : PanelContainer {
             : world.Data.ItemDefinition(id) is { Tool: not "" } ? "Equip" : "Select";
         string? doublePress = id == World.TorchItem ? world.TorchLit ? "Stow" : "Light"
             : CarriedUseLabel(id, unit) ?? (UsesConsume(id, unit) ? null : select);
-        string? right = Lanterns.IsItem(id) ? LanternPanel.OpenForRefill : id == World.TorchItem && world.TorchLit ? select : doublePress;
+        string? right = Lanterns.IsItem(id) ? LanternPanel.OpenForRefill : FishingRod.Is(id) ? FishingRodPanel.OpenForLure
+            : id == World.TorchItem && world.TorchLit ? select : doublePress;
         if (right == null || doublePress == null) return [new("", select), ItemTooltip.RecipeMapShortcut];
         return [new("", select), new("", right, MouseButton.Right), new("Double", doublePress), ItemTooltip.RecipeMapShortcut];
     }

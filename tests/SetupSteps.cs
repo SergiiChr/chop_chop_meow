@@ -122,6 +122,13 @@ internal static class SetupSteps {
     /// <summary>Puts freshly caught firebugs in the backpack, without finding and catching each at night.</summary>
     public static int GiveFirebugs(World world, int count) => world.Firebugs.Catch(world.S.Backpack, count);
 
+    /// <summary>Stocks a Fishing rod for a check that skips the Trading post's ferry trip.</summary>
+    public static string GiveFishingRod(World world) {
+        var rod = Item.Empty(FishingRod.Item, world.S.NextId++);
+        Require(world.S.Backpack.Add(rod), "the backpack should take a Fishing rod");
+        return rod.Key;
+    }
+
     /// <summary>Puts goods in one player's backpack, for the same reason.</summary>
     public static int Give(PlayerState player, string item, int count = 1) => player.Backpack.Add(item, count);
 
@@ -147,6 +154,8 @@ internal static class SetupSteps {
 
     /// <summary>Empties the backpack: the game can only move goods somewhere else.</summary>
     public static void EmptyBackpack(World world) => world.S.Backpack.Clear();
+    /// <summary>Settles every fish school back where it first lies, as an earlier check may have sent one elsewhere.</summary>
+    public static void ResettleFishSchools(World world) => world.S.FishSchoolRelocations.Clear();
 
     /// <summary>Sets the backpack's size so a check can fill it with a few goods: in the game it is always 24 slots.</summary>
     public static void SetBackpackSlots(World world, int slots) => world.S.Backpack.Slots = slots;

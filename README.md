@@ -234,6 +234,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
 | Space otherwise | Swing an axe or fist along the held movement keys, the way your character faces with none held, or where you look in first person |
 | Shotgun selected | You face the pointer, which becomes a red dot, with the barrels on the spot under it, and walk any way with the movement keys. Right mouse button anywhere in the world shoots at that spot, R reloads, Space hits with the butt toward the pointer, and sprinting lowers the gun |
+| Fishing rod selected | Right mouse button casts the loaded lure or reels in. R restrings a rod with a snapped line. |
 | F5 / F9 | Quick save / load to the current slot; until a slot is chosen they open the save or load screen |
 | Escape | Cancel placement, assignment or the walk to a cabin, close a day open in the Diary, close a panel, or open the pause menu with the Goal Log, save, load, options, Controls, new game and quit |
 | `[` / `]` | Glide the overhead camera through a 90° turn in either direction |
@@ -627,6 +628,22 @@ Loose stones and sticks lie about the plains: each picks up the same way as 1 st
 A pickaxe hit on a rock or an ore deposit knocks a loose piece of it off one time in twenty; it flies off and lands within 2 tiles, ready to pick up.
 A pale grey cliff further inland holds tin. Mine it with a pickaxe.
 
+### Rod fishing
+
+Order a Fishing rod from Town at the Trading post and take it from the mailbox when the cart returns.
+Dig or gather leaves to find an occasional worm. A live firebug caught with the bug net also works as a lure.
+Use right mouse on the Fishing rod in the backpack or hotbar to open its Lure slot. It takes one stack of worms or one stack of live firebugs.
+Shift-click a lure in the backpack to load its stack. To switch lures, take the current stack out by clicking the Lure slot.
+Equip the Fishing rod and use right mouse on water to cast with the loaded lure. The player flicks the rod forward and the bobber arcs out to the water.
+You can cast from a lake bank, the sea shore, a finished Pier, or either seat of a rowboat.
+
+Aim for the circling fish shadows. Each cast uses one lure, and water outside a school gives no bite.
+When the bobber dips and **Reel in** appears, use right mouse before the bar runs out to catch a Raw fish.
+On a successful reel, the player winds the handle, lifts the fish out of the water, and brings it to hand.
+The lake and sea give the same Raw fish.
+A larger fish sometimes takes the lure. After you reel it in, it pulls hard and snaps the starter line.
+Make Nettle fish line at a crafting bench, five from one Nettle rope. With the rod equipped and the line in your backpack, press **R** to restring it using one length.
+
 ### Nettles and firebugs
 
 Three nettles come up each night where nobody is looking, until ten stand in the valley.
@@ -882,6 +899,7 @@ You can select Nettle rope with a steel hammer fitted. Pressing **Craft** queues
 The recipe popup gives the same reason. The warning also appears if you choose Nettle rope under **Currently producing** with only a steel hammer.
 Nettles can still be put into the bench's slots by hand, where they wait for a mallet.
 A worker needs the mallet in the slot, so a bench with one hammer slot makes either rope or what a steel hammer makes.
+One Nettle rope makes five Nettle fish line at the bench. Separating the line takes no tool.
 
 A better tool always does a plainer tool's work; the steel chisel works twice as fast as the stone one.
 The stone chisel itself is only knapped by hand.
