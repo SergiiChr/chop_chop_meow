@@ -14,6 +14,7 @@ internal static class FishingRodChecks {
         Test(CheckOneRopeMakesFiveLengthsOfLine, data);
         Test(CheckTheRodHoldsOneKindOfLure, data);
         Test(CheckLureAndBiteTiming, data);
+        Test(CheckASuccessfulReelAwardsOneFishAndClearsTheCatch, data);
         Test(CheckTheSameRodStaysSnappedThroughStorageAndLoading, data);
         Test(CheckLandAndPierCastsUseTheSameWaterTargets, data);
         Test(CheckBothRowboatSeatsCastAndShareTheirBobbers, data);
@@ -103,6 +104,23 @@ internal static class FishingRodChecks {
         FishingRodSteps.CastAndWaitForBite(world, school);
         SafeTick(world, 2);
         Require(!world.FishingRod.Reel() && world.Backpack[FishingRod.RawFish] == 0, "the bite should get away when the time runs out");
+    }
+
+    private static void CheckASuccessfulReelAwardsOneFishAndClearsTheCatch(GameData data) {
+        var world = FishingRodSteps.AtLakeBank(data, out var school);
+        FishingRodSteps.LoadWorms(world, 1);
+        FishingRodSteps.CastAndWaitForBite(world, school);
+        float started = world.Time;
+        Require(world.FishingRod.Reel() && world.FishingRod.Cast == null && world.Backpack[FishingRod.RawFish] == 1,
+            "reeling a normal bite should award its Raw fish immediately");
+        Require(world.Me.FishingCatch is { Water: FishingWater.Lake } caught && caught.At == school && caught.StartedAt == started,
+            "the catch should begin at the cast point and the time of the accepted reel");
+        Require(!world.FishingRod.Reel() && world.Backpack[FishingRod.RawFish] == 1, "reeling again should give no additional fish");
+        string duringReel = world.Serialize();
+        SafeTick(world, 2);
+        Require(world.Me.FishingCatch == null && world.Backpack[FishingRod.RawFish] == 1, "only the animation should expire");
+        world.Deserialize(duringReel);
+        Require(world.Me.FishingCatch == null && world.Backpack[FishingRod.RawFish] == 1, "loading should keep the catch without replaying its reel");
     }
 
     private static void CheckTheSameRodStaysSnappedThroughStorageAndLoading(GameData data) {

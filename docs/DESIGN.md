@@ -2565,7 +2565,8 @@ Reeling a larger fish starts a brief fight and commits the snapped line to the r
 `FishingRod.Restring` takes one Nettle fish line from the backpack and clears the rod's snapped line. The bench makes five line from one Nettle rope.
 The server checks access, the selected rod and the bite window. Updates carry the cast point, start time, lure and bite deadline, and the backpack update carries the rod's line.
 `FishingRodView` uses the shared start time to draw the hand lifting, the rod flicking forward and the bobber and lure arcing to the selected point. The line runs from the rod tip to the bobber throughout the cast.
-An active cast ends when a save loads or its player leaves. The rod's condition and remaining lures carry over.
+On a successful reel the host adds the Raw fish to the backpack and shares a `FishingCatch` with its point and start time. The handle turns, the line shortens, and the fish comes up to the player's hand.
+An active cast or reel animation ends when a save loads or its player leaves. The rod's condition, remaining lures and caught fish carry over.
 
 ### Pier and dry dock
 

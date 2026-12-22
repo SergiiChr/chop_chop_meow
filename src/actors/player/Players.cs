@@ -452,7 +452,7 @@ public sealed partial class World {
         p.SleepingAt = 0;
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
-        p.FishingCast = null;
+        p.FishingCast = null; p.FishingCatch = null;
         S.Players.Add(p);
         // A packed crate's own name is no item, so it leaves no mark.
         foreach (var pair in p.Backpack.Items) if (Data.Items.ContainsKey(pair.Key)) Got(pair.Key);
@@ -475,7 +475,7 @@ public sealed partial class World {
         Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
-        p.FishingCast = null;
+        p.FishingCast = null; p.FishingCatch = null;
         Boats.Disconnect(p);
         S.Players.Remove(p); S.Absent[p.Key] = p;
         Doorways.UnlockEmpty(p.Sheltered);

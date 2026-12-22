@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task RunFishingRodUIChecks() {
         await TestClean(CheckTheCarriedRodOpensAndTakesLures);
-        await TestClean(CheckTheCastDrawsFromTheHostsLureAndStartTime);
+        await TestClean(CheckTheCastAndCatchDrawFromTheHost);
     }
 
     private async Task CheckTheCarriedRodOpensAndTakesLures() {
@@ -48,7 +48,7 @@ public partial class Game {
             && world.HotbarItem(8) == previous, "the spare lures removed and the hotbar restored", 4);
     }
 
-    private async Task CheckTheCastDrawsFromTheHostsLureAndStartTime() {
+    private async Task CheckTheCastAndCatchDrawFromTheHost() {
         var home = world.Player;
         string previous = world.InHand;
         string rod = GiveFishingRod(Hosted);
@@ -65,10 +65,18 @@ public partial class Game {
         await Until(() => world.FishingRod.Cast is { Lure: Firebugs.Item } cast
             && Hosted.FishingRod.Cast is FishingCast sent && cast.StartedAt == sent.StartedAt && cast.At.DistanceTo(target) < .1f,
             "the accepted cast carrying the host's start time, target, and firebug to the window", 3);
+        int fishBefore = world.Backpack[FishingRod.RawFish];
+        await Until(() => world.FishingRod.Cast?.Stage == FishingStage.Bite, "the timed bite reaching the window", 5);
+        await RightClick(target, Terrain.LakeLevel);
+        await Until(() => world.Me.FishingCatch is FishingCatch caught && caught == Hosted.Me.FishingCatch
+            && caught.At.DistanceTo(target) < .1f && world.Backpack[FishingRod.RawFish] == fishBefore + 1,
+            "the host's catch starting the reel animation and adding one Raw fish", 3);
         world.SelectInHand(previous);
         Settle();
+        Drop(Hosted, FishingRod.RawFish, 1);
         Drop(Hosted, rod);
         await WarpAndWait(home);
-        await Until(() => world.FishingRod.Cast == null && world.Backpack[rod] == 0, "the cast and the rod being cleared", 3);
+        await Until(() => world.Me.FishingCatch == null && world.Backpack[rod] == 0 && world.Backpack[FishingRod.RawFish] == fishBefore,
+            "the catch animation, rod, and extra fish being cleared", 3);
     }
 }

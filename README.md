@@ -635,6 +635,7 @@ You can cast from a lake bank, the sea shore, a finished Pier, or either seat of
 
 Aim for the circling fish shadows. Each cast uses one lure, and water outside a school gives no bite.
 When the bobber dips and **Reel in** appears, use right mouse before the bar runs out to catch a Raw fish.
+On a successful reel, the player winds the handle, lifts the fish out of the water, and brings it to hand.
 The lake and sea give the same Raw fish.
 A larger fish sometimes takes the lure. After you reel it in, it pulls hard and snaps the starter line.
 Make Nettle fish line at a crafting bench, five from one Nettle rope. With the rod equipped and the line in your backpack, press **R** to restring it using one length.

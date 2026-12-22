@@ -3657,7 +3657,7 @@ public sealed partial class World {
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         Tunnel.ClearEmbeddedActors();
-        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); p.FishingCast = null; }
+        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); p.FishingCast = null; p.FishingCatch = null; }
         // A server sends this player away again until each player joins.
         var local = loaded.Actor;
         loaded.Absent.Remove(local.Key);

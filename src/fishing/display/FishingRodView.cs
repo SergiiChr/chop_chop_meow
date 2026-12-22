@@ -4,19 +4,19 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>Shows the rod in the fist, the cast through the air, and the bobber at the server's cast point.</summary>
+/// <summary>Shows casting, the line in the water and reeling a fish into hand.</summary>
 internal sealed class FishingRodView {
     private const float WindUp = .16f, Release = .25f, FollowThrough = .36f, HandSettled = .54f, Landed = .82f;
     private const float RestPitch = .337f, LiftedPitch = 1.69f, ForwardPitch = .13f;
     private const float Hang = .20f, WaterContact = .035f;
-    private readonly Node3D rod, floatBody, worm, firebug;
+    private readonly Node3D rod, crank, floatBody, worm, firebug, fish;
     private readonly MeshInstance3D line;
     private readonly LocalClock castClock = new(.16f);
     private FishingCast? lastCast;
     private Vector3? releasePoint;
 
     internal FishingRodView(Node3D parent) {
-        rod = FishingRodShape.Build();
+        rod = FishingRodShape.Build(out crank);
         parent.AddChild(rod);
         floatBody = new Node3D();
         parent.AddChild(floatBody);
@@ -31,25 +31,38 @@ internal sealed class FishingRodView {
         firebug = bug.Root;
         floatBody.AddChild(firebug);
         worm.Position = firebug.Position = Vector3.Down * .19f;
+        fish = FishingGoodsShape.Fish();
+        floatBody.AddChild(fish);
         line = Box(parent, new(.012f, .012f, 1), Vector3.Zero, Mat("ded4a4"));
-        rod.Hide(); floatBody.Hide(); line.Hide(); worm.Hide(); firebug.Hide();
+        rod.Hide(); floatBody.Hide(); line.Hide(); worm.Hide(); firebug.Hide(); fish.Hide();
         line.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     internal static void Warm(Node3D parent) {
         var view = new FishingRodView(parent);
-        view.rod.Show(); view.floatBody.Show(); view.line.Show(); view.worm.Show(); view.firebug.Show();
+        view.rod.Show(); view.floatBody.Show(); view.line.Show(); view.worm.Show(); view.firebug.Show(); view.fish.Show();
     }
 
     internal static bool HoldsRod(PlayerState player, string? selected) => player.FishingCast.HasValue
         || selected != null && FishingRod.Is(selected) && player.Backpack[selected] > 0;
 
+    internal static Vector2? TargetOnFoot(PlayerState player) => player.FishingCast is { Boat: 0 } cast ? cast.At
+        : player.FishingCatch is { Boat: 0 } caught ? caught.At : null;
+
     internal void Sync(World world, PlayerState player, string? selected, ActorRig rig, float dt, bool usingOars = false) {
-        bool outside = rig.Root.Visible && player.CaveFloor == null && player.RespawnIn <= 0 && !player.Mauled && player.SleepingAt == 0 && player.BoatStep == BoatStep.None;
+        bool outside = rig.Root.Visible && player.CaveFloor == null && player.RespawnIn <= 0 && !player.Mauled
+            && player.SleepingAt == 0 && player.BoatStep == BoatStep.None && player.HeavyCarryId == 0 && !player.BoarHit.HasValue;
         var cast = outside ? player.FishingCast : null;
         rod.Visible = outside && !usingOars && HoldsRod(player, selected);
+        if (rod.Visible && cast == null && player.FishingCatch is FishingCatch caught && caught.Rod == selected
+            && caught.Boat == player.BoatId && DrawCatch(world, player, rig, caught, dt)) {
+            lastCast = null;
+            return;
+        }
         floatBody.Visible = cast.HasValue;
         line.Visible = rod.Visible && floatBody.Visible;
+        fish.Hide();
+        if (crank.Rotation.X != 0) crank.Rotation = Vector3.Zero;
         if (cast is FishingCast water) {
             DrawCast(world, player, rig, water, dt);
             return;
@@ -82,13 +95,11 @@ internal sealed class FishingRodView {
             grip = rig.Root.ToGlobal(rig.Fist(false));
         }
         var direction = Direction(forward, pitch);
-        var right = Vector3.Up.Cross(forward).Normalized();
-        rod.GlobalTransform = new Transform3D(new Basis(right, direction.Cross(right), direction), grip);
-        var tip = grip + direction * FishingRodShape.Length;
+        var tip = PoseRod(forward, direction, grip);
 
         var at = fighting ? cast.At + delta.Normalized().Rotated(Mathf.Pi / 2) * (.24f * MathF.Sin(time * 22)) : cast.At;
-        float level = cast.Water == FishingWater.Sea ? Beach.LevelAtTide(world.Beach.Tide) + LakeAppearance.SeaHeight(at) - Terrain.LakeLevel : Terrain.LakeLevel;
-        float bob = cast.Stage == FishingStage.Bite ? .1f - .14f * MathF.Abs(MathF.Sin(time * 17)) : .14f + .025f * MathF.Sin(time * 5);
+        float level = WaterLevel(world, cast.Water, at);
+        float bob = cast.Stage == FishingStage.Bite ? BiteBob(time) : .14f + .025f * MathF.Sin(time * 5);
         var contact = new Vector3(at.X, level + WaterContact, at.Y);
         var end = contact + Vector3.Up * Mathf.Lerp(0, bob - WaterContact, Mathf.SmoothStep(0, .22f, age - Landed));
         if (throwing) {
@@ -107,6 +118,55 @@ internal sealed class FishingRodView {
         firebug.Visible = throwing && cast.Lure == Firebugs.Item;
         if (line.Visible) DrawLine(tip, end);
     }
+
+    private bool DrawCatch(World world, PlayerState player, ActorRig rig, FishingCatch caught, float dt) {
+        float now = world.Time;
+        float age = Math.Max(0, (world.Remote ? castClock.Follow(now, now, dt) : now) - caught.StartedAt);
+        if (age >= FishingCatch.Seconds) return false;
+
+        var delta = caught.At - player.Pos;
+        var forward = delta.LengthSquared() > .0001f ? new Vector3(delta.X, 0, delta.Y).Normalized() : rig.Root.GlobalBasis.Z;
+        float lift = Mathf.SmoothStep(0, .28f, age) * (1 - Mathf.SmoothStep(.99f, FishingCatch.Seconds, age));
+        var relaxed = rig.Root.ToGlobal(rig.Fist(false));
+        rig.ReachFishingGrip(relaxed + (Vector3.Up * .29f + forward * .16f) * lift);
+        var grip = rig.Root.ToGlobal(rig.Fist(false));
+        var tip = PoseRod(forward, Direction(forward, Mathf.Lerp(RestPitch, .91f, lift)), grip);
+
+        float winding = Mathf.SmoothStep(.12f, .92f, age);
+        crank.Rotation = Vector3.Right * (winding * 3 * Mathf.Tau);
+        float handOnReel = Mathf.SmoothStep(0, .16f, age) * (1 - Mathf.SmoothStep(.83f, 1.10f, age));
+        if (handOnReel > 0 && !player.TorchLit && player.LanternInHand == 0)
+            rig.ReachFishingGrip(rig.Root.ToGlobal(rig.Fist(true)).Lerp(crank.ToGlobal(FishingRodShape.ReelGrip), handOnReel), left: true);
+
+        float level = WaterLevel(world, caught.Water, caught.At);
+        var water = new Vector3(caught.X, level + BiteBob(caught.StartedAt), caught.Y);
+        var lifted = tip - Vector3.Up * .42f;
+        var end = water.Lerp(lifted with { Y = water.Y }, Mathf.SmoothStep(0, .88f, age));
+        end.Y = Mathf.Lerp(water.Y, lifted.Y, Mathf.SmoothStep(.38f, .98f, age));
+        end = end.Lerp(grip + forward * .08f, Mathf.SmoothStep(1.05f, FishingCatch.Seconds, age));
+        floatBody.GlobalPosition = end;
+        floatBody.Show(); line.Show(); worm.Hide(); firebug.Hide();
+        DrawLine(tip, end);
+
+        // The mouth stays on the hook as the fish twists, then disappears against the player's hand.
+        var turn = new Basis(Vector3.Up, MathF.Atan2(forward.X, forward.Z) + .42f * MathF.Sin(age * 28));
+        var hang = new Basis(Vector3.Back, -Mathf.Pi / 2 + .21f * MathF.Sin(age * 39));
+        var body = (turn * hang).ScaledLocal(Vector3.One * .84f);
+        fish.GlobalTransform = new Transform3D(body, end - Vector3.Up * .20f - body * FishingGoodsShape.FishMouth);
+        fish.Show();
+        return true;
+    }
+
+    private Vector3 PoseRod(Vector3 forward, Vector3 direction, Vector3 grip) {
+        var right = Vector3.Up.Cross(forward).Normalized();
+        rod.GlobalTransform = new Transform3D(new Basis(right, direction.Cross(right), direction), grip);
+        return grip + direction * FishingRodShape.Length;
+    }
+
+    private static float WaterLevel(World world, FishingWater water, Vector2 at) => water == FishingWater.Sea
+        ? Beach.LevelAtTide(world.Beach.Tide) + LakeAppearance.SeaHeight(at) - Terrain.LakeLevel : Terrain.LakeLevel;
+
+    private static float BiteBob(float seconds) => .1f - .14f * MathF.Abs(MathF.Sin(seconds * 17));
 
     private void DrawLine(Vector3 tip, Vector3 end) {
         var span = end - tip;

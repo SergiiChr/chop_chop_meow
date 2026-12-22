@@ -64,6 +64,7 @@ public sealed class FishingRod(World world) {
         bool inSchool = target.School != null;
         float start = world.Time;
         float until = start + (inSchool ? WaitMinimum + bites.NextSingle() * WaitVariation : OpenSeconds);
+        world.S.Actor.FishingCatch = null;
         world.S.Actor.FishingCast = new(rod.Key, target.Water, target.Access, world.S.Actor.BoatId,
             inSchool ? FishingStage.Waiting : FishingStage.OpenWater, at.X, at.Y, start, until, inSchool && bites.Next(LargeOdds) == 0, lure);
         return true;
@@ -85,6 +86,7 @@ public sealed class FishingRod(World world) {
         }
         world.S.Actor.FishingCast = null;
         if (world.S.Backpack.Add(RawFish, 1) == 0) { world.Say("Backpack full. There was no room for the fish."); return false; }
+        world.S.Actor.FishingCatch = new(cast.Rod, cast.Boat, cast.Water, cast.X, cast.Y, world.Time);
         world.Got(RawFish);
         world.Say("Caught a Raw fish.");
         return true;
@@ -101,6 +103,11 @@ public sealed class FishingRod(World world) {
     }
 
     internal void Tick() {
+        var player = world.S.Actor;
+        if (player.FishingCatch is FishingCatch caught && (world.Time - caught.StartedAt >= FishingCatch.Seconds
+            || player.BoatId != caught.Boat || (caught.Boat == 0 ? world.Occupied : player.BoatStep != BoatStep.None)
+            || SelectedRod()?.Key != caught.Rod))
+            player.FishingCatch = null;
         if (Cast is not FishingCast cast) return;
         if (cast.Stage != FishingStage.Fighting && LiveRod(cast) == null) { world.S.Actor.FishingCast = null; return; }
         if (world.Time < cast.Until) return;

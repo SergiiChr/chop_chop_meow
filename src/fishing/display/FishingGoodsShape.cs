@@ -6,6 +6,8 @@ namespace ChopChopMeow;
 
 /// <summary>The fish, worm and coiled replacement line for item icons and piles.</summary>
 internal static class FishingGoodsShape {
+    internal static readonly Vector3 FishMouth = new(-.305f, 0, 0);
+
     internal static Node3D Fish() {
         var root = new Node3D();
         var scales = Mat("738e86", .4f, .15f);
