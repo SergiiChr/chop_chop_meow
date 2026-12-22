@@ -2494,7 +2494,8 @@ A boat alongside the island or mainland stays afloat while its crew steps onto t
 The sand island rises offshore within the valley's exploration map. Its walking surface, the shape that stops a hull, and the drawn sand share the same shoreline.
 The island comes into view as a boat approaches. The floating hull samples the wave phases used by the sea shader.
 Beyond the sand island and ferry lanes, `OffshoreWater` sets the warning line, the rising swell and the end of navigable sea.
-The sea shader and floating hulls use the same increase in wave height.
+The sea shader and floating hulls use the same swells and shorter waves arriving from different directions.
+The swells have sharper crests and broader troughs. They rise higher where they meet and break in patches of foam.
 `BoatHullPlan.RoughWaterLimit` sets where a rowboat starts counting its time in dangerous water.
 For sea routes, `OffshoreWater.IsDangerous` takes each position of the hull's centre and its hull's limit. A safe route stays shoreward of the limit for the entire trip, including the return.
 This test covers the swell. The boat's movement still checks water boundaries, the island, decks and other hulls.

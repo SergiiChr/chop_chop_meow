@@ -1647,7 +1647,8 @@ The tide refills squares it covers on the island's low shelf. Squares above the 
 
 ### Rough water and boat recovery
 
-You can row beyond the island. Farther offshore, taller waves and stronger rolling warn you to turn back.
+You can row beyond the island. Farther offshore, long swells and shorter crossing waves rock the boat from side to side.
+Turn back when the rough-water warning appears.
 Spend a few seconds in the roughest water and the rowboat overturns, drowning everyone aboard.
 Your belongings go into recovery boxes where you boarded.
 

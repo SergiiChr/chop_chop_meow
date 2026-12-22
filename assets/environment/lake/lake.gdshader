@@ -68,10 +68,28 @@ uniform float low_tide_shift;
 // The three values are the start of the swell, where it reaches full height, and its highest multiplier.
 uniform vec2 seaward;
 uniform vec3 offshore_swell;
+// Direction in xy, height in z and length in w, for the two swells and the shorter chop across them.
+uniform vec4 swell_wave;
+uniform vec4 cross_swell_wave;
+uniform vec4 chop_wave;
+uniform float crest_sharpness;
+global uniform vec3 offshore_wave_phases;
 
 varying vec2 surface_uv; // Where the surface's maps are read, from its world position
 varying vec2 rest_position; // World x and z of the surface where the waves leave it, which the coast's cut follows
 varying float offshore_crest;
+
+// Surface slopes in xy, the height of the wave in z, and the sine of its phase in w.
+vec4 offshore_wave(vec2 at, vec4 parameter, float phase, float sharpness) {
+	float k = TAU / parameter.w;
+	vec2 direction = normalize(parameter.xy);
+	float turn = review_time >= 0.0 ? sqrt(9.8 * k) * wave_speed * review_time : phase;
+	float angle = k * dot(direction, at) - turn;
+	float crest = sin(angle);
+	float height = (crest + sharpness * (crest * crest - 0.5)) * parameter.z;
+	float slope = k * cos(angle) * (1.0 + 2.0 * sharpness * crest) * parameter.z;
+	return vec4(direction * slope, height, crest);
+}
 
 // Where the ground seen at a screen point is, in view space.
 vec3 ground_at(vec2 screen, mat4 inverse_projection) {
@@ -93,7 +111,19 @@ void vertex() {
 		shift.y *= height_scale;
 		tang.y *= height_scale;
 		bin.y *= height_scale;
-		offshore_crest = shift.y;
+		if (swell > 0.0) {
+			vec4 ridge = offshore_wave(rest_position, swell_wave, offshore_wave_phases.x, crest_sharpness);
+			vec4 crossing = offshore_wave(rest_position, cross_swell_wave, offshore_wave_phases.y, crest_sharpness * 0.5);
+			vec4 chop = offshore_wave(rest_position, chop_wave, offshore_wave_phases.z, 0.0);
+			vec3 surface = ridge.xyz + crossing.xyz + chop.xyz;
+			shift.y += surface.z * swell;
+			tang.y += surface.x * tang.x * swell;
+			bin.y += surface.y * bin.z * swell;
+			// The crests foam in patches where the other waves steepen them.
+			float ridge_break = smoothstep(0.92, 0.985, ridge.w) * smoothstep(0.06, 0.65, crossing.w + chop.w * 0.3);
+			float crossing_break = smoothstep(0.90, 0.99, crossing.w) * smoothstep(0.18, 0.85, ridge.w + chop.w * 0.3);
+			offshore_crest = swell * max(ridge_break, crossing_break * 0.7);
+		}
 	}
 	vertex += shift;
 
@@ -162,9 +192,10 @@ void fragment() {
 	color *= 1.0 + pow(caustic_color.r, 1.50) * (1.0 - depth_blend) * 6.0;
 
 	// Foam:
-	float foam_noise = clamp(pow(texture(foam_sampler, (uv * 4.0) - uv_offset).r, 10.0) * 40.0, 0.0, 0.2);
+	float foam_pattern = texture(foam_sampler, (uv * 4.0) - uv_offset).r;
+	float foam_noise = clamp(pow(foam_pattern, 10.0) * 40.0, 0.0, 0.2);
 	float foam_mix = clamp(pow((1.0 - thickness + foam_noise), 8.0) * foam_noise * 0.4, 0.0, 1.0) * foam;
-	foam_mix = max(foam_mix, smoothstep(0.10, 0.25, offshore_crest) * (0.3 + foam_noise));
+	foam_mix = max(foam_mix, offshore_crest * smoothstep(0.38, 0.70, foam_pattern) * 0.32);
 	color = mix(color, vec3(1.0), foam_mix);
 
 	ALBEDO = color;

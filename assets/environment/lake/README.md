@@ -12,7 +12,7 @@ stones in the lake, sand under the sea, also where the sea's waterline wanders i
 UnionBytes (Achim Menzel), released under the MIT licence in `LICENSE`, with its contributors in `AUTHORS.md`.
 Its header lists what the port changes.
 Three Gerstner waves move the surface, a twelfth as steep on the lake as on the sea near shore.
-Offshore the sea's crests rise higher and show foam, and floating hulls follow the same increase in wave height.
+Offshore two swells cross at an angle and shorter waves run between them. Foam breaks in patches where the crests meet, and floating hulls follow the same surface.
 Two scrolling normal maps ripple
 it.
 The water reads the ground under it from Godot's depth and screen textures: it bends the view of the bed by the

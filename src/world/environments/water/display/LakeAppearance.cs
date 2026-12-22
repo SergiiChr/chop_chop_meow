@@ -21,7 +21,7 @@ public static class LakeAppearance {
     /// moves its maps by whole tiles in that time, and its 16 caustic pictures at 14 a second come round whole.
     /// </summary>
     private const double WaterLoop = 800;
-    private static readonly StringName WavesUniform = "water_waves", TimeUniform = "water_time";
+    private static readonly StringName WavesUniform = "water_waves", OffshorePhases = "offshore_wave_phases", TimeUniform = "water_time";
     /// <summary>Seconds the water has moved for, kept in double precision so it never loses its step however long the game runs.</summary>
     private static double clock;
 
@@ -34,6 +34,7 @@ public static class LakeAppearance {
         // The sea and the lake share their waves' lengths, and so their speeds.
         var waves = WaterBody.Sea.Waves;
         RenderingServer.GlobalShaderParameterSet(WavesUniform, new Vector3(Phase(waves[0].W), Phase(waves[1].W), Phase(waves[2].W)));
+        RenderingServer.GlobalShaderParameterSet(OffshorePhases, new Vector3(Phase(OffshoreWater.Swell.W), Phase(OffshoreWater.CrossSwell.W), Phase(OffshoreWater.Chop.W)));
         RenderingServer.GlobalShaderParameterSet(TimeUniform, (float)(clock % WaterLoop));
     }
 
@@ -48,11 +49,24 @@ public static class LakeAppearance {
         float height = Level;
         foreach (var wave in WaterBody.Sea.Waves) {
             float k = MathF.Tau / wave.W;
-            float phase = still ? MathF.Sqrt(9.8f * k) * WaterBody.Speed * ReviewSeconds : Phase(wave.W);
-            var direction = new Vector2(wave.X, wave.Y).Normalized();
-            height += .25f * wave.Z / k * MathF.Sin(k * direction.Dot(at) - phase);
+            height += .25f * wave.Z / k * MathF.Sin(WaveAngle(at, wave, k, still));
         }
-        return Level + (height - Level) * OffshoreWater.WaveScale(at);
+        float share = OffshoreWater.SwellShare(at);
+        if (share <= 0) return height;
+        float offshore = OffshoreWaveHeight(at, OffshoreWater.Swell, OffshoreWater.CrestSharpness, still)
+            + OffshoreWaveHeight(at, OffshoreWater.CrossSwell, OffshoreWater.CrestSharpness * .5f, still)
+            + OffshoreWaveHeight(at, OffshoreWater.Chop, 0, still);
+        return Level + (height - Level) * Mathf.Lerp(1, OffshoreWater.HighestWaveScale, share) + offshore * share;
+    }
+
+    private static float OffshoreWaveHeight(Vector2 at, Vector4 wave, float sharpness, bool still) {
+        float crest = MathF.Sin(WaveAngle(at, wave, MathF.Tau / wave.W, still));
+        return wave.Z * (crest + sharpness * (crest * crest - .5f));
+    }
+
+    private static float WaveAngle(Vector2 at, Vector4 wave, float k, bool still) {
+        float phase = still ? MathF.Sqrt(9.8f * k) * WaterBody.Speed * ReviewSeconds : Phase(wave.W);
+        return k * new Vector2(wave.X, wave.Y).Normalized().Dot(at) - phase;
     }
 
     /// <summary>Adds the lake's water surface, which ends at the shore that bounds walking.</summary>
@@ -89,6 +103,10 @@ public static class LakeAppearance {
         if (body == WaterBody.Sea) {
             material.SetShaderParameter("seaward", Terrain.Seaward);
             material.SetShaderParameter("offshore_swell", new Vector3(OffshoreWater.WarningLine, OffshoreWater.FullSwellLine, OffshoreWater.HighestWaveScale));
+            material.SetShaderParameter("swell_wave", OffshoreWater.Swell);
+            material.SetShaderParameter("cross_swell_wave", OffshoreWater.CrossSwell);
+            material.SetShaderParameter("chop_wave", OffshoreWater.Chop);
+            material.SetShaderParameter("crest_sharpness", OffshoreWater.CrestSharpness);
         }
         UseWaves(material, body, still);
         return material;

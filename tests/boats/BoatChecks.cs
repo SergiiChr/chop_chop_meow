@@ -10,6 +10,7 @@ using static WorldSteps;
 internal static class BoatChecks {
     internal static void Run(GameData data) {
         Test(CheckTwoPlayersRowOutAndLandOnTheIsland, data);
+        Test(CheckOffshoreSwellRollsTheBoatToBothSides);
         Test(CheckTheRowboatCanSailBeyondTheSandIslandRoute, data);
         Test(CheckBothRidersAreWarnedAndCanTurnBack, data);
         Test(CheckAnOverturnedBoatDriftsAndTwoPeopleCanBringBothBoatsHome, data);
@@ -28,6 +29,21 @@ internal static class BoatChecks {
         Test(CheckAnOverlappingBoatCanRowBackOutOfTheDeck, data);
         Test(CheckRemoteHullDoesNotDrawThroughTheDeck, data);
         Test(CheckRowingAndTurningAllocateNothing, data);
+    }
+
+    private static void CheckOffshoreSwellRollsTheBoatToBothSides() {
+        float heading = Terrain.Seaward.Angle();
+        float lowestRail = 0, highestRail = 0;
+        for (int sample = 0; sample <= 80; sample++) {
+            float across = -20 + sample * .15f;
+            var island = BoatModel.FloatingPose(Terrain.Point(285, across), heading, 0, still: true);
+            Require(MathF.Abs(island.Basis.X.Y) < .09f, "a boat on the island route should barely roll");
+            var offshore = BoatModel.FloatingPose(Terrain.Point(348, across), heading, 0, still: true);
+            lowestRail = Math.Min(lowestRail, offshore.Basis.X.Y);
+            highestRail = Math.Max(highestRail, offshore.Basis.X.Y);
+        }
+        Require(lowestRail < -.34f && highestRail > .34f,
+            $"the offshore swell should roll a boat facing out to sea by more than 20 degrees to either side, with rail slopes {lowestRail:0.00} and {highestRail:0.00}");
     }
 
     private static void CheckTheRowboatCanSailBeyondTheSandIslandRoute(GameData data) {
