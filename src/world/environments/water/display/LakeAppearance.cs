@@ -21,7 +21,7 @@ public static class LakeAppearance {
     /// moves its maps by whole tiles in that time, and its 16 caustic pictures at 14 a second come round whole.
     /// </summary>
     private const double WaterLoop = 800;
-    private static readonly StringName WavesUniform = "water_waves", TimeUniform = "water_time";
+    private static readonly StringName WavesUniform = "water_waves", OffshorePhases = "offshore_wave_phases", TimeUniform = "water_time";
     /// <summary>Seconds into the game the water is drawn at.</summary>
     private static double clock;
 
@@ -34,6 +34,7 @@ public static class LakeAppearance {
         // The sea and the lake share their waves' lengths, and so their speeds.
         var waves = WaterBody.Sea.Waves;
         RenderingServer.GlobalShaderParameterSet(WavesUniform, new Vector3(Phase(waves[0].W), Phase(waves[1].W), Phase(waves[2].W)));
+        RenderingServer.GlobalShaderParameterSet(OffshorePhases, new Vector3(Phase(OffshoreWater.Swell.W), Phase(OffshoreWater.CrossSwell.W), Phase(OffshoreWater.Chop.W)));
         RenderingServer.GlobalShaderParameterSet(TimeUniform, (float)(clock % WaterLoop));
     }
 
@@ -78,6 +79,14 @@ public static class LakeAppearance {
         material.SetShaderParameter("color_deep", body.Deep);
         material.SetShaderParameter("color_shallow", body.Shallow);
         material.SetShaderParameter("foam", body.Foam);
+        if (body == WaterBody.Sea) {
+            material.SetShaderParameter("seaward", Terrain.Seaward);
+            material.SetShaderParameter("offshore_swell", new Vector3(OffshoreWater.WarningLine, OffshoreWater.FullSwellLine, OffshoreWater.HighestWaveScale));
+            material.SetShaderParameter("swell_wave", OffshoreWater.Swell);
+            material.SetShaderParameter("cross_swell_wave", OffshoreWater.CrossSwell);
+            material.SetShaderParameter("chop_wave", OffshoreWater.Chop);
+            material.SetShaderParameter("crest_sharpness", OffshoreWater.CrestSharpness);
+        }
         UseWaves(material, body, still);
         return material;
     }

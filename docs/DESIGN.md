@@ -171,8 +171,8 @@ Simulation and data:
 | `src/farms/Farms.cs` | Sowing, watered growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, its three building stages, supplying it, working it underground and the end goal's working mines |
-| `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance and landing on shore |
-| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its freeboard and floor, and the clearance checks for rowing and turning against Pier decks |
+| `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
+| `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its floating pose and floor, and the clearance checks for rowing and turning against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
 | `src/ferry/Ferries.cs` | The ferries to Town: one for each finished Pier or one off the open shore, their rounds, who boards and gets off when, and the choice of the soonest ferry |
@@ -216,7 +216,7 @@ Simulation and data:
 | `src/buildings/stations/display/SlottedTool.cs` | A tool lying in a station's slot, at the bench and the anvil, showing the grade slotted |
 | `src/jobs/crafting/Crafting.cs`, `src/packing/PackCraft.cs` | The Produce job at a station, and the packing station's version of it, which packs crates |
 | `src/world/environments/terrain/Terrain.cs` | The fixed valley map, with the beds under the lake and the sea |
-| `src/actors/player/death/Deaths.cs`, `src/actors/player/death/model/DeathCause.cs` | A player falling, the recovery box their belongings wait in, the respawn countdown and skipping to dawn while downed without a cabin |
+| `src/actors/player/death/Deaths.cs`, `src/actors/player/death/model/DeathCause.cs` | A player falling or drowning, the recovery box their belongings wait in, the respawn countdown and skipping to dawn while downed without a cabin |
 | `src/items/containers/bottles/Water.cs` | The refillable three-liter bottle and drinking at a water source |
 | `src/items/containers/barrel/Barrels.cs`, `src/items/containers/barrel/model/Barrel.cs` | Portable and placed steel barrels; a portable barrel holding liquid is an item object with its liters |
 | `src/items/containers/buckets/model/Bucket.cs`, `src/items/containers/barrel/BarrelHaul.cs` | Steel buckets, and the Haul job's water work: barrels filled and dry farm plots watered from the worker's tool slot |
@@ -431,6 +431,7 @@ Rendering and sound:
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
+| `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
 | `src/world/environments/water/model/ShoreLook.cs`, `src/world/environments/water/model/WaterBody.cs` | The shore photoscans' looks, and the sea's and the lake's waves and colours |
 | `src/paint_filter/display/PaintFilter.cs` | The paint filter over the drawn world ([assets/environment/paint_filter](../assets/environment/paint_filter/README.md)) |
@@ -2604,6 +2605,17 @@ A boat alongside the island or mainland stays afloat while its crew steps onto t
 
 The sand island rises offshore within the valley's exploration map. Its walking surface, the shape that stops a hull, and the drawn sand share the same shoreline.
 The island comes into view as a boat approaches. The floating hull samples the wave phases used by the sea shader.
+Beyond the sand island and ferry lanes, `OffshoreWater` sets the warning line, the rising swell and the end of navigable sea.
+The sea shader and floating hulls use the same swells and shorter waves arriving from different directions.
+The swells have sharper crests and broader troughs. They rise higher where they meet and break in patches of foam.
+`BoatHullPlan.RoughWaterLimit` sets where a rowboat starts counting its time in dangerous water.
+For sea routes, `OffshoreWater.IsDangerous` takes each position of the hull's centre and its hull's limit. A safe route stays shoreward of the limit for the entire trip, including the return.
+This test covers the swell. The boat's movement still checks water boundaries, the island, decks and other hulls.
+Returning to safe water clears that time. After four continuous seconds the hull overturns and every rider drowns, including a rider who disconnected aboard it.
+The recovery boxes use the spot where each rider boarded. The overturned boat drifts shoreward until it is just outside the danger for its hull.
+Once the overturned boat has finished drifting, a seated passenger in a stopped boat alongside can right it and cross to its oars.
+The second boat keeps its rower. Each hull then moves and moors separately.
+The exposure, the overturned hull's position and a player crossing for recovery use the same state in a save and in the guest's updates.
 The island's low shelf exposes sand at low tide. Shovel work gives the mainland sand yield and writes to the same
 stripped sand square set. Tide checks compare the island ground height with the same sea height the coast view draws.
 A square that stays above high water does not refill. The shovel pointer and sand cut follow the raised island mesh.

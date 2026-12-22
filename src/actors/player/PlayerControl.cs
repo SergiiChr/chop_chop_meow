@@ -161,6 +161,7 @@ public sealed class PlayerControl {
 
     internal void BoardBoat(Thing boat) {
         if (kit.Paused) { kit.Notify("Resume before boarding."); return; }
+        if (boat.Boat is { Overturned: true }) { world.Boats.Board(boat); return; }
         if (world.Occupied || world.Sheltered != 0) return;
         cabinApproach.Cancel();
         if (panel.Selection.Thing != boat.Id) panel.Select(boat);
