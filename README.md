@@ -56,7 +56,7 @@ Play accepts Godot arguments after `--`:
 | Option | Effect |
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
-| `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `tracks` for hoofprints the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
+| `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `hoofprints` to see the browsed bush the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |

@@ -23,6 +23,14 @@ internal sealed class ValleyDeerView {
         var print = Add(stage, Hoof, Soil, Vector3.Zero);
         print.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         BuildShaders(print);
+        AddDeer(false);
+        AddDeer(true);
+
+        void AddDeer(bool antlers) {
+            var model = new ValleyDeerModel(antlers, TerrainView.CliffHeight);
+            BuildShaders(model.Root);
+            stage.AddChild(model.Root);
+        }
     }
 
     public void Reset() {
@@ -100,7 +108,7 @@ internal sealed class ValleyDeerView {
     }
 
     private sealed class DeerModel {
-        private readonly ValleyDeerModel doe, stag;
+        private readonly ValleyDeerModel hind, stag;
         private int id;
         private Vector2 pos;
         private double distance, strideDistance;
@@ -108,16 +116,16 @@ internal sealed class ValleyDeerView {
         public bool Seen { get; set; }
 
         public DeerModel(Node3D scene) {
-            doe = new ValleyDeerModel(false, TerrainView.CliffHeight);
+            hind = new ValleyDeerModel(false, TerrainView.CliffHeight);
             stag = new ValleyDeerModel(true, TerrainView.CliffHeight);
-            scene.AddChild(doe.Root);
+            scene.AddChild(hind.Root);
             scene.AddChild(stag.Root);
             Reset();
         }
 
         public void Reset() {
             id = 0;
-            doe.Root.Visible = stag.Root.Visible = false;
+            hind.Root.Visible = stag.Root.Visible = false;
         }
 
         public void Show(ValleyDeer deer, World world, float dt, bool firstPerson) {
@@ -142,8 +150,8 @@ internal sealed class ValleyDeerView {
                 heading = Mathf.RotateToward(heading, deer.Heading, dt * 8);
                 walking = Mathf.MoveToward(walking, moving && !browse ? 1 : 0, dt * 4);
             }
-            var model = deer.Antlers ? stag : doe;
-            (deer.Antlers ? doe : stag).Root.Visible = false;
+            var model = deer.Antlers ? stag : hind;
+            (deer.Antlers ? hind : stag).Root.Visible = false;
             model.Root.Visible = firstPerson || world.Sees(pos);
             if (!model.Root.Visible) return;
             float progress = browse ? Math.Clamp(1 - (deer.Until - world.Time) / DeerHabitat.BrowseSeconds, 0, 1) : -1;

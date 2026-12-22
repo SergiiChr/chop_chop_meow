@@ -33,7 +33,7 @@ internal sealed class DeerReview(World world, WorldView view) {
                 Advance(80, () => world.Deer.Herd.Any(NearBush));
                 if (!world.Deer.Herd.Any(NearBush))
                     throw new InvalidOperationException("No deer reached the review bush.");
-                if (scene == "tracks") {
+                if (scene == "hoofprints") {
                     Advance(4);
                     world.S.Time = world.Data.DaySeconds + world.Data.HourSeconds * 1.5f;
                 }
@@ -57,7 +57,7 @@ internal sealed class DeerReview(World world, WorldView view) {
         if (scene == "browse") view.ReviewCameraLift = .42f;
         view.Zoom = Launch.Number("--zoom", scene == "climb" ? 1.62f : mountain ? 1.8f : 4.2f);
         view.CameraTurn = Launch.Number("--camera-turn", scene == "climb" ? -88 : 0);
-        view.CameraPitch = Launch.Number("--camera-pitch", scene == "tracks" ? 60 : scene == "climb" ? 28 : 37);
+        view.CameraPitch = Launch.Number("--camera-pitch", scene == "hoofprints" ? 60 : scene == "climb" ? 28 : 37);
         GD.Print($"Deer review {scene}: {world.Deer.Herd.Count} deer visiting, {world.Deer.Herd.Count(d => Terrain.FromMountains(d.Pos) > 0)} on the valley floor, {world.Wolves.Count} wolves, {bush.Remaining} berries, {world.Deer.Hoofprints.Count} hoofprint trails.");
     }
 

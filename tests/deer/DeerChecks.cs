@@ -116,7 +116,7 @@ public static class DeerChecks {
         Require(near.Remaining == World.BushBerries - 3 && far.Remaining == World.BushBerries &&
             trail.Pos.DistanceTo(near.Pos) <= 1.25f,
             "The visitor should take three berries locally and leave hoofprints within reach of the browsed bush.");
-        // Take away the berries so the next tracks would have to come from another bush.
+        // Take away the berries so the next hoofprints would have to come from another bush.
         near.Remaining = far.Remaining = 0;
         near.Regrow = far.Regrow = world.Time + 3 * data.DaySeconds;
         RunUntil(world, data.DaySeconds + data.HourSeconds * 6 - 1);
@@ -139,9 +139,9 @@ public static class DeerChecks {
             world.Deer.Hoofprints.Count == 0, "loading should restore the same deer partway through browsing");
         UntilHoofprints(world, world.Find(bush.Id)!);
         Require(world.Deer.Hoofprints.Single() == marks, "the restored deer should leave the same hoofprints when it finishes");
-        string withTracks = world.Serialize();
+        string withHoofprints = world.Serialize();
         world.Tick(data.DaySeconds * 2);
-        world.Deserialize(withTracks);
+        world.Deserialize(withHoofprints);
         Require(world.Deer.Hoofprints.Single() == marks, "hoofprints should survive save and load");
     }
 }
