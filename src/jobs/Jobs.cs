@@ -21,7 +21,14 @@ public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNaming
 /// <param name="Hands">Whether the job carries loads in the worker's hands, so it waits while they hold a load nothing takes.</param>
 /// <param name="Tools">The tool kinds the job itself takes; a gather job takes what its spot needs.</param>
 /// <param name="Do">Does the job for a tick at its place, which is null only for a gather job whose spot is gone; tells whether there was anything to do.</param>
-public sealed record JobDef(JobKind Job, string Title, string Hint, bool Rounds, bool Hands, string[] Tools, Func<World, Worker, Duty, Thing?, float, bool> Do);
+/// <param name="RequiresSkilled">Whether the job at this place needs specialist knowledge, including when the requirement depends on its current work.</param>
+public sealed record JobDef(JobKind Job, string Title, string Hint, bool Rounds, bool Hands, string[] Tools, Func<World, Worker, Duty, Thing?, float, bool> Do,
+    Func<Thing, bool>? RequiresSkilled = null) {
+    internal const string SkilledRequired = "This job needs a Skilled worker.";
+
+    /// <summary>Whether the worker, or the player when no worker is given, can do this job at the place.</summary>
+    public bool Allows(Worker? worker, Thing place) => worker == null || worker.Tier == WorkerTier.Skilled || RequiresSkilled?.Invoke(place) != true;
+}
 
 /// <summary>One entry of a worker's job list: a job at one place, or a haul group.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "Entry")]
@@ -104,7 +111,7 @@ public sealed partial class World {
         new(JobKind.Bellows, "Bellows", "Keeps the fire hot. Only one worker pumps at a time.", true, false, [], static (world, w, _, place, dt) => world.Pump(w, place!, dt)),
         new(JobKind.BlowGlass, "Glass blower", "Works the glass blowing pipe at the front of the furnace while another person pumps the bellows.", true, true, [], static (world, w, _, place, dt) => world.glassBlowing.Blow(w, place!, dt)),
         new(JobKind.Pump, "Pump", "Works the handle to keep water flowing.", true, false, [], static (world, w, _, place, dt) => WaterPumps.Work(world, w, place!, dt)),
-        new(JobKind.Farm, "Farm", "Harvests the ripe wheat.", true, false, [], static (world, w, _, place, dt) => world.Reap(w, place!, dt)),
+        new(JobKind.Farm, "Farm", "Harvests ripe wheat and clears damaged crops.", true, false, [], static (world, w, _, place, dt) => world.WorkFarm(w, place!, dt)),
         new(JobKind.Build, "Build", "Works on construction at the assigned site.", true, false, ["pickaxe", "hammer"], static (world, w, _, place, dt) => place!.Kind == ThingKind.Pier ? world.Piers.Build(w, place, dt) : world.Mines.Build(w, place, dt)),
         new(JobKind.Mine, "Mine", "Mines ore and stone underground with a pickaxe.", true, true, ["pickaxe"], static (world, w, _, place, dt) => world.Mines.Mine(w, place!, dt)),
         new(JobKind.Deliveries, "Manage deliveries", "Fetches fresh prices on request and carries deliveries to storage.", false, true, [], static (world, w, _, place, dt) => world.ManageDeliveries(w, place!, dt)),
@@ -183,7 +190,7 @@ public sealed partial class World {
         bool mineFull = target != null && NoMiningRoom(w, target);
         w.Jobs.Clear(); ListChanged(w);
         if (target != null) foreach (var job in Jobs(target))
-            if (job != JobKind.Mine || !mineFull) GiveDuty(w, target, job);
+            if ((job != JobKind.Mine || !mineFull) && Def(job).Allows(w, target)) GiveDuty(w, target, job);
         Started(w, target);
     }
 
@@ -211,6 +218,7 @@ public sealed partial class World {
     public void SetDuty(Worker w, Thing target, JobKind job, bool on) {
         if (on && target.CaveFloor != null) { Say(WorkersStayAbove); return; }
         if (on == HasDuty(w, target.Id, job) || on && Array.IndexOf(Jobs(target), job) < 0) return;
+        if (on && !Def(job).Allows(w, target)) { Say(JobDef.SkilledRequired); return; }
         if (on && job == JobKind.TunnelWork && NoTunnelRoom(w, target)) return;
         if (on && job == JobKind.Mine && NoMiningRoom(w, target)) return;
         if (Busy() || Forwarded(Verb.Duty, target.Id, w.Id, job.Id(), on ? 1 : 0)) return;

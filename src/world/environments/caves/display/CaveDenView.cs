@@ -4,30 +4,17 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>
-/// The den wolf after this window's player in a crawl, and the window onto it at the left of the screen, which looks
-/// from the player's head at the wolf.
+/// How a den's guard is posed in the caves, and the window at the left of the screen onto the one after this window's
+/// player in a crawl, which looks from the player's head at it.
 /// </summary>
 internal sealed class CaveDenView {
-    private const float StaggerSeconds = .4f, TugSeconds = 2.16f;
-    private readonly WolfModel wolf = new(), leftWolf = new(), rightWolf = new();
     // The player's own head is left out of a view from inside it.
     private readonly Camera3D camera = new() { Fov = 63, Near = .075f, Far = 16, CullMask = uint.MaxValue & ~FirstPersonCamera.HeadLayer };
-    private Vector3 wolfAt;
-    private bool wolfShown;
-    private float clock;
 
     /// <summary>The window onto the wolf, drawn in the game's own world as the window onto a cabin's door is in its own.</summary>
     public TapeWindow Window { get; } = new("den", ownWorld: false);
 
     public CaveDenView() => Window.Picture.AddChild(camera);
-
-    /// <summary>Puts the wolves, hidden, among <paramref name="models"/>, which stay in view underground.</summary>
-    public void Attach(Node3D models) {
-        foreach (var model in (ReadOnlySpan<WolfModel>)[wolf, leftWolf, rightWolf]) {
-            models.AddChild(model.Root);
-            model.Root.Hide();
-        }
-    }
 
     /// <summary>
     /// Draws the window's picture once from where the game's camera stands, while the game loads.
@@ -38,88 +25,75 @@ internal sealed class CaveDenView {
         Window.Picture.RenderTargetUpdateMode = SubViewport.UpdateMode.Once;
     }
 
-    private static float Blow(CaveHunt? hunt) => hunt is { KickProgress: >= 0 and var progress }
-        ? Mathf.SmoothStep(.02f, .33f, progress) * (1 - Mathf.SmoothStep(.37f, .95f, progress)) : 0;
-
     /// <summary>How far a player's kicking leg is out behind them, from 0 to 1.</summary>
-    public static float Kick(CaveHunt? hunt) => hunt is { Front: false } ? Blow(hunt) : 0;
+    public static float Kick(CaveHunt? hunt) => hunt?.Kick ?? 0;
 
     /// <summary>How far a player's fist is out at a wolf in front of them, from 0 to 1.</summary>
-    public static float Punch(CaveHunt? hunt) => hunt is { Front: true } ? Blow(hunt) : 0;
+    public static float Punch(CaveHunt? hunt) => hunt?.Punch ?? 0;
 
     /// <summary>Whether a wolf has a player in its jaws, so they are drawn dragged rather than crawling.</summary>
     public static bool Dragged(CaveHunt? hunt) => hunt?.Stage is CaveDenStage.Pull or CaveDenStage.DragIn or CaveDenStage.Feeding;
 
     /// <summary>
-    /// Poses a player the wolf drags, lying at a place on the floor: feet toward the wolf when it has them by the leg, and
-    /// head toward it when it has them by the arm.
+    /// Poses a player a den's guard drags, lying at a place on the floor: feet toward the wolf when it has them by the
+    /// leg, and head toward it when it has them by the arm.
     /// </summary>
-    public static void Drag(ActorRig rig, CaveHunt hunt, Vector3 at, bool lit) {
+    public static void Drag(ActorRig rig, Wolf guard, Vector3 at, bool lit) {
+        var hunt = guard.DenHunt!;
         // The pose is made lying along its own line at this distance from that line's start, then turned so that line runs to the wolf.
         const float along = 3.4f;
         bool feeding = hunt.Stage == CaveDenStage.Feeding;
         if (hunt.Front) CaveDrag.ShowByArm(rig, along, hunt.PullDistance, Punch(hunt), feeding, lit);
         else CaveDrag.Show(rig, along, hunt.PullDistance, Kick(hunt), feeding, lit);
-        var pull = new Vector3(hunt.WolfX - at.X, 0, hunt.WolfY - at.Z);
-        var basis = new Basis(Vector3.Up, pull.LengthSquared() > 1e-6f ? Mathf.Atan2(pull.X, pull.Z) : 0);
+        // The player is pulled the way the wolf, which faces them, has its back.
+        var pull = -Vector2.FromAngle(guard.Facing);
+        var basis = new Basis(Vector3.Up, Mathf.Atan2(pull.X, pull.Y));
         rig.Root.Transform = new Transform3D(basis, at - basis * (Vector3.Back * along)) * rig.Root.Transform;
     }
 
-    /// <summary>Draws the wolf after this window's player, who is posed in <paramref name="rig"/> at a place on the cave floor.</summary>
-    public void Show(CaveHunt? hunt, ActorRig rig, Vector3 player, float dt) {
-        clock += dt;
-        if (hunt is not { WolfOut: true }) {
-            if (!wolfShown) return;
-            wolfShown = false;
-            wolf.Root.Hide(); leftWolf.Root.Hide(); rightWolf.Root.Hide();
-            Watch(false);
-            return;
-        }
-        bool feeding = hunt.Stage == CaveDenStage.Feeding;
-        wolf.Root.Show();
-        leftWolf.Root.Visible = rightWolf.Root.Visible = feeding;
-        var place = new Vector3(hunt.WolfX, player.Y, hunt.WolfY);
-        var next = !wolfShown || wolfAt.DistanceSquaredTo(place) > 1 ? place : wolfAt.Lerp(place, 1 - MathF.Exp(-26 * dt));
-        var moved = next - wolfAt;
-        float distance = wolfShown ? moved.Length() : 0;
-        wolfAt = next;
-        wolfShown = true;
-        var toPlayer = (player - wolfAt) with { Y = 0 };
-        toPlayer = toPlayer.LengthSquared() > 1e-6f ? toPlayer.Normalized() : Vector3.Back;
-        // Going home it faces the way it goes; otherwise it faces the player.
-        bool retreating = hunt.Stage == CaveDenStage.Retreat;
-        var facing = retreating && distance > .001f ? moved.Normalized() : retreating ? -toPlayer : toPlayer;
-        wolf.Root.Position = wolfAt;
-        wolf.Root.Rotation = Vector3.Up * Mathf.Atan2(facing.X, facing.Z);
+    /// <summary>
+    /// Poses a wolf in the caves at its place in the game on the cave floor, facing the way the game has it: a den's
+    /// guard through its fight, and one of its pack feeding.
+    /// </summary>
+    public static void Pose(WolfModel wolf, Wolf guard, float floor, float moved, float clock, float dt) {
+        var hunt = guard.DenHunt;
+        // A bite surges its body forward of its feet: the game has the body where it is drawn.
+        wolf.Root.Position = WorldView.To3(guard.Pos - Vector2.FromAngle(guard.Facing) * (hunt?.Lunge ?? 0), floor);
+        wolf.Yaw = Mathf.Pi / 2 - guard.Facing;
+        wolf.Turning.Hold(wolf.Yaw);
+        wolf.Root.Rotation = Vector3.Up * wolf.Yaw;
         // A wolf keeps low in a crawl.
-        float height = hunt.Stage == CaveDenStage.Standing ? 1 : .86f;
-        wolf.Root.Scale = new Vector3(1, height, 1);
-        if (hunt.Stagger > 0) wolf.Recoil(1 - hunt.Stagger / StaggerSeconds, dt);
-        else if (hunt.Stage is CaveDenStage.Pull or CaveDenStage.DragIn) {
-            // Its jaws stay on the boot or the wrist it has hold of.
-            var grip = hunt.Front ? rig.Root.ToGlobal(rig.Fist(false)) - toPlayer * .05f
-                : rig.Root.ToGlobal(rig.BootSole(true).Heel) + Vector3.Up * .045f - toPlayer * .014f;
-            wolf.Tug(Mathf.PosMod(hunt.StageAge, TugSeconds) / TugSeconds, clock, dt, Math.Max(.07f, (grip.Y - wolfAt.Y) / height));
-            var shift = grip - wolf.Root.ToGlobal(wolf.NeckLine.Jaws);
-            wolf.Root.GlobalPosition += shift with { Y = Math.Max(-.018f, shift.Y) };
-        } else if (feeding) {
-            var pull = -toPlayer;
-            var side = Vector3.Up.Cross(pull);
-            Feed(wolf, player + pull * .56f, player - pull * .12f + Vector3.Up * .17f, dt, 0);
-            Feed(leftWolf, player - side * .52f - pull * .61f, player - pull * 1.04f + Vector3.Up * .2f, dt, -1);
-            Feed(rightWolf, player + side * .53f - pull * .25f, player - pull * .79f + Vector3.Up * .2f, dt, 1);
-        } else if (hunt.Stage == CaveDenStage.Bite) {
+        wolf.Root.Scale = new Vector3(1, WolfBodies.Tall(guard), 1);
+        if (guard.Stagger > 0) wolf.Recoil(1 - guard.Stagger / CaveDens.StaggerSeconds, dt);
+        else if (hunt?.Stage is CaveDenStage.Pull or CaveDenStage.DragIn) {
+            // Its jaws reach the boot or the wrist where the game stands it to hold them there.
+            float up = DenDrag.Grip(hunt.Front, hunt.PullDistance, hunt.Kick).Y;
+            wolf.Tug(DenDrag.TugDone(hunt.StageAge), clock, dt, DenDrag.JawsUp(up));
+        } else if (hunt?.Stage == CaveDenStage.Feeding || guard.Feeding) {
+            var jaws = WorldView.To3(guard.Pos + Vector2.FromAngle(guard.Facing) * CaveDens.FeedReach, floor + CaveDens.FeedJawsUp);
+            wolf.Feed(clock, dt, false, jaws: wolf.Root.ToLocal(jaws));
+        } else if (hunt?.Stage == CaveDenStage.Bite) {
             float strike = Mathf.Clamp(hunt.StageAge / CaveDens.BiteSeconds, 0, 1);
-            wolf.Snap(strike, Mathf.SmoothStep(.58f, 1, strike), 0, dt);
-        } else if (hunt.Stage == CaveDenStage.Standing && hunt.BiteTime > .57f) {
-            float strike = Mathf.Clamp(1 - (hunt.BiteTime - .57f) / .40f, 0, 1);
-            wolf.Snap(strike, Mathf.SmoothStep(.52f, 1, strike), 0, dt);
-        } else if (distance > .001f) wolf.Move(distance, dt, chasing: !retreating, wary: true);
+            wolf.Snap(strike, Mathf.SmoothStep(CaveDens.BiteDrives, 1, strike), 0, dt);
+        } else if (hunt is { Stage: CaveDenStage.Standing, BiteTime: > CaveDens.StandingBiteFrom }) {
+            float strike = Mathf.Clamp(1 - (hunt.BiteTime - CaveDens.StandingBiteFrom) / CaveDens.StandingStrike, 0, 1);
+            wolf.Snap(strike, Mathf.SmoothStep(CaveDens.StandingDrives, 1, strike), 0, dt);
+        } else if (moved > .001f) wolf.Move(moved, dt, chasing: hunt?.Stage != CaveDenStage.Retreat, wary: true);
         else wolf.Stand(clock, dt, wary: true);
+    }
 
-        bool watched = hunt.Stage is CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull or CaveDenStage.DragIn;
-        Watch(watched);
+    /// <summary>
+    /// Points the window at the den guard after this window's player, drawn as <paramref name="wolf"/>, from the
+    /// player's head, posed at a place on the cave floor; shows it only while the wolf comes at them or has them.
+    /// </summary>
+    public void Show(Wolf? guard, WolfModel? wolf, Vector3 player) {
+        bool watched = guard?.DenHunt?.Stage is CaveDenStage.Chase or CaveDenStage.Bite or CaveDenStage.Pull or CaveDenStage.DragIn && wolf != null;
+        Window.Showing = watched;
+        Window.Render();
         if (!watched) return;
+        var hunt = guard!.DenHunt!;
+        var toPlayer = (player - wolf!.Root.GlobalPosition) with { Y = 0 };
+        toPlayer = toPlayer.LengthSquared() > 1e-6f ? toPlayer.Normalized() : Vector3.Back;
         var back = -toPlayer;
         var focus = wolf.Root.ToGlobal(wolf.NeckLine.Jaws) + Vector3.Up * .14f + back * .16f;
         if (hunt.Front && Dragged(hunt)) {
@@ -138,17 +112,5 @@ internal sealed class CaveDenView {
         var eye = player + Vector3.Up.Cross(back) * .19f + Vector3.Up * Math.Max(.59f, focus.Y - player.Y + .15f);
         camera.Position = eye + back * Math.Min(.22f, (focus - eye).Dot(back) - .85f);
         camera.LookAt(focus);
-    }
-
-    private void Feed(WolfModel animal, Vector3 at, Vector3 jaws, float dt, float offset) {
-        animal.Root.Position = at;
-        var facing = jaws - at;
-        animal.Root.Rotation = Vector3.Up * Mathf.Atan2(facing.X, facing.Z);
-        animal.Feed(clock + offset, dt, false, jaws: animal.Root.ToLocal(jaws));
-    }
-
-    private void Watch(bool shown) {
-        Window.Showing = shown;
-        Window.Render();
     }
 }

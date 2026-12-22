@@ -11,6 +11,8 @@ internal sealed partial class BoatModel : Node3D {
     private readonly MeshInstance3D waterMask;
     private readonly Node3D leftOar, rightOar;
     private float phase, leftStroke, rightStroke, leftSweep, rightSweep;
+    /// <summary>The game's time the oars were last moved at.</summary>
+    private double rowed;
 
     internal BoatModel() {
         keel = Pivot(this, Vector3.Zero);
@@ -57,11 +59,16 @@ internal sealed partial class BoatModel : Node3D {
         frames[rib].Show();
     }
 
-    /// <summary>Fits the hull to the water under its bow, stern and sides, then moves the oars in their locks.</summary>
-    internal void Float(Vector2 at, float heading, BoatState state, float dt, float oarsOut, float seaLevel, bool still, float heel) {
-        var pose = FloatingPose(at, heading, seaLevel, still);
-        Transform = new Transform3D(pose.Basis.Rotated(Vector3.Back, heel), pose.Origin);
+    /// <summary>
+    /// Fits the hull to the water under its bow, stern and sides, then moves the oars in their locks by the game's own
+    /// time, <paramref name="time"/> seconds into the game; a jump in it, such as a night slept through, is taken at once.
+    /// </summary>
+    internal void Float(Vector2 at, float heading, BoatState state, double time, float oarsOut, float seaLevel, bool still, float heel) {
+        Transform = BoatHullPlan.FloatingPose(at, heading, seaLevel, LakeAppearance.WaveTime(still), heel);
         waterMask.Visible = heel < Mathf.Pi / 2;
+        float dt = (float)(time - rowed);
+        if (dt is < 0 or > 1) dt = 0;
+        rowed = time;
         phase = (phase + dt * (.85f + .33f * Mathf.Max(Mathf.Abs(state.Thrust), Mathf.Abs(state.Helm)))) % 1;
         const float follow = 9;
         leftStroke = Mathf.MoveToward(leftStroke, oarsOut > 0 ? Mathf.Clamp(state.Thrust - state.Helm, -1, 1) : 0, dt * follow);
@@ -72,17 +79,8 @@ internal sealed partial class BoatModel : Node3D {
         } else StowOars();
     }
 
-    internal static Transform3D FloatingPose(Vector2 at, float heading, float seaLevel, bool still) {
-        var forward = Vector2.FromAngle(heading);
-        var lateral = new Vector2(forward.Y, -forward.X);
-        float bow = LakeAppearance.SeaHeight(at + forward * 1.1f, still);
-        float stern = LakeAppearance.SeaHeight(at - forward * 1.1f, still);
-        float right = LakeAppearance.SeaHeight(at + lateral * .56f, still);
-        float left = LakeAppearance.SeaHeight(at - lateral * .56f, still);
-        var position = Vector3.Up * (seaLevel - LakeAppearance.Level + BoatShape.Freeboard + (bow + stern + left + right) / 4);
-        var rotation = new Vector3(MathF.Atan2(stern - bow, 2.2f), 0, MathF.Atan2(right - left, 1.12f));
-        return new Transform3D(Basis.FromEuler(rotation), position);
-    }
+    internal static Transform3D FloatingPose(Vector2 at, float heading, float seaLevel, bool still) =>
+        BoatHullPlan.FloatingPose(at, heading, seaLevel, LakeAppearance.WaveTime(still));
 
     private static Transform3D Stowed(float side) => new(new Basis(Vector3.Up, -Mathf.Pi / 2), new(side * .35f, .255f, -.40f));
 
@@ -145,9 +143,8 @@ internal sealed partial class BoatModel : Node3D {
         float sign = rider.BoatStep == BoatStep.Leaving ? -1 : 1;
         var walk = (At(Math.Min(1, across + .025f)) - At(Math.Max(0, across - .025f))) * sign;
         var facing = new Basis(Vector3.Up, ActorAnimation.Yaw(walk, seat.Basis.GetEuler().Y));
-        var root = new Transform3D(facing.Slerp(seat.Basis, settle), WorldView.To3(at, Mathf.Lerp(shore.Y, seat.Origin.Y, across)));
+        var root = new Transform3D(facing.Slerp(seat.Basis, settle), WorldView.To3(at, Boats.StepHeight(shore.Y, seat.Origin.Y, across)));
         float arc = Mathf.Sin(Mathf.Pi * across);
-        root.Origin += Vector3.Up * (.25f * arc);
         rig.Root.GlobalTransform = root;
         float hips = .72f - .11f * Mathf.Sin(Mathf.Pi * Mathf.SmoothStep(0, .35f, share)) - .08f * arc;
         // Each boot follows its own path from shore to the floor. Remove the body's lift

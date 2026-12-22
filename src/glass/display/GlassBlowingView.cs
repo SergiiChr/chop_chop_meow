@@ -22,7 +22,6 @@ internal sealed class GlassBlowingView {
     private readonly MeshInstance3D tube, gather, neck, puddle, jar;
     private readonly MeshInstance3D[] splash = new MeshInstance3D[4];
     private readonly StandardMaterial3D cooling;
-    private readonly LocalClock progress = new(.30f), overheat = new(.125f), ending = new(.125f);
     private GlassResult lastResult;
     private int lastBlower;
     private Vector3 fallingFrom;
@@ -57,14 +56,14 @@ internal sealed class GlassBlowingView {
         lastResult = GlassResult.None;
     }
 
-    public void Show(Thing forge, ActorRig rig, ActorState actor, float time, float dt) {
-        if (!rig.Root.Visible || actor.Action != ActorAction.Glassblow) { Unattended(forge, time, dt); return; }
+    public void Show(Thing forge, ActorRig rig, ActorState actor) {
+        if (!rig.Root.Visible || actor.Action != ActorAction.Glassblow) { Unattended(forge); return; }
         var result = forge.GlassResult;
         float elapsed = GlassBlowing.ResultSeconds - forge.GlassResultLeft;
         bool reset = forge.GlassBlower != lastBlower || result != lastResult;
-        float since = Math.Clamp(Read(ending, elapsed), 0, GlassBlowing.ResultSeconds);
-        float batch = Math.Clamp(Read(progress, forge.Progress) / GlassBlowing.Seconds, 0, 1);
-        float droop = Mathf.SmoothStep(0, GlassBlowing.OverheatSeconds, Read(overheat, forge.GlassOverheat));
+        float since = Math.Clamp(elapsed, 0, GlassBlowing.ResultSeconds);
+        float batch = Math.Clamp(forge.Progress / GlassBlowing.Seconds, 0, 1);
+        float droop = Mathf.SmoothStep(0, GlassBlowing.OverheatSeconds, forge.GlassOverheat);
         var pose = rig.ShownPose;
         float lift = Mathf.SmoothStep(.06f, LiftSeconds, actor.Time);
         if (result != GlassResult.None) lift = 1;
@@ -133,21 +132,19 @@ internal sealed class GlassBlowingView {
         lastResult = result;
         return;
 
-        float Read(LocalClock clock, float value) => reset ? clock.Set(value, time) : clock.Follow(value, time, dt);
     }
 
     /// <summary>The glass already in flight can land after the blower steps away.</summary>
-    public void Unattended(Thing forge, float time, float dt) {
+    public void Unattended(Thing forge) {
         if (forge.GlassResult != GlassResult.Melted) { Hide(); return; }
         float elapsed = GlassBlowing.ResultSeconds - forge.GlassResultLeft;
         if (lastResult != GlassResult.Melted) {
             var at = lastBlower != 0 && gather.Visible ? gather.Position : ForgeShape.FireCenter + new Vector3(0, .06f, .5f);
             StartFall(at, lastBlower != 0 ? lastRadius : .115f);
-            ending.Set(elapsed, time);
         }
         tube.Hide();
         ClearGlass();
-        Melt(Math.Clamp(ending.Follow(elapsed, time, dt), 0, GlassBlowing.ResultSeconds));
+        Melt(Math.Clamp(elapsed, 0, GlassBlowing.ResultSeconds));
         lastBlower = 0;
         lastResult = GlassResult.Melted;
     }

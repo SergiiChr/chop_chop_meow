@@ -16,6 +16,38 @@ public sealed class Boats(World world) {
 
     internal static float AcrossGunwale(float share) => Mathf.SmoothStep(.08f, .78f, share);
 
+    /// <summary>How high a rider's body rises over the boat's side halfway across it, in metres.</summary>
+    private const float StepLift = .25f;
+
+    /// <summary>
+    /// How high a rider's feet are <paramref name="across"/> of the way over the side, from the shore at
+    /// <paramref name="shore"/> metres to the boat's floor at <paramref name="floor"/>: lifted over the gunwale on the way.
+    /// </summary>
+    internal static float StepHeight(float shore, float floor, float across) =>
+        Mathf.Lerp(shore, floor, across) + StepLift * Mathf.Sin(Mathf.Pi * across);
+
+    /// <summary>How high the floor of a boat is under a bench, the rower's or the passenger's, as it floats on the waves now.</summary>
+    internal float FloorHeight(Thing boat, int seat, float? recovery = null) =>
+        (BoatHullPlan.FloatingPose(boat.Pos, boat.Boat!.Heading, Beach.LevelAtTide(world.Beach.Tide), world.Time,
+            BoatHullPlan.Heel(boat.Boat, recovery))
+            * new Vector3(0, BoatHullPlan.FloorTop, seat == 0 ? BoatHullPlan.RowerZ : BoatHullPlan.PassengerZ)).Y;
+
+    /// <summary>How high the ground or Pier's deck is where a rider steps aboard from or ashore to.</summary>
+    internal float ShoreHeight(Vector2 shore) => world.Piers.Height(shore) ?? -Terrain.BedDepth(shore);
+
+    /// <summary>Where a crossing meets the pier or shore, or the floating floor of the rescue boat.</summary>
+    internal float StepStartHeight(PlayerState rider, double time) => rider.BoatStep == BoatStep.Recovering
+        ? Beach.LevelAtTide(world.Beach.Tide) + WaterBody.SeaRise(rider.BoatShore, time) + BoatHullPlan.Freeboard + BoatHullPlan.FloorTop
+        : ShoreHeight(rider.BoatShore);
+
+    /// <summary>How high a player aboard has their feet: on the boat's floor, or partway over its side.</summary>
+    internal float RiderFeet(PlayerState rider) {
+        if (world.Find(rider.BoatId) is not { Boat: not null } boat) return world.WalkingHeight(rider.Pos);
+        float share = SeatShare(rider, world.Time);
+        float floor = FloorHeight(boat, rider.BoatSeat, rider.BoatStep == BoatStep.Recovering ? share : null);
+        return rider.BoatStep == BoatStep.None ? floor : StepHeight(StepStartHeight(rider, world.Time), floor, AcrossGunwale(share));
+    }
+
     /// <summary>Walks an end-on approach along the near gunwale, leaving room for the rider on the other bench.</summary>
     internal static Vector2 CrossingPoint(PlayerState rider, Vector2 seat, Vector2 otherSeat, float across) {
         var at = rider.BoatShore.Lerp(seat, across);
@@ -436,8 +468,8 @@ public sealed class Boats(World world) {
         state.RoughSeconds = dangerous ? Math.Min(BoatState.OverturnSeconds, state.RoughSeconds + dt) : 0;
         if (!state.Overturned) return false;
         Stop(state);
-        foreach (var p in world.Players) if (p.BoatId == boat.Id) world.Drown(p);
-        foreach (var p in world.S.Absent.Values) if (p.BoatId == boat.Id) world.Drown(p);
+        foreach (var p in world.Players) if (p.BoatId == boat.Id) world.Deaths.Drown(p);
+        foreach (var p in world.S.Absent.Values) if (p.BoatId == boat.Id) world.Deaths.Drown(p);
         return true;
     }
 

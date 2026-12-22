@@ -30,6 +30,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx, blend_mix;
 stencil_mode read, compare_not_equal, 1;
 
 #include "res://assets/environment/lake/waves.gdshaderinc"
+#include "res://assets/environment/lake/fish_schools.gdshaderinc"
 
 uniform vec2 sampler_scale = vec2(0.2, 0.2); // Scale for the sampler
 // Direction and speed for the sampler offset; whole tiles every WaterLoop seconds, so the water clock comes round unseen.
@@ -190,6 +191,8 @@ void fragment() {
 		texture(caustic_sampler, vec3(caustic_uv, mod(floor(caustic_frame) + 1.0, 16.0))), fract(caustic_frame));
 
 	color *= 1.0 + pow(caustic_color.r, 1.50) * (1.0 - depth_blend) * 6.0;
+
+	color *= 1.0 - fish_school_shadow(at, time);
 
 	// Foam:
 	float foam_pattern = texture(foam_sampler, (uv * 4.0) - uv_offset).r;

@@ -50,7 +50,7 @@ internal sealed class CombatReactions {
     internal void Hit(CombatImpact hit, float now) {
         if (hit.Kind is not (CombatantKind.Player or CombatantKind.Worker)) return;
         var actor = (hit.Kind, hit.Id);
-        if (hit.Fatal) { reactions.Remove(actor); return; }
+        if (hit.Fatal || hit.BoarCharge) { reactions.Remove(actor); return; }
         reactions[actor] = new(hit.Direction, now, Mathf.Lerp(.66f, 1, Math.Clamp(hit.Damage / 10, 0, 1)));
     }
 

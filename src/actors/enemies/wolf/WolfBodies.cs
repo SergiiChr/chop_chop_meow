@@ -64,11 +64,11 @@ public sealed class WolfBodies(World world) {
     public static float GapTo(Wolf wolf, Vector2 at, float height, float front = float.NegativeInfinity) {
         var ahead = Vector2.FromAngle(wolf.Facing);
         var from = at - wolf.Pos;
-        float along = from.Dot(ahead), across = Math.Abs(from.Cross(ahead)), lifted = height - (Top(wolf) - StandingTop);
+        float along = from.Dot(ahead), across = Math.Abs(from.Cross(ahead)), lifted = height - (Top(wolf) - StandingTop), tall = Tall(wolf);
         float nearest = float.PositiveInfinity;
         foreach (var (start, half, low, high) in Drawn) {
             if (start < front) continue;
-            float x = Math.Max(0, across - half), y = Math.Max(0, Math.Max(low - lifted, lifted - high));
+            float x = Math.Max(0, across - half), y = Math.Max(0, Math.Max(low * tall - lifted, lifted - high * tall));
             float z = Math.Max(0, Math.Max(start - along, along - start - Slice));
             nearest = Math.Min(nearest, x * x + y * y + z * z);
         }
@@ -77,6 +77,9 @@ public sealed class WolfBodies(World world) {
 
     /// <summary>Where a wolf's body runs from the root of its tail to its nose, the way it faces (<see cref="Wolf.Facing"/>).</summary>
     public static (Vector2 Tail, Vector2 Nose) Body(Wolf wolf) => Along(wolf, Vector2.FromAngle(wolf.Facing));
+
+    /// <summary>How tall a wolf stands as a share of its full height: a den's guard keeps low in its crawl.</summary>
+    public static float Tall(Wolf wolf) => wolf.DenHunt is { WolfOut: true, Stage: not CaveDenStage.Standing } ? CaveDens.CrawlHeight : 1;
 
     private static (Vector2 Tail, Vector2 Nose) Along(Wolf wolf, Vector2 ahead) => (wolf.Pos - ahead * WolfTail, wolf.Pos + ahead * WolfNose);
 
@@ -136,7 +139,7 @@ public sealed class WolfBodies(World world) {
         const float width = 2 * WolfHalfWidth;
         const float far = 2 * WolfNose + width;
         foreach (var other in world.S.Wolves) {
-            if (other == wolf || !Holds(other)) continue;
+            if (other == wolf || other.CaveFloor != wolf.CaveFloor || !Holds(other)) continue;
             var there = WolfSnap.Active(other) ? other.SnapTo : other.Pos;
             if (there.DistanceSquaredTo(at) < far * far
                 && DistanceBetween(at, heading, there, other.Facing) < width * width)

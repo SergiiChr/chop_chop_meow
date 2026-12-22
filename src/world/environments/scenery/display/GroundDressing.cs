@@ -31,6 +31,8 @@ public partial class WorldView {
         uniform sampler2D traffic : filter_linear, repeat_disable;
         // Gravel paths: above a half inside the gravel's edge (GravelPathView).
         uniform sampler2D gravel : filter_linear, repeat_disable;
+        uniform vec3 season_grass_tint = vec3(1.0);
+        uniform bool season_snow = false;
         varying vec3 tint;
         {{Wind.ShaderCode}}
         void vertex() {
@@ -39,6 +41,8 @@ public partial class WorldView {
             // Nothing grows through gravel: the tiles' own corners lie half a tile before the map tile's.
             wear = max(wear, smoothstep(0.4, 0.5, texture(gravel, (MODEL_MATRIX[3].xz + 0.5) / {{Terrain.Size}}.0).r));
             VERTEX *= 1.0 - smoothstep(0.12, 0.65, wear);
+            // Dry grass tips and fern stalks still show through the snow.
+            if (season_snow) VERTEX.y *= 0.39;
             vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
             float bend = clamp(VERTEX.y / 0.3, 0.0, 1.0);
             VERTEX += to_local(MODEL_MATRIX, wind_offset(world, bend, 0.12) + push_offset(world, bend));
@@ -49,7 +53,7 @@ public partial class WorldView {
             }
         }
         void fragment() {
-            ALBEDO = tint;
+            ALBEDO = tint * season_grass_tint;
             ROUGHNESS = 1.0;
         }
         """;
