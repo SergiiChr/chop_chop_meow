@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
 using static Checks;
@@ -29,14 +31,35 @@ public static class DeerChecks {
             SetOff(world, PutDownCharge(world, den.Door), den.Door + den.Face * 12);
         }
         world.Player = Terrain.Point(125, 0);
+        var reachedValley = new HashSet<int>();
+        (int Id, float Arrived)[] staying = [];
+        // Observe fresh daytime visits. At night the remaining den sends out another wolf each hour.
+        SafeTick(world, 210, until: () => {
+            ObserveTravel();
+            staying = world.Deer.Herd.Where(d => d.Activity == DeerActivity.Foraging && world.Time - d.Arrived < 75)
+                .Select(d => (d.Id, d.Arrived)).ToArray();
+            return staying.Length > 2;
+        });
+        Require(staying.Length > 2, $"more than two recent visitors should reach the valley together, found {staying.Length}");
+        SafeTick(world, 60, until: () => {
+            ObserveTravel();
+            return false;
+        });
+        int remained = staying.Count(visit => world.Deer.Find(visit.Id) is { Activity: DeerActivity.Foraging } deer && deer.Arrived == visit.Arrived);
+        Require(remained > 2,
+            $"more than two of the same deer should stay after wolves fall, found {remained} of {staying.Length} after an hour and a half");
+        Require(reachedValley.Count == DeerHabitat.RouteCount,
+            $"every route should reach the valley in low wolf pressure, found {reachedValley.Count} of {DeerHabitat.RouteCount}");
         RunUntilDusk(world);
         SafeTick(world, 12);
         Require(world.Wolves.Count == 1, $"one den should send out a wolf, found {world.Wolves.Count}");
-        var staying = world.Deer.Herd.Where(d => d.Activity == DeerActivity.Foraging).Select(d => d.Id).ToArray();
-        SafeTick(world, 60);
-        int remained = staying.Count(id => world.Deer.Find(id) is { Activity: DeerActivity.Foraging });
-        Require(remained > 2,
-            $"more than two of the same deer should stay after wolves fall, found {remained} of {staying.Length} after an hour and a half");
+
+        void ObserveTravel() {
+            foreach (var deer in world.Deer.Herd) {
+                Require(!World.InOutcrop(deer.Pos), $"deer {deer.Id} should walk clear of outcrops at {deer.Pos}");
+                if (deer.Activity == DeerActivity.Foraging) reachedValley.Add(deer.Id);
+            }
+        }
     }
 
     private static void CheckDeerWalkFromTheMountainsToBushesNearCamp(GameData data) {
@@ -48,9 +71,29 @@ public static class DeerChecks {
         var refuge = visitor.Pos;
         Require(Terrain.FromMountains(refuge) < -5 && !world.CanStand(refuge),
             $"the deer should start partway up the mountain, where the player cannot go, found {refuge}");
-        SafeTick(world, 75, until: () => visitor.Activity == DeerActivity.Browsing);
+        var before = refuge;
+        float refugeHeight = TerrainView.CliffHeight(refuge), lowerLedge = refugeHeight, steepest = 0, ledgeDistance = 0;
+        SafeTick(world, 75, until: () => {
+            float span = before.DistanceTo(visitor.Pos);
+            if (span > .01f) {
+                float height = TerrainView.CliffHeight(visitor.Pos);
+                float grade = Math.Abs(height - TerrainView.CliffHeight(before)) / span;
+                steepest = Math.Max(steepest, grade);
+                if (Terrain.FromMountains(visitor.Pos) < -6) {
+                    lowerLedge = Math.Min(lowerLedge, height);
+                    ledgeDistance += Math.Abs(Terrain.Along(visitor.Pos) - Terrain.Along(before));
+                }
+            }
+            before = visitor.Pos;
+            return visitor.Activity == DeerActivity.Browsing;
+        });
         Require(visitor.Activity == DeerActivity.Browsing && visitor.Bush == bush.Id && world.CanStand(visitor.Pos),
             $"the same deer {id} should reach the bush on the valley floor, found {visitor.Pos} ({visitor.Activity})");
+        Require(refugeHeight > 3 && steepest < .9f,
+            $"the route should descend from several metres up at a walking grade, found {refugeHeight:F2} m and {steepest:F2} rise per metre");
+        Require(ledgeDistance > 5, $"the deer should follow a ledge across the mountain face for several metres, found {ledgeDistance:F2} m");
+        Require(refugeHeight - lowerLedge > 3.5f,
+            $"the rock steps between the lower ledge and the refuge should rise several metres, found {refugeHeight - lowerLedge:F2} m");
         Require(visitor.Distance > refuge.DistanceTo(visitor.Pos) - .01, "The deer should cover the route on foot.");
     }
 

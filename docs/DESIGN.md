@@ -850,7 +850,8 @@ Wolf eyes glow faintly, so they show in the dark.
 
 ### Valley deer
 
-Deer enter and leave on five slopes around the valley. While wolves are plentiful, two deer make short visits.
+Deer climb between their mountain refuges and the lower ledges over rock steps. Wider slopes below the ledges lead into the valley.
+While wolves are plentiful, two deer make short visits.
 Each visit lasts longer and up to five deer can visit when there are fewer wolves.
 During patrols the count is the wolves out plus those due from dens that have yet to open.
 By day and when wolves head home, the count comes from the standing dens.

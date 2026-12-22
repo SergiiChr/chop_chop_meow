@@ -20,11 +20,18 @@ internal sealed class DeerReview(World world, WorldView view) {
             Advance(38);
         } else {
             world.S.Time = world.Data.DaySeconds * .28f;
-            if (scene == "slope")
+            if (scene == "slope") {
                 Advance(4);
-            else {
-                Advance(80, () => world.Deer.Herd.Any(d => d.Bush == bush.Id && d.Activity == DeerActivity.Browsing));
-                if (!world.Deer.Herd.Any(d => d.Bush == bush.Id && d.Activity == DeerActivity.Browsing))
+            } else if (scene == "climb") {
+                // Low wolf pressure brings out the stag on the sunlit eastern approach.
+                for (int i = 0; i < 4; i++) world.WolfPatrols.Blast(WolfPatrols.Dens[i].Mouth, null);
+                Advance(230, () => world.Deer.Find(4) is { Activity: DeerActivity.Leaving } deer &&
+                    Terrain.FromMountains(deer.Pos) < -5.75f);
+            } else {
+                bool NearBush(ValleyDeer d) => d.Bush == bush.Id && (d.Activity == DeerActivity.Browsing ||
+                    scene == "browse" && d.Pos.DistanceSquaredTo(at) < 1.4f * 1.4f);
+                Advance(80, () => world.Deer.Herd.Any(NearBush));
+                if (!world.Deer.Herd.Any(NearBush))
                     throw new InvalidOperationException("No deer reached the review bush.");
                 if (scene == "tracks") {
                     Advance(4);
@@ -32,16 +39,25 @@ internal sealed class DeerReview(World world, WorldView view) {
                 }
             }
         }
-        var subject = world.Deer.Herd.OrderBy(d => d.Id).First();
-        view.CameraOn = scene == "slope" ? subject.Pos + Terrain.Sideways * 3 : at - Terrain.Sideways * .5f;
-        if (scene == "slope") {
-            world.Player = Terrain.Point(Terrain.Along(subject.Pos), Terrain.Across(subject.Pos) + 14);
-            view.ReviewCameraLift = 7;
+        var subject = scene == "climb" ? world.Deer.Find(4) ?? throw new InvalidOperationException("No stag climbed the eastern approach.")
+            : world.Deer.Herd.OrderBy(d => d.Id).First();
+        bool mountain = scene is "slope" or "climb";
+        view.CameraOn = mountain ? subject.Pos + Terrain.Sideways * 1.7f : at - Terrain.Sideways * .5f;
+        if (mountain) {
+            float across = Terrain.Across(subject.Pos);
+            world.Player = Terrain.Point(Terrain.Along(subject.Pos), across - MathF.Sign(across) * 14);
+            view.ReviewCameraLift = TerrainView.CliffHeight(subject.Pos) + .55f;
+        }
+        if (scene == "climb") {
+            view.CameraOn = subject.Pos - Terrain.Seaward * 4.4f + Terrain.Sideways;
+            view.ReviewCameraLift += 1.85f;
+            view.LitAt = world.Data.DaySeconds * .35f;
         }
         if (scene is "wolves" or "fewer-wolves") world.Player = at + Terrain.Seaward * 7;
-        view.Zoom = Launch.Number("--zoom", scene == "slope" ? 2.1f : 4.6f);
-        view.CameraTurn = Launch.Number("--camera-turn", 0);
-        view.CameraPitch = Launch.Number("--camera-pitch", scene == "tracks" ? 60 : 37);
+        if (scene == "browse") view.ReviewCameraLift = .42f;
+        view.Zoom = Launch.Number("--zoom", scene == "climb" ? 1.62f : mountain ? 1.8f : 4.2f);
+        view.CameraTurn = Launch.Number("--camera-turn", scene == "climb" ? -88 : 0);
+        view.CameraPitch = Launch.Number("--camera-pitch", scene == "tracks" ? 60 : scene == "climb" ? 28 : 37);
         GD.Print($"Deer review {scene}: {world.Deer.Herd.Count} deer visiting, {world.Deer.Herd.Count(d => Terrain.FromMountains(d.Pos) > 0)} on the valley floor, {world.Wolves.Count} wolves, {bush.Remaining} berries, {world.Deer.Hoofprints.Count} hoofprint trails.");
     }
 

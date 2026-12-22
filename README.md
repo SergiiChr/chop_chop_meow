@@ -56,7 +56,7 @@ Play accepts Godot arguments after `--`:
 | Option | Effect |
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
-| `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` for the mountain approach, `tracks` for hoofprints the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
+| `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `tracks` for hoofprints the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -1649,8 +1649,8 @@ The tide refills squares it covers on the island's low shelf. Squares above the 
 ## Valley deer
 
 Even with wolves in the valley, one or two deer visit from the mountains to feed.
-Deer cross steep slopes you cannot walk on. With fewer wolves, more deer come down and stay longer.
-A deer eats a few berries from the bush it reaches and leaves a trail of split hoofprints beside it.
+Deer use narrow ledges and rock steps on mountain faces you cannot walk on. With fewer wolves, more deer come down and stay longer.
+A deer reaches into a bush, pulls back to chew, and leaves a trail of split hoofprints beside it.
 The hoofprints last through the following morning.
 
 ## Wolves and night

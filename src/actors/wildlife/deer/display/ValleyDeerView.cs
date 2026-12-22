@@ -104,7 +104,7 @@ internal sealed class ValleyDeerView {
         private int id;
         private Vector2 pos;
         private double distance, strideDistance;
-        private float ground, heading, walking, browsing;
+        private float ground, heading, walking;
         public bool Seen { get; set; }
 
         public DeerModel(Node3D scene) {
@@ -128,28 +128,28 @@ internal sealed class ValleyDeerView {
                 (id, pos, distance, heading) = (deer.Id, deer.Pos, deer.Distance, deer.Heading);
                 strideDistance = deer.Distance;
                 ground = TerrainView.CliffHeight(pos);
-                (walking, browsing) = (0, browse ? 1 : 0);
+                walking = 0;
             } else {
                 // A window with a server gets steps in groups. Ease its display between those positions.
                 float blend = world.Remote ? 1 - MathF.Exp(-16 * dt) : 1;
                 var next = pos.Lerp(deer.Pos, blend);
                 if (next != pos) {
                     float height = TerrainView.CliffHeight(next), rise = height - ground;
-                    strideDistance += MathF.Sqrt(next.DistanceSquaredTo(pos) + rise * rise);
+                    strideDistance += MathF.Sqrt(next.DistanceSquaredTo(pos) + rise * rise) / StrideScale(next);
                     (pos, ground) = (next, height);
                 }
                 distance += (deer.Distance - distance) * blend;
                 heading = Mathf.RotateToward(heading, deer.Heading, dt * 8);
                 walking = Mathf.MoveToward(walking, moving && !browse ? 1 : 0, dt * 4);
-                browsing = Mathf.MoveToward(browsing, browse ? 1 : 0, dt * 2.8f);
             }
             var model = deer.Antlers ? stag : doe;
             (deer.Antlers ? doe : stag).Root.Visible = false;
             model.Root.Visible = firstPerson || world.Sees(pos);
             if (!model.Root.Visible) return;
-            float dip = Mathf.SmoothStep(0, 1, browsing);
-            if (browse) dip *= .94f + .06f * MathF.Cos(deer.Until * 3 - world.Time * 11);
-            model.Show(pos, Vector2.Right.Rotated(heading), strideDistance, walking, dip);
+            float progress = browse ? Math.Clamp(1 - (deer.Until - world.Time) / DeerHabitat.BrowseSeconds, 0, 1) : -1;
+            model.Show(pos, Vector2.Right.Rotated(heading), strideDistance, walking, progress, StrideScale(pos));
         }
+
+        private static float StrideScale(Vector2 at) => 1 - .29f * DeerHabitat.LedgeBlend(at);
     }
 }

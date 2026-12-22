@@ -8,10 +8,11 @@ namespace ChopChopMeow;
 /// <summary>Deer pass between the mountains and the berry bushes, staying longer when fewer wolves patrol the valley.</summary>
 public sealed class DeerHabitat(World world) {
     private const int VisitorsWithWolves = 2, BerriesPerBrowse = 3;
-    private const float BrowseReach = 1.25f, Approach = .94f, ForageRadius = 24, BrowseSeconds = 2.8f;
+    private const float BrowseReach = 1.25f, Approach = .94f, ForageRadius = 24;
+    internal const float BrowseSeconds = 2.8f;
     internal const float WalkPace = 1.35f;
     private const float ShortVisit = 62, LongVisit = 155, ArrivalGap = 7;
-    private static readonly Route[] Routes = [new(188, -1, 20), new(116, -1), new(147, 1), new(212, 1), new(46, -1)];
+    private static readonly Route[] Routes = [new(188, -1, 20), new(116, -1), new(147, 1), new(196, 1), new(46, -1)];
     private static readonly float[] LandingOffsets = [0, 3, -3, 7, -7];
     private static readonly float[] Turns = [0, .58f, -.58f, 1.16f, -1.16f];
     private static readonly Vector2[] Wander = [new(4, 8), new(9, -2), new(6, -12), new(-1, 6)];
@@ -27,10 +28,51 @@ public sealed class DeerHabitat(World world) {
         foreach (var deer in Herd) members[deer.Route] = deer;
     }
 
-    private readonly record struct Route(Vector2 Refuge, Vector2 Valley) {
+    private const float LedgeDepth = 6;
+
+    private readonly record struct Route(Vector2 Refuge, Vector2 Ledge, Vector2 Valley) {
         public Route(float along, int side, float intoValley = 8) : this(
-            Terrain.Point(along - 3, side * (Terrain.HalfWidth(along - 3, side) + 9)),
-            Terrain.Point(along + 4, side * (Terrain.HalfWidth(along + 4, side) - intoValley))) { }
+            OnFace(along - 7, side, 9.5f), OnFace(along + 4, side, LedgeDepth), OnFace(along + 4, side, -intoValley)) { }
+    }
+
+    private static Vector2 OnFace(float along, int side, float depth) =>
+        Terrain.Point(along, side * (Terrain.HalfWidth(along, side) + depth));
+
+    /// <summary>Blends the ledge into the wider footing at the base of the face.</summary>
+    internal static float LedgeBlend(Vector2 at) => Godot.Mathf.SmoothStep(3, LedgeDepth, -Terrain.FromMountains(at));
+
+    /// <summary>Shapes the rock steps between the refuge and the lower ledge, and the wider descent beneath it.</summary>
+    internal static float LedgeHeight(Vector2 at, float depth, float height) {
+        if (depth >= 15) return height;
+        foreach (var route in Routes) {
+            if (at.DistanceSquaredTo(route.Ledge) > 18 * 18) continue;
+            var ledge = Along(at, route.Refuge, route.Ledge);
+            var descent = Along(at, route.Ledge, route.Valley);
+            var nearest = at.DistanceSquaredTo(ledge) < at.DistanceSquaredTo(descent) ? ledge : descent;
+            float distance = at.DistanceTo(nearest);
+            if (distance >= 8) continue;
+            float trackDepth = -Terrain.FromMountains(nearest);
+            float ledgeBlend = Godot.Mathf.SmoothStep(3, LedgeDepth, trackDepth);
+            float uphill = Math.Abs(Terrain.Across(at)) - Math.Abs(Terrain.Across(nearest));
+            float width = Godot.Mathf.Lerp(8, uphill > 0 ? 3.5f : 4.5f, ledgeBlend);
+            float cut = (1 - Godot.Mathf.SmoothStep(1.2f, width, distance)) * (1 - Godot.Mathf.SmoothStep(11, 15, depth));
+            float footing = Godot.Mathf.Lerp(depth, trackDepth + uphill * .12f,
+                ledgeBlend * (1 - Godot.Mathf.SmoothStep(1, 2.6f, distance)));
+            float shelf = Math.Max(0, footing) * (.53f + .06f * MathF.Sin(footing * .56f));
+            if (nearest == ledge) shelf += RockSteps(ledge.DistanceTo(route.Ledge));
+            return Godot.Mathf.Lerp(height, Math.Min(height, shelf), cut);
+        }
+        return height;
+    }
+
+    private static float RockSteps(float metresFromLedge) =>
+        .82f * Godot.Mathf.SmoothStep(1, 2.55f, metresFromLedge) +
+        .95f * Godot.Mathf.SmoothStep(3.8f, 5.45f, metresFromLedge) +
+        .92f * Godot.Mathf.SmoothStep(6.75f, 8.55f, metresFromLedge);
+
+    private static Vector2 Along(Vector2 at, Vector2 from, Vector2 to) {
+        var span = to - from;
+        return from + span * Math.Clamp((at - from).Dot(span) / span.LengthSquared(), 0, 1);
     }
 
     public ListView<ValleyDeer> Herd => new(world.S.ValleyDeer);
@@ -79,7 +121,8 @@ public sealed class DeerHabitat(World world) {
             }
             switch (deer.Activity) {
                 case DeerActivity.Entering:
-                    if (WalkToLanding(deer, route, dt, mountain: true)) BeginForaging(deer);
+                    if (AboveLedge(deer.Pos)) Walk(deer, route.Ledge, dt, mountain: true);
+                    else if (WalkToLanding(deer, route, dt, mountain: true)) BeginForaging(deer);
                     break;
                 case DeerActivity.Foraging:
                     Forage(deer, route, dt);
@@ -93,7 +136,8 @@ public sealed class DeerHabitat(World world) {
                     if (WalkToLanding(deer, route, dt, mountain: false)) deer.Activity = DeerActivity.Leaving;
                     break;
                 case DeerActivity.Leaving:
-                    if (Walk(deer, route.Refuge, dt, mountain: true)) state.ValleyDeer.RemoveAt(i);
+                    if (BelowLedge(deer.Pos)) Walk(deer, route.Ledge, dt, mountain: true);
+                    else if (Walk(deer, route.Refuge, dt, mountain: true)) state.ValleyDeer.RemoveAt(i);
                     break;
             }
         }
@@ -106,10 +150,10 @@ public sealed class DeerHabitat(World world) {
             bool occupied = false;
             foreach (var visitor in Herd) if (visitor.Route == route) { occupied = true; break; }
             if (occupied) continue;
-            var (refuge, valley) = Routes[route];
+            var (refuge, ledge, _) = Routes[route];
             var deer = members[route];
             deer.Pos = refuge;
-            deer.Heading = (valley - refuge).Angle();
+            deer.Heading = (ledge - refuge).Angle();
             deer.Distance = 0;
             deer.Activity = DeerActivity.Entering;
             deer.Bush = 0;
@@ -225,17 +269,21 @@ public sealed class DeerHabitat(World world) {
     }
 
     private bool Open(Vector2 at, bool mountain) {
-        if (Terrain.FromMountains(at) <= 0) return mountain;
+        if (Terrain.FromMountains(at) <= 0) return mountain && !World.InOutcrop(at, .2f);
         return World.Open(at) && !Terrain.InLake(at) && world.WaterDepth(at) <= 0 &&
             !world.Tunnel.RubbleBlocks(at) && world.CanStand(at);
     }
+
+    private static bool AboveLedge(Vector2 at) => Terrain.FromMountains(at) < -LedgeDepth - .001f;
+    private static bool BelowLedge(Vector2 at) => Terrain.FromMountains(at) > -LedgeDepth + .001f;
 
     private bool Walk(ValleyDeer deer, Vector2 to, float dt, bool mountain) {
         var delta = to - deer.Pos;
         float left = delta.Length();
         if (left <= .0001f) return true;
         if (dt <= 0) return false;
-        float step = Math.Min(left, dt * WalkPace);
+        float pace = mountain ? Godot.Mathf.Lerp(WalkPace, .9f, LedgeBlend(deer.Pos)) : WalkPace;
+        float step = Math.Min(left, dt * pace);
         var heading = delta / left;
         foreach (float turn in Turns) {
             var along = heading.Rotated(turn);

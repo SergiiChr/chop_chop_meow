@@ -4,86 +4,152 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>Coloured meshes for a slim deer and a heavier boar, each with its head attached at the neck.</summary>
+/// <summary>Coloured meshes for red deer and boars, with separate parts for their moving heads.</summary>
 internal static class WildlifeShape {
     private readonly record struct Ring(Vector3 At, float Width, float Depth);
     private delegate Color Coat(int ring, float around, float above);
 
-    private static readonly Color DeerBack = new("73523b"), DeerFlank = new("ad7849"), DeerBelly = new("e2bd87"),
-        DeerRump = new("ebe0c7"), DeerMask = new("604636"), BoarBack = new("3e302b"), BoarFlank = new("765147"),
-        BoarBelly = new("60504b"), BoarNose = new("776461"), Mane = new("2e2926"), Nose = new("2d2727"),
-        Ear = new("ad786e"), Eye = new("211b18"), Tusk = new("e1cfaa"), Antler = new("bfa47b");
+    private static readonly Color DeerBack = new("715440"), DeerFlank = new("aa7957"), DeerBelly = new("ac8b71"),
+        DeerRump = new("c7ae8e"), DeerMask = new("594c46"), DeerMane = new("534235"), DeerChin = new("b09a84"),
+        BoarBack = new("3e302b"), BoarFlank = new("765147"), BoarBelly = new("60504b"), BoarNose = new("776461"),
+        Mane = new("2e2926"), Nose = new("2d2727"), DeerEar = new("9a7c72"), BoarEar = new("ad786e"), Eye = new("211b18"),
+        Tusk = new("e1cfaa"), Antler = new("755746"), AntlerTip = new("dfc4a5");
     private static readonly StandardMaterial3D Hide = Vertex(Surface.Flat, .92f);
-    private static ArrayMesh? deerBody, doeHead, buckHead, boarBody, boarHead;
+    private static ArrayMesh? deerBody, hindNeck, stagNeck, hindHead, stagHead, deerJaw, boarBody, boarHead;
+    private static Skin? neckSkin;
 
-    public static Node3D Build(Node3D torso, bool deer, bool antlers) {
-        var body = deer ? deerBody ??= DeerBody() : boarBody ??= BoarBody();
-        Add(torso, body, Hide, Vector3.Zero);
-        var head = Pivot(torso, deer ? new Vector3(0, 1.319f, .536f) : new Vector3(0, .586f, .478f));
-        var headMesh = deer ? antlers ? buckHead ??= DeerHead(true) : doeHead ??= DeerHead(false)
-            : boarHead ??= BoarHead();
-        Add(head, headMesh, Hide, Vector3.Zero);
-        return head;
+    public static (Node3D Head, Node3D? Neck, Node3D? Jaw, Skeleton3D? NeckSkin) Build(Node3D torso, bool deer, bool antlers) {
+        if (!deer) {
+            Add(torso, boarBody ??= BoarBody(), Hide, Vector3.Zero);
+            var boar = Pivot(torso, new Vector3(0, .586f, .478f));
+            Add(boar, boarHead ??= BoarHead(), Hide, Vector3.Zero);
+            return (boar, null, null, null);
+        }
+        var body = Add(torso, deerBody ??= DeerBody(), Hide, Vector3.Zero);
+        // Hind shoulders and neck are lighter, and the head carries no antlers.
+        if (!antlers) body.Scale = new Vector3(.87f, .92f, .93f);
+        var shoulder = Pivot(torso, new Vector3(0, antlers ? 1.014f : .944f, antlers ? .312f : .287f));
+        var skin = new Skeleton3D();
+        shoulder.AddChild(skin);
+        skin.AddBone("shoulder");
+        skin.AddBone("neck");
+        skin.SetBoneRest(0, Transform3D.Identity);
+        skin.SetBoneRest(1, Transform3D.Identity);
+        skin.SetBoneParent(1, 0);
+        skin.ResetBonePoses();
+        skin.AddChild(new MeshInstance3D {
+            Mesh = antlers ? stagNeck ??= DeerNeck(true) : hindNeck ??= DeerNeck(false),
+            MaterialOverride = Hide,
+            Skin = neckSkin ??= NeckSkin(),
+            Skeleton = new NodePath(".."),
+        });
+        var neck = Pivot(shoulder, Vector3.Zero);
+        var head = Pivot(neck, new Vector3(0, antlers ? .492f : .454f, antlers ? .168f : .161f));
+        Add(head, antlers ? stagHead ??= DeerHead(true) : hindHead ??= DeerHead(false), Hide, Vector3.Zero);
+        var jaw = Pivot(head, new Vector3(0, -.037f, -.037f));
+        Add(jaw, deerJaw ??= DeerJaw(), Hide, Vector3.Zero);
+        return (head, neck, jaw, skin);
+    }
+
+    private static Skin NeckSkin() {
+        var skin = new Skin();
+        skin.AddBind(0, Transform3D.Identity);
+        skin.AddBind(1, Transform3D.Identity);
+        return skin;
     }
 
     private static Ring Section(float z, float y, float width, float depth) => new(new Vector3(0, y, z), width, depth);
 
     private static ArrayMesh DeerBody() {
         var mesh = Start();
-        // The neck lifts from the shoulder through the top of the last few sections.
         Tube(mesh, [
-            Section(-.605f, .874f, .026f, .074f), Section(-.55f, .877f, .131f, .154f),
-            Section(-.432f, .886f, .174f, .214f), Section(-.24f, .881f, .165f, .213f),
-            Section(-.02f, .863f, .153f, .205f), Section(.211f, .884f, .17f, .224f),
-            Section(.344f, .911f, .142f, .222f), Section(.457f, .975f, .108f, .169f),
-            Section(.494f, 1.091f, .084f, .113f), Section(.511f, 1.212f, .066f, .089f),
-            Section(.535f, 1.322f, .055f, .066f)
+            Section(-.705f, .965f, .036f, .104f), Section(-.62f, .957f, .152f, .219f),
+            Section(-.46f, .957f, .215f, .28f), Section(-.24f, .968f, .219f, .272f),
+            Section(.015f, .954f, .228f, .288f), Section(.255f, .957f, .212f, .325f),
+            Section(.393f, .984f, .181f, .277f), Section(.497f, 1.001f, .104f, .184f),
+            Section(.562f, 1.015f, .036f, .087f)
         ], 14, static (ring, across, up) => {
-            float white = ring < 3 ? (1 - ring / 3f) * Mathf.SmoothStep(.48f, .9f, up) *
-                Mathf.SmoothStep(1, .25f, MathF.Abs(across)) : 0;
-            return DeerCoat(up).Lerp(DeerRump, white);
+            float rump = ring < 3 ? (1 - ring / 3f) * Mathf.SmoothStep(-.4f, .7f, up) *
+                Mathf.SmoothStep(.96f, .25f, MathF.Abs(across)) : 0;
+            float chest = ring >= 5 ? (ring - 5) / 4f : 0;
+            return DeerCoat(up).Lerp(DeerRump, rump).Lerp(DeerMane, chest);
         });
         Tube(mesh, [
-            Section(-.535f, .953f, .042f, .041f), Section(-.602f, .91f, .047f, .038f),
-            Section(-.65f, .859f, .033f, .029f), Section(-.67f, .818f, .006f, .009f)
+            Section(-.612f, 1.014f, .045f, .041f), Section(-.691f, .961f, .039f, .037f),
+            Section(-.726f, .895f, .028f, .024f), Section(-.739f, .855f, .004f, .006f)
         ], 7, static (ring, _, up) => ring < 2 ? DeerRump.Lerp(DeerBack, Mathf.SmoothStep(-.2f, .7f, up)) : DeerMask);
         return Finish(mesh);
     }
 
-    private static Color DeerCoat(float up) => DeerFlank.Lerp(DeerBack, Mathf.SmoothStep(.13f, .93f, up))
-        .Lerp(DeerBelly, Mathf.SmoothStep(-.37f, -.95f, up));
+    private static ArrayMesh DeerNeck(bool stag) {
+        var mesh = Start();
+        float build = stag ? 1 : .77f;
+        Tube(mesh, [
+            Section(-.132f, -.185f, .111f * build, .121f * build),
+            Section(-.05f, -.042f, .163f * build, .178f * build),
+            Section(.011f, .076f, .155f * build, .186f * build),
+            Section(.063f, .226f, .118f * build, .147f * build),
+            Section(.107f, .359f, .091f * build, .111f * build),
+            Section(stag ? .168f : .161f, stag ? .492f : .454f, .067f * build, .078f * build)
+        ], 12, (ring, across, front) => {
+            float under = Mathf.SmoothStep(.65f, -.32f, front);
+            float ruff = stag ? Mathf.SmoothStep(.75f, .1f, MathF.Abs(across)) * (1 - ring * .12f) : .12f;
+            return DeerBack.Lerp(DeerChin, under * .56f).Lerp(DeerMane, ruff);
+        }, neckWeights: [0, .05f, .31f, .69f, 1, 1]);
+        return Finish(mesh);
+    }
+
+    private static Color DeerCoat(float up) => DeerFlank.Lerp(DeerBack, Mathf.SmoothStep(.3f, .98f, up))
+        .Lerp(DeerBelly, Mathf.SmoothStep(-.43f, -.97f, up));
 
     private static ArrayMesh DeerHead(bool antlers) {
         var mesh = Start();
         Tube(mesh, [
-            Section(-.091f, .007f, .037f, .052f), Section(-.039f, .024f, .065f, .074f),
-            Section(.032f, .021f, .067f, .067f), Section(.119f, -.017f, .048f, .049f),
-            Section(.204f, -.049f, .031f, .032f), Section(.241f, -.045f, .029f, .019f)
-        ], 12, static (ring, across, up) => ring == 5 ? Nose
-            : DeerCoat(up).Lerp(DeerMask, Mathf.SmoothStep(.45f, .95f, up) *
-                Mathf.SmoothStep(.8f, .12f, MathF.Abs(across))));
+            Section(-.107f, .001f, .047f, .055f), Section(-.049f, .014f, .085f, .09f),
+            Section(.025f, .014f, .078f, .078f), Section(.097f, -.009f, .063f, .057f),
+            Section(.177f, -.034f, .048f, .042f), Section(.236f, -.047f, .047f, .03f),
+            Section(.253f, -.047f, .041f, .024f)
+        ], 12, static (ring, across, up) => ring == 6 ? Nose : ring == 5 ? DeerChin
+            : DeerCoat(up).Lerp(DeerMask, Mathf.SmoothStep(.25f, .9f, up)).Lerp(DeerChin, Mathf.SmoothStep(-.15f, -.85f, up) * .65f));
         for (int side = -1; side <= 1; side += 2) {
-            var eye = new Vector3(side * .064f, .042f, .036f);
-            Detail(mesh, eye, .014f, .011f, .012f, Eye);
-            // Broad leaf-shaped ears, with the pink cup on the side the animal faces.
+            Detail(mesh, new(side * .074f, .036f, .037f), .014f, .013f, .015f, Eye);
+            Detail(mesh, new(side * .032f, -.043f, .252f), .013f, .009f, .006f, Nose);
             Tube(mesh, [
-                new(new(side * .043f, .055f, -.041f), .028f, .017f),
-                new(new(side * .11f, .107f, -.064f), .041f, .019f),
-                new(new(side * .167f, .166f, -.089f), .032f, .016f),
-                new(new(side * .213f, .218f, -.101f), .002f, .002f)
-            ], 8, static (_, _, up) => DeerBack.Lerp(Ear, Mathf.SmoothStep(.35f, 1, up)));
-            if (!antlers) continue;
-            var baseOfBeam = new Vector3(side * .043f, .08f, -.005f);
-            var fork = new Vector3(side * .136f, .315f, -.098f);
-            var outsideFork = new Vector3(side * .235f, .392f, -.137f);
-            Taper(mesh, Antler, .019f, baseOfBeam, new(side * .079f, .199f, -.042f), fork, outsideFork,
-                new(side * .301f, .534f, -.16f));
-            Taper(mesh, Antler, .013f, fork, new(side * .154f, .425f, -.043f), new(side * .179f, .546f, -.003f));
-            Taper(mesh, Antler, .009f, outsideFork, new(side * .258f, .47f, -.083f), new(side * .282f, .519f, -.038f));
-            Taper(mesh, Antler, .01f, new(side * .081f, .201f, -.044f), new(side * .093f, .271f, .026f),
-                new(side * .102f, .32f, .068f));
+                new(new(side * .071f, .058f, -.051f), .033f, .023f),
+                new(new(side * .121f, .082f, -.063f), .049f, .019f),
+                new(new(side * .186f, .121f, -.072f), .044f, .016f),
+                new(new(side * .245f, .145f, -.089f), .026f, .009f),
+                new(new(side * .276f, .159f, -.113f), .002f, .002f)
+            ], 8, static (ring, _, cup) => DeerMask.Lerp(DeerEar, Mathf.SmoothStep(.17f, .99f, cup) * (ring >= 4 ? .25f : .96f)));
+            if (antlers) AntlerRack(mesh, side);
         }
         return Finish(mesh);
+    }
+
+    private static ArrayMesh DeerJaw() {
+        var mesh = Start();
+        Tube(mesh, [
+            Section(-.03f, -.027f, .035f, .026f), Section(.03f, -.034f, .063f, .039f),
+            Section(.115f, -.046f, .052f, .034f), Section(.207f, -.052f, .036f, .018f),
+            Section(.276f, -.031f, .024f, .011f)
+        ], 10, static (_, _, up) => DeerMask.Lerp(DeerChin, Mathf.SmoothStep(.12f, -.85f, up) * .76f));
+        return Finish(mesh);
+    }
+
+    private static void AntlerRack(SurfaceTool mesh, int side) {
+        Vector3 At(float x, float y, float z) => new(side * x, y, z);
+        var brow = At(.075f, .139f, -.003f);
+        var bez = At(.152f, .216f, -.092f);
+        var trez = At(.265f, .292f, -.15f);
+        var crown = At(.371f, .396f, -.174f);
+        var sweeping = At(.418f, .505f, -.174f);
+        Taper(mesh, Antler, .034f, At(.052f, .064f, -.035f), brow, bez, trez, crown, sweeping,
+            At(.431f, .609f, -.15f), At(.412f, .682f, -.124f));
+        Taper(mesh, Antler, .023f, brow, At(.099f, .199f, .099f), At(.121f, .286f, .167f), At(.132f, .352f, .178f));
+        Taper(mesh, Antler, .019f, bez, At(.193f, .28f, -.022f), At(.234f, .374f, .046f), At(.24f, .432f, .082f));
+        Taper(mesh, Antler, .02f, trez, At(.288f, .382f, -.091f), At(.31f, .477f, -.035f), At(.303f, .546f, -.013f));
+        Taper(mesh, Antler, .018f, crown, At(.378f, .469f, -.237f), At(.366f, .56f, -.27f), At(.353f, .616f, -.269f));
+        Taper(mesh, Antler, .014f, sweeping, At(.455f, .553f, -.143f), At(.483f, .622f, -.099f), At(.473f, .678f, -.077f));
     }
 
     private static ArrayMesh BoarBody() {
@@ -127,7 +193,7 @@ internal static class WildlifeShape {
                 new(new(side * .077f, .09f, -.026f), .045f, .027f),
                 new(new(side * .112f, .151f, -.037f), .031f, .018f),
                 new(new(side * .139f, .213f, -.054f), .002f, .002f)
-            ], 8, static (_, _, up) => BoarBack.Lerp(Ear, Mathf.SmoothStep(.19f, 1, up) * .52f));
+            ], 8, static (_, _, up) => BoarBack.Lerp(BoarEar, Mathf.SmoothStep(.19f, 1, up) * .52f));
             Taper(mesh, Tusk, .021f, new(side * .061f, -.124f, .182f), new(side * .091f, -.116f, .217f),
                 new(side * .107f, -.071f, .243f), new(side * .108f, -.042f, .25f));
         }
@@ -152,7 +218,8 @@ internal static class WildlifeShape {
             float size = Mathf.Lerp(width, .0015f, (float)i / (line.Length - 1));
             rings[i] = new(line[i], size, size);
         }
-        Tube(mesh, rings, 7, (_, _, _) => color);
+        Tube(mesh, rings, 7, (ring, _, _) => color == Antler
+            ? color.Lerp(AntlerTip, Mathf.SmoothStep(.43f, 1, (float)ring / (rings.Length - 1))) : color);
     }
 
     private static void Detail(SurfaceTool mesh, Vector3 center, float width, float height, float length, Color color) =>
@@ -160,7 +227,7 @@ internal static class WildlifeShape {
             new(center + Vector3.Back * length, width * .12f, height * .12f)], 8, (_, _, _) => color);
 
     /// <summary>A closed skin through ellipses that follow a rising neck or tapering muzzle.</summary>
-    private static void Tube(SurfaceTool mesh, Ring[] rings, int sides, Coat coat) {
+    private static void Tube(SurfaceTool mesh, Ring[] rings, int sides, Coat coat, float[]? neckWeights = null) {
         var points = new Vector3[rings.Length, sides];
         for (int r = 0; r < rings.Length; r++) {
             var ring = rings[r];
@@ -175,7 +242,9 @@ internal static class WildlifeShape {
                 points[r, j] = ring.At + right * (MathF.Cos(angle) * ring.Width) + up * (MathF.Sin(angle) * ring.Depth);
             }
         }
-        var vertices = new (Vector3 At, Vector3 Normal, Color Color)[rings.Length, sides];
+        var vertices = new (Vector3 At, Vector3 Normal, Color Color, int Ring)[rings.Length, sides];
+        int[] bones = [0, 1, 0, 0];
+        float[] weights = new float[4];
         for (int r = 0; r < rings.Length; r++)
             for (int j = 0; j < sides; j++) {
                 var point = points[r, j];
@@ -184,7 +253,7 @@ internal static class WildlifeShape {
                 var normal = around.Cross(along).Normalized();
                 if (normal.Dot(point - rings[r].At) < 0) normal = -normal;
                 float angle = j * MathF.Tau / sides;
-                vertices[r, j] = (point, normal, coat(r, MathF.Cos(angle), MathF.Sin(angle)));
+                vertices[r, j] = (point, normal, coat(r, MathF.Cos(angle), MathF.Sin(angle)), r);
             }
         for (int r = 0; r < rings.Length; r++)
             for (int j = 0; j < sides; j++) {
@@ -195,18 +264,25 @@ internal static class WildlifeShape {
                 }
                 if (r > 0 && r + 1 < rings.Length) continue;
                 var normal = (rings[r].At - rings[r == 0 ? 1 : r - 1].At).Normalized();
-                Triangle((rings[r].At, normal, coat(r, 0, 0)), vertices[r, j], vertices[r, j2], rings[r].At - normal);
+                Triangle((rings[r].At, normal, coat(r, 0, 0), r), vertices[r, j], vertices[r, j2], rings[r].At - normal);
             }
 
-        void Triangle((Vector3 At, Vector3 Normal, Color Color) a, (Vector3 At, Vector3 Normal, Color Color) b,
-            (Vector3 At, Vector3 Normal, Color Color) c, Vector3 inside) {
+        void Triangle((Vector3 At, Vector3 Normal, Color Color, int Ring) a, (Vector3 At, Vector3 Normal, Color Color, int Ring) b,
+            (Vector3 At, Vector3 Normal, Color Color, int Ring) c, Vector3 inside) {
             if ((b.At - a.At).Cross(c.At - a.At).Dot(a.At - inside) > 0) (b, c) = (c, b);
             Put(a); Put(b); Put(c);
         }
 
-        void Put((Vector3 At, Vector3 Normal, Color Color) vertex) {
+        void Put((Vector3 At, Vector3 Normal, Color Color, int Ring) vertex) {
             mesh.SetNormal(vertex.Normal);
             mesh.SetColor(vertex.Color);
+            if (neckWeights != null) {
+                float weight = neckWeights[vertex.Ring];
+                weights[0] = 1 - weight;
+                weights[1] = weight;
+                mesh.SetBones(bones);
+                mesh.SetWeights(weights);
+            }
             mesh.AddVertex(vertex.At);
         }
     }
