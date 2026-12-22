@@ -114,6 +114,7 @@ public partial class WorldView : Node3D {
     private TunnelLightView tunnelLight = null!;
     private bool tunnelShown;
     private BadlandsWildlifeView badlandsWildlife = null!;
+    private ValleyDeerView valleyDeer = null!;
     private BlastView blasts = null!;
     private ShotgunView shotguns = null!;
     private DenView dens = null!;
@@ -366,6 +367,8 @@ public partial class WorldView : Node3D {
         BatView.Warm(warmStage);
         valleyGround = new Node3D(); scene.AddChild(valleyGround);
         BuildGround(valleyGround, warmStage);
+        valleyDeer = new ValleyDeerView(valleyGround);
+        World.Replaced += valleyDeer.Reset;
         badlands = new BadlandsView { Visible = false }; scene.AddChild(badlands);
         badlandsWildlife = new BadlandsWildlifeView(badlands);
         tunnelView = new TunnelView(World.Tunnel) { Visible = false }; scene.AddChild(tunnelView);
@@ -376,6 +379,7 @@ public partial class WorldView : Node3D {
         dens = new DenView(scene, people, terrainView);
         BadlandsView.Warm(warmStage);
         BadlandsWildlifeView.Warm(warmStage);
+        ValleyDeerView.Warm(warmStage);
         BuildLook();
         // Effects hang beside the valley's scene, not in it, so a burst shows underground too: only what a player sees makes one.
         BuildEffects(this);
@@ -3274,6 +3278,7 @@ public partial class WorldView : Node3D {
         }
         badlands.Visible = steppe && !inTunnel;
         valleyGround.Visible = !steppe && !inTunnel;
+        valleyDeer.Update(World, dt, !belowShown && valleyGround.Visible, FirstPerson);
         if (steppe && !inTunnel) {
             badlands.Watch(To3(World.Player, World.WalkingHeight(World.Player)), camera.GlobalBasis.Z, !inTunnel);
             badlandsWildlife.Update(World, dt, FirstPerson);

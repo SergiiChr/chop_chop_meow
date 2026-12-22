@@ -56,6 +56,7 @@ Play accepts Godot arguments after `--`:
 | Option | Effect |
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
+| `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `hoofprints` to see the browsed bush the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -1714,6 +1715,13 @@ Your belongings go into recovery boxes where you boarded.
 An overturned rowboat drifts back to the edge of safe water. Take two people in a second boat, row alongside the
 overturned hull and come to a stop. The passenger selects the hull and chooses **Recover boat** to right it and step
 aboard. Each person can then row a boat home.
+
+## Valley deer
+
+Even with wolves in the valley, one or two deer visit from the mountains to feed.
+Deer use narrow ledges and rock steps on mountain faces you cannot walk on. With fewer wolves, more deer come down and stay longer.
+A deer reaches into a bush, pulls back to chew, and leaves a trail of split hoofprints beside it.
+The hoofprints last through the following morning.
 
 ## Wolves and night
 

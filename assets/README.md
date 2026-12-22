@@ -76,10 +76,16 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
 - `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a broken rock and fade away. A torn person is the game's own person model taken apart.
 - `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.
-- `src/actors/bats/display/BatModel.cs` — small brown cave bats with scalloped two-part wings that fold around the body when they hang from the rock.
   References are the [NPS mule deer](https://www.nps.gov/articles/000/mule-deer.htm),
   [Animal Diversity Web's wild boar](https://www.biokids.umich.edu/critters/Sus_scrofa/) and
   [Muybridge's sow walk](https://www.nga.gov/artworks/220463-plate-number-673-sow-walking).
+- `src/actors/bats/display/BatModel.cs` — small brown cave bats with scalloped two-part wings that fold around the body when they hang from the rock.
+- `src/actors/wildlife/deer/display/ValleyDeerShape.cs` and `ValleyDeerModel.cs` — red deer with a four-beat gait on jointed legs.
+  Stags have a heavier chest, a dark neck and broad branching antlers.
+  The legs support the deer as it walks upright on the rock, and the neck bends from the shoulder as it browses.
+  References are the [British Wildlife Centre red deer](https://britishwildlifecentre.co.uk/planyourvisit/animals/red-deer/) and
+  [NPS mountain goats](https://www.nps.gov/articles/mountain-goats.htm).
+- `src/actors/wildlife/deer/display/ValleyDeerView.cs` — deer plant their hooves beside a bush, reach for the berries and lift their heads to chew. Pairs of dark, split hoofprints follow the ground beside a browsed bush.
 - `src/world/environments/caves/display/CaveRemainsModel.cs` — cached meshes for a stretched-out skeleton, the side-lying curled skeleton at X2, and a skull.
   Loose bones have curved shafts and distinct joint ends, and rest across one another.
 - `src/world/environments/caves/model/CaveRock.cs`, `src/world/environments/caves/display/CaveMesher.cs` — the caves' rock, meshed from the passages' shape in flat
