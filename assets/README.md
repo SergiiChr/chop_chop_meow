@@ -239,8 +239,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).
 - `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants and ripe wheat. Leaves are tapered and two-sided, stems are triangular and grain heads are shaped. One crop mesh is shown per growth stage under the `Crops` handles.
   `FarmSoil` darkens irregular patches on the pad or rows as the plot fills with water, retaining the soil scan.
-- `MineShape` builds a portal frame, a tapered entrance, the walls and floor, and the fractured rock face.
-  `MinePassageView` grows the rendered passage with the walkable floor and takes the roof off in the overhead cutaway.
+- `MineShape` builds a portal frame, a tapered entrance, the recessed rock walls and floor, and the fractured rock face.
+  The mine uses the cave rock scan and an uneven rim. `MinePassageView` reveals rock in place as the face advances.
   Crossing the mouth switches to the underground view and lights the opening with `CaveMouthLight`, shared with the utility tunnel.
 - `MineRockShape` — a continuous single-mesh outcrop at the cave mouth. Its rear is embedded beneath the mountain triangles sampled by `MountainShape`. The middle cliff columns are removed, and the mountain triangles are clipped around the tunnel to leave its interior clear.
 - `CrateShape` — shared hollow shipping-crate body and lid meshes: chamfered slats with real gaps, end handholds, fitted corner battens, nail heads, floor planks and two low runners. Each crate has its own rear lid hinge and lifting body transform.

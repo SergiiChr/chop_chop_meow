@@ -882,9 +882,6 @@ public partial class WorldView : Node3D {
             && Math.Abs(hit.Dot(To3(TunnelTerrain.Side))) <= TunnelTerrain.NarrowHalfWidth ? site : null;
     }
 
-    private static readonly Aabb MineFacePick = new(new Vector3(-MinePassage.HalfWidth, 0, -.05f),
-        new Vector3(2 * MinePassage.HalfWidth, MinePassage.Ceiling, MineShape.FaceThickness + .05f));
-
     /// <summary>The rock face under the cursor in an open mine.</summary>
     internal Thing? PickMineFace(Vector2 screen) {
         if (belowShown || tunnelShown) return null;
@@ -898,9 +895,9 @@ public partial class WorldView : Node3D {
             var right = To3(passage.Right);
             var inward = To3(passage.Inward);
             var offset = origin - To3(passage.Face);
-            var start = new Vector3(offset.Dot(right), offset.Y, offset.Dot(inward));
-            var ray = new Vector3(direction.Dot(right), direction.Y, direction.Dot(inward));
-            if (RayBox(start, ray, MineFacePick, out _)) return mine;
+            var start = new Vector3(offset.Dot(right), offset.Y, -offset.Dot(inward));
+            var ray = new Vector3(direction.Dot(right), direction.Y, -direction.Dot(inward));
+            if (RayBox(start, ray, MinePassageView.FaceBounds, out _)) return mine;
         }
         return null;
     }

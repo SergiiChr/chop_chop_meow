@@ -107,7 +107,7 @@ public partial class IconRender : Node {
         if (!node.Visible) return;
         var transform = parent * node.Transform;
         if (node is MeshInstance3D { Mesh: not null } mesh) {
-            var box = mesh.Mesh.GetAabb();
+            var box = mesh.CustomAabb == default ? mesh.Mesh.GetAabb() : mesh.CustomAabb;
             for (int i = 0; i < 8; i++) {
                 var corner = toCamera * (transform * box.GetEndpoint(i));
                 min = min.Min(corner); max = max.Max(corner);

@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 /// <summary>Cached mine portal and rock face, and the rock surfaces inside the passage.</summary>
 internal static class MineShape {
     public const float FaceThickness = .65f, MouthHeight = 1.76f;
-    private static ArrayMesh? outline, tunnel, portal, face;
+    private static ArrayMesh? outline, tunnel, portal, passage, face, workingFace;
     private static readonly Vector2[] MouthCorners = [
         new(-MinePassage.MouthHalfWidth, .02f), new(-MinePassage.MouthHalfWidth, .9f), new(-MinePassage.MouthHalfWidth, 1.66f),
         new(-.4f, MouthHeight), new(.4f, MouthHeight),
@@ -16,7 +16,9 @@ internal static class MineShape {
     public static Mesh Outline => outline ??= BuildOutline();
     public static Mesh Tunnel => tunnel ??= BuildTunnel();
     public static Mesh Portal => portal ??= BuildPortal();
-    public static Mesh Face => face ??= BuildFace();
+    public static Mesh Passage => passage ??= BuildPassage();
+    public static Mesh Face => face ??= BuildFace(excavated: false);
+    public static Mesh WorkingFace => workingFace ??= BuildFace(excavated: true);
     public static readonly StandardMaterial3D Timber = ModelKit.Vertex(Surface.Wood, .9f);
     public static readonly StandardMaterial3D Rock = ModelKit.Vertex(Surface.Stone, .98f);
     public static readonly StandardMaterial3D Unlit = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
@@ -47,23 +49,42 @@ internal static class MineShape {
         return s.Commit();
     }
 
-    /// <summary>The floor and two walls widen from the mouth before following the straight passage.</summary>
-    public static Mesh Passage(float startWidth, float endWidth, float startHeight, float endHeight, bool roof, bool cut) {
-        var s = Begin();
-        float a = startWidth, b = endWidth;
-        float heightA = cut ? .58f : startHeight, heightB = cut ? .58f : endHeight;
-        if (roof) {
-            Quad(s, new(-a, startHeight, 0), new(a, startHeight, 0), new(b, endHeight, -1), new(-b, endHeight, -1), Vector3.Down, "463f39");
-            return s.Commit();
+    /// <summary>Faceted rock around the floor, with its recesses measured from the mouth in metres.</summary>
+    private static ArrayMesh BuildPassage() {
+        using var mesh = Begin();
+        const int throatSections = 3;
+        const float maxDepth = MinePassage.StarterLength + MinePassage.AdvancePerStone * MinePassage.ExcavationLimit;
+        int sections = Mathf.CeilToInt((maxDepth - MinePassage.ThroatLength) / .55f);
+        float[] heights = [0, .24f, .49f, .75f, 1];
+        float[] relief = [.11f, .31f, .47f, .38f, .24f];
+        for (int i = 0; i < throatSections + sections; i++) {
+            float from = Depth(i), to = Depth(i + 1);
+            Quad(mesh, Wall(-1, 0, from), Wall(1, 0, from), Wall(1, 0, to), Wall(-1, 0, to), Vector3.Up, "ffffff", passage: true);
+            for (int side = -1; side <= 1; side += 2) {
+                for (int row = 0; row < heights.Length - 1; row++)
+                    Quad(mesh, Wall(side, row, from), Wall(side, row + 1, from), Wall(side, row + 1, to), Wall(side, row, to),
+                        new Vector3(-side, 0, 0), "ffffff", passage: true);
+                Quad(mesh, Wall(side, heights.Length - 1, from), Crown(from), Crown(to), Wall(side, heights.Length - 1, to),
+                    Vector3.Down, "ffffff", passage: true);
+            }
         }
-        Quad(s, new(-a, .012f, 0), new(a, .012f, 0), new(b, .012f, -1), new(-b, .012f, -1), Vector3.Up, "746558");
-        foreach (float side in new[] { -1f, 1f }) {
-            var inward = new Vector3(-side, 0, 0);
-            Quad(s, new(a * side, 0, 0), new(a * side, heightA, 0), new(b * side, heightB, -1), new(b * side, 0, -1), inward, side < 0 ? "57534b" : "65594d");
-            if (cut) Quad(s, new(a * side, heightA, 0), new((a + .36f) * side, heightA, 0),
-                new((b + .36f) * side, heightB, -1), new(b * side, heightB, -1), Vector3.Up, "615e53");
+        return mesh.Commit();
+
+        float Depth(int i) => i <= throatSections ? MinePassage.ThroatLength * i / throatSections
+            : Mathf.Lerp(MinePassage.ThroatLength, maxDepth, (i - throatSections) / (float)sections);
+        static float Roughness(float depth) => Mathf.SmoothStep(0, .9f, depth);
+        static float Ceiling(float depth) => Mathf.Lerp(MouthHeight, MinePassage.Ceiling, Math.Min(1, depth / MinePassage.ThroatLength));
+        Vector3 Wall(int side, int row, float depth) {
+            int seed = side < 0 ? 31 : 73;
+            float roughness = Roughness(depth);
+            float broad = .5f + .5f * CaveNoise.Line(depth * .86f, seed);
+            float facet = .5f + .5f * CaveNoise.Ground(depth * 1.6f, row * .72f, seed + 1);
+            float width = MinePassage.WidthAt(depth) + roughness * relief[row] * (.22f + .47f * broad + .31f * facet);
+            float height = .012f + (Ceiling(depth) - .012f) * heights[row];
+            if (row > 0) height += roughness * (.16f * (facet - .5f) - (row == heights.Length - 1 ? .18f : 0));
+            return new Vector3(side * width, height, -depth);
         }
-        return s.Commit();
+        static Vector3 Crown(float depth) => new(0, Ceiling(depth) + Roughness(depth) * (.11f + .12f * CaveNoise.Line(depth * 1.2f, 93)), -depth);
     }
 
     /// <summary>The same rock opening, filled with the bright view from underground.</summary>
@@ -83,33 +104,47 @@ internal static class MineShape {
         }
     }
 
-    private static ArrayMesh BuildFace() {
+    private static ArrayMesh BuildFace(bool excavated) {
         const int cols = 6, rows = 4;
-        var s = Begin();
+        using var s = Begin();
         Vector3 Point(int x, int y) {
-            float across = Mathf.Lerp(-MinePassage.HalfWidth, MinePassage.HalfWidth, (float)x / cols);
-            float up = MinePassage.Ceiling * y / rows;
+            float across = 2f * x / cols - 1, height = y / (float)rows;
+            float width = MinePassage.HalfWidth, ceiling = MinePassage.Ceiling;
+            if (excavated) {
+                // The fractured sides overlap the walls and the arched ceiling at the end of the passage.
+                width += .15f + .36f * MathF.Sin(Mathf.Pi * height) + .17f * height
+                    + .10f * CaveNoise.Ground(x * .63f, y * .9f, 105);
+                ceiling += .22f + .24f * CaveNoise.Line(x * .63f, 101);
+            }
             bool edge = x is 0 or cols || y is 0 or rows;
-            return new(across + (edge ? 0 : MathF.Sin(x * 9 + y * 4) * .12f), up, edge ? 0 : -.035f + MathF.Sin(x * 13 + y * 7) * .065f);
+            float chip = edge && !excavated ? 0 : -.035f + MathF.Sin(x * 13 + y * 7) * .065f;
+            return new(across * width + (edge ? 0 : MathF.Sin(x * 9 + y * 4) * .12f), height * ceiling, chip);
         }
         string[] shades = ["666057", "71655a", "776f62", "6e6658", "5f584f"];
         for (int y = 0; y < rows; y++)
             for (int x = 0; x < cols; x++) {
                 Triangle(s, Point(x, y), Point(x + 1, y), Point(x + 1, y + 1), Vector3.Back, shades[(x * 7 + y * 3) % shades.Length]);
                 Triangle(s, Point(x, y), Point(x + 1, y + 1), Point(x, y + 1), Vector3.Back, shades[(x * 3 + y * 7 + 1) % shades.Length]);
+                if (excavated)
+                    Quad(s, Behind(Point(x, y)), Behind(Point(x + 1, y)), Behind(Point(x + 1, y + 1)), Behind(Point(x, y + 1)),
+                        Vector3.Forward, "5f584f");
             }
-        Vector3 Behind(Vector3 p) => p with { Z = -FaceThickness };
+        Vector3 Behind(Vector3 p) => p with { Z = excavated
+            ? -FaceThickness + .125f * (1 + CaveNoise.Ground(p.X * 1.9f, p.Y * 1.9f, 113)) : -FaceThickness };
         // The cut reveals some rock beyond the front of the face, so it can be seen from above or from the side.
         for (int x = 0; x < cols; x++) {
             var a = Point(x, rows); var b = Point(x + 1, rows);
             Quad(s, a, b, Behind(b), Behind(a), Vector3.Up, shades[(x + 2) % shades.Length]);
         }
-        foreach (int x in new[] { 0, cols }) {
-            var low = Point(x, 0); var high = Point(x, rows);
-            Quad(s, low, high, Behind(high), Behind(low), x == 0 ? Vector3.Left : Vector3.Right, "61594c");
-        }
-        Quad(s, Behind(Point(0, 0)), Behind(Point(cols, 0)), Behind(Point(cols, rows)), Behind(Point(0, rows)),
-            Vector3.Forward, "5f584f");
+        int sideRows = excavated ? rows : 1;
+        foreach (int x in new[] { 0, cols })
+            for (int row = 0; row < sideRows; row++) {
+                var low = Point(x, row * rows / sideRows); var high = Point(x, (row + 1) * rows / sideRows);
+                Quad(s, low, high, Behind(high), Behind(low), x == 0 ? Vector3.Left : Vector3.Right, "61594c");
+            }
+        if (!excavated)
+            Quad(s, Behind(Point(0, 0)), Behind(Point(cols, 0)), Behind(Point(cols, rows)), Behind(Point(0, rows)),
+                Vector3.Forward, "5f584f");
         return s.Commit();
     }
 
@@ -158,13 +193,21 @@ internal static class MineShape {
         }
     }
 
-    private static void Quad(SurfaceTool s, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, string tint) {
-        Triangle(s, a, b, c, outward, tint); Triangle(s, a, c, d, outward, tint);
+    private static void Quad(SurfaceTool s, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outward, string tint, bool passage = false) {
+        Triangle(s, a, b, c, outward, tint, passage); Triangle(s, a, c, d, outward, tint, passage);
     }
 
-    private static void Triangle(SurfaceTool s, Vector3 a, Vector3 b, Vector3 c, Vector3 outward, string tint) {
+    private static void Triangle(SurfaceTool s, Vector3 a, Vector3 b, Vector3 c, Vector3 outward, string tint, bool passage = false) {
         var normal = (c - a).Cross(b - a).Normalized();
         if (normal.Dot(outward) < 0) { (b, c) = (c, b); normal = -normal; }
-        s.SetColor(new Color(tint)); s.SetNormal(normal); s.AddVertex(a); s.AddVertex(b); s.AddVertex(c);
+        s.SetColor(new Color(tint)); s.SetNormal(normal);
+        foreach (var point in (ReadOnlySpan<Vector3>)[a, b, c]) {
+            if (passage) {
+                int seed = point.X < 0 ? 47 : 53;
+                float edge = 1.08f + .49f * CaveNoise.Line(-point.Z * 1.04f, seed) + .19f * CaveNoise.Line(-point.Z * 2.25f, seed + 1);
+                s.SetUV2(new Vector2(edge, 0));
+            }
+            s.AddVertex(point);
+        }
     }
 }
