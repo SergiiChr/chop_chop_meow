@@ -2563,7 +2563,8 @@ The bite shows **Reel in** and the time remaining.
 Reeling during the bite window gives one Raw fish, from either the lake or sea.
 Reeling a larger fish starts a brief fight and commits the snapped line to the rod. Reeling before the bite or missing the bite leaves no catch.
 `FishingRod.Restring` takes one Nettle fish line from the backpack and clears the rod's snapped line. The bench makes five line from one Nettle rope.
-The server checks access, the selected rod and the bite window. Updates carry the bobber and bite deadline, and the backpack update carries the rod's line.
+The server checks access, the selected rod and the bite window. Updates carry the cast point, start time, lure and bite deadline, and the backpack update carries the rod's line.
+`FishingRodView` uses the shared start time to draw the hand lifting, the rod flicking forward and the bobber and lure arcing to the selected point. The line runs from the rod tip to the bobber throughout the cast.
 An active cast ends when a save loads or its player leaves. The rod's condition and remaining lures carry over.
 
 ### Pier and dry dock

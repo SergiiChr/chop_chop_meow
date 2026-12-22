@@ -169,12 +169,15 @@ internal static class FishingRodChecks {
         boat.Pos = school - Terrain.Seaward * 2;
         world.Tick(.01f);
         Require(world.FishingRod.CastAt(school), "the rower should be able to cast");
+        float castTime = world.Time;
         world.Run(guest, new Command(Verb.CastRod, 0, 0, "", 0, school));
         var entries = new WorldUpdates().Capture(world);
         var received = WorldUpdates.Read<PlayerState>(entries[new EntryKey(EntryKey.Player, guest.Id)]);
         Require(world.FishingRod.Cast is { Access: FishingAccess.Rowboat, Stage: FishingStage.Waiting }
             && received.FishingCast is { Access: FishingAccess.Rowboat, Stage: FishingStage.Waiting } cast && cast.At == school,
             "both rowboat seats should reach the school and the guest's cast point should travel in the update");
+        Require(received.FishingCast is { Lure: FishingRod.Worm } thrown && thrown.StartedAt == castTime,
+            "a guest's update should carry the cast time and the lure that left their rod");
         Require(world.FishingRod.LoadedLure(world.InHand).Count == 0
             && world.As(guest, () => world.FishingRod.LoadedLure(world.InHand).Count) == 0,
             "each cast should use only its own rod's lure");

@@ -374,6 +374,18 @@ public sealed class ActorRig {
     /// <summary>Where a fist is from the rig's root, under the pose just shown.</summary>
     public Vector3 Fist(bool left) => FromForearm(left, new Vector3(0, -build.Forearm, Palm));
 
+    /// <summary>Moves the right fist with the Fishing rod while the rest of the pose supports the player.</summary>
+    internal void ReachFishingGrip(Vector3 worldGrip) {
+        var body = hips.Transform * torso.Transform * chest.Transform;
+        var at = body.AffineInverse() * Root.ToLocal(worldGrip);
+        var (raise, outward, bend, roll) = ArmReach.ArmTo(at, false, new Vector3(-.8f, -1, -.25f),
+            Palm, build.Shoulder(false), build.UpperArm, build.Forearm);
+        shoulderR.RotationDegrees = new Vector3(-raise, 0, -outward);
+        elbowR.RotationDegrees = new Vector3(-bend, 0, 0);
+        RollArm(false, roll);
+        foreach (var (skeleton, joint) in limbs) skeleton.SetBonePoseRotation(1, joint.Quaternion);
+    }
+
     private Vector3 WristCutPoint => Vector3.Down * (HumanShape.WristCut - build.UpperArm);
     /// <summary>Where an arm ends once the hand is gone, measured from the rig's root.</summary>
     internal Vector3 WristCut(bool left) => FromForearm(left, WristCutPoint);

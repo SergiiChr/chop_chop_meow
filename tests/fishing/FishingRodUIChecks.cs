@@ -8,6 +8,7 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task RunFishingRodUIChecks() {
         await TestClean(CheckTheCarriedRodOpensAndTakesLures);
+        await TestClean(CheckTheCastDrawsFromTheHostsLureAndStartTime);
     }
 
     private async Task CheckTheCarriedRodOpensAndTakesLures() {
@@ -45,5 +46,26 @@ public partial class Game {
         Drop(Hosted, rod); Drop(Hosted, FishingRod.Worm, 4); Drop(Hosted, Firebugs.Item, 2);
         await Until(() => world.Backpack[rod] == 0 && world.Backpack[FishingRod.Worm] == worms && world.Backpack[Firebugs.Item] == firebugs
             && world.HotbarItem(8) == previous, "the spare lures removed and the hotbar restored", 4);
+    }
+
+    private async Task CheckTheCastDrawsFromTheHostsLureAndStartTime() {
+        var home = world.Player;
+        string previous = Hosted.InHand;
+        string rod = GiveFishingRod(Hosted);
+        Require(GiveFirebugs(Hosted, 1) == 1 && Hosted.FishingRod.MoveLure(rod, Firebugs.Item, 1, true) == 1,
+            "the rod should hold a live firebug");
+        Hosted.SelectInHand(rod);
+        var bank = Terrain.WaterPoint(Terrain.Lake + Terrain.Seaward);
+        await WarpAndWait(bank);
+        await Until(() => world.InHand == rod, "the loaded rod reaching the window", 3);
+        var target = bank - Terrain.Seaward * 4;
+        await RightClickAt(view.Screen(target, Terrain.LakeLevel));
+        await Until(() => world.FishingRod.Cast is { Lure: Firebugs.Item } cast
+            && Hosted.FishingRod.Cast is FishingCast sent && cast.StartedAt == sent.StartedAt && cast.At.DistanceTo(target) < .1f,
+            "the accepted cast carrying the host's start time, target, and firebug to the window", 3);
+        Hosted.SelectInHand(previous);
+        Drop(Hosted, rod);
+        await WarpAndWait(home);
+        await Until(() => world.FishingRod.Cast == null && world.Backpack[rod] == 0, "the cast and the rod being cleared", 3);
     }
 }

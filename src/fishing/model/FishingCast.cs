@@ -5,8 +5,8 @@ namespace ChopChopMeow;
 
 public enum FishingStage { OpenWater, Waiting, Bite, Fighting }
 
-/// <summary>The bobber and next timed change, shared by the server with every player who can see the cast.</summary>
+/// <summary>The lure, cast point and timing shared by the server with every player who can see the cast.</summary>
 public readonly record struct FishingCast(string Rod, FishingWater Water, FishingAccess Access, int Boat, FishingStage Stage,
-    float X, float Y, float Until, bool Large) {
+    float X, float Y, float StartedAt, float Until, bool Large, string Lure) {
     [JsonIgnore] public Vector2 At => new(X, Y);
 }

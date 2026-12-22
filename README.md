@@ -630,7 +630,7 @@ Order a Fishing rod from Town at the Trading post and take it from the mailbox w
 Dig or gather leaves to find an occasional worm. A live firebug caught with the bug net also works as a lure.
 Use right mouse on the Fishing rod in the backpack or hotbar to open its Lure slot. It takes one stack of worms or one stack of live firebugs.
 Shift-click a lure in the backpack to load its stack. To switch lures, take the current stack out by clicking the Lure slot.
-Equip the Fishing rod and use right mouse on water to cast with the loaded lure.
+Equip the Fishing rod and use right mouse on water to cast with the loaded lure. The player flicks the rod forward and the bobber arcs out to the water.
 You can cast from a lake bank, the sea shore, a finished Pier, or either seat of a rowboat.
 
 Aim for the circling fish shadows. Each cast uses one lure, and water outside a school gives no bite.

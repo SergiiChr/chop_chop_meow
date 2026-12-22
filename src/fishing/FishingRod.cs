@@ -62,9 +62,10 @@ public sealed class FishingRod(World world) {
         slot?.Expire(world.Time);
         if (slot?.First() is not string lure || slot.Remove(lure, 1) == 0) { world.Say("Load a lure into the Fishing rod first."); return false; }
         bool inSchool = target.School != null;
-        float until = world.Time + (inSchool ? WaitMinimum + bites.NextSingle() * WaitVariation : OpenSeconds);
+        float start = world.Time;
+        float until = start + (inSchool ? WaitMinimum + bites.NextSingle() * WaitVariation : OpenSeconds);
         world.S.Actor.FishingCast = new(rod.Key, target.Water, target.Access, world.S.Actor.BoatId,
-            inSchool ? FishingStage.Waiting : FishingStage.OpenWater, at.X, at.Y, until, inSchool && bites.Next(LargeOdds) == 0);
+            inSchool ? FishingStage.Waiting : FishingStage.OpenWater, at.X, at.Y, start, until, inSchool && bites.Next(LargeOdds) == 0, lure);
         return true;
     }
 
