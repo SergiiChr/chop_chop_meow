@@ -175,7 +175,8 @@ public partial class Net : Node {
     public override void _Ready() {
         // Guests only hear about each other from the host's messages and updates.
         if (Multiplayer is SceneMultiplayer scene) scene.ServerRelay = false;
-        Multiplayer.PeerDisconnected += id => { if (Hosting) { Log($"Server: peer {id} disconnected."); Forget((int)id); } };
+        // A server saying goodbye before it closes keeps its players as they are, as closing at once did.
+        Multiplayer.PeerDisconnected += id => { if (Hosting && !leaving) { Log($"Server: peer {id} disconnected."); Forget((int)id); } };
         Multiplayer.ConnectedToServer += () => {
             Log($"Reached {Address}:{port} in {Time.GetTicksMsec() - joinStarted} ms; saying hello with protocol {Protocol}, key {Short(Key)}, window {Window}.");
             connectTimer = null; RpcId(ServerId, MethodName.Hello, Protocol, Key, Window);
@@ -259,6 +260,12 @@ public partial class Net : Node {
             // The owner's server closes instead of answering, unless they are coming back, so the line going tells that window it is done.
             for (ulong until = Time.GetTicksMsec() + FarewellMsec; !farewell && Multiplayer.MultiplayerPeer.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Connected && Time.GetTicksMsec() < until; OS.DelayMsec(5)) Multiplayer.Poll();
             if (farewell || !Owning || comingBack) Log(farewell ? "The server confirmed the goodbye." : "Left without the server confirming the goodbye.");
+        }
+        if (Hosting && Multiplayer.MultiplayerPeer is ENetMultiplayerPeer enet) {
+            // Closing tells each guest once, and a guest that misses it waits over a minute for ENet to give up on the line.
+            // A disconnect ENet resends until the guest answers reaches it even on a lossy line, so guests hear first.
+            foreach (int id in Multiplayer.GetPeers()) enet.GetPeer(id)?.PeerDisconnect();
+            for (ulong until = Time.GetTicksMsec() + FarewellMsec; Multiplayer.GetPeers().Length > 0 && Time.GetTicksMsec() < until; OS.DelayMsec(5)) Multiplayer.Poll();
         }
         if (Online) { Log(Hosting ? "Server: closed." : "Closed the line to the server."); Multiplayer.MultiplayerPeer.Close(); }
         Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer(); Hosting = false;
