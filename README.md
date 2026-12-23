@@ -1702,6 +1702,8 @@ The Workshop plan is available from the start. Build it with 32 Wood and 24 Ston
 Turn the plan to aim the wide opening at clear ground. The marked space beyond the opening gives a finished assembly room to move all the way out.
 
 Walk into the bay through the front or the open side. Select the Workshop to move parts between the backpack and its five-slot receiving shelf.
+The assembly bay uses the same layout as the Pier dry dock. The recipe card lists the materials for one build. The slots below show the supplies, total working time and finished product.
+One progress bar covers every stage, including moving the assembly outside. The line underneath shows the current stage or a blocked exit.
 A hauler assigned to a Workshop brings the components the current assembly step still needs.
 Every project needs a builder in the bay. You can see the player or worker take parts from the shelf, fit them to the frame and push the finished assembly outside.
 If the builder stops, the project waits at the same stage with the materials already spent.

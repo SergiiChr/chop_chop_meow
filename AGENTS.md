@@ -49,6 +49,8 @@ Icons and models are committed; playing does not call an image-generation servic
 - All menus and popups must use common templates where possible.
   Show mouse controls with the shared mouse icon and the relevant button highlighted, not words such as "click", "LMB" or "RMB".
   Keep the modifier and action as text.
+- Use the shared assembly page for every building that assembles a product in stages. Follow the Pier and Workshop layout in [CODING.md](CODING.md#architecture).
+  A new product supplies its own materials, stage times, output and actions to the same controls.
 - Keep instructions out of descriptions, including item descriptions and building plans.
   Describe what the item or building is and what it does. Put controls in shortcut rows and placement guidance in placement feedback.
 - `./build.py play` runs the optimized release export, which leaves out Godot's debug-only warnings.

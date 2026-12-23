@@ -270,6 +270,7 @@ UI and input:
 | `src/BackpackDrawer.cs` | The backpack drawer above the hotbar |
 | `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing, with the hard hat button that fills the Worker assignment window |
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
+| `src/buildings/stations/display/AssemblyPage.cs` | Shared recipe card, materials, overall progress, numbered stage and action for staged assemblies |
 | `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
 | `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
 | `src/jobs/display/WorkerWindow.cs` | The Worker assignment window a page's hard hat button opens beside the panel |
@@ -2629,6 +2630,14 @@ The server checks access, the selected rod and the bite window. Updates carry th
 On a successful reel the host adds the Raw fish to the backpack and shares a `FishingCatch` with its point and start time. The handle turns, the line shortens, and the fish comes up to the player's hand.
 An active cast or reel animation ends when a save loads or its player leaves. The rod's condition, remaining lures and caught fish carry over.
 
+### Staged assembly panels
+
+The Pier and Workshop share `AssemblyPage`. Under the work area heading, the recipe card shows the product and total materials for one build.
+The input slots below show available supplies and the amount per build. The middle shows total working days and a single progress bar. The output slot shows the finished product.
+Progress adds the time of all completed stages to the elapsed time in the current stage, divided by the full build time including launch or checkout.
+The current stage number and name or a blocked exit appear below the row. The main action comes before the docks or receiving shelf.
+Each building supplies its own rules for starting, leaving, supplying and assigning work. The Workshop input slots and receiving shelf share one inventory.
+
 ### Workshop
 
 The Workshop plan is available from the start and builds directly with Wood and Stone.
@@ -2650,6 +2659,7 @@ Each completed step makes the next one available. After the last, the builder wa
 The Workshop stays in place while an assembly is in the bay.
 
 To add a product, register a stable project id in `GameData.WorkshopProjects` and describe the ordered work steps, their material counts and seconds.
+Give `WorkshopProject.Icon` the product icon id used on both the recipe and output. Supply `WorkshopProject.Use` for manual work, with the product checking the action on the host.
 Set `WorkshopProject.WorkStand` beside the assembly. It defaults to `WorkshopSite.WorkStand` for a full-width project.
 Give each step a fitting position within reach of the builder there and the item id of any component to carry from the shelf.
 The builder seats the part at `WorkshopRoute.Fitted` and then hammers it in place.

@@ -47,6 +47,11 @@ Lines have no length limit, in place of the global guide's 120 characters: C#, G
 - Simulation lives in `World.cs` and never touches menus or rendering, so headless checks can run gameplay.
 - Use `TooltipTemplate` for shared tooltips. Supply mouse bindings as shortcut rows so every view uses the same button icon.
   Keep an equivalent plain-text fallback. Contextual instructions stay as prose.
+- Every staged assembly building uses `AssemblyPage`, including the Pier dry dock and Workshop. Call `Assembly` for the product card, ingredient counts, input slots, total working time, one output and the numbered stage or blockage.
+  Give it the full sequence through launch or checkout. One time-weighted progress bar spans all stages and keeps its place while the builder pauses.
+  Use `AssemblyButton` for the main action. Keep building-specific controls such as docks and the receiving shelf below it.
+  An available manual build uses the same action from the card and the button. Keep material transfers and worker eligibility in the building's own rules.
+  Extend this template when an assembly needs a new shared control. Verify the affected panels side by side in the optimized game and check progress across a stage change.
 - Inventory rules belong in `Inventory.cs`, not in individual worker jobs.
 - A job that more than one kind of place offers, such as Haul, is a class in `src/jobs/<job>/`; a place with its own way of doing it extends or overrides that class in the place's feature folder.
 - Keep parameters, tuning values and configuration in C# as constants, enums and static tables, so code references them directly and the compiler checks them.

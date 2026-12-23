@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 /// <summary>The Workshop showcase assembles a mine cart without registering an order in normal play.</summary>
 internal sealed partial class WorkshopReview(World world, WorldView view, Thing workshop, string scene) : Node {
     private const float StepSeconds = 6;
-    internal static readonly WorkshopProject Cart = new("Mine cart", [
+    internal static readonly WorkshopProject Cart = new("Mine cart", MineCartShape.Icon, [
         new("Assemble the chassis", StepSeconds, new() { ["steel_parts"] = 4 }, "steel_parts", new(-.275f, .297f, 0)),
         new("Fit the hopper", StepSeconds, new() { ["steel_sheet"] = 2 }, "steel_sheet", new(-.275f, .297f, 0))
     ], new(0, .635f, -.48f)) { WorkStand = new(-.71f, 0) };
@@ -68,7 +68,7 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
 
     private void Prepare(WorkshopProp prop) {
         prepared = true;
-        world.Data.WorkshopProjects.Add(ProjectId, Cart);
+        world.Data.WorkshopProjects.Add(ProjectId, Cart with { Use = ToggleWork });
         if (!world.Workshops.Start(workshop, ProjectId)) throw new InvalidOperationException("The mine cart needs an empty bay.");
         cart = new MineCartShape(prop.AssemblyMount);
         if (scene is not ("haul" or "run" or "worker")) world.Workshops.Work(workshop, world.Me, scene == "frame" ? StepSeconds * .82f : StepSeconds);
@@ -80,6 +80,15 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         }
         ShowCart();
         if (scene == "outside" && !ReleaseCart()) throw new InvalidOperationException("The mine cart should check out at the end of the apron.");
+    }
+
+    private void ToggleWork(World game, Thing site) {
+        if (game != world || site != workshop || builder != null) return;
+        SetProcess(site.WorkshopWork?.Builder != game.Me.Id);
+    }
+
+    public override void _ExitTree() {
+        if (prepared) world.Data.WorkshopProjects.Remove(ProjectId);
     }
 
     private bool ReleaseCart() {

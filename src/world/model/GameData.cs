@@ -346,7 +346,7 @@ public sealed partial class GameData {
         if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
             throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
         foreach (var (id, project) in WorkshopProjects)
-            if (id.Length == 0 || project.Name.Length == 0 || project.Steps.Length == 0 ||
+            if (id.Length == 0 || project.Name.Length == 0 || project.Icon.Length == 0 || project.Steps.Length == 0 ||
                 !project.WorkStand.IsFinite() || !WorkshopSite.Floor.HasPoint(project.WorkStand) || !project.PushAt.IsFinite() ||
                 project.PushAt.Z < -WorkshopSite.MaxAssemblyLength / 2 || project.PushAt.Z > 0 ||
                 MathF.Abs(project.PushAt.X) > WorkshopSite.MaxAssemblyWidth / 2 ||

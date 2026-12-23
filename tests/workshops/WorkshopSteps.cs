@@ -7,8 +7,8 @@ using static SetupSteps;
 internal static class WorkshopSteps {
     internal const string Project = "workshop_check";
 
-    internal static IDisposable RegisterReviewProject(GameData data) {
-        data.WorkshopProjects.Add(Project, new WorkshopProject("Assembly check", [
+    internal static IDisposable RegisterReviewProject(GameData data, WorkshopProject? project = null) {
+        data.WorkshopProjects.Add(Project, project ?? new WorkshopProject("Assembly check", "steel_parts", [
             new("Frame", 2, new() { ["steel_parts"] = 2 }, "steel_parts", new(-1.53f, .34f, .2f)),
             new("Cover", 2, new() { ["steel_sheet"] = 1 }, "steel_sheet", new(-1.53f, .34f, .2f))
         ], new(0, 1, -2.4f)));

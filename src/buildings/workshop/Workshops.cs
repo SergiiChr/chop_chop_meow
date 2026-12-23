@@ -51,6 +51,9 @@ internal sealed class Workshops(World world) {
         workshop.ToWorld(workshop.WorkshopWork is { } work && Project(workshop) is { } project
             ? WorkshopRoute.At(work, project).Stand : WorkshopSite.WorkStand);
 
+    internal bool AtWorkStand(Thing workshop, Vector2 position) =>
+        position.DistanceSquaredTo(BuilderStand(workshop)) <= .25f * .25f;
+
     internal bool Work(Thing workshop, PlayerState player, float seconds) {
         if (player.Id <= 0 || world.PlayerById(player.Id) != player || player.Health <= 0 || player.RespawnIn > 0 || player.BoarHit.HasValue || player.Mauled || player.CaveFloor != null
             || player.Sheltered != 0 || player.SleepingAt != 0 || player.BoatId != 0 || player.PierShed != 0 || player.HeavyCarryId != 0
@@ -68,7 +71,7 @@ internal sealed class Workshops(World world) {
 
     private bool Advance(Thing workshop, int builder, Vector2 position, float seconds) {
         if (!Owns(workshop) || workshop.WorkshopWork is not { } work || !float.IsFinite(seconds) || seconds <= 0 || !position.IsFinite()
-            || work.Builder != 0 && work.Builder != builder || position.DistanceSquaredTo(BuilderStand(workshop)) > .25f * .25f) return false;
+            || work.Builder != 0 && work.Builder != builder || !AtWorkStand(workshop, position)) return false;
         if (!AdvanceStep(workshop, work, seconds)) {
             if (work.Builder == builder) LetGo(work);
             return false;

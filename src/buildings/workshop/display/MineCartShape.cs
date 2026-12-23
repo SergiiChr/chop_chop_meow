@@ -5,6 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>The original mine cart in two assemblies, measured from the bottom of its wheels.</summary>
 internal sealed class MineCartShape {
+    internal const string Icon = "mine_cart";
     private const float Radius = .12f;
     private static readonly Material steel = Vertex(Surface.Metal, .5f, .6f);
     private static readonly Material basePlate = Metal("343b3f", .5f, .6f);
@@ -16,8 +17,9 @@ internal sealed class MineCartShape {
     internal Node3D Chassis { get; }
     internal Node3D Hopper { get; }
 
-    internal MineCartShape(Node3D parent) {
-        Root = Pivot(parent, Vector3.Zero);
+    internal MineCartShape(Node3D? parent = null) {
+        Root = new Node3D();
+        parent?.AddChild(Root);
         Chassis = Pivot(Root, Vector3.Zero);
         Box(Chassis, new(.55f, .06f, .72f), new(0, .215f, 0), basePlate);
         for (int i = 0; i < axles.Length; i++) {
