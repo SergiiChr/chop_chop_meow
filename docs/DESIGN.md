@@ -362,7 +362,7 @@ UI and input:
 | `src/world/environments/badlands/model/BadlandsExploration.cs` | Which Badlands tiles the settlement has seen |
 | `src/world/environments/badlands/model/BadlandsGrowth.cs` | Badlands grass, reeds, birches, oak groves, rocks and bushes |
 | `src/world/environments/badlands/model/BadlandsWildlife.cs` | Deer and boar routes and how far each animal walks on the world's clock |
-| `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, charge or react to a shot |
+| `src/world/environments/badlands/BadlandsBoars.cs`, `src/world/environments/badlands/model/BadlandsBoar.cs` | A boar's health and movements when it leaves its route to forage, raid a farm plot, charge or react to a shot |
 | `src/actors/bats/BatColonies.cs`, `src/actors/bats/model/BatHabitats.cs` | Bat habitats and colony sizes, shared between the cave roosts |
 | `src/actors/bats/model/BatFlightPath.cs`, `src/actors/bats/display/BatView.cs`, `src/actors/bats/display/BatModel.cs` | Bats hanging from the rock, flying through the caves and foraging outside |
 | `src/actors/wildlife/deer/DeerHabitat.cs`, `src/actors/wildlife/deer/model/ValleyDeer.cs`, `src/actors/wildlife/deer/model/DeerHoofprints.cs` | Valley deer visiting and feeding, each deer's saved identity and movement, and hoofprints at the bush |
@@ -502,7 +502,7 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/StairSteps.cs` | A pose's boots fitted onto the cabin's steps |
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
-| `src/farms/display/FarmShape.cs` | Tilled soil, wheat and damaged crop remains |
+| `src/farms/display/FarmShape.cs` | Tilled soil, wheat, damaged crop remains, churned soil and hoofprints |
 | `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine portal and outcrop |
 | `src/mines/display/MinePassageView.cs` | The walkable mine, its moving rock face and the overhead cutaway |
@@ -2796,6 +2796,7 @@ The player harvests through `World.Gather` and assigned workers through `World.W
 The yield goes into the plot's `Thing.Output`; nothing moves seed back into the plot's input slots on its own.
 
 - A worker on Farm harvests ripe wheat and clears the remains of damaged crops.
+- The crew spreads across crop spots in a shuffled order for each plot. They use the same spots while their assignments hold and add work to the plot's shared progress.
 - `Farms.Damage` replaces a living crop with dead, spoiled or uprooted remains and resets the work on the crop. The stage and cleanup progress travel with the plot in saves and network updates.
 - Damaged plots wait for cleanup before sowing again. Cleanup shares the harvest work time and the farm's output, which must have room for all four Organic waste before the remains clear.
 - `FarmPanel` shows a cleanup view while the plot is damaged, with stocked harvest slots available when cleanup needs output space. The panel returns to its growing controls when the plot is cleared.
@@ -3032,13 +3033,19 @@ The river is deeper than that all the way across the map, so nobody crosses it o
 Deer and roaming boars take their places from the world's clock (`BadlandsWildlife.At`).
 A boar leaves its route to reach a nearby leaf spot with acorns, and returns to its route after eating one.
 It lowers its head once it can reach the leaves and waits three in-game days after eating before foraging again.
-A nearby player on a clear stretch of dry ground draws it away from roaming or foraging.
+A roaming boar that does not set out for acorns can walk to a nearby growing or ripe farm plot on reachable, dry Badlands ground.
+It chooses a reachable crop spot within the plot. Its approach and hoofprints lead to that spot.
+It spends 4.6 seconds rooting at the crop, pushing its snout into the soil and flicking it aside with each stroke.
+Then `Farms.Damage` leaves the plot `Uprooted` and the boar returns to its route.
+The plot keeps torn plants and churned soil until normal Farm cleanup. It keeps split hoofprints until noon the following day, even if the soil has already been cleared.
+A nearby player on a clear stretch of dry ground draws it away from roaming, foraging or a raid in progress.
 It turns toward the player, braces, then charges along that line. Its tusks hurt a player they reach, and it pauses before moving again.
 A surviving player stumbles for two-thirds of a second, or falls and gets back up over 1.5 seconds if the hit leaves them
 below half normal health. The host moves them along the charge on dry ground and holds their controls until recovery.
 `BoarHit` carries the struck side, push and recovery into saves and player updates so each window can draw the same steps and fall.
 Pellets hit the same parts of the boar the aim dot picks. A hit makes it reel, and a fatal hit leaves it where it fell.
 The host saves the location, health and current action of each boar that leaves its route, and sends them when a player is on the Badlands surface.
+The raid's plot and crop spot travel with the boar. The damaged stage and the hoofprints' crop spot, time and direction travel with the farm plot, even when no player is in the Badlands.
 
 ### Bat roosts
 

@@ -225,16 +225,37 @@ public sealed class PileProp : Prop {
 
 public sealed class FarmProp(int variant) : Prop {
     internal FarmSoil Soil = null!;
-    internal MeshInstance3D Rows = null!, Crop = null!;
+    internal MeshInstance3D Rows = null!, Crop = null!, Hoofprints = null!;
     private int cropLook;
+    private (Vector2 At, float Facing)? hoofprintPose;
 
     /// <summary>Shows the crop and soil. A remembered crop has no water reading and keeps the soil's look while its crop stays the same.</summary>
     public void ShowCrop(int look, double? water = null) {
         if (water.HasValue || cropLook != look) Soil.Show(water ?? 0, look > 0);
         if (cropLook == look) return;
+        if ((cropLook == Farms.UprootedLook) != (look == Farms.UprootedLook))
+            Rows.Mesh = look == Farms.UprootedLook ? FarmShape.ChurnedSoil : FarmShape.Soil;
         cropLook = look;
         Rows.Visible = look > 0;
         Crop.Mesh = look > 1 ? FarmShape.Field(look, variant) : null;
+    }
+
+    internal void ShowHoofprints(bool visible, float facing, Vector2 at = default) {
+        if (Hoofprints.Visible != visible) {
+            Hoofprints.Mesh = visible ? FarmShape.Hoofprints : null;
+            Hoofprints.Visible = visible;
+        }
+        if (!visible || hoofprintPose == (at, facing)) return;
+        hoofprintPose = (at, facing);
+        Hoofprints.Position = WorldView.To3(at);
+        Hoofprints.Rotation = new Vector3(0, -facing, 0);
+        // Keep short approaches from drawing tracks past the edge of the plot.
+        var forward = Vector2.FromAngle(facing);
+        float length = Math.Min(ToEdge(at.X, forward.X), ToEdge(at.Y, forward.Y));
+        Hoofprints.Scale = new Vector3(Math.Min(1, length / FarmShape.HoofprintTrailLength), 1, 1);
+
+        static float ToEdge(float coordinate, float direction) => direction == 0 ? float.PositiveInfinity
+            : (coordinate + MathF.CopySign(Farms.HalfSize - .25f, direction)) / direction;
     }
 }
 
@@ -283,7 +304,11 @@ public static class WorldModels {
                 if (prop is FarmProp farm) {
                     farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
                     var fieldLooks = new Node3D();
-                    for (int look = 2; look <= Farms.LastRemainsLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    for (int look = 2; look <= Farms.UprootedLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    if (id == 0) {
+                        Add(fieldLooks, FarmShape.ChurnedSoil, FarmShape.Earth, Vector3.Zero);
+                        Add(fieldLooks, FarmShape.Hoofprints, FarmShape.Foliage, Vector3.Zero);
+                    }
                     Stage(fieldLooks);
                 }
                 if (prop.Plumbing is { } plumbing) { plumbing.Show(true); plumbing.Water(true, 0); }
@@ -1029,6 +1054,12 @@ public static class WorldModels {
         prop.Rows.Visible = false;
         prop.Crop = new MeshInstance3D { MaterialOverride = FarmShape.Foliage };
         body.AddChild(prop.Crop);
+        prop.Hoofprints = new MeshInstance3D {
+            MaterialOverride = FarmShape.Foliage,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false
+        };
+        body.AddChild(prop.Hoofprints);
         prop.Soil = new FarmSoil(body, pad, prop.Rows);
         return prop;
     }

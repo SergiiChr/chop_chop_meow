@@ -15,6 +15,7 @@ internal static class BadlandsWildlifeShape {
         Ear = new("ad786e"), Eye = new("211b18"), Tusk = new("e1cfaa"), Antler = new("bfa47b");
     private static readonly StandardMaterial3D Hide = Vertex(Surface.Flat, .92f);
     private static ArrayMesh? deerBody, doeHead, buckHead, boarBody, boarHead;
+    internal static readonly Vector3 BoarSnout = new(0, -.145f, .35f);
 
     public static Node3D Build(Node3D torso, bool deer, bool antlers) {
         var body = deer ? deerBody ??= DeerBody() : boarBody ??= BoarBody();

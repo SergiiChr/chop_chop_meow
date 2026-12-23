@@ -3,13 +3,14 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Badlands boars leave their usual routes to forage, charge or react to a shot.</summary>
+/// <summary>Badlands boars leave their usual routes to forage, raid farm plots, charge or react to a shot.</summary>
 internal sealed class BadlandsBoars(World world) {
-    internal const float FullHealth = 450, FallSeconds = .35f;
+    internal const float FullHealth = 450, FallSeconds = .35f, RootingSeconds = 4.6f;
     private const float Approach = 5.5f, ChargeSpeed = 5.4f, ChargeSeconds = 1.30f, BraceSeconds = .66f;
     private const float ChargeDamage = 34, ChargeRecovery = 1.4f, ReelSeconds = .42f;
     private const float WalkSpeed = 1.25f, ForageRadius = 13, Nose = .79f, NibbleSeconds = 2.2f, ForageCooldownDays = 3;
     private const float ContactWidth = .40f, ProbeStep = .28f;
+    private const float FarmStandLimit = Farms.HalfSize - .65f;
     private readonly record struct Section(float Along, float Radius, float Top);
     private static readonly Section[] sections = [new(-.37f, .20f, .75f), new(-.10f, .22f, .86f),
         new(.17f, .23f, .91f), new(.43f, .18f, .78f), new(.67f, .15f, .66f)];
@@ -69,7 +70,7 @@ internal sealed class BadlandsBoars(World world) {
             var known = Find(index);
             if (known?.Mode == BoarMode.Dead) continue;
             var animal = AnimalAt(index, world.Time, known);
-            if (animal.Mode is BoarMode.Roaming or BoarMode.SeekingAcorns or BoarMode.Foraging or BoarMode.Returning) {
+            if (animal.Mode is BoarMode.Roaming or BoarMode.SeekingAcorns or BoarMode.Foraging or BoarMode.Returning or BoarMode.SeekingCrop or BoarMode.Rooting) {
                 if (NearestPlayer(animal.Position) is { } player) {
                     var boar = known ?? Remember(index);
                     if (boar.Mode == BoarMode.Roaming) LeaveRoute(boar, animal);
@@ -79,11 +80,18 @@ internal sealed class BadlandsBoars(World world) {
                 }
             }
             if (animal.Mode == BoarMode.Roaming) {
-                if (seek && (known == null || world.Time >= known.NextForageAt) && FindAcorns(animal.Position) is { } spot) {
+                if (!seek) continue;
+                if ((known == null || world.Time >= known.NextForageAt) && FindAcorns(animal.Position) is { } spot) {
                     var boar = known ?? Remember(index);
                     LeaveRoute(boar, animal);
                     Change(boar, BoarMode.SeekingAcorns);
                     boar.LeafSpotId = spot.Id;
+                } else if (FindCrop(animal.Position, index) is { } crop) {
+                    var boar = known ?? Remember(index);
+                    LeaveRoute(boar, animal);
+                    Change(boar, BoarMode.SeekingCrop);
+                    boar.FarmId = crop.Farm.Id;
+                    boar.FarmSpot = crop.Spot;
                 }
             } else if (known != null) Advance(known, dt, before);
         }
@@ -94,6 +102,10 @@ internal sealed class BadlandsBoars(World world) {
             case BoarMode.SeekingAcorns:
             case BoarMode.Foraging:
                 Forage(boar, dt);
+                break;
+            case BoarMode.SeekingCrop:
+            case BoarMode.Rooting:
+                Raid(boar, dt);
                 break;
             case BoarMode.Bracing:
                 if (world.Time >= boar.EndsAt) Change(boar, BoarMode.Charging, ChargeSeconds);
@@ -144,6 +156,7 @@ internal sealed class BadlandsBoars(World world) {
         boar.Mode = mode;
         boar.EndsAt = seconds > 0 ? world.Time + seconds : 0;
         if (mode is not (BoarMode.SeekingAcorns or BoarMode.Foraging)) boar.LeafSpotId = 0;
+        if (mode is not (BoarMode.SeekingCrop or BoarMode.Rooting)) { boar.FarmId = 0; boar.FarmSpot = null; }
     }
 
     private static void Face(BadlandsBoar boar, Vector2 at) {
@@ -174,14 +187,14 @@ internal sealed class BadlandsBoars(World world) {
         foreach (var spot in world.ThingsOf(ThingKind.LeafSpot)) {
             float distance = from.DistanceSquaredTo(spot.Pos);
             if (distance >= best || spot.CaveFloor != null || !BadlandsTerrain.Contains(spot.Pos) || LeafSpots.Acorns(spot) <= 0 ||
-                !Clear(from, ForageStand(from, spot.Pos))) continue;
+                !Clear(from, FeedingStand(from, spot.Pos))) continue;
             nearest = spot;
             best = distance;
         }
         return nearest;
     }
 
-    private static Vector2 ForageStand(Vector2 from, Vector2 spot) =>
+    private static Vector2 FeedingStand(Vector2 from, Vector2 spot) =>
         from.MoveToward(spot, Math.Max(0, from.DistanceTo(spot) - Nose));
 
     private void Forage(BadlandsBoar boar, float dt) {
@@ -190,7 +203,7 @@ internal sealed class BadlandsBoars(World world) {
             return;
         }
         if (boar.Mode == BoarMode.SeekingAcorns) {
-            var stand = ForageStand(boar.Pos, spot.Pos);
+            var stand = FeedingStand(boar.Pos, spot.Pos);
             if (!WalkTo(boar, stand, dt)) Change(boar, BoarMode.Returning);
             else if (boar.Pos.DistanceSquaredTo(spot.Pos) <= (Nose + .02f) * (Nose + .02f)) {
                 Face(boar, spot.Pos);
@@ -199,6 +212,52 @@ internal sealed class BadlandsBoars(World world) {
             }
         } else if (world.Time >= boar.EndsAt) {
             if (world.LeafSpots.TryEatAcorn(spot)) boar.NextForageAt = world.Time + ForageCooldownDays * world.Data.DaySeconds;
+            Change(boar, BoarMode.Returning);
+        }
+    }
+
+    private static bool RaidTarget(Thing farm) => farm.Kind == ThingKind.Farm && farm.CaveFloor == null
+        && BadlandsTerrain.Contains(farm.Pos) && Farms.HasStandingCrop(farm.FarmStage);
+
+    private (Thing Farm, int Spot)? FindCrop(Vector2 from, int boarIndex) {
+        (Thing Farm, int Spot)? nearest = null;
+        float best = ForageRadius * ForageRadius;
+        int first = boarIndex + (int)world.Time;
+        foreach (var farm in world.ThingsOf(ThingKind.Farm)) {
+            float distance = from.DistanceSquaredTo(farm.Pos);
+            if (distance >= best || !RaidTarget(farm)) continue;
+            for (int i = 0; i < Farms.CropSpotCount; i++) {
+                int spot = Farms.CropSpotInOrder(farm, first + i);
+                var at = farm.ToWorld(Farms.CropSpotOffset(farm, spot));
+                var stand = (FeedingStand(from, at) - farm.Pos).Rotated(-farm.Rotation).Abs();
+                if (stand.X > FarmStandLimit || stand.Y > FarmStandLimit || !Clear(from, at)) continue;
+                nearest = (farm, spot);
+                best = distance;
+                break;
+            }
+        }
+        return nearest;
+    }
+
+    private void Raid(BadlandsBoar boar, float dt) {
+        if (world.Find(boar.FarmId) is not { } farm || !RaidTarget(farm)) {
+            Change(boar, BoarMode.Returning);
+            return;
+        }
+        if (boar.Mode == BoarMode.SeekingCrop) {
+            var at = boar.FarmSpot is int spot ? farm.ToWorld(Farms.CropSpotOffset(farm, spot)) : farm.Pos;
+            if (!WalkTo(boar, FeedingStand(boar.Pos, at), dt)) Change(boar, BoarMode.Returning);
+            else if (boar.Pos.DistanceSquaredTo(at) <= (Nose + .02f) * (Nose + .02f)) {
+                Face(boar, at);
+                Change(boar, BoarMode.Rooting, RootingSeconds);
+                world.Play("rustle", at);
+            }
+        } else if (world.Time >= boar.EndsAt) {
+            if (world.Farms.Damage(farm, FarmStage.Uprooted)) {
+                farm.BoarHoofprintsUntil = world.Day * world.Data.DaySeconds + 6 * world.Data.HourSeconds;
+                farm.BoarHoofprintsFacing = boar.Facing;
+                farm.BoarHoofprintsSpot = boar.FarmSpot;
+            }
             Change(boar, BoarMode.Returning);
         }
     }

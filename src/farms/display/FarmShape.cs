@@ -6,12 +6,16 @@ namespace ChopChopMeow;
 /// <summary>Cached tilled rows, standing crops and the remains of damaged crops.</summary>
 internal static class FarmShape {
     private const float Bed = Farms.HalfSize - .15f, RowEnd = Bed - .05f;
+    private const float FirstHoofprint = 2.73f, HoofprintHeel = .122f;
+    internal const float HoofprintTrailLength = FirstHoofprint + HoofprintHeel;
     private const int Rows = 10, PlantsPerRow = 8;
     private static float RowZ(int row) => (row - (Rows - 1) / 2f) * .54f;
 
-    private static ArrayMesh? soil;
-    private static readonly ArrayMesh?[,] fields = new ArrayMesh?[Farms.LastRemainsLook - 1, 3];
+    private static ArrayMesh? soil, churnedSoil, hoofprints;
+    private static readonly ArrayMesh?[,] fields = new ArrayMesh?[Farms.UprootedLook - 1, 3];
     public static Mesh Soil => soil ??= BuildSoil();
+    public static Mesh ChurnedSoil => churnedSoil ??= BuildChurnedSoil();
+    public static Mesh Hoofprints => hoofprints ??= BuildHoofprints();
     public static Mesh Field(int look, int variant) => fields[look - 2, variant] ??= look < Farms.FirstRemainsLook
         ? BuildField(look - 2, variant) : BuildRemains((FarmStage)((int)FarmStage.Dead + look - Farms.FirstRemainsLook), variant);
     public static readonly StandardMaterial3D Earth = ModelKit.Scanned(Scan.Soil, 1);
@@ -71,6 +75,21 @@ internal static class FarmShape {
         return s.Commit();
     }
 
+    private static ArrayMesh BuildChurnedSoil() {
+        var s = Begin();
+        const float ground = .037f;
+        Quad(s, new(-Bed, ground, -Bed), new(Bed, ground, -Bed), new(Bed, ground, Bed), new(-Bed, ground, Bed), Vector3.Up, "a8947d");
+        for (int row = 0; row < Rows; row++)
+            for (int column = 0; column < PlantsPerRow; column++) {
+                int n = row * PlantsPerRow + column;
+                float across = Thing.Variation(0, n), along = Thing.Variation(1, n);
+                var center = new Vector3((column - (PlantsPerRow - 1) / 2f) * .68f + (across - .5f) * .33f, ground, RowZ(row) + (along - .5f) * .4f);
+                Clod(s, center, Direction(n * 2.4f), .15f + across * .18f, .035f + along * .11f, "dfc7a9", "a8947d");
+            }
+        s.GenerateTangents();
+        return s.Commit();
+    }
+
     private static ArrayMesh BuildRemains(FarmStage damage, int variant) {
         var s = Begin();
         for (int row = 0; row < Rows; row++)
@@ -94,7 +113,6 @@ internal static class FarmShape {
                     // Torn plants lie sideways at the loose lips of the churned soil.
                     at.Z += (jitter - .5f) * .45f;
                     at.Y = .12f;
-                    Clod(s, at, stalk, .19f + jitter * .11f, .11f);
                     var tip = at + stalk * (.26f + jitter * .21f) + Vector3.Up * .11f;
                     Stem(s, at, tip, "af8d57");
                     Leaf(s, at, -stalk, .045f, .19f, .034f, "cfb07b");
@@ -102,36 +120,40 @@ internal static class FarmShape {
                     Leaf(s, tip, stalk, .025f, .19f, .049f, "b59a5d");
                 }
             }
-        if (damage == FarmStage.Uprooted) Hoofprints(s);
         return s.Commit();
     }
 
     private static Vector3 Direction(float angle) => new(MathF.Cos(angle), 0, MathF.Sin(angle));
 
-    private static void Clod(SurfaceTool s, Vector3 at, Vector3 direction, float width, float height) {
+    private static void Clod(SurfaceTool s, Vector3 at, Vector3 direction, float width, float height, string lip, string shade) {
         var across = direction.Cross(Vector3.Up) * width * .6f;
         var front = at + direction * width;
         var peak = at + Vector3.Up * height;
-        Triangle(s, at + across, front, peak, Vector3.Up, "876245");
-        Triangle(s, front, at - across, peak, Vector3.Up, "664733");
-        Triangle(s, at - across, at - direction * width, peak, Vector3.Up, "987456");
-        Triangle(s, at - direction * width, at + across, peak, Vector3.Up, "775238");
+        Triangle(s, at + across, front, peak, Vector3.Up, lip);
+        Triangle(s, front, at - across, peak, Vector3.Up, shade);
+        Triangle(s, at - across, at - direction * width, peak, Vector3.Up, lip);
+        Triangle(s, at - direction * width, at + across, peak, Vector3.Up, shade);
     }
 
-    private static void Hoofprints(SurfaceTool s) {
-        var forward = new Vector3(.7f, 0, -.71f);
-        var across = forward.Cross(Vector3.Up);
-        for (int step = 0; step < 10; step++) {
-            var at = new Vector3(-2.35f, .092f, 2.35f) + forward * (step * .64f) + across * (step % 2 == 0 ? -.17f : .17f);
+    private static ArrayMesh BuildHoofprints() {
+        var s = Begin();
+        var forward = Vector3.Right;
+        var across = Vector3.Back;
+        for (int step = 0; step < 7; step++) {
+            var at = new Vector3(-FirstHoofprint + step * .44f, .052f, (step % 2 == 0 ? -.20f : .20f) + Thing.Variation(2, step) * .07f);
             for (int toe = -1; toe <= 1; toe += 2) {
-                var center = at + across * (toe * .057f);
-                var heel = center - forward * .115f;
-                var left = center - across * .044f + forward * .055f;
-                var right = center + across * .044f + forward * .055f;
-                Quad(s, heel, left, center + forward * .13f, right, Vector3.Up, "3b291e");
-                Triangle(s, left, center + forward * .13f + across * .034f, center + forward * .13f, Vector3.Up, "a27a53");
+                var center = at + across * (toe * .068f);
+                var heel = center - forward * HoofprintHeel;
+                var left = center - across * .056f + forward * .042f;
+                var right = center + across * .056f + forward * .042f;
+                var tip = center + forward * .148f;
+                Quad(s, heel, left, tip, right, Vector3.Up, "b28d63");
+                var inset = Vector3.Up * .002f;
+                Quad(s, heel.Lerp(center, .20f) + inset, left.Lerp(center, .32f) + inset,
+                    tip.Lerp(center, .20f) + inset, right.Lerp(center, .32f) + inset, Vector3.Up, "3c271c");
             }
         }
+        return s.Commit();
     }
 
     private static void Leaf(SurfaceTool s, Vector3 at, Vector3 direction, float height, float reach, float width, string tint) {

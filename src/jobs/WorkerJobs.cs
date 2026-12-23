@@ -257,7 +257,11 @@ public sealed partial class World {
         }
         if (!HandsFree(w, dt)) return true;
         w.Status = Phrase(cleanup ? "Clearing damaged crops · " : "Harvesting wheat · ", Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
-        if (!Walk(w, farm.Pos, dt)) return true;
+        if (Farms.WorkerCropSpot(farm, w) is not Vector2 spot) {
+            w.Status = BlockedPath; w.WorkState = WorkerWorkState.Blocked;
+            return true;
+        }
+        if (!Walk(w, spot, dt, .18f, exact: true)) return true;
         w.WorkState = WorkerWorkState.Gathering;
         float worked = dt * w.WorkRate;
         if (cleanup) Farms.Clear(farm, worked); else Farms.Harvest(farm, worked);

@@ -166,6 +166,12 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BoatBerth { get; set; }
     /// <summary>Where a farm plot is in its growing cycle.</summary>
     public FarmStage FarmStage { get; set; }
+    /// <summary>World time when the last boar raid's hoofprints fade.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoarHoofprintsUntil { get; set; }
+    /// <summary>The boar's heading in radians when it uprooted the crop.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoarHoofprintsFacing { get; set; }
+    /// <summary>The crop spot the last hoofprints lead to, or null for the centre.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int? BoarHoofprintsSpot { get; set; }
     /// <summary>The fractional part of the soil water reserve. The plot's water slot holds the whole liters.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmWaterFraction { get; set; }
     /// <summary>The part of one second of wheat growth not yet stored in progress.</summary>
@@ -3551,6 +3557,9 @@ public sealed partial class World {
                 memory.MountainStairStage = t.MountainStairStage;
             }
             memory.Compost = t.Compost;
+            memory.BoarHoofprintsUntil = t.BoarHoofprintsUntil;
+            memory.BoarHoofprintsFacing = t.BoarHoofprintsFacing;
+            memory.BoarHoofprintsSpot = t.BoarHoofprintsSpot;
             if (HeavyLoad.Of(t.Kind) != null) memory.Rotation = t.Rotation;
             memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
         }

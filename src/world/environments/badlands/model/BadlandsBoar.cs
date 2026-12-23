@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-public enum BoarMode { Roaming, SeekingAcorns, Foraging, Bracing, Charging, Recovering, Reeling, Returning, Dead }
+public enum BoarMode { Roaming, SeekingAcorns, Foraging, Bracing, Charging, Recovering, Reeling, Returning, Dead, SeekingCrop, Rooting }
 
 /// <summary>A Badlands boar's health and its place on or away from its roaming route.</summary>
 public sealed class BadlandsBoar {
@@ -19,6 +19,9 @@ public sealed class BadlandsBoar {
     public float RoamSince { get; set; }
     public float EndsAt { get; set; }
     public int LeafSpotId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int FarmId { get; set; }
+    /// <summary>The chosen crop spot within the target farm, or null for the centre.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int? FarmSpot { get; set; }
     public float NextForageAt { get; set; }
 
     [JsonIgnore] public Vector2 Pos { get => new(X, Y); set { X = value.X; Y = value.Y; } }
@@ -30,5 +33,7 @@ public sealed class BadlandsBoar {
         && float.IsFinite(Walked) && Walked >= 0 && double.IsFinite(RouteDistance) && RouteDistance >= 0
         && float.IsFinite(RoamSince) && RoamSince >= 0 && float.IsFinite(EndsAt) && EndsAt >= 0
         && float.IsFinite(NextForageAt) && NextForageAt >= 0
-        && (Mode is BoarMode.SeekingAcorns or BoarMode.Foraging ? LeafSpotId > 0 : LeafSpotId == 0);
+        && (Mode is BoarMode.SeekingAcorns or BoarMode.Foraging ? LeafSpotId > 0 : LeafSpotId == 0)
+        && (Mode is BoarMode.SeekingCrop or BoarMode.Rooting ? FarmId > 0 && FarmSpot is null or >= 0 and < Farms.CropSpotCount
+            : FarmId == 0 && FarmSpot == null);
 }
