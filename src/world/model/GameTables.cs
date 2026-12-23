@@ -119,7 +119,7 @@ public sealed partial class GameData {
         [ThingKind.Furnace] = new() { Name = "Stone furnace", Cost = new() { ["stone"] = 16, ["wood"] = 6 }, Description = "Smelts iron and tin ore with coal or charcoal; sears meat, bakes bread and makes charcoal over wood, coal or charcoal." },
         [ThingKind.Anvil] = new() { Name = "Anvil", Cost = new() { ["iron_bar"] = 4, ["stone"] = 6 }, ToolSlots = [new("hammer", 2)] },
         [ThingKind.Bench] = new() { Name = "Crafting bench", Cost = new() { ["planks"] = 10 }, Description = "Crafts planks, crates and tools twice as fast as by hand. Slot a chisel, a hammer and a mortar; someone has to work at it.", ToolSlots = [new("chisel"), new("hammer"), new("mortar")] },
-        [ThingKind.Workshop] = new() { Name = "Workshop", Cost = new() { ["wood"] = 32, ["stone"] = 24 }, Description = "An assembly bay with a receiving shelf. Leave dry, level ground in front so finished assemblies can go out." },
+        [ThingKind.Workshop] = new() { Name = "Workshop", Cost = new() { ["wood"] = 32, ["stone"] = 24 }, Description = "An assembly bay with a receiving shelf." },
         [ThingKind.Reinforced] = new() { Name = "Reinforced furnace", Cost = new() { ["stone"] = 20, ["iron_bar"] = 5, ["wood"] = 8 }, Description = "Smelts steel and makes glass jars. Burn coal and pump the bellows to keep the right heat.", ToolSlots = [new(GlassBlowing.Tool, Item: "steel_pipe")] },
         [ThingKind.MountainStairs] = new() { Name = "Mountain stairs", Description = "Mark a segment along the rock face or from the upper tread. Trim the rock, deliver stone and fit the steps yourself or with workers." },
         [ThingKind.Tunnel] = new() { Name = "Tunnel", Description = "Mark the valley entrance shown by GPS in the tunnel goal." },
