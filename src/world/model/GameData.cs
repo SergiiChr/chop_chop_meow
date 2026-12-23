@@ -346,10 +346,12 @@ public sealed partial class GameData {
         if (PierMaterials.Concat(BoatMaterials).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0))
             throw new InvalidOperationException("Invalid Pier or boat materials in GameData.");
         foreach (var (id, project) in WorkshopProjects)
-            if (id.Length == 0 || project.Name.Length == 0 || project.Steps.Length == 0 ||
+            if (id.Length == 0 || project.Name.Length == 0 || project.Steps.Length == 0 || !project.PushAt.IsFinite() ||
+                project.PushAt.Z < -WorkshopSite.MaxAssemblyLength / 2 || project.PushAt.Z > 0 ||
+                MathF.Abs(project.PushAt.X) > WorkshopSite.MaxAssemblyWidth / 2 ||
                 project.Steps.Any(step => step.Name.Length == 0 || !float.IsFinite(step.Seconds) || step.Seconds <= 0
                     || step.Materials.Any(part => !Items.ContainsKey(part.Key) || part.Value <= 0)
-                    || step.Component != null && (!step.Materials.ContainsKey(step.Component) || !step.ComponentAt.IsFinite())))
+                    || !step.ComponentAt.IsFinite() || step.Component != null && !step.Materials.ContainsKey(step.Component)))
                 throw new InvalidOperationException($"Invalid Workshop project: {id}.");
         if (Mine.Materials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Mine.StageWorkdays <= 0 || Mine.Seconds <= 0 || Mine.Workers <= 0 || Goals.DailyProfit <= 0 || Goals.ProfitDays <= 0)
             throw new InvalidOperationException("Invalid mine or goals in GameData.");

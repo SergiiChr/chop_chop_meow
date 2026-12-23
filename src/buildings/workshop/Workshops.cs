@@ -67,7 +67,7 @@ internal sealed class Workshops(World world) {
     }
 
     private bool Advance(Thing workshop, int builder, Vector2 position, float seconds) {
-        if (!Owns(workshop) || workshop.WorkshopWork is not { } work || !float.IsFinite(seconds) || seconds <= 0
+        if (!Owns(workshop) || workshop.WorkshopWork is not { } work || !float.IsFinite(seconds) || seconds <= 0 || !position.IsFinite()
             || work.Builder != 0 && work.Builder != builder || position.DistanceSquaredTo(BuilderStand(workshop)) > .25f * .25f) return false;
         if (!AdvanceStep(workshop, work, seconds)) {
             if (work.Builder == builder) LetGo(work);

@@ -24,12 +24,12 @@ internal readonly record struct WorkshopRoute(Vector2 Stand, float Yaw, float Wa
     private static WorkshopRoute Checkout(WorkshopProject project, float p) {
         var start = WorkshopSite.WorkStand;
         var corner = new Vector2(start.X, project.PushAt.Z - .48f);
-        var rear = new Vector2(0, corner.Y);
+        var rear = new Vector2(project.PushAt.X, corner.Y);
         float along = Travel(.02f, .24f, p), across = Travel(.24f, .4f, p);
         float push = PushDistance(p);
         var at = start.Lerp(corner, along).Lerp(rear, across) + Vector2.Down * push;
         float yaw = Right * (1 + Mathf.SmoothStep(0, .05f, p) - Mathf.SmoothStep(.21f, .27f, p) - Mathf.SmoothStep(.37f, .42f, p));
-        return new(at, yaw, start.DistanceTo(corner) * along + across * -corner.X + push,
+        return new(at, yaw, start.DistanceTo(corner) * along + corner.DistanceTo(rear) * across + push,
             Stride(.02f, .4f, p) + Stride(Push, 1, p));
     }
 
