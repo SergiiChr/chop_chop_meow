@@ -27,7 +27,8 @@ public sealed class PlayerState {
     public SunExposure SunExposure { get; set; }
     public TemperatureExposure TemperatureExposure { get; set; }
     public TemperatureTrend TemperatureTrend { get; set; }
-    [JsonIgnore] public PlayerTemperature TemperatureReading {
+    [JsonIgnore]
+    public PlayerTemperature TemperatureReading {
         get => new(Temperature, SunExposure, TemperatureExposure, TemperatureTrend);
         internal set => (Temperature, SunExposure, TemperatureExposure, TemperatureTrend) = (value.Level, value.SunExposure, value.Exposure, value.Trend);
     }
