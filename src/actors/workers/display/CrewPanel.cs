@@ -8,6 +8,16 @@ namespace ChopChopMeow;
 public abstract partial class WorkerPage(PageTools tools) : PagePanel(tools) {
     protected static readonly Texture2D? Hardhat = Icons.Of("hardhat");
 
+    protected void ShowMedicalLeave(Worker worker, Control parent, string name) {
+        var leave = Style.Text("", 13, Style.Brick, Style.Bold, wrap: true);
+        leave.Name = name;
+        parent.AddChild(leave);
+        live.Watch(() => worker.MedicalLeaveReturnDay, day => {
+            leave.Text = day > 0 ? $"Medical leave · back Day {day}" : "";
+            leave.Visible = day > 0;
+        });
+    }
+
     /// <summary>A number that changes with the jobs, their order, haul groups and stage-specific titles.</summary>
     protected int DutyCode(Worker w) {
         int code = 0;
@@ -82,6 +92,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         var (carry, carried) = ItemSlot.Create($"carry_{w.Id}", KitSlot); carry.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(carry);
         var (tool, _) = ItemSlot.Create($"tool_{w.Id}", KitSlot); tool.MouseFilter = Control.MouseFilterEnum.Ignore; top.AddChild(tool);
         var wage = Style.Pill($"{w.Wage} /day", Style.BeigePill, Style.Ink, 13); wage.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; top.AddChild(wage);
+        ShowMedicalLeave(w, column, $"medical_leave_{w.Id}");
         var chips = new HFlowContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; chips.AddThemeConstantOverride("h_separation", 6); chips.AddThemeConstantOverride("v_separation", 6); column.AddChild(chips);
         int number = 0;
         bool showHaulGroups = JobList.ShowsHaulGroups(w);
@@ -165,6 +176,7 @@ public partial class WorkerPanel(PageTools tools, Worker? w, PageHeader? header 
             rows * slotSize + (rows - 1) * carryingGrid.GetThemeConstant("v_separation"));
         hands.AddChild(carryingGrid);
         var status = Style.Text("", 15, Style.Ink, wrap: true); well.AddChild(status);
+        ShowMedicalLeave(w, well, "medical_leave");
         var owed = Style.Text("", 13, Style.Brick, Style.Bold); well.AddChild(owed);
         live.Watch(() => w.Status, shown => status.Text = shown);
         live.Watch(() => (int)w.WageDebt, debt => { owed.Text = debt > 0 ? $"Owed {debt} coins · on strike" : ""; owed.Visible = debt > 0; });

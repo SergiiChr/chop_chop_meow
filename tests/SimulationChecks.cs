@@ -82,6 +82,7 @@ public static class SimulationChecks {
         RainChecks.Run(data);
         CampfireChecks.Run(data);
         HiringChecks.Run(data);
+        MedicalLeaveChecks.Run(data);
         WageChecks.Run(data);
         DeathChecks.Run(data);
         MapChecks.Run(data);
