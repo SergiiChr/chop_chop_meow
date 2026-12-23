@@ -2634,7 +2634,7 @@ An active cast or reel animation ends when a save loads or its player leaves. Th
 The Workshop plan is available from the start and builds directly with Wood and Stone.
 The floor and the open apron beyond the exit turn with the plan. They must both be dry, level and clear on owned land.
 The open side and timber floor are walkable.
-The steel runners run along the sleepers and the hoist hangs beside the assembly.
+The mine cart rails rest on wooden sleepers and the hoist hangs beside the assembly.
 The walls, posts and receiving shelf block walking where they stand.
 Worker routes check the same obstacles along each step, including walls that fall between tile centers.
 The plan keeps other buildings, yards, mountain stairs and resources clear of the floor and apron.
