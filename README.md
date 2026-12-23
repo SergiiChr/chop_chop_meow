@@ -278,8 +278,8 @@ Health, hunger and thirst are three upright vials in the top-left corner with a 
 Each empties as its level falls and turns red at 25% or less.
 Bonus health continues the health bar in a brighter color. Only the part past 100% wraps to the bottom for a second lap.
 Hunger over 100% also wraps to a brighter second lap.
-The temperature gauge beside the vials marks comfort in the middle, hot at the top and cold at the bottom.
-An arrow shows whether you're warming or cooling. Hover the gauge to see your current exposure.
+The temperature vial fills from blue at the cold end through muted lavender-gray at half full to red at the hot end.
+A filled triangle points up while you warm and down while you cool. Hover the vial for the current status.
 Active food effects appear as colored round badges to the right of the Layer switch, below the status bar.
 Hover an effect to see what it does and how long it has left.
 

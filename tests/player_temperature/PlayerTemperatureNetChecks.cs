@@ -30,7 +30,7 @@ public partial class Game {
     private async Task GuestSeesTheirOwnTemperature() {
         await Until(() => world.Season == Season.Summer && world.Player.DistanceTo(CabinShadow) < .1f
             && world.Temperature is { SunExposure: SunExposure.Shade, Trend: TemperatureTrend.Steady, Level: 0 }
-            && needsPlate.Temperature.TooltipText.Contains("Shade")
+            && needsPlate.Temperature.TooltipText == "Temperature\nComfortable"
             && world.Players.Any(p => p.Id != world.LocalId && p.TemperatureReading is { SunExposure: SunExposure.DirectSun, Level: > 0 }),
             "the guest seeing their own shade reading and a warming host in the same update");
         Signal("guest-saw-temperature");

@@ -118,6 +118,8 @@ The relative scale runs from −1 to 1 with 0 at comfort. `World.Temperature` gi
 `PlayerTemperature` includes the level, sun exposure, temperature exposure and trend.
 Summer sunlight warms the player, fastest during the three hours centred on solar noon. Direct exposure for those three hours takes a comfortable player to the hot end.
 Winter outdoor exposure cools the player. When exposure is comfortable, body temperature moves back toward the centre of the gauge.
+The temperature gauge shares the needs' vial outline. Its fill is blue near the cold end, muted lavender-gray at comfort and red near the hot end.
+The filled triangle shows the direction of change, and the compact tooltip updates while open.
 The gauge endpoints are display limits.
 
 `SkyLight` gives the sun's direction to both the window and the server.
@@ -157,7 +159,7 @@ Simulation and data:
 | `src/world/seasons/SeasonCalendar.cs` | The season and day within it, derived from the settlement day |
 | `src/world/seasons/SkyLight.cs` | The movement of the sun and moon, shared by the window and shade checks |
 | `src/actors/player/temperature/model/PlayerTemperature.cs`, `src/actors/player/temperature/model/SunShade.cs` | Per-player temperature, sun exposure and the direction temperature is moving |
-| `src/actors/player/temperature/display/TemperatureGauge.cs` | The HUD marker for body temperature and the arrow for its trend |
+| `src/actors/player/temperature/display/TemperatureGauge.cs` | The HUD vial for body temperature, its trend triangle and tooltip |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |

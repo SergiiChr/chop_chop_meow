@@ -52,7 +52,7 @@ public partial class Vial : Control {
 
     public override void _Draw() {
         var rect = new Rect2(Vector2.Zero, Size);
-        DrawStyleBox(Warn ? WarnBox : Box, rect);
+        DrawStyleBox(Frame, rect);
         float normal = Math.Clamp(Level, 0, 100);
         float bonus = Math.Clamp(Math.Max(Bonus, Level - 100), 0, 100);
         float firstLap = Math.Min(100 - normal, bonus);
@@ -73,7 +73,9 @@ public partial class Vial : Control {
         bonus > 0 ? $"{name}: {total - bonus:0}% + {bonus:0}% bonus." : $"{name} {total:0}%";
 
     private static readonly StyleBoxFlat Box = Round(Style.SlotFill, Style.Line), WarnBox = Round(Style.SlotFill, Style.Brick);
-    private static StyleBoxFlat Round(Color bg, Color edge) {
+    protected virtual StyleBoxFlat Frame => Warn ? WarnBox : Box;
+
+    protected static StyleBoxFlat Round(Color bg, Color edge) {
         var box = new StyleBoxFlat { BgColor = bg, BorderColor = edge, AntiAliasing = true };
         box.SetCornerRadiusAll(11); box.SetBorderWidthAll(2);
         return box;
@@ -125,10 +127,16 @@ public partial class NeedsPlate : PanelContainer {
         OffsetLeft = 20; OffsetTop = 18;
         AddThemeStyleboxOverride("panel", Style.Plate);
         var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 14); AddChild(row);
+        var gaugeMargin = new MarginContainer();
+        gaugeMargin.AddThemeConstantOverride("margin_top", TemperatureGauge.HeaderHeight);
+        row.AddChild(gaugeMargin);
+        var gauges = new HBoxContainer();
+        gauges.AddThemeConstantOverride("separation", 14);
+        gaugeMargin.AddChild(gauges);
         var needs = NeedColumn.All();
-        foreach (var need in needs) row.AddChild(need);
+        foreach (var need in needs) gauges.AddChild(need);
         (Health, Hunger, Thirst) = (needs[0].Vial, needs[1].Vial, needs[2].Vial);
-        row.AddChild(Temperature);
+        gauges.AddChild(Temperature);
         row.AddChild(new ColorRect { Color = new Color(Style.Beige, .7f), CustomMinimumSize = new Vector2(3, 0) });
         var bank = new VBoxContainer(); bank.AddThemeConstantOverride("separation", 8); row.AddChild(bank);
         bank.AddChild(Style.Heading("Bank", 13));
