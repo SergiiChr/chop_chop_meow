@@ -129,10 +129,22 @@ public static class WorkshopChecks {
         var chest = world.Add(ThingKind.Chest, new Vector2(21, 31));
         Give(world, "steel_parts", 4);
         world.Transfer(world.Backpack, chest.Inventory, "steel_parts", 4);
+        Give(world, "steel_sheet", 1);
+        world.Transfer(world.Backpack, chest.Inventory, "steel_sheet", 1);
         var worker = Staff(world, workshop, JobKind.Haul);
         Require(world.Workshops.Start(workshop, WorkshopSteps.Project), "the Workshop should reserve its bay");
         Work(world, 35, () => workshop.Inventory["steel_parts"] >= 2);
         Require(workshop.Inventory["steel_parts"] == 2 && chest.Inventory["steel_parts"] == 2,
             $"the hauler should bring two components to the shelf, which holds {workshop.Inventory["steel_parts"]}. The hauler says {worker.Status} at {worker.Pos} with {worker.Bag["steel_parts"]}. The chest holds {chest.Inventory["steel_parts"]}.");
+        world.Player = world.Workshops.BuilderStand(workshop);
+        Require(world.Workshops.Work(workshop, world.Me, 2), "the builder should finish the first step with the delivered parts");
+        Work(world, 35, () => worker.Bag["steel_sheet"] == 1);
+        Require(worker.Bag["steel_sheet"] == 1, "the hauler should collect the sheet for the second step");
+        // The return trip can take the hauler just past the outside corner of the side wall.
+        worker.Pos = workshop.ToWorld(new Vector2(-3.64f, 4.24f));
+        Require(world.CanStand(worker.Pos), "the worker should be clear of the corner");
+        Work(world, 35, () => workshop.Inventory["steel_sheet"] == 1);
+        Require(workshop.Inventory["steel_sheet"] == 1,
+            $"the hauler should come back with the sheet. {worker.Status} at {worker.Pos} with {worker.Bag["steel_sheet"]} heading to {worker.RouteTarget} via {worker.Route.Count} points.");
     }
 }

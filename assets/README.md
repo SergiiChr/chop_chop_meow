@@ -236,8 +236,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 ### Buildings and stations
 
 - `src/buildings/workshop/display/WorkshopShape.cs` — the timber frame, corrugated roof, hand hoist, tool rack and mine cart rails.
-- `src/buildings/workshop/display/MineCartShape.cs` — the wheeled chassis and open hopper of the original mine cart for the Workshop showcase.
   `WorkshopProp.cs` draws the stock on the receiving shelf, moves a component from its shelf cell to its fitting point and carries the assembly through the opening.
+- `src/buildings/workshop/display/MineCartShape.cs` — the wheeled chassis and open hopper of the original mine cart for the Workshop showcase.
 
 - `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
   an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide. The roof stays in place as the builder works inside the open-front shed.

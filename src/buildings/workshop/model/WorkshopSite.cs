@@ -37,11 +37,23 @@ public static class WorkshopSite {
         var b = (to - workshop.Pos).Rotated(-workshop.Rotation);
         var min = a.Min(b);
         var max = a.Max(b);
-        var normal = (b - a).Orthogonal();
+        var step = b - a;
+        var normal = step.Orthogonal();
+        const float radius = CaveMap.BodyRadius;
+        bool HitsCorner(Vector2 corner) {
+            var offset = corner - a;
+            float t = step == Vector2.Zero ? 0 : Mathf.Clamp(offset.Dot(step) / step.LengthSquared(), 0, 1);
+            return (offset - step * t).LengthSquared() <= radius * radius;
+        }
         bool Crosses(Rect2 box) {
-            box = box.Grow(CaveMap.BodyRadius);
-            return min.X <= box.End.X && max.X >= box.Position.X && min.Y <= box.End.Y && max.Y >= box.Position.Y
-                && MathF.Abs((box.GetCenter() - a).Dot(normal)) <= box.Size.Dot(normal.Abs()) / 2;
+            if (min.X > box.End.X + radius || max.X < box.Position.X - radius ||
+                min.Y > box.End.Y + radius || max.Y < box.Position.Y - radius) return false;
+            // Match the round clearance in Blocks. A square corner can trap a hauler standing just outside the wall.
+            if (Touches(box, a, radius) || Touches(box, b, radius)) return true;
+            if (min.X <= box.End.X && max.X >= box.Position.X && min.Y <= box.End.Y && max.Y >= box.Position.Y
+                && MathF.Abs((box.GetCenter() - a).Dot(normal)) <= box.Size.Dot(normal.Abs()) / 2) return true;
+            return HitsCorner(box.Position) || HitsCorner(box.End) || HitsCorner(new(box.Position.X, box.End.Y))
+                || HitsCorner(new(box.End.X, box.Position.Y));
         }
         if (!Crosses(Floor)) return false;
         if (Crosses(ReceivingShelf) || Crosses(BackWall) || Crosses(SideWall)) return true;
