@@ -194,6 +194,7 @@ Simulation and data:
 | `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
 | `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
+| `src/buildings/workshop/model/WorkshopRoute.cs`, `src/buildings/workshop/display/WorkshopWorkView.cs` | Builder's path, grips, hammer blows and push through the exit |
 | `src/buildings/workshop/display/WorkshopShape.cs`, `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
@@ -2640,16 +2641,22 @@ Surface paths can run through the opening.
 
 The Workshop's normal inventory is its five-slot receiving shelf. Players transfer parts using the same controls as storage.
 Haulers deliver at `WorkshopSite.IntakeStand` and only bring what the current step still needs before it starts.
-`WorkshopWork` travels in the building's save and network update. It names the project and step, the fraction worked, and the shelf cell used for the visible component.
+`WorkshopWork` travels in the building's save and network update. It names the project and step, the fraction worked, the shelf cell used for the visible component and the builder.
+As at the Pier, the builder is a positive player id or a negative worker id. Zero means nobody is working.
+Loading a save or stopping work releases the builder. Only one person at a time can advance the assembly.
 The host spends the full step's materials on the first work tick, so paused work resumes from its saved fraction without spending them again.
-Each completed step makes the next one available. After the last, the assembly moves along the center lane while the route is clear.
+Each completed step makes the next one available. After the last, the builder walks behind the assembly and pushes it along the center lane while the route is clear.
 The Workshop stays in place while an assembly is in the bay.
 
 To add a product, register a stable project id in `GameData.WorkshopProjects` and describe the ordered work steps, their material counts and seconds.
-Give a step with a visible component its item id and fitting position in Workshop coordinates.
+Give each step a fitting position within reach of the builder at `WorkshopSite.WorkStand` and the item id of any component to carry from the shelf.
+The builder seats the part at `WorkshopRoute.Fitted` and then hammers it in place.
+Set `WorkshopProject.PushAt` to the center of the rear handhold, in Workshop coordinates before checkout.
 Draw the product's stages under `WorkshopProp.AssemblyMount`. The mount moves the assembled model from the bay center to `WorkshopSite.Checkout`.
 Use the largest assembly's full size when checking the 3.2 × 4.8 × 2.6 m envelope and the room for operators on either side.
-The product's job owns unlocks, tools, operator eligibility and assignment. It calls `Workshops.Start` to reserve the bay and only its active operator advances `Workshops.Work` on the host.
+The product's job owns unlocks, tools, operator eligibility and assignment. It calls `Workshops.Start` to reserve the bay.
+Bring the builder to `Workshops.BuilderStand` and pass that player or assigned worker to `Workshops.Work` on each active host tick.
+The host moves the builder along the path. The view uses the same path to bring both hands to the part and the rear handhold.
 Keep parts with a persistent identity in the product's own slots. The receiving shelf supplies the counted materials for each step.
 For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
 A refused handoff leaves the assembly available to retry.

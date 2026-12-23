@@ -730,7 +730,7 @@ public sealed partial class World {
     /// <summary>Whether the acting player is taken up by something else, downed or at a cabin door, so they can do nothing else.</summary>
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
-    public bool Occupied => S.Actor.HeavyCarryId != 0 || S.Actor.BoatId != 0 || Downed || S.Actor.BoarHit.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0;
+    public bool Occupied => S.Actor.HeavyCarryId != 0 || S.Actor.BoatId != 0 || Downed || S.Actor.BoarHit.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0 || Workshops.Building(S.Actor);
     public bool Sees(Vector2 p) => !Caves.Underground && p.DistanceTo(Player) <= Data.SightRadius;
     /// <summary>Whether no player in the valley can see a spot.</summary>
     internal bool Unseen(Vector2 p) {
@@ -2475,7 +2475,7 @@ public sealed partial class World {
     /// <summary>The hand recipe being made, else the first waiting, or null.</summary>
     private RecipeDef? NextCraft => S.Making != "" ? Data.Recipes[S.Making] : S.Crafting.Count > 0 ? Data.Recipes[S.Crafting[0].Recipe] : null;
     /// <summary>How fast hand crafting progresses: the carried tool's speed, or zero while its tool is missing or nothing is queued.</summary>
-    public float CraftRate => NextCraft is not RecipeDef r || S.Actor.HeavyCarryId != 0 || Downed || S.Actor.BoarHit.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
+    public float CraftRate => NextCraft is not RecipeDef r || S.Actor.HeavyCarryId != 0 || Downed || S.Actor.BoarHit.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 || Workshops.Building(S.Actor) ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
     /// <summary>Seconds a player stands still before hand crafting goes on, so walking never crafts between steps.</summary>
     public const float CraftSettle = .25f;
     private void CraftTick(float dt) {
@@ -3259,6 +3259,7 @@ public sealed partial class World {
         everyone = true;
         float before = S.Time;
         S.AdvanceTime(dt);
+        Workshops.BeginTick();
         if (SeasonChanged is { } changed && SeasonCalendar.OnDay(DayAt(before)) != Season) changed(Season);
         Firebugs.Age();
         Beach.Tick(before);
@@ -3707,6 +3708,7 @@ public sealed partial class World {
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Farms.ApplySeason(Season);
+        Workshops.BeginTick();
         Bats.Initialize();
         foreach (var worker in loaded.Workers) worker.HeavyCarryId = 0;
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = 0;

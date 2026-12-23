@@ -31,10 +31,7 @@ internal sealed class WorkshopProp : Prop {
 
     internal WorkshopProp() {
         WorkshopShape.Build(Body);
-        for (int i = 0; i < shelf.Length; i++) {
-            int across = i % 2, along = i / 2;
-            shelf[i] = Piece(new Vector3(-3.13f + across * .39f, WorkshopSite.ShelfTop + .008f, -2.49f + along * .56f));
-        }
+        for (int i = 0; i < shelf.Length; i++) shelf[i] = Piece(WorkshopRoute.Shelf(i));
         component = Piece(Vector3.Zero);
         AssemblyMount = Pivot(Body, Vector3.Zero);
     }
@@ -70,7 +67,7 @@ internal sealed class WorkshopProp : Prop {
         return parcelMesh = surface.Commit();
     }
 
-    internal void Sync(Thing thing, Workshops workshops, bool live) {
+    internal void Sync(Thing thing, Workshops workshops, bool live, ActorRig? builder = null) {
         var slots = thing.Inventory.Layout;
         for (int i = 0; i < shelf.Length; i++)
             ShowPiece(shelf[i], live && i < slots.Count && slots[i].Item != "" ? Item.KindOf(slots[i].Item) : null, ref shelfItems[i]);
@@ -80,13 +77,14 @@ internal sealed class WorkshopProp : Prop {
         AssemblyMount.Visible = true;
         var at = Workshops.AssemblyOffset(work, project);
         AssemblyMount.Position = new Vector3(at.X, 0, at.Y);
-        const float transferShare = .45f;
         var step = work.ComponentSlot.HasValue ? workshops.Step(thing) : null;
-        ShowPiece(component, step?.Component, ref componentItem);
-        if (step == null || work.ComponentSlot is not int slot || (uint)slot >= Workshops.ShelfSlots) return;
-        float share = Math.Min(1, work.Progress / transferShare);
-        var start = shelf[slot].Position;
-        component.Position = start.Lerp(step.ComponentAt, share) + Vector3.Up * (.25f * Mathf.Sin(Mathf.Pi * share));
+        ShowPiece(component, builder != null || work.Progress >= WorkshopRoute.Fitted ? step?.Component : null, ref componentItem);
+        if (builder == null && componentItem == null) return;
+        var motion = WorkshopWorkView.At(work, project);
+        component.Transform = motion.Piece;
+        if (builder == null) return;
+        builder.Root.GlobalTransform = Body.GlobalTransform * motion.Root;
+        motion.Apply(builder);
     }
 
     internal bool Pick(Vector3 origin, Vector3 direction, out float distance) {

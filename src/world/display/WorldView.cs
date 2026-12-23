@@ -1211,6 +1211,11 @@ public partial class WorldView : Node3D {
         if (rig.Root.Visible) surfacePeople.Add(rig.Root.GlobalPosition);
     }
 
+    private ActorRig? BuilderRig(int id) {
+        var rig = id > 0 ? RigOf(id) : crew.TryGetValue(-id, out var worker) ? worker.Rig : null;
+        return rig?.Root.Visible == true ? rig : null;
+    }
+
     private void PosePier(PierProp model, Thing pier, float dt, bool live) {
         float share = Math.Clamp(pier.Progress / World.Piers.StageSeconds, 0, 1);
         float seaLevel = CoastView.LevelAtTide(World.Beach.Tide);
@@ -1218,9 +1223,7 @@ public partial class WorldView : Node3D {
         model.Sync(pier, World.Data, live, share, progress, seaLevel);
         int builder = pier.BoatBuilder;
         if (!live || pier.BoatBerth == 0 || builder == 0) return;
-        ActorRig? rig = builder > 0 ? RigOf(builder) : crew.TryGetValue(-builder, out var worker) ? worker.Rig : null;
-        if (rig == null || !rig.Root.Visible) return;
-        PierWorkView.Show(model, pier, rig, progress, seaLevel);
+        if (BuilderRig(builder) is { } rig) PierWorkView.Show(model, pier, rig, progress, seaLevel);
     }
 
     private void PoseBoat(BoatProp model, Thing boat) {
@@ -2393,7 +2396,7 @@ public partial class WorldView : Node3D {
                 PosePier(pier, t, dt, live);
                 break;
             case WorkshopProp workshop:
-                workshop.Sync(t, World.Workshops, live);
+                workshop.Sync(t, World.Workshops, live, live && t.WorkshopWork is { Builder: not 0 } work ? BuilderRig(work.Builder) : null);
                 break;
             case BoatProp boat:
                 PoseBoat(boat, t);

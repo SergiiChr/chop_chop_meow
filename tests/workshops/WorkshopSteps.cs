@@ -9,9 +9,9 @@ internal static class WorkshopSteps {
 
     internal static IDisposable RegisterReviewProject(GameData data) {
         data.WorkshopProjects.Add(Project, new WorkshopProject("Assembly check", [
-            new("Frame", 2, new() { ["steel_parts"] = 2 }, "steel_parts"),
-            new("Cover", 2, new() { ["steel_sheet"] = 1 }, "steel_sheet")
-        ]));
+            new("Frame", 2, new() { ["steel_parts"] = 2 }, "steel_parts", new(-1.53f, .34f, .2f)),
+            new("Cover", 2, new() { ["steel_sheet"] = 1 }, "steel_sheet", new(-1.53f, .34f, .2f))
+        ], new(0, 1, -2.4f)));
         return new Registration(data);
     }
 

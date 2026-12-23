@@ -20,7 +20,8 @@ public partial class Game {
         await Until(() => workshop.Inventory["steel_parts"] == 2 && guest.Backpack["steel_parts"] == original,
             "the guest putting the components on the host's shelf", 15);
         await Signaled("workshop-supplied");
-        Require(Hosted.Workshops.Start(workshop, WorkshopSteps.Project) && Hosted.Workshops.Work(workshop, 1),
+        Warp(guest, workshop.ToWorld(WorkshopSite.WorkStand));
+        Require(Hosted.Workshops.Start(workshop, WorkshopSteps.Project) && Hosted.Workshops.Work(workshop, guest, 1),
             "the Workshop should use the guest's parts and make progress on the host");
         await Signaled("workshop-progress-seen");
         RemoveThings(Hosted, t => t == workshop);

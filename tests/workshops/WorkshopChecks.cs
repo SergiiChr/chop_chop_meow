@@ -12,8 +12,10 @@ public static class WorkshopChecks {
         Test(CheckWorkshopLeavesRoomForTheWholeExit, data);
         Test(CheckWorkshopLeavesMountainStairsClearOfItsExit, data);
         Test(CheckAssemblySurvivesLoadingAndWaitsForClearCheckout, data);
+        Test(CheckWorkerTakesOverWhenTheBuilderLeaves, data);
         Test(CheckHaulerBringsOnlyMissingComponentsToTheReceivingShelf, data);
         Test(WorkshopModelChecks.Check, data);
+        Test(WorkshopModelChecks.Builders, data);
     }
 
     private static void CheckWorkshopCanBeBuiltAndWalkedThrough(GameData data) {
@@ -69,23 +71,55 @@ public static class WorkshopChecks {
         WorkshopSteps.Deliver(world, workshop, "steel_parts", 2);
         Require(world.Workshops.Start(workshop, WorkshopSteps.Project), "the empty bay should accept a registered project");
         Require(!world.Workshops.Start(workshop, WorkshopSteps.Project), "the occupied bay should refuse another assembly");
-        Require(world.Workshops.Work(workshop, 1) && workshop.Inventory["steel_parts"] == 0, "starting work should fit the parts from the shelf once");
+        Require(!world.Workshops.Work(workshop, world.Me, 1) && workshop.Inventory["steel_parts"] == 2, "the bay must wait for a builder before spending parts");
+        world.Player = workshop.ToWorld(WorkshopSite.WorkStand);
+        Require(world.Workshops.Work(workshop, world.Me, 1) && workshop.Inventory["steel_parts"] == 0, "starting work should fit the parts from the shelf once");
         Require(!world.Construction.Dismantle(workshop), "the Workshop should stay up while work is in it");
         string save = world.Serialize();
-        Require(world.Workshops.Work(workshop, 1), "the first step should finish");
+        Require(world.Workshops.Work(workshop, world.Me, 1), "the first step should finish");
         world.Deserialize(save);
         workshop = world.Find(workshop.Id)!;
-        Require(workshop.WorkshopWork is { Step: 0, Progress: .5f }, "loading should restore the half-finished first step");
-        Require(world.Workshops.Work(workshop, 1) && !world.Workshops.Work(workshop, 1), "work should resume without paying twice, then wait for the next part");
+        Require(workshop.WorkshopWork is { Step: 0, Progress: .5f, Builder: 0 }, "loading should restore the half-finished first step without binding an old peer id");
+        Require(world.Workshops.Work(workshop, world.Me, 1) && !world.Workshops.Work(workshop, world.Me, 1), "work should resume without paying twice, then wait for the next part");
         WorkshopSteps.Deliver(world, workshop, "steel_sheet", 1);
-        Require(world.Workshops.Work(workshop, 2), "the other component should finish the assembly");
+        Require(world.Workshops.Work(workshop, world.Me, 2), "the other component should finish the assembly");
         var obstacle = world.Add(ThingKind.Crate, new Vector2(26, 33));
-        Require(!world.Workshops.Work(workshop, 3), "an obstruction should hold the assembly at the bay");
+        Require(!world.Workshops.Work(workshop, world.Me, Workshops.CheckoutSeconds), "an obstruction should hold the assembly at the bay");
         obstacle.Pos += new Vector2(5, 0);
-        Require(world.Workshops.Work(workshop, 3), "a clear exit should let the assembly move out");
+        Require(world.Workshops.Work(workshop, world.Me, Workshops.CheckoutSeconds), "a clear exit should let the assembly move out");
         Require(!world.Workshops.Release(workshop, _ => false), "a declined handoff should leave the assembly ready");
         Require(world.Workshops.Release(workshop, at => at.IsEqualApprox(new Vector2(26, 33.2f))), "the assembly should be handed off outside the opening");
         Require(!world.Workshops.Release(workshop, _ => true), "the same assembly should only be released once");
+    }
+
+    private static void CheckWorkerTakesOverWhenTheBuilderLeaves(GameData data) {
+        using var project = WorkshopSteps.RegisterReviewProject(data);
+        var world = EmptyWorld(data);
+        var workshop = WorkshopSteps.BuildWorkshop(world);
+        WorkshopSteps.Deliver(world, workshop, "steel_parts", 2);
+        world.Player = workshop.ToWorld(WorkshopSite.WorkStand);
+        Require(world.Workshops.Start(workshop, WorkshopSteps.Project) && world.Workshops.Work(workshop, world.Me, 1),
+            "the player should carry a part from the shelf");
+        var worker = AddWorker(world, world.Player);
+        worker.Assignment = workshop.Id;
+        Require(!world.Workshops.Work(workshop, worker, .5f), "two builders cannot work on the same part together");
+        var host = new WorldUpdates();
+        var guest = new WorldUpdates();
+        var before = host.Capture(world);
+        var snapshot = guest.Merge(null, host.Delta(before, null));
+        var key = new EntryKey(EntryKey.Thing, workshop.Id);
+        Require(WorldUpdates.Read<Thing>(snapshot[key]).WorkshopWork?.Builder == world.Me.Id, "a guest should see who is carrying the part");
+        world.Player += Vector2.Right * 5;
+        world.Tick(.1f);
+        world.Tick(.1f);
+        Require(!world.Workshops.Work(workshop, world.Me, .5f) && workshop.WorkshopWork is { Builder: 0, Progress: .5f },
+            "the assembly should wait at the same stage after the player leaves");
+        worker.Pos = world.Workshops.BuilderStand(workshop);
+        worker.Assignment = workshop.Id;
+        Require(world.Workshops.Work(workshop, worker, .5f), "the assigned worker should resume without spending more parts");
+        snapshot = guest.Merge(snapshot, host.Delta(host.Capture(world), before));
+        var resumed = WorldUpdates.Read<Thing>(snapshot[key]).WorkshopWork;
+        Require(resumed?.Builder == -worker.Id && resumed.Progress == .75f, "a guest should see the worker fitting the part");
     }
 
     private static void CheckHaulerBringsOnlyMissingComponentsToTheReceivingShelf(GameData data) {

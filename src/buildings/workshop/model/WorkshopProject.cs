@@ -1,4 +1,6 @@
+using Godot;
+
 namespace ChopChopMeow;
 
-/// <summary>A product supplies its own ordered assembly steps. The Workshop supplies the final straight checkout.</summary>
-internal sealed record WorkshopProject(string Name, WorkshopStep[] Steps);
+/// <summary>Ordered assembly steps and the center of the rear brace the builder pushes against.</summary>
+internal sealed record WorkshopProject(string Name, WorkshopStep[] Steps, Vector3 PushAt);
