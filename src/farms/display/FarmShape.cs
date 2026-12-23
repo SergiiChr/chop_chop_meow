@@ -6,6 +6,8 @@ namespace ChopChopMeow;
 /// <summary>Cached tilled rows, standing crops and the remains of damaged crops.</summary>
 internal static class FarmShape {
     private const float Bed = Farms.HalfSize - .15f, RowEnd = Bed - .05f;
+    private const float FirstHoofprint = 2.73f, HoofprintHeel = .122f;
+    internal const float HoofprintTrailLength = FirstHoofprint + HoofprintHeel;
     private const int Rows = 10, PlantsPerRow = 8;
     private static float RowZ(int row) => (row - (Rows - 1) / 2f) * .54f;
 
@@ -138,10 +140,10 @@ internal static class FarmShape {
         var forward = Vector3.Right;
         var across = Vector3.Back;
         for (int step = 0; step < 7; step++) {
-            var at = new Vector3(-2.73f + step * .44f, .052f, (step % 2 == 0 ? -.20f : .20f) + Thing.Variation(2, step) * .07f);
+            var at = new Vector3(-FirstHoofprint + step * .44f, .052f, (step % 2 == 0 ? -.20f : .20f) + Thing.Variation(2, step) * .07f);
             for (int toe = -1; toe <= 1; toe += 2) {
                 var center = at + across * (toe * .068f);
-                var heel = center - forward * .122f;
+                var heel = center - forward * HoofprintHeel;
                 var left = center - across * .056f + forward * .042f;
                 var right = center + across * .056f + forward * .042f;
                 var tip = center + forward * .148f;

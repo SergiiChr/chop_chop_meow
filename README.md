@@ -1371,7 +1371,7 @@ Its trees, rocks and bushes are like the valley's: chop the trees for wood, mine
 bushes with a shovel.
 Some birches away from the water and some bushes have dry, straw-coloured leaves.
 Deer and boars roam the grassland. Boars root through leaf spots for acorns, leaving the leaves.
-Boars also raid nearby Badlands farm plots. They dig with their snouts for several seconds, scattering soil as they root up growing or ripe wheat.
+Boars also raid nearby Badlands farm plots. They pick a spot among the crops and dig with their snouts for several seconds, scattering soil as they root up growing or ripe wheat.
 Torn plants remain in the churned soil until a Farm worker clears them.
 The split hoofprints last through the following morning, even if the plot has been cleared.
 When you get close, a boar turns, lowers its head, and charges straight ahead. Step aside to avoid its tusks.
@@ -1485,14 +1485,14 @@ The handle lies along the pipe while open and turns a quarter turn when closed.
 A worker on Farm closes it at 10 L and opens it below 5 L when they reach the plot to do the job.
 
 Hold right mouse on a ripe plot to harvest it by hand, no tool needed.
-An assigned worker also harvests, and everyone adds to one shared progress, so you can stop and come back.
+Assigned workers spread out across the plot to harvest or clear it. Everyone adds to one shared progress, so you can stop and come back.
 A harvest takes one worker about 1 working day and gives 4 wheat, 2 wheat seeds and 1 grass into the plot's output.
 
 Seeds do not sow themselves: move them from the output into the input slot by hand, or let a hauler do it.
 The farm panel stacks seeds, fertilizer and water on the left, with wheat, seeds and grass in a row on the right.
 While the wheat grows, the panel shows how much growing time is left and says when it needs water.
 
-- A worker on Farm harvests ripe wheat and clears dead, spoiled or uprooted crops. The remains stay on the plot until cleared, and the next sowing waits even if seeds and fertilizer are ready.
+- Dead, spoiled or uprooted crops stay on the plot until cleared, and the next sowing waits even if seeds and fertilizer are ready.
 - While a plot is damaged, its panel shows the damage, cleanup progress, Organic waste and worker assignment. If cleanup needs room, any harvest left in the output is shown so it can be taken out. The growing controls return after cleanup.
 - Clearing a plot leaves 4 Organic waste in its output, enough for one batch of compost. The worker waits if the output is full. Move the waste to a compost pile by hand or let a worker on Haul carry it there.
 - A worker on Haul keeps the plot's input slots at one sowing, also while the wheat grows: seed from the plot's own harvest first, then seed and fertilizer from storage.

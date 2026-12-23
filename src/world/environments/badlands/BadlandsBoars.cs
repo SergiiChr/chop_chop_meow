@@ -10,6 +10,7 @@ internal sealed class BadlandsBoars(World world) {
     private const float ChargeDamage = 34, ChargeRecovery = 1.4f, ReelSeconds = .42f;
     private const float WalkSpeed = 1.25f, ForageRadius = 13, Nose = .79f, NibbleSeconds = 2.2f, ForageCooldownDays = 3;
     private const float ContactWidth = .40f, ProbeStep = .28f;
+    private const float FarmStandLimit = Farms.HalfSize - .65f;
     private readonly record struct Section(float Along, float Radius, float Top);
     private static readonly Section[] sections = [new(-.37f, .20f, .75f), new(-.10f, .22f, .86f),
         new(.17f, .23f, .91f), new(.43f, .18f, .78f), new(.67f, .15f, .66f)];
@@ -85,11 +86,12 @@ internal sealed class BadlandsBoars(World world) {
                     LeaveRoute(boar, animal);
                     Change(boar, BoarMode.SeekingAcorns);
                     boar.LeafSpotId = spot.Id;
-                } else if (FindCrop(animal.Position) is { } farm) {
+                } else if (FindCrop(animal.Position, index) is { } crop) {
                     var boar = known ?? Remember(index);
                     LeaveRoute(boar, animal);
                     Change(boar, BoarMode.SeekingCrop);
-                    boar.FarmId = farm.Id;
+                    boar.FarmId = crop.Farm.Id;
+                    boar.FarmSpot = crop.Spot;
                 }
             } else if (known != null) Advance(known, dt, before);
         }
@@ -154,7 +156,7 @@ internal sealed class BadlandsBoars(World world) {
         boar.Mode = mode;
         boar.EndsAt = seconds > 0 ? world.Time + seconds : 0;
         if (mode is not (BoarMode.SeekingAcorns or BoarMode.Foraging)) boar.LeafSpotId = 0;
-        if (mode is not (BoarMode.SeekingCrop or BoarMode.Rooting)) boar.FarmId = 0;
+        if (mode is not (BoarMode.SeekingCrop or BoarMode.Rooting)) { boar.FarmId = 0; boar.FarmSpot = null; }
     }
 
     private static void Face(BadlandsBoar boar, Vector2 at) {
@@ -217,14 +219,22 @@ internal sealed class BadlandsBoars(World world) {
     private static bool RaidTarget(Thing farm) => farm.Kind == ThingKind.Farm && farm.CaveFloor == null
         && BadlandsTerrain.Contains(farm.Pos) && Farms.HasStandingCrop(farm.FarmStage);
 
-    private Thing? FindCrop(Vector2 from) {
-        Thing? nearest = null;
+    private (Thing Farm, int Spot)? FindCrop(Vector2 from, int boarIndex) {
+        (Thing Farm, int Spot)? nearest = null;
         float best = ForageRadius * ForageRadius;
+        int first = boarIndex + (int)world.Time;
         foreach (var farm in world.ThingsOf(ThingKind.Farm)) {
             float distance = from.DistanceSquaredTo(farm.Pos);
-            if (distance >= best || !RaidTarget(farm) || !Clear(from, farm.Pos)) continue;
-            nearest = farm;
-            best = distance;
+            if (distance >= best || !RaidTarget(farm)) continue;
+            for (int i = 0; i < Farms.CropSpotCount; i++) {
+                int spot = Farms.CropSpotInOrder(farm, first + i);
+                var at = farm.ToWorld(Farms.CropSpotOffset(farm, spot));
+                var stand = (FeedingStand(from, at) - farm.Pos).Rotated(-farm.Rotation).Abs();
+                if (stand.X > FarmStandLimit || stand.Y > FarmStandLimit || !Clear(from, at)) continue;
+                nearest = (farm, spot);
+                best = distance;
+                break;
+            }
         }
         return nearest;
     }
@@ -235,16 +245,18 @@ internal sealed class BadlandsBoars(World world) {
             return;
         }
         if (boar.Mode == BoarMode.SeekingCrop) {
-            if (!WalkTo(boar, FeedingStand(boar.Pos, farm.Pos), dt)) Change(boar, BoarMode.Returning);
-            else if (boar.Pos.DistanceSquaredTo(farm.Pos) <= (Nose + .02f) * (Nose + .02f)) {
-                Face(boar, farm.Pos);
+            var at = boar.FarmSpot is int spot ? farm.ToWorld(Farms.CropSpotOffset(farm, spot)) : farm.Pos;
+            if (!WalkTo(boar, FeedingStand(boar.Pos, at), dt)) Change(boar, BoarMode.Returning);
+            else if (boar.Pos.DistanceSquaredTo(at) <= (Nose + .02f) * (Nose + .02f)) {
+                Face(boar, at);
                 Change(boar, BoarMode.Rooting, RootingSeconds);
-                world.Play("rustle", farm.Pos);
+                world.Play("rustle", at);
             }
         } else if (world.Time >= boar.EndsAt) {
             if (world.Farms.Damage(farm, FarmStage.Uprooted)) {
                 farm.BoarHoofprintsUntil = world.Day * world.Data.DaySeconds + 6 * world.Data.HourSeconds;
                 farm.BoarHoofprintsFacing = boar.Facing;
+                farm.BoarHoofprintsSpot = boar.FarmSpot;
             }
             Change(boar, BoarMode.Returning);
         }

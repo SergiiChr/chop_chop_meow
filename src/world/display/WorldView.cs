@@ -2121,7 +2121,10 @@ public partial class WorldView : Node3D {
             // Hoofprints can fade with the clock even when the crop is drawn as last seen.
             if (prop is FarmProp farm) {
                 var marks = firstPerson && !InSight(t) ? World.Remembered(t.Id) : t;
-                farm.ShowHoofprints(marks != null && World.Farms.HasHoofprints(marks), (marks?.BoarHoofprintsFacing ?? 0) - t.Rotation);
+                if (marks != null && World.Farms.HasHoofprints(marks)) {
+                    var at = marks.BoarHoofprintsSpot is int spot ? Farms.CropSpotOffset(marks, spot) : Vector2.Zero;
+                    farm.ShowHoofprints(true, marks.BoarHoofprintsFacing - t.Rotation, at);
+                } else farm.ShowHoofprints(false, 0);
             }
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);

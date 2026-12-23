@@ -11,6 +11,8 @@ public sealed class Farms(World world) {
     public const int HealthyMinimum = LitersPerDay / 2, HealthyFull = LitersPerDay, WaterCapacity = 25;
     public const string OrganicWaste = "organic_waste";
     public const int WastePerCleanup = World.CompostBatch;
+    private const int CropSpotsPerSide = 4;
+    internal const int CropSpotCount = CropSpotsPerSide * CropSpotsPerSide;
     internal const int RipeLook = 4, FirstRemainsLook = 5, UprootedLook = 7;
     private GameData Data => world.Data;
     private const int LightLitersPerHour = 1, HeavyLitersPerHour = 10;
@@ -28,6 +30,32 @@ public sealed class Farms(World world) {
     public float Growth(Thing farm) => (float)(farm.Progress + farm.FarmGrowthFraction);
     public bool Dry(Thing farm) => WaterLevel(farm) == 0;
     public bool Soaked(Thing farm) => WaterLevel(farm) > HealthyFull;
+
+    /// <summary>A plot's crop spots in a shuffled order that stays the same across saves.</summary>
+    internal static int CropSpotInOrder(Thing farm, int order) {
+        int start = (int)(Thing.Variation(farm.Id, 1) * CropSpotCount);
+        int stride = 1 + 2 * (int)(Thing.Variation(farm.Id, 2) * (CropSpotCount / 2));
+        return (start + order * stride) % CropSpotCount;
+    }
+
+    /// <summary>A crop spot inside the plot, offset from its centre in the plot's own direction.</summary>
+    internal static Vector2 CropSpotOffset(Thing farm, int spot) {
+        const float middle = (CropSpotsPerSide - 1) / 2f, spacing = 1.32f, jitter = .10f;
+        return new Vector2((spot % CropSpotsPerSide - middle) * spacing + (Thing.Variation(farm.Id, 3 + 2 * spot) - .5f) * jitter,
+            (spot / CropSpotsPerSide - middle) * spacing + (Thing.Variation(farm.Id, 4 + 2 * spot) - .5f) * jitter);
+    }
+
+    /// <summary>Spreads the workers assigned to this plot among its crop spots.</summary>
+    internal Vector2? WorkerCropSpot(Thing farm, Worker worker) {
+        int order = 0;
+        foreach (var other in world.Workers)
+            if (other.Id < worker.Id && World.HasDuty(other, farm.Id, JobKind.Farm)) order++;
+        for (int i = 0; i < CropSpotCount; i++) {
+            var spot = farm.ToWorld(CropSpotOffset(farm, CropSpotInOrder(farm, order + i)));
+            if (world.CanStandDry(spot)) return spot;
+        }
+        return null;
+    }
 
     /// <summary>Opens or closes the sprinkler inlet without changing the connected pipes.</summary>
     public void SetValve(Thing farm, bool closed) {
@@ -155,9 +183,9 @@ public sealed class Farms(World world) {
         (farm.FarmSoakedSeconds == 0 || Soaked(farm) && farm.FarmStage is FarmStage.Growing or FarmStage.Ripe);
 
     internal bool ValidStage(Thing farm) => Enum.IsDefined(farm.FarmStage) &&
-        (farm.BoarHoofprintsUntil == 0 ? farm.BoarHoofprintsFacing == 0 : float.IsFinite(farm.BoarHoofprintsUntil)
+        (farm.BoarHoofprintsUntil == 0 ? farm.BoarHoofprintsFacing == 0 && farm.BoarHoofprintsSpot == null : float.IsFinite(farm.BoarHoofprintsUntil)
             && farm.BoarHoofprintsUntil > 0 && farm.Kind == ThingKind.Farm && farm.CaveFloor == null && BadlandsTerrain.Contains(farm.Pos)
-            && farm.BoarHoofprintsFacing is >= -Mathf.Pi and <= Mathf.Pi) &&
+            && farm.BoarHoofprintsFacing is >= -Mathf.Pi and <= Mathf.Pi && farm.BoarHoofprintsSpot is null or >= 0 and < CropSpotCount) &&
         (farm.Kind == ThingKind.Farm ? !Damaged(farm.FarmStage) || farm.Progress >= 0 && farm.Progress <= HarvestSeconds
         : farm.FarmStage == FarmStage.Fallow && farm.FarmWaterFraction == 0 && farm.FarmGrowthFraction == 0 && farm.FarmSoakedSeconds == 0 && !farm.FarmValveClosed);
 

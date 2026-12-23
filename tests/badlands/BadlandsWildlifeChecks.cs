@@ -181,6 +181,11 @@ internal static class BadlandsWildlifeChecks {
         Require(world.BadlandsAnimalAt(2) == seeking, "a save should restore a boar on its way to the plot");
         farm = world.Find(farm.Id)!;
         int first = BadlandsSteps.UntilFirstBoarRoots(world);
+        var digging = world.BadlandsAnimalAt(first);
+        var stand = (digging.Position - farm.Pos).Abs();
+        var spot = digging.Position + digging.Heading * .8f - farm.Pos;
+        Require(stand.X < 2.4f && stand.Y < 2.4f && spot.Length() > .5f && spot.Abs().X < 2.5f && spot.Abs().Y < 2.5f,
+            $"the boar should stand inside the plot and dig in an off-centre spot, found stand {stand}, crop {spot}");
         WorldSteps.SafeTick(world, 3.5f);
         var rooting = world.BadlandsAnimalAt(first);
         Require(rooting.Mode == BoarMode.Rooting && farm.FarmStage == FarmStage.Ripe,
@@ -190,14 +195,18 @@ internal static class BadlandsWildlifeChecks {
         farm = world.Find(farm.Id)!;
         BadlandsSteps.UntilUprooted(world, farm);
         Require(world.Find(valley.Id)!.FarmStage == FarmStage.Growing, "the valley's wheat should remain untouched");
+        int? hoofprintSpot = farm.BoarHoofprintsSpot;
+        Require(hoofprintSpot.HasValue, "the split hoofprints should lead to the off-centre crop spot");
         var updates = new WorldUpdates().Capture(world);
         var shared = WorldUpdates.Read<Thing>(updates[new EntryKey(EntryKey.Thing, farm.Id)]);
         Require(shared.FarmStage == FarmStage.Uprooted && world.Farms.HasHoofprints(shared)
-            && shared.BoarHoofprintsFacing == farm.BoarHoofprintsFacing && !updates.ContainsKey(new EntryKey(EntryKey.Boar, 2)),
+            && shared.BoarHoofprintsFacing == farm.BoarHoofprintsFacing && shared.BoarHoofprintsSpot == hoofprintSpot
+            && !updates.ContainsKey(new EntryKey(EntryKey.Boar, 2)),
             "the plot should share its raid damage and hoofprints even without a player in the Badlands");
         world.Deserialize(world.Serialize());
         farm = world.Find(farm.Id)!;
-        Require(farm.FarmStage == FarmStage.Uprooted && world.Farms.HasHoofprints(farm), "reloading should keep the remains and hoofprints");
+        Require(farm.FarmStage == FarmStage.Uprooted && world.Farms.HasHoofprints(farm) && farm.BoarHoofprintsSpot == hoofprintSpot,
+            "reloading should keep the remains and hoofprints at the same crop spot");
         WorldSteps.SafeTick(world, 26 * data.HourSeconds, step: 1);
         Require(farm.FarmStage == FarmStage.Uprooted && world.Farms.HasHoofprints(farm), "an unworked plot should keep its damage and tracks into the next morning");
         WorldSteps.SafeTick(world, 6 * data.HourSeconds, step: 1);
@@ -222,12 +231,12 @@ internal static class BadlandsWildlifeChecks {
     }
 
     private static void CheckABoarWalkingToAPlotAllocatesNothing(GameData data) {
-        var (world, farm, _) = BadlandsSteps.FarmNearBoar(data);
+        var (world, _, _) = BadlandsSteps.FarmNearBoar(data);
         BadlandsSteps.UntilSeekingCrop(world);
-        float before = world.BadlandsAnimalAt(2).Position.DistanceTo(farm.Pos);
+        var before = world.BadlandsAnimalAt(2).Position;
         AllocationChecks.Check("tick: boar walking to a farm plot", () => { world.Tick(1 / 60f); SetupSteps.Fed(world); }, runs: 120);
         var after = world.BadlandsAnimalAt(2);
-        Require(after.Mode == BoarMode.SeekingCrop && before - after.Position.DistanceTo(farm.Pos) > 3,
+        Require(after.Mode == BoarMode.SeekingCrop && before.DistanceTo(after.Position) > 3,
             "the measured ticks should move the boar towards the plot");
     }
 }

@@ -15,6 +15,7 @@ public static class FarmChecks {
     public static void Run(GameData data) {
         IrrigationChecks.Run(data);
         Test(CheckDamagedCropSurvivesLoadAndBlocksSowing, data);
+        Test(CheckFarmWorkersSpreadOutToWork, data);
         Test(CheckWorkersClearDamageCompostWasteAndSowAgain, data);
         Test(CheckCleanupWaitsForRoomAndDoesNotLoseWaste, data);
         Test(CheckHarvestWaitsWhenWasteLeavesTooFewOutputSlots, data);
@@ -69,6 +70,26 @@ public static class FarmChecks {
         Require(farm.Output!.Count == 0 && compost.Inventory["fertilizer"] == 1 && compost.Inventory["organic_waste"] == 0,
             "a hauler should bring all the Organic waste to compost, where it turns into fertilizer");
         Require(farm.Rounds == 0, "a cleanup should never count as a harvest");
+    }
+
+    private static void CheckFarmWorkersSpreadOutToWork(GameData data) {
+        foreach (FarmStage stage in new[] { FarmStage.Ripe, FarmStage.Uprooted }) {
+            var (world, _, farm) = FarmBesideCompost(data);
+            farm.FarmStage = stage;
+            var first = AddWorker(world, farm.Pos + Vector2.Down * 3.8f);
+            var second = AddWorker(world, first.Pos + Vector2.Right);
+            var third = AddWorker(world, first.Pos + Vector2.Left);
+            Worker[] crew = [first, second, third];
+            foreach (var worker in crew) world.SetDuty(worker, farm, JobKind.Farm, true);
+            SafeTick(world, 8, until: () => crew.All(worker => worker.WorkState == WorkerWorkState.Gathering));
+            Require(crew.All(worker => worker.WorkState == WorkerWorkState.Gathering), $"the whole crew should be working on {stage} wheat");
+            for (int i = 0; i < crew.Length; i++) {
+                var at = crew[i].Pos - farm.Pos;
+                Require(at.Abs().X < 2.8f && at.Abs().Y < 2.8f && at.Length() > .55f, $"worker {i} should work inside an off-centre part of the plot, at {at}");
+                for (int j = 0; j < i; j++) Require(crew[i].Pos.DistanceTo(crew[j].Pos) > .85f, "the crew should work separate parts of the same plot");
+            }
+            Require(farm.Progress > 0, "workers in different spots should still contribute to the plot's shared work");
+        }
     }
 
     private static void CheckCleanupWaitsForRoomAndDoesNotLoseWaste(GameData data) {

@@ -223,6 +223,7 @@ public sealed class FarmProp(int variant) : Prop {
     internal FarmSoil Soil = null!;
     internal MeshInstance3D Rows = null!, Crop = null!, Hoofprints = null!;
     private int cropLook;
+    private (Vector2 At, float Facing)? hoofprintPose;
 
     /// <summary>Shows the crop and soil. A remembered crop has no water reading and keeps the soil's look while its crop stays the same.</summary>
     public void ShowCrop(int look, double? water = null) {
@@ -235,12 +236,22 @@ public sealed class FarmProp(int variant) : Prop {
         Crop.Mesh = look > 1 ? FarmShape.Field(look, variant) : null;
     }
 
-    internal void ShowHoofprints(bool visible, float facing) {
+    internal void ShowHoofprints(bool visible, float facing, Vector2 at = default) {
         if (Hoofprints.Visible != visible) {
             Hoofprints.Mesh = visible ? FarmShape.Hoofprints : null;
             Hoofprints.Visible = visible;
         }
-        if (visible && Hoofprints.Rotation.Y != -facing) Hoofprints.Rotation = new Vector3(0, -facing, 0);
+        if (!visible || hoofprintPose == (at, facing)) return;
+        hoofprintPose = (at, facing);
+        Hoofprints.Position = WorldView.To3(at);
+        Hoofprints.Rotation = new Vector3(0, -facing, 0);
+        // Keep short approaches from drawing tracks past the edge of the plot.
+        var forward = Vector2.FromAngle(facing);
+        float length = Math.Min(ToEdge(at.X, forward.X), ToEdge(at.Y, forward.Y));
+        Hoofprints.Scale = new Vector3(Math.Min(1, length / FarmShape.HoofprintTrailLength), 1, 1);
+
+        static float ToEdge(float coordinate, float direction) => direction == 0 ? float.PositiveInfinity
+            : (coordinate + MathF.CopySign(Farms.HalfSize - .25f, direction)) / direction;
     }
 }
 
