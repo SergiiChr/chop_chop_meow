@@ -46,9 +46,13 @@ public sealed class TreeProp : Prop {
 
     /// <summary>Turns the upper trunk and crown about the centre of the cut as it shakes.</summary>
     internal Transform3D Swayed(Basis shake) {
-        var scaled = shake.Scaled(Vector3.One * Scale);
-        var cut = MangroveRoots == null ? Vector3.Zero : Vector3.Up * MangroveShape.CutHeight;
-        return new Transform3D(scaled, Vector3.Up * CutHeight - scaled * cut);
+        return TreePose(shake, Scale, MangroveRoots != null);
+    }
+    internal static Transform3D TreePose(Basis sway, float scale, bool mangrove) {
+        var scaled = sway.Scaled(Vector3.One * scale);
+        if (!mangrove) return new Transform3D(scaled, Vector3.Zero);
+        var cut = Vector3.Up * MangroveShape.CutHeight;
+        return new Transform3D(scaled, Vector3.Up * (MangroveShape.CutHeight * MangroveShape.RootsScale(scale).Y) - scaled * cut);
     }
     /// <summary>The crown's meshes and their own materials, for fading it without walking its nodes.</summary>
     public (MeshInstance3D Mesh, Material Material)[] SwayParts = Array.Empty<(MeshInstance3D, Material)>();
@@ -341,7 +345,7 @@ public static class WorldModels {
     public static (int Species, int Variant) TreeLook(int id) => (id % World.TreeSpecies, id / World.TreeSpecies % NatureShape.Variants);
 
     /// <summary>Whether high tide can reach the tree's original foot, which can sit away from the middle of its model.</summary>
-    private static bool IsMangrove(Thing thing) {
+    internal static bool IsMangrove(Thing thing) {
         if (thing.CaveFloor != null) return false;
         int id = thing.OfTree != 0 ? thing.OfTree : thing.Id;
         var (foot, radius) = Trunk(id);
@@ -356,7 +360,7 @@ public static class WorldModels {
     };
 
     /// <summary>The turn about the vertical, in degrees, a tree or another resource is drawn with, by its id.</summary>
-    private static float Turn(int id) => Thing.Variation(id, 1) * 360;
+    internal static float Turn(int id) => Thing.Variation(id, 1) * 360;
 
     private static Hit[] TreeHits(int id, int stage, bool mangrove) {
         if (stage == 1) return [new Hit(TreePlanting.TrunkRadius(id, stage), 0, .19f)];
@@ -608,7 +612,7 @@ public static class WorldModels {
         prop.Stock.Show(fuel, t.Burner?[fuel] ?? 0, data);
     }
 
-    private static TreeProp Tree(Thing thing, bool mangrove) {
+    internal static TreeProp Tree(Thing thing, bool mangrove) {
         int id = thing.Id;
         var prop = new TreeProp();
         var sway = Pivot(prop.Body, Vector3.Zero);

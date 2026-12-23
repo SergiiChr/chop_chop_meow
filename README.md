@@ -278,6 +278,8 @@ Health, hunger and thirst are three upright vials in the top-left corner with a 
 Each empties as its level falls and turns red at 25% or less.
 Bonus health continues the health bar in a brighter color. Only the part past 100% wraps to the bottom for a second lap.
 Hunger over 100% also wraps to a brighter second lap.
+The temperature vial fills from blue at the cold end through muted lavender-gray at half full to red at the hot end.
+A filled triangle points up while you warm and down while you cool. Hover the vial for the current status.
 Active food effects appear as colored round badges to the right of the Layer switch, below the status bar.
 Hover an effect to see what it does and how long it has left.
 
@@ -533,6 +535,12 @@ A mine also gives back the timber, iron and stone delivered to it.
 A cabin someone is in, or a trading post with a cart out, stays up until they come out or the cart is back.
 
 ## Survival
+
+### Player temperature
+
+In summer, direct sun warms you and shade lets you cool toward comfort. Shadows from trees, buildings and mountain slopes move with the sun, so the exposure can change while you stand still.
+Three uninterrupted in-game hours of peak summer sunlight take the gauge from comfort to the hot end.
+Winter exposure moves the gauge toward the cold end, and sheltered players move toward comfort.
 
 ### Food, water and time
 

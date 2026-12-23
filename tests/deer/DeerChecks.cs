@@ -72,12 +72,12 @@ public static class DeerChecks {
         Require(Terrain.FromMountains(refuge) < -5 && !world.CanStand(refuge),
             $"the deer should start partway up the mountain, where the player cannot go, found {refuge}");
         var before = refuge;
-        float refugeHeight = TerrainView.CliffHeight(refuge), lowerLedge = refugeHeight, steepest = 0, ledgeDistance = 0;
+        float refugeHeight = ValleyGround.CliffHeight(refuge), lowerLedge = refugeHeight, steepest = 0, ledgeDistance = 0;
         SafeTick(world, 75, until: () => {
             float span = before.DistanceTo(visitor.Pos);
             if (span > .01f) {
-                float height = TerrainView.CliffHeight(visitor.Pos);
-                float grade = Math.Abs(height - TerrainView.CliffHeight(before)) / span;
+                float height = ValleyGround.CliffHeight(visitor.Pos);
+                float grade = Math.Abs(height - ValleyGround.CliffHeight(before)) / span;
                 steepest = Math.Max(steepest, grade);
                 if (Terrain.FromMountains(visitor.Pos) < -6) {
                     lowerLedge = Math.Min(lowerLedge, height);

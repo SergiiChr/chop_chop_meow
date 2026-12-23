@@ -46,7 +46,7 @@ internal sealed class DeerReview(World world, WorldView view) {
         if (mountain) {
             float across = Terrain.Across(subject.Pos);
             world.Player = Terrain.Point(Terrain.Along(subject.Pos), across - MathF.Sign(across) * 14);
-            view.ReviewCameraLift = TerrainView.CliffHeight(subject.Pos) + .55f;
+            view.ReviewCameraLift = ValleyGround.CliffHeight(subject.Pos) + .55f;
         }
         if (scene == "climb") {
             view.CameraOn = subject.Pos - Terrain.Seaward * 4.4f + Terrain.Sideways;

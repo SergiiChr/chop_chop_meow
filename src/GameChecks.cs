@@ -279,6 +279,10 @@ public partial class Game {
         await Until(() => needsPlate.Thirst.TooltipText == "Thirst 70%", "the HUD droplet tracking thirst", 2);
         Require(needsPlate.Hunger.Visible, "The HUD stomach must show.");
         Require(needsPlate.Thirst.Visible, "The HUD droplet must show.");
+        var temperature = needsPlate.Temperature.GetGlobalRect();
+        var thirst = needsPlate.Thirst.GetGlobalRect();
+        Require(temperature.Size == thirst.Size && temperature.Position.Y == thirst.Position.Y,
+            "The temperature vial must match the size and height of the other vials.");
         Require(Slots().Count() == world.Backpack.Slots, "The backpack must show one grid cell per slot.");
         Give(Hosted, "berries", 2);
         // Berries may already be carried, so the window shows a berry cell before the two given here reach it.

@@ -113,6 +113,22 @@ At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.D
 The same rule applies when an authoritative world loads a winter save.
 `World.BerriesCanRegrow` prevents replenishment in winter. Berries already on the bush can still be picked.
 
+### Player temperature
+
+The server updates each player's temperature from their own position, exposure and elapsed in-game time.
+The window draws the gauge from that player's update. The reading has its own network entry, so movement does not resend it. A save keeps the players' readings with their other needs.
+The relative scale runs from −1 to 1 with 0 at comfort. `World.Temperature` gives the acting player's reading and `PlayerState.TemperatureReading` gives an individual player's reading.
+`PlayerTemperature` includes the level, sun exposure, temperature exposure and trend.
+Summer sunlight warms the player, fastest during the three hours centred on solar noon. Direct exposure for those three hours takes a comfortable player to the hot end.
+Winter outdoor exposure cools the player. When exposure is comfortable, body temperature moves back toward the centre of the gauge.
+The temperature gauge shares the needs' vial outline. Its fill is blue near the cold end, muted lavender-gray at comfort and red near the hot end.
+The filled triangle shows the direction of change, and the compact tooltip updates while open.
+The gauge endpoints are display limits.
+
+`SkyLight` gives the sun's direction to both the window and the server.
+`SunShade` casts toward the sun from the player's torso. The ray tests metre-spaced ground triangles and the shadow-casting parts of standing trees and buildings, including seasonal leaf cover.
+The solver reads the same model meshes as the window. Wind, soft shadow edges, temporary model animations and the camera's cutaway are presentation effects.
+
 ### Interface parts
 
 `Game` is a thin runner: it creates the interface's nodes once while loading, holds them and routes input and the frame to them.
@@ -144,6 +160,9 @@ Simulation and data:
 | --- | --- |
 | `src/world/World.cs` | The `World` simulation and `SaveState` |
 | `src/world/seasons/SeasonCalendar.cs` | The season and day within it, derived from the settlement day |
+| `src/world/seasons/SkyLight.cs` | The movement of the sun and moon, shared by the window and shade checks |
+| `src/actors/player/temperature/model/PlayerTemperature.cs`, `src/actors/player/temperature/model/SunShade.cs` | Per-player temperature, sun exposure and the direction temperature is moving |
+| `src/actors/player/temperature/display/TemperatureGauge.cs` | The HUD vial for body temperature, its trend triangle and tooltip |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
@@ -405,7 +424,7 @@ UI and input:
 | `src/PlansPanel.cs`, `src/BackpackPage.cs` | The building plans and the backpack page |
 | `src/StoragePanel.cs` | A chest or other plain storage |
 | `src/packing/display/PackerPanel.cs` | The packing station panel and its good picker |
-| `src/ui/NeedsPlate.cs` | The HUD health, hunger and thirst vials, the bank and the red damage edges |
+| `src/ui/NeedsPlate.cs` | The HUD health, hunger and thirst vials, player temperature gauge, the bank and the red damage edges |
 | `src/EndingScreen.cs` | The one-time ending screen |
 | `src/menus/StartMenu.cs` | The main menu and its save, load, options, join and Controls screens |
 | `src/menus/ControlsList.cs` | Key caps and actions on the shared Controls screen |
