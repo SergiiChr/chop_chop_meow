@@ -46,9 +46,13 @@ public sealed class TreeProp : Prop {
 
     /// <summary>Turns the upper trunk and crown about the centre of the cut as it shakes.</summary>
     internal Transform3D Swayed(Basis shake) {
-        var scaled = shake.Scaled(Vector3.One * Scale);
-        var cut = MangroveRoots == null ? Vector3.Zero : Vector3.Up * MangroveShape.CutHeight;
-        return new Transform3D(scaled, Vector3.Up * CutHeight - scaled * cut);
+        return TreePose(shake, Scale, MangroveRoots != null);
+    }
+    internal static Transform3D TreePose(Basis sway, float scale, bool mangrove) {
+        var scaled = sway.Scaled(Vector3.One * scale);
+        if (!mangrove) return new Transform3D(scaled, Vector3.Zero);
+        var cut = Vector3.Up * MangroveShape.CutHeight;
+        return new Transform3D(scaled, Vector3.Up * (MangroveShape.CutHeight * MangroveShape.RootsScale(scale).Y) - scaled * cut);
     }
     /// <summary>The crown's meshes and their own materials, for fading it without walking its nodes.</summary>
     public (MeshInstance3D Mesh, Material Material)[] SwayParts = Array.Empty<(MeshInstance3D, Material)>();
@@ -366,7 +370,7 @@ public static class WorldModels {
     public static (int Species, int Variant) TreeLook(int id) => (id % World.TreeSpecies, id / World.TreeSpecies % NatureShape.Variants);
 
     /// <summary>Whether high tide can reach the tree's original foot, which can sit away from the middle of its model.</summary>
-    private static bool IsMangrove(Thing thing) {
+    internal static bool IsMangrove(Thing thing) {
         if (thing.CaveFloor != null) return false;
         int id = thing.OfTree != 0 ? thing.OfTree : thing.Id;
         var (foot, radius) = Trunk(id);
@@ -381,7 +385,7 @@ public static class WorldModels {
     };
 
     /// <summary>The turn about the vertical, in degrees, a tree or another resource is drawn with, by its id.</summary>
-    private static float Turn(int id) => Thing.Variation(id, 1) * 360;
+    internal static float Turn(int id) => Thing.Variation(id, 1) * 360;
 
     private static Hit[] TreeHits(int id, int stage, bool mangrove) {
         if (stage == 1) return [new Hit(TreePlanting.TrunkRadius(id, stage), 0, .19f)];
@@ -533,6 +537,7 @@ public static class WorldModels {
             case ThingKind.Campfire: prop = FirePit(); break;
             case ThingKind.StrawBed: prop = StrawBedModel.Build(); break;
             case ThingKind.Pier: prop = new PierProp(); break;
+            case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
@@ -596,6 +601,7 @@ public static class WorldModels {
             case PageShape.Icon: return PageShape.Build().Root;
             case "crate": return Build(new Thing { Kind = ThingKind.Crate }).Root;
             case "boat": return Build(new Thing { Kind = ThingKind.Boat }).Root;
+            case MineCartShape.Icon: return new MineCartShape().Root;
             // Loose iron left the world, but its lump still makes the iron ore icon.
             case "iron_ore": { var lump = new Node3D(); LooseOre(lump, "loose_iron", 0, "a35a2e", "8b4f2b"); return lump; }
             case "charcoal": { var heap = new Node3D(); Add(heap, CharcoalShape.Heap, CharcoalShape.Material, Vector3.Zero); return heap; }
@@ -633,7 +639,7 @@ public static class WorldModels {
         prop.Stock.Show(fuel, t.Burner?[fuel] ?? 0, data);
     }
 
-    private static TreeProp Tree(Thing thing, bool mangrove) {
+    internal static TreeProp Tree(Thing thing, bool mangrove) {
         int id = thing.Id;
         var prop = new TreeProp();
         var sway = Pivot(prop.Body, Vector3.Zero);

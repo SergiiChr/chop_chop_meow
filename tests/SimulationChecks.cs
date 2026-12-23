@@ -5,6 +5,7 @@ using static Checks;
 /// <summary>Deterministic checks for the playable simulation, independent of the rendered scene.</summary>
 public static class SimulationChecks {
     public static void Run(GameData data) {
+        PlayerTemperatureChecks.Run(data);
         MountainStairsChecks.Run(data);
         DeerChecks.Run(data);
         RatChecks.Run(data);
@@ -77,11 +78,13 @@ public static class SimulationChecks {
         CampfireAnimationChecks.Run();
         InventoryChecks.Run(data);
         BuildingChecks.Run(data);
+        WorkshopChecks.Run(data);
         NeedsChecks.Run(data);
         FoodEffectChecks.Run(data);
         RainChecks.Run(data);
         CampfireChecks.Run(data);
         HiringChecks.Run(data);
+        MedicalLeaveChecks.Run(data);
         WageChecks.Run(data);
         DeathChecks.Run(data);
         MapChecks.Run(data);

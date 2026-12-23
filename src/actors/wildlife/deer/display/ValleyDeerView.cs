@@ -27,7 +27,7 @@ internal sealed class ValleyDeerView {
         AddDeer(true);
 
         void AddDeer(bool antlers) {
-            var model = new ValleyDeerModel(antlers, TerrainView.CliffHeight);
+            var model = new ValleyDeerModel(antlers, ValleyGround.CliffHeight);
             BuildShaders(model.Root);
             stage.AddChild(model.Root);
         }
@@ -75,7 +75,7 @@ internal sealed class ValleyDeerView {
         for (int i = 0; i < 6; i++) {
             var at = mark.Pos - forward * (i * .29f - .09f) + side * (i % 2 == 0 ? .15f : -.15f);
             if (!World.Open(at) || Terrain.InLake(at)) continue;
-            var print = Add(root, Hoof, Soil, WorldView.To3(at, TerrainView.CliffHeight(at) + .013f));
+            var print = Add(root, Hoof, Soil, WorldView.To3(at, ValleyGround.CliffHeight(at) + .013f));
             print.Rotation = Vector3.Up * (Mathf.Atan2(forward.X, forward.Y) + (i % 2 == 0 ? .065f : -.065f));
             print.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
@@ -116,8 +116,8 @@ internal sealed class ValleyDeerView {
         public bool Seen { get; set; }
 
         public DeerModel(Node3D scene) {
-            hind = new ValleyDeerModel(false, TerrainView.CliffHeight);
-            stag = new ValleyDeerModel(true, TerrainView.CliffHeight);
+            hind = new ValleyDeerModel(false, ValleyGround.CliffHeight);
+            stag = new ValleyDeerModel(true, ValleyGround.CliffHeight);
             scene.AddChild(hind.Root);
             scene.AddChild(stag.Root);
             Reset();
@@ -135,14 +135,14 @@ internal sealed class ValleyDeerView {
             if (id != deer.Id || pos.DistanceSquaredTo(deer.Pos) > 9) {
                 (id, pos, distance, heading) = (deer.Id, deer.Pos, deer.Distance, deer.Heading);
                 strideDistance = deer.Distance;
-                ground = TerrainView.CliffHeight(pos);
+                ground = ValleyGround.CliffHeight(pos);
                 walking = 0;
             } else {
                 // A window with a server gets steps in groups. Ease its display between those positions.
                 float blend = world.Remote ? 1 - MathF.Exp(-16 * dt) : 1;
                 var next = pos.Lerp(deer.Pos, blend);
                 if (next != pos) {
-                    float height = TerrainView.CliffHeight(next), rise = height - ground;
+                    float height = ValleyGround.CliffHeight(next), rise = height - ground;
                     strideDistance += MathF.Sqrt(next.DistanceSquaredTo(pos) + rise * rise) / StrideScale(next);
                     (pos, ground) = (next, height);
                 }

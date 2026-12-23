@@ -113,6 +113,22 @@ At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.D
 The same rule applies when an authoritative world loads a winter save.
 `World.BerriesCanRegrow` prevents replenishment in winter. Berries already on the bush can still be picked.
 
+### Player temperature
+
+The server updates each player's temperature from their own position, exposure and elapsed in-game time.
+The window draws the gauge from that player's update. The reading has its own network entry, so movement does not resend it. A save keeps the players' readings with their other needs.
+The relative scale runs from −1 to 1 with 0 at comfort. `World.Temperature` gives the acting player's reading and `PlayerState.TemperatureReading` gives an individual player's reading.
+`PlayerTemperature` includes the level, sun exposure, temperature exposure and trend.
+Summer sunlight warms the player, fastest during the three hours centred on solar noon. Direct exposure for those three hours takes a comfortable player to the hot end.
+Winter outdoor exposure cools the player. When exposure is comfortable, body temperature moves back toward the centre of the gauge.
+The temperature gauge shares the needs' vial outline. Its fill is blue near the cold end, muted lavender-gray at comfort and red near the hot end.
+The filled triangle shows the direction of change, and the compact tooltip updates while open.
+The gauge endpoints are display limits.
+
+`SkyLight` gives the sun's direction to both the window and the server.
+`SunShade` casts toward the sun from the player's torso. The ray tests metre-spaced ground triangles and the shadow-casting parts of standing trees and buildings, including seasonal leaf cover.
+The solver reads the same model meshes as the window. Wind, soft shadow edges, temporary model animations and the camera's cutaway are presentation effects.
+
 ### Interface parts
 
 `Game` is a thin runner: it creates the interface's nodes once while loading, holds them and routes input and the frame to them.
@@ -144,6 +160,9 @@ Simulation and data:
 | --- | --- |
 | `src/world/World.cs` | The `World` simulation and `SaveState` |
 | `src/world/seasons/SeasonCalendar.cs` | The season and day within it, derived from the settlement day |
+| `src/world/seasons/SkyLight.cs` | The movement of the sun and moon, shared by the window and shade checks |
+| `src/actors/player/temperature/model/PlayerTemperature.cs`, `src/actors/player/temperature/model/SunShade.cs` | Per-player temperature, sun exposure and the direction temperature is moving |
+| `src/actors/player/temperature/display/TemperatureGauge.cs` | The HUD vial for body temperature, its trend triangle and tooltip |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
@@ -192,6 +211,11 @@ Simulation and data:
 | `src/piers/model/PierSite.cs`, `src/piers/model/BoatRibs.cs`, `src/piers/model/PierStage.cs`, `src/piers/model/BoatStage.cs` | Pier geometry, building stages and the stages of an unfinished hull |
 | `src/piers/display/PierProp.cs`, `src/piers/display/PierWorkView.cs` | The timber and masonry Pier, its dry dock and the builder fitting and launching a hull |
 | `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
+| `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
+| `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
+| `src/buildings/workshop/model/WorkshopRoute.cs`, `src/buildings/workshop/display/WorkshopWorkView.cs` | Builder's path, grips, hammer blows and push through the exit |
+| `src/buildings/workshop/display/WorkshopShape.cs`, `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
@@ -212,6 +236,7 @@ Simulation and data:
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
+| `src/actors/workers/medical_leave/MedicalLeave.cs` | Schedules paid days of recovery in Town from a worker's missing health |
 | `src/jobs/heavy_carry/HeavyCarry.cs`, `src/jobs/heavy_carry/HeavyCarryRoute.cs` | Reserve both ends of a heavy load, join the carry, then route and move the load and carriers as one. |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
 | `src/jobs/hauling/PlaceHaul.cs` | The part of the Haul job each kind of place extends, and the four haul rules its carries come under |
@@ -265,6 +290,7 @@ UI and input:
 | `src/BackpackDrawer.cs` | The backpack drawer above the hotbar |
 | `src/InspectPage.cs` | Picks the page for the selected thing or worker, and `ThingPage`, the base of a page about one thing, with the hard hat button that fills the Worker assignment window |
 | `src/PagePanel.cs` | `PagePanel`, the base of every page |
+| `src/buildings/stations/display/AssemblyPage.cs` | Shared recipe card, materials, overall progress, numbered stage and action for staged assemblies |
 | `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
 | `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
 | `src/jobs/display/WorkerWindow.cs` | The Worker assignment window a page's hard hat button opens beside the panel |
@@ -404,7 +430,7 @@ UI and input:
 | `src/PlansPanel.cs`, `src/BackpackPage.cs` | The building plans and the backpack page |
 | `src/StoragePanel.cs` | A chest or other plain storage |
 | `src/packing/display/PackerPanel.cs` | The packing station panel and its good picker |
-| `src/ui/NeedsPlate.cs` | The HUD health, hunger and thirst vials, the bank and the red damage edges |
+| `src/ui/NeedsPlate.cs` | The HUD health, hunger and thirst vials, player temperature gauge, the bank and the red damage edges |
 | `src/EndingScreen.cs` | The one-time ending screen |
 | `src/menus/StartMenu.cs` | The main menu and its save, load, options, join and Controls screens |
 | `src/menus/ControlsList.cs` | Key caps and actions on the shared Controls screen |
@@ -1376,7 +1402,7 @@ damage through the same impact path.
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
 leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
-Every worker is healed to full at dawn, when wages are paid.
+Workers with minor injuries heal at dawn. Workers missing at least 10 percentage points of health recover on [medical leave](#medical-leave).
 
 #### Torch
 
@@ -2428,6 +2454,17 @@ Assignments and carried items are kept throughout.
 A crew at lunch or signed out does not hold the forge at the clear bar or hammer an anvil, and cannot run price errands.
 An errand already under way finishes first.
 
+#### Medical leave
+
+At dusk, `MedicalLeave` grants a full day in Town for every 10 percentage points of `Worker.HealthLost`, regardless of what caused the injury.
+A worker with 70% health at dusk on Day 1 takes Days 2, 3 and 4 off and can take the ferry back at dawn on Day 5.
+An injury that first qualifies after the shift is counted at dawn. Minor injuries heal overnight.
+If the worker is still trying to reach Town at dawn, the return day moves back to allow all full days of recovery in Town.
+At dawn on the return day the worker goes back to full health and can board the ferry back to the valley.
+Their normal daily wage is due throughout. The worker keeps their jobs in order and takes them up again after coming ashore.
+They can neither work nor start a price errand while on medical leave. A runner who has gone for prices brings them back after recovering.
+The crew card and the worker page show the expected day back. `Worker.MedicalLeaveReturnDay` travels with the worker in saves and network updates.
+
 ### Trading and economy
 
 Prices, wages and demand follow the rules in [ECONOMY.md](ECONOMY.md).
@@ -2623,6 +2660,53 @@ The server checks access, the selected rod and the bite window. Updates carry th
 `FishingRodView` uses the shared start time to draw the hand lifting, the rod flicking forward and the bobber and lure arcing to the selected point. The line runs from the rod tip to the bobber throughout the cast.
 On a successful reel the host adds the Raw fish to the backpack and shares a `FishingCatch` with its point and start time. The handle turns, the line shortens, and the fish comes up to the player's hand.
 An active cast or reel animation ends when a save loads or its player leaves. The rod's condition, remaining lures and caught fish carry over.
+
+### Staged assembly panels
+
+The Pier and Workshop share `AssemblyPage`. Under the work area heading, the recipe card shows the product and total materials for one build.
+The input slots below show available supplies and the amount per build. The middle shows total working days and a single progress bar. The output slot shows the finished product.
+Progress adds the time of all completed stages to the elapsed time in the current stage, divided by the full build time including launch or checkout.
+The current stage number and name or a blocked exit appear below the row. The main action comes before the docks or receiving shelf.
+Each building supplies its own rules for starting, leaving, supplying and assigning work. The Workshop input slots and receiving shelf share one inventory.
+
+### Workshop
+
+The Workshop plan is available from the start and builds directly with Wood and Stone.
+The floor and the open apron beyond the exit turn with the plan. They must both be dry, level and clear on owned land.
+The open side and timber floor are walkable.
+The mine cart rails rest on wooden sleepers and the hoist hangs beside the assembly.
+The walls, posts and receiving shelf block walking where they stand.
+Worker routes check the same obstacles along each step, including walls that fall between tile centers.
+The plan keeps other buildings, yards, mountain stairs and resources clear of the floor and apron.
+Surface paths can run through the opening.
+
+The Workshop's normal inventory is its five-slot receiving shelf. Players transfer parts using the same controls as storage.
+Haulers deliver at `WorkshopSite.IntakeStand` and only bring what the current step still needs before it starts.
+`WorkshopWork` travels in the building's save and network update. It names the project and step, the fraction worked, the shelf cell used for the visible component and the builder.
+As at the Pier, the builder is a positive player id or a negative worker id. Zero means nobody is working.
+Loading a save or stopping work releases the builder. Only one person at a time can advance the assembly.
+The host spends the full step's materials on the first work tick, so paused work resumes from its saved fraction without spending them again.
+Each completed step makes the next one available. After the last, the builder walks behind the assembly and pushes it along the center lane while the route is clear.
+The Workshop stays in place while an assembly is in the bay.
+
+To add a product, register a stable project id in `GameData.WorkshopProjects` and describe the ordered work steps, their material counts and seconds.
+Give `WorkshopProject.Icon` the product icon id used on both the recipe and output. Supply `WorkshopProject.Use` for manual work, with the product checking the action on the host.
+Set `WorkshopProject.WorkStand` beside the assembly. It defaults to `WorkshopSite.WorkStand` for a full-width project.
+Give each step a fitting position within reach of the builder there and the item id of any component to carry from the shelf.
+The builder seats the part at `WorkshopRoute.Fitted`, braces it with one hand and strikes it twice with the flat face of the hammer.
+Set the contact point for each new component in `WorkshopWorkView.StrikePoint` on the upper surface of its item model.
+Set `WorkshopProject.PushAt` to the center of the rear handhold, relative to the assembly mount.
+Draw the product's stages under `WorkshopProp.AssemblyMount`. The mount starts level with the rail tops at the bay center and drops to ground level on the way to `WorkshopSite.Checkout`.
+Use the largest assembly's full size when checking the 3.2 × 4.8 × 2.6 m envelope and the room for operators on either side.
+The product's job owns unlocks, tools, operator eligibility and assignment. It calls `Workshops.Start` to reserve the bay.
+Bring the builder to `Workshops.BuilderStand` and pass that player or assigned worker to `Workshops.Work` on each active host tick.
+The host moves the builder along the path. The view uses the same path to bring both hands to the part and the rear handhold.
+Keep parts with a persistent identity in the product's own slots. The receiving shelf supplies the counted materials for each step.
+For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
+A refused handoff leaves the assembly available to retry.
+
+The mine cart, car, Steam engine and Automaton use their own project definitions and models. For the first Steam engine, the Industrial coke furnace casts the cylinders and flywheels, and existing manual metalworking supplies the Steel parts and Steel sheets. The Steam press comes after the first engine.
+The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
 
 ### Pier and dry dock
 

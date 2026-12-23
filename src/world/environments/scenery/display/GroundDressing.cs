@@ -92,14 +92,14 @@ public partial class WorldView {
     private void ShadeObject(Vector2 at, float radius, float strength) => Stamp(objectShade, at, radius, strength, ContactScale, 2, 0);
     private void BareSoil(Vector2 at, float radius) => Stamp(objectShade, at, radius, 1, ContactScale, 2, 1);
 
-    /// <summary>Clears meadow plants across the entire square of a farm plot.</summary>
-    private void ClearFarm(Vector2 at) {
+    /// <summary>Clears meadow plants across a ground rectangle.</summary>
+    private void ClearGround(Rect2 rectangle) {
         const int size = Terrain.Size;
         // Fill the texels on either side of each edge so linear filtering keeps the edge clear too.
-        int left = Math.Max(0, Mathf.FloorToInt(at.X - Farms.HalfSize - .5f));
-        int right = Math.Min(size - 1, Mathf.CeilToInt(at.X + Farms.HalfSize - .5f));
-        int top = Math.Max(0, Mathf.FloorToInt(at.Y - Farms.HalfSize - .5f));
-        int bottom = Math.Min(size - 1, Mathf.CeilToInt(at.Y + Farms.HalfSize - .5f));
+        int left = Math.Max(0, Mathf.FloorToInt(rectangle.Position.X - .5f));
+        int right = Math.Min(size - 1, Mathf.CeilToInt(rectangle.End.X - .5f));
+        int top = Math.Max(0, Mathf.FloorToInt(rectangle.Position.Y - .5f));
+        int bottom = Math.Min(size - 1, Mathf.CeilToInt(rectangle.End.Y - .5f));
         if (left > right) return;
         for (int y = top; y <= bottom; y++) Array.Fill(disturbed, byte.MaxValue, y * size + left, right - left + 1);
     }
@@ -131,14 +131,19 @@ public partial class WorldView {
         }
         foreach (var t in World.Things) {
             if (t.IsResource || !t.TakesGround || t.CaveFloor != null || t.Kind is ThingKind.Crate or ThingKind.Grave) continue;
-            if (t.Kind == ThingKind.Farm) { ClearFarm(t.Pos); continue; }
+            if (t.Kind == ThingKind.Farm) {
+                var half = Vector2.One * Farms.HalfSize;
+                ClearGround(new Rect2(t.Pos - half, 2 * half));
+                continue;
+            }
+            if (t.Kind == ThingKind.Workshop) { ClearGround(WorkshopSite.OnMap(t.Pos, t.Rotation, WorkshopSite.Floor)); continue; }
             // A hole sits between four texel centres. Clear all four to keep grass out of the hole after filtering.
             float radius = t.Kind switch { ThingKind.Hut or ThingKind.Pile => 3.4f, ThingKind.Mine => 3, ThingKind.Campfire => 2.3f, ThingKind.Hole => 1.25f, _ => 1.8f };
             Stamp(disturbed, t.Pos, radius, 1);
         }
         // No meadow grows in the hollow a blast left of a den.
         for (int den = 0; den < WolfPatrols.Dens.Length; den++)
-            if (World.WolfPatrols.Destroyed(den)) Stamp(disturbed, TerrainView.HollowMiddle(WolfPatrols.Dens[den]), TerrainView.HollowReach + .8f, 1);
+            if (World.WolfPatrols.Destroyed(den)) Stamp(disturbed, ValleyGround.HollowMiddle(WolfPatrols.Dens[den]), ValleyGround.HollowReach + .8f, 1);
         disturbanceImage.SetData(Terrain.Size, Terrain.Size, false, Image.Format.R8, disturbed);
         disturbanceTexture.Update(disturbanceImage);
         // Scenery is placed before the first refresh and never changes after it.
@@ -152,9 +157,9 @@ public partial class WorldView {
         // The hollow is scorched earth, darkest in its middle.
         for (int den = 0; den < WolfPatrols.Dens.Length; den++) {
             if (!World.WolfPatrols.Destroyed(den)) continue;
-            var middle = TerrainView.HollowMiddle(WolfPatrols.Dens[den]);
-            BareSoil(middle, TerrainView.HollowReach + .6f);
-            ShadeObject(middle, TerrainView.HollowReach, .8f);
+            var middle = ValleyGround.HollowMiddle(WolfPatrols.Dens[den]);
+            BareSoil(middle, ValleyGround.HollowReach + .6f);
+            ShadeObject(middle, ValleyGround.HollowReach, .8f);
         }
         objectShadeImage.SetData(ContactSize, ContactSize, false, Image.Format.Rg8, objectShade);
         objectShadeTexture.Update(objectShadeImage);

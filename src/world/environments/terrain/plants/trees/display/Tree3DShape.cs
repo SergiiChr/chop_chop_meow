@@ -47,12 +47,13 @@ internal static class Tree3DShape {
             {{alpha}}
         }
         """;
-    public static readonly Shader Foliage = new() { Code = FoliageCode("ALPHA = color.a; ALPHA_SCISSOR_THRESHOLD = 0.45;") },
+    public static readonly Shader Foliage = new() { Code = FoliageCode(FormattableString.Invariant($"ALPHA = color.a; ALPHA_SCISSOR_THRESHOLD = {LeafCutoff};")) },
         FadingFoliage = new() { Code = FoliageCode("ALPHA = color.a * opacity;", ", depth_draw_never") },
         SolidFoliage = new() { Code = FoliageCode("") };
     private static ShaderMaterial? core;
     /// <summary>How far toward the canopy's middle the solid shadow core is drawn, so leafy edges stay cut out.</summary>
     private const float CoreScale = .75f;
+    internal const float LeafCutoff = .45f;
 
     /// <summary>Shares one tinted material and its faded copies across every canopy of the same look.</summary>
     public static ShaderMaterial ForSeason(ShaderMaterial source, Color tint) {

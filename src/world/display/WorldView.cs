@@ -998,6 +998,7 @@ public partial class WorldView : Node3D {
                     : drawn is { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Built }
                         ? MountainStairProp.PickSteps(drawn, origin, direction, out d)
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
+                    : PropOf(drawn.Id) is WorkshopProp workshop ? workshop.Pick(origin, direction, out d)
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
@@ -1210,6 +1211,11 @@ public partial class WorldView : Node3D {
         if (rig.Root.Visible) surfacePeople.Add(rig.Root.GlobalPosition);
     }
 
+    private ActorRig? BuilderRig(int id) {
+        var rig = id > 0 ? RigOf(id) : crew.TryGetValue(-id, out var worker) ? worker.Rig : null;
+        return rig?.Root.Visible == true ? rig : null;
+    }
+
     private void PosePier(PierProp model, Thing pier, float dt, bool live) {
         float share = Math.Clamp(pier.Progress / World.Piers.StageSeconds, 0, 1);
         float seaLevel = CoastView.LevelAtTide(World.Beach.Tide);
@@ -1217,9 +1223,7 @@ public partial class WorldView : Node3D {
         model.Sync(pier, World.Data, live, share, progress, seaLevel);
         int builder = pier.BoatBuilder;
         if (!live || pier.BoatBerth == 0 || builder == 0) return;
-        ActorRig? rig = builder > 0 ? RigOf(builder) : crew.TryGetValue(-builder, out var worker) ? worker.Rig : null;
-        if (rig == null || !rig.Root.Visible) return;
-        PierWorkView.Show(model, pier, rig, progress, seaLevel);
+        if (BuilderRig(builder) is { } rig) PierWorkView.Show(model, pier, rig, progress, seaLevel);
     }
 
     private void PoseBoat(BoatProp model, Thing boat) {
@@ -2399,6 +2403,9 @@ public partial class WorldView : Node3D {
             case PierProp pier:
                 PosePier(pier, t, dt, live);
                 break;
+            case WorkshopProp workshop:
+                workshop.Sync(t, World.Workshops, live, live && t.WorkshopWork is { Builder: not 0 } work ? BuilderRig(work.Builder) : null);
+                break;
             case BoatProp boat:
                 PoseBoat(boat, t);
                 break;
@@ -3242,6 +3249,7 @@ public partial class WorldView : Node3D {
             var built = kind is ThingKind.Hole or ThingKind.MountainStairs ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
             if (kind == ThingKind.Hole) TreePlantingShape.Outline(built.Body);
             if (built is MineProp mine) mine.Passage.Visible = mine.Supplies.Visible = mine.Fire.Visible = false;
+            if (built is WorkshopProp workshop) workshop.ShowCheckoutOutline();
             SetFade(built.Root, .35f);
             NoShadows(built.Root);
             built.Root.Visible = false;
@@ -3270,8 +3278,6 @@ public partial class WorldView : Node3D {
     private static readonly Color NoonLight = new("ffeccc"), LowSunLight = new("ffb070"), MoonLight = new("8296d6");
     private static readonly Color DayAmbient = new("c7d3dc"), LowSunAmbient = new("d9c3ad"), NightAmbient = new("33447a");
     private static readonly Color NightGround = new("1b2733");
-    /// <summary>The noon light's heading across the ground, from the upper left and slightly behind so shadows fall to the right.</summary>
-    private static readonly Vector2 NoonHeading = new Vector2(1, -.45f).Normalized();
     /// <summary>Full moonlight is faint, so night stays dark with barely a shadow.</summary>
     private const float MoonEnergy = .05f;
     /// <summary>Night's ambient light without a moon: dark enough that fires and torches matter.</summary>
@@ -3293,13 +3299,8 @@ public partial class WorldView : Node3D {
         float dayPhase = World.DayPhaseAt(time), dusk = World.Data.DuskStarts, sunset = World.Data.Sunset;
         // Dusk deepens into full night soon after sunset and dawn fades out, so neither boundary jumps in brightness.
         night = dayPhase >= dusk ? Mathf.SmoothStep(dusk, sunset + .02f, dayPhase) : dayPhase < .05f ? 1 - dayPhase / .05f : 0;
-        bool moon = World.MoonUpAt(time);
-        float arc = World.SkyArcAt(time);
-        float height = MathF.Sin(MathF.PI * arc);
-        // The light turns a little every frame; the engine redraws the sun's shadows every frame anyway.
-        float swing = Mathf.DegToRad(Mathf.Lerp(-75, 75, arc)), elevation = Mathf.DegToRad(Mathf.Lerp(18, moon ? 35 : 40, height));
-        var heading = NoonHeading.Rotated(swing);
-        var lightDirection = Basis.LookingAt(new Vector3(heading.X * MathF.Cos(elevation), -MathF.Sin(elevation), heading.Y * MathF.Cos(elevation)), Vector3.Up);
+        var (direction, height, moon) = SkyLight.At(dayPhase, sunset);
+        var lightDirection = Basis.LookingAt(-direction, Vector3.Up);
         sun.Basis = lightDirection;
         // The moon waxes and wanes over the month: a full moon lights the night sky, a new moon leaves only firelight to see by.
         float moonlight = World.MoonlightAt(time);

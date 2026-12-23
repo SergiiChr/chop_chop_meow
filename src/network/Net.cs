@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 90;
+    private const int Protocol = 94;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -175,7 +175,8 @@ public partial class Net : Node {
     public override void _Ready() {
         // Guests only hear about each other from the host's messages and updates.
         if (Multiplayer is SceneMultiplayer scene) scene.ServerRelay = false;
-        Multiplayer.PeerDisconnected += id => { if (Hosting) { Log($"Server: peer {id} disconnected."); Forget((int)id); } };
+        // A server saying goodbye before it closes keeps its players as they are, as closing at once did.
+        Multiplayer.PeerDisconnected += id => { if (Hosting && !leaving) { Log($"Server: peer {id} disconnected."); Forget((int)id); } };
         Multiplayer.ConnectedToServer += () => {
             Log($"Reached {Address}:{port} in {Time.GetTicksMsec() - joinStarted} ms; saying hello with protocol {Protocol}, key {Short(Key)}, window {Window}.");
             connectTimer = null; RpcId(ServerId, MethodName.Hello, Protocol, Key, Window);
@@ -259,6 +260,12 @@ public partial class Net : Node {
             // The owner's server closes instead of answering, unless they are coming back, so the line going tells that window it is done.
             for (ulong until = Time.GetTicksMsec() + FarewellMsec; !farewell && Multiplayer.MultiplayerPeer.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Connected && Time.GetTicksMsec() < until; OS.DelayMsec(5)) Multiplayer.Poll();
             if (farewell || !Owning || comingBack) Log(farewell ? "The server confirmed the goodbye." : "Left without the server confirming the goodbye.");
+        }
+        if (Hosting && Multiplayer.MultiplayerPeer is ENetMultiplayerPeer enet) {
+            // Closing tells each guest once, and a guest that misses it waits over a minute for ENet to give up on the line.
+            // A disconnect ENet resends until the guest answers reaches it even on a lossy line, so guests hear first.
+            foreach (int id in Multiplayer.GetPeers()) enet.GetPeer(id)?.PeerDisconnect();
+            for (ulong until = Time.GetTicksMsec() + FarewellMsec; Multiplayer.GetPeers().Length > 0 && Time.GetTicksMsec() < until; OS.DelayMsec(5)) Multiplayer.Poll();
         }
         if (Online) { Log(Hosting ? "Server: closed." : "Closed the line to the server."); Multiplayer.MultiplayerPeer.Close(); }
         Multiplayer.MultiplayerPeer = new OfflineMultiplayerPeer(); Hosting = false;
@@ -448,8 +455,10 @@ public partial class Net : Node {
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                     me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
                     crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn, me.SurfaceCrossing.Phase, me.SurfaceCrossing.TravelOn);
-            else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence, me.HeavyCarryId, me.HeavyCarryDirection);
+            // Godot copies a call of more than ten values, the peer and method included, to the heap.
+            // So the report sent many times a second packs its numbers into vectors, which keeps walking within its allocation budget.
+            else RpcId(ServerId, MethodName.Walked, ++stamp, appliedSequence, me.Pos, new Vector4I(me.Warp, me.GatherTarget, (int)me.Step, me.HeavyCarryId),
+                me.Selected, me.Sprinting, new Vector4(me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch), me.HeavyCarryDirection);
         }
     }
 
@@ -484,9 +493,9 @@ public partial class Net : Node {
     private PlayerState? Guest() => World.PlayerById(Multiplayer.GetRemoteSenderId());
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
-    private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
-            float caveFloor, float yaw, float aim, float pitch, int seen, int carry, Vector2 direction) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen, default, carry, direction);
+    /// <summary>A walk report: <paramref name="place"/> holds warp, gather target, step and heavy carry, <paramref name="view"/> cave floor, yaw, aim and pitch.</summary>
+    private void Walked(int order, int seen, Vector2 at, Vector4I place, string selected, bool sprinting, Vector4 view, Vector2 direction) =>
+        ReceiveWalk(order, at, place.X, place.Y, selected, sprinting, place.Z, view.X, view.Y, view.Z, view.W, seen, default, place.W, direction);
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
@@ -584,7 +593,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.BoarHit.HasValue || p.HeavyCarryId != 0) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.BoarHit.HasValue || p.HeavyCarryId != 0 || World.Workshops.Building(p)) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -802,11 +811,15 @@ public partial class Net : Node {
         bool joining = applied.Count == 0;
         var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch);
         var below = (me.CaveFloor, me.CaveYaw);
-        Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, BackpackApart);
+        Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, PlayerApart);
         foreach (var key in differing) {
             if (key.Prefix == EntryKey.Backpack && World.PlayerById(key.Id) is PlayerState owner && entries.TryGetValue(key, out var bag))
                 CopyExcept(owner.Backpack, WorldUpdates.Read<Inventory>(bag), null);
-            else if (key.Prefix == EntryKey.DeerHoofprints) {
+            else if (key.Prefix == EntryKey.Temperature && World.PlayerById(key.Id) is PlayerState player && entries.TryGetValue(key, out var reading)) {
+                var temperature = WorldUpdates.Read<PlayerTemperature>(reading);
+                if (!temperature.Valid) throw new JsonException("Invalid player temperature.");
+                player.TemperatureReading = temperature;
+            } else if (key.Prefix == EntryKey.DeerHoofprints) {
                 int at = s.DeerHoofprints.Count - 1;
                 while (at >= 0 && s.DeerHoofprints[at].Bush != key.Id) at--;
                 if (!entries.TryGetValue(key, out var marks)) {
@@ -826,7 +839,7 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0) {
+        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0 && !World.Workshops.Building(me)) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
@@ -880,8 +893,11 @@ public partial class Net : Node {
         }
     }
 
-    /// <summary>A player's backpack, which comes in an entry of its own.</summary>
-    private static readonly HashSet<string> BackpackApart = [nameof(PlayerState.Backpack)];
+    /// <summary>Properties that reach the guest in their own entries.</summary>
+    private static readonly HashSet<string> PlayerApart = [
+        nameof(PlayerState.Backpack), nameof(PlayerState.Temperature), nameof(PlayerState.SunExposure),
+        nameof(PlayerState.TemperatureExposure), nameof(PlayerState.TemperatureTrend)
+    ];
 
     /// <summary>Sets the numbers that differ from the entry this copy shows, or says the new entry must be read whole.</summary>
     private bool SetInPlace<T>(T target, EntryKey key, byte[] json) where T : class => applied.TryGetValue(key, out var before) && updates.SetNumbers(target, before, json);

@@ -45,6 +45,7 @@ public sealed class Thing {
     /// <summary>World time of the next growth stage, or zero for an acorn waiting for water.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextTreeStageAt { get; set; }
     public Inventory Inventory { get; set; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WorkshopWork? WorkshopWork { get; set; }
     /// <summary>A station's recipe now: the batch in progress, else <see cref="Asked"/> while batches of it wait, else <see cref="Keep"/>; empty when it has nothing to make.</summary>
     [JsonIgnore] public string Recipe => Making != "" ? Making : NextRecipe;
     /// <summary>The next batch whose ingredients can still be supplied.</summary>
@@ -264,9 +265,12 @@ public sealed class Worker : ITraveller {
     public float X { get; set; }
     public float Y { get; set; }
     public const float FullHealth = 100;
-    /// <summary>Health lost to friendly fire. Omitted from saves and updates at full health.</summary>
+    /// <summary>Health lost to injuries. Omitted from saves and updates at full health.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float HealthLost { get; set; }
     [JsonIgnore] public float Health => FullHealth - HealthLost;
+    /// <summary>The day they can take the ferry back from medical leave, or zero while not on leave.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MedicalLeaveReturnDay { get; set; }
+    [JsonIgnore] public bool OnMedicalLeave => MedicalLeaveReturnDay != 0;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
@@ -338,11 +342,10 @@ public sealed class Worker : ITraveller {
     /// <summary>The errand to Town for fresh prices the worker is on.</summary>
     public PriceErrand Errand { get; set; }
     bool ITraveller.Stuck => WorkState == WorkerWorkState.Blocked;
-    bool ITraveller.TownBound(bool night) => Errand == PriceErrand.Going || night && Errand == PriceErrand.None;
+    bool ITraveller.TownBound(bool night) => OnMedicalLeave || Errand == PriceErrand.Going || night && Errand == PriceErrand.None;
     bool ITraveller.ArriveInTown(bool night) {
-        if (Errand != PriceErrand.Going) return night && Errand == PriceErrand.None;
-        Errand = PriceErrand.Returning;
-        return false;
+        if (Errand == PriceErrand.Going) Errand = PriceErrand.Returning;
+        return OnMedicalLeave || night && Errand == PriceErrand.None;
     }
     [JsonIgnore] public List<Vector2> Route { get; } = new();
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
@@ -544,13 +547,14 @@ public sealed partial class World {
     private readonly GlassBlowing glassBlowing;
     public World(GameData data, bool generate = true) {
         Data = data;
+        sunShade = new SunShade(this);
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
         CombatCorpses = new CombatCorpses(this); Footing = new Footing(this);
         Caves = new Caves(this); Deaths = new Deaths(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Bats = new BatColonies(this);
-        Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Tunnel = new TunnelProject(this);
+        Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Workshops = new Workshops(this); Tunnel = new TunnelProject(this);
         LandClaims = new LandClaims(this);
         MountainStairs = new MountainStairs(this);
         WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs);
@@ -574,6 +578,7 @@ public sealed partial class World {
         BadlandsBoars = new BadlandsBoars(this); Replaced += BadlandsBoars.Reset;
         Goals = new Goals(this); glassBlowing = new GlassBlowing(this);
         breakSeats = new BreakSeats(this); Replaced += breakSeats.Reset; Replaced += CampfireMusic.Reset;
+        medicalLeave = new MedicalLeave(this);
         walkSearch = new WalkSearch(this);
         barrels = new Barrels(this); plumbing = new Plumbing(this, barrels); tunnelJobs = new TunnelJobs(this);
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
@@ -640,6 +645,7 @@ public sealed partial class World {
     public SleepCycle Sleep { get; }
     public FoodEffects FoodEffects { get; }
     private readonly BreakSeats breakSeats;
+    private readonly MedicalLeave medicalLeave;
     /// <summary>Gravel path tiles: laying them, taking them up and how much faster walkers are on them.</summary>
     public GravelPaths GravelPaths { get; }
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
@@ -661,6 +667,7 @@ public sealed partial class World {
     public Carts Carts { get; }
     public Mines Mines { get; }
     public Piers Piers { get; }
+    internal Workshops Workshops { get; }
     public TunnelProject Tunnel { get; }
     public MountainStairs MountainStairs { get; }
     internal WalkingSurfaces WalkingSurfaces { get; } = new();
@@ -712,7 +719,7 @@ public sealed partial class World {
     public bool MoonUpAt(float time) => DayPhaseAt(time) >= Data.Sunset;
     /// <summary>How far the sun, or the moon after sunset, has crossed the sky, from 0 where it rises to 1 where it sets.</summary>
     public float SkyArc => SkyArcAt(S.Time);
-    public float SkyArcAt(float time) => MoonUpAt(time) ? (DayPhaseAt(time) - Data.Sunset) / (1 - Data.Sunset) : DayPhaseAt(time) / Data.Sunset;
+    public float SkyArcAt(float time) => SkyLight.ArcAt(DayPhaseAt(time), Data.Sunset);
     /// <summary>Whether the lit part of the moon is growing on its way from new moon to full moon.</summary>
     public bool MoonWaxing => MoonPhaseAt(S.Time) > .5f;
     /// <summary>How much of the moon is lit, from 0 at new moon to 1 at full; a new game starts near full moon so the first night is not the darkest.</summary>
@@ -724,8 +731,8 @@ public sealed partial class World {
     /// <summary>From the first fading light until dawn; workers are off duty and wolves hunt.</summary>
     public bool Dusk => DayPhase >= Data.DuskStarts;
     public bool Lunch => Hour >= Data.LunchHour && Hour < Data.LunchHour + 1;
-    /// <summary>Not in Town, and neither signed out nor at lunch; one on the morning ferry in already counts.</summary>
-    public bool OnDuty(Worker w) => w.Passage != Passage.Town && !Dusk && !Lunch;
+    /// <summary>Not in Town, on medical leave, signed out or at lunch; one on the morning ferry in already counts.</summary>
+    public bool OnDuty(Worker w) => w.Passage != Passage.Town && !w.OnMedicalLeave && !Dusk && !Lunch;
     /// <summary>A worker in sight on the map, excluding ferry passengers.</summary>
     public bool Sees(Worker w) => !Ferries.Hides(w) && Sees(w.Pos);
     public bool Dead => S.RespawnIn > 0;
@@ -734,7 +741,7 @@ public sealed partial class World {
     /// <summary>Whether the acting player is taken up by something else, downed or at a cabin door, so they can do nothing else.</summary>
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
-    public bool Occupied => S.Actor.HeavyCarryId != 0 || S.Actor.BoatId != 0 || Downed || S.Actor.BoarHit.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0;
+    public bool Occupied => S.Actor.HeavyCarryId != 0 || S.Actor.BoatId != 0 || Downed || S.Actor.BoarHit.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0 || Workshops.Building(S.Actor);
     public bool Sees(Vector2 p) => !Caves.Underground && p.DistanceTo(Player) <= Data.SightRadius;
     /// <summary>Whether no player in the valley can see a spot.</summary>
     internal bool Unseen(Vector2 p) {
@@ -798,6 +805,8 @@ public sealed partial class World {
     /// <summary>Where one of the Badlands' deer or boars is now.</summary>
     internal BadlandsAnimal BadlandsAnimalAt(int index) => BadlandsBoars.AnimalAt(index, Time);
     public float Health => S.Health;
+    public PlayerTemperature Temperature => S.Actor.TemperatureReading;
+    internal void PrepareSunShade() => sunShade.Prepare();
     public float BonusHealth => S.Actor.BonusHealth;
     public float Hunger => S.Hunger;
     public float Thirst => S.Thirst;
@@ -876,6 +885,7 @@ public sealed partial class World {
         if (kind == ThingKind.Packer) { t.Inventory.Slots = Data.CrateCapacity + 1; t.Output = new() { Slots = 1 }; }
         if (kind == ThingKind.Tunnel) t.TunnelStage = TunnelStage.UtilityTunnel;
         if (kind == ThingKind.Pier) t.Inventory.Slots = 4;
+        if (kind == ThingKind.Workshop) t.Inventory.Slots = Workshops.ShelfSlots;
         if (kind == ThingKind.Mine) { t.Inventory.Slots = Data.Mine.Materials.Values.Sum(n => (n + t.Inventory.StackSize - 1) / t.Inventory.StackSize); t.Output = new() { Slots = 1 }; }
         if (kind == ThingKind.Toolstation) { t.Inventory.Slots = ToolSlots; WatchTools(t); }
         if (kind == ThingKind.Pile) t.Inventory.Slots = PileStacks;
@@ -1038,6 +1048,7 @@ public sealed partial class World {
     internal static ReadOnlySpan<ThingKind> WalkBlockers => Blockers;
     /// <summary>Whether a thing of one of the <see cref="Blockers"/> kinds stands on a spot.</summary>
     private static bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
+        if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
         var center = t.ToWorld(BellowsFootprintOffset);
@@ -1058,7 +1069,7 @@ public sealed partial class World {
     internal const float BellowsFootprintRadius = .52f;
     /// <summary>Where a packer stands: behind the packing table, facing the camera, between the open crate and the heap of goods.</summary>
     public static readonly Vector2 PackStand = new(-.3f, -.8f);
-    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
+    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
     /// <summary>A word with "a" or "an" before it, built once.</summary>
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
@@ -1330,7 +1341,7 @@ public sealed partial class World {
 
     private Worker? CrewHammer(Thing station) {
         foreach (var w in S.Workers)
-            if (w.Assignment == station.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, station.Id, JobKind.Produce))
+            if (w.Assignment == station.Id && w.WageDebt <= 0 && !w.OnMedicalLeave && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, station.Id, JobKind.Produce))
                 return w;
         return null;
     }
@@ -2477,7 +2488,7 @@ public sealed partial class World {
     /// <summary>The hand recipe being made, else the first waiting, or null.</summary>
     private RecipeDef? NextCraft => S.Making != "" ? Data.Recipes[S.Making] : S.Crafting.Count > 0 ? Data.Recipes[S.Crafting[0].Recipe] : null;
     /// <summary>How fast hand crafting progresses: the carried tool's speed, or zero while its tool is missing or nothing is queued.</summary>
-    public float CraftRate => NextCraft is not RecipeDef r || S.Actor.HeavyCarryId != 0 || Downed || S.Actor.BoarHit.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
+    public float CraftRate => NextCraft is not RecipeDef r || S.Actor.HeavyCarryId != 0 || Downed || S.Actor.BoarHit.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 || Workshops.Building(S.Actor) ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
     /// <summary>Seconds a player stands still before hand crafting goes on, so walking never crafts between steps.</summary>
     public const float CraftSettle = .25f;
     private void CraftTick(float dt) {
@@ -2537,19 +2548,26 @@ public sealed partial class World {
         if (bench.Tools.TransferTo(S.Backpack, item, 1) == 0 && bench.Tools[item] > 0) Say("Backpack full.");
     }
     public string? FetchBlock(Thing sign) {
-        bool assigned = false, working = false;
-        foreach (var w in S.Workers) if (HasDuty(w, sign.Id, JobKind.Deliveries)) { assigned = true; working |= w.WageDebt <= 0; }
+        bool assigned = false, available = false, paid = false;
+        foreach (var w in S.Workers) {
+            if (!HasDuty(w, sign.Id, JobKind.Deliveries)) continue;
+            assigned = true;
+            if (w.OnMedicalLeave) continue;
+            available = true;
+            paid |= w.WageDebt <= 0;
+        }
         if (!assigned) return "No worker assigned.";
         if (Dusk) return "Your workers have signed out until morning.";
         if (Lunch) return "Your workers are at lunch.";
-        foreach (var w in S.Workers) if (HasDuty(w, sign.Id, JobKind.Deliveries) && w.Errand != PriceErrand.None) return Phrase(w.Name, " is already on the way.");
-        return working ? null : "The assigned worker is on strike.";
+        if (!available) return "The assigned worker is on medical leave.";
+        foreach (var w in S.Workers) if (!w.OnMedicalLeave && HasDuty(w, sign.Id, JobKind.Deliveries) && w.Errand != PriceErrand.None) return Phrase(w.Name, " is already on the way.");
+        return paid ? null : "The assigned worker is on strike.";
     }
     /// <summary>Sends the post's worker to Town; the price sheet refreshes when they return.</summary>
     public bool FetchPrices(Thing sign) {
         if (FetchBlock(sign) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.FetchPrices, sign.Id)) return false;
-        var w = S.Workers.First(w => HasDuty(w, sign.Id, JobKind.Deliveries) && w.WageDebt <= 0);
+        var w = S.Workers.First(w => !w.OnMedicalLeave && HasDuty(w, sign.Id, JobKind.Deliveries) && w.WageDebt <= 0);
         // One still in Town, such as a new hire waiting for the ferry, brings the prices when they come.
         w.Assignment = sign.Id; w.Errand = w.Passage == Passage.Town ? PriceErrand.Returning : PriceErrand.Going;
         Say($"{w.Name} set off to Town for fresh prices."); return true;
@@ -2781,7 +2799,7 @@ public sealed partial class World {
         }
         // A station, farm plot or mine site that uses the item takes it as storage asking for it does: its input slots, its fuel slot, the materials it lacks.
         foreach (var kind in stationKinds) Users(kind);
-        Users(ThingKind.Farm); Users(ThingKind.Mine); Users(ThingKind.Pier); Users(ThingKind.Tunnel); Users(ThingKind.MountainStairs);
+        Users(ThingKind.Farm); Users(ThingKind.Mine); Users(ThingKind.Pier); Users(ThingKind.Workshop); Users(ThingKind.Tunnel); Users(ThingKind.MountainStairs);
         if (Barrels.PouredLiquid(Data, item, unit) == BerryJam.Liquid) Users(ThingKind.Barrel);
         return best;
 
@@ -2944,7 +2962,7 @@ public sealed partial class World {
         bool townBound = ((ITraveller)w).TownBound(Dusk);
         switch (w.Passage) {
             case Passage.Town:
-                if (townBound) { w.Status = "Signed out · back in the morning"; return true; }
+                if (townBound) { w.Status = w.OnMedicalLeave ? "Recovering in Town" : "Signed out · back in the morning"; return true; }
                 w.Status = "Waiting in Town for the ferry";
                 Ferries.ComeBack(w, (Find(w.Assignment) ?? Nearest(ThingKind.Signpost, w.Pos))?.Pos ?? Terrain.Spawn);
                 return true;
@@ -3173,6 +3191,7 @@ public sealed partial class World {
 
     /// <summary>The wolves hunting the acting player.</summary>
     internal IEnumerable<Wolf> Hunters => S.Wolves.Where(w => w.Target == S.Actor.Id);
+    private readonly SunShade sunShade;
     // Reused copies of lists the tick walks while it may change them, so ticking allocates nothing.
     private readonly List<Thing> ticking = new();
     private readonly List<PlayerState> acting = new();
@@ -3261,12 +3280,18 @@ public sealed partial class World {
         everyone = true;
         float before = S.Time;
         S.AdvanceTime(dt);
+        Workshops.BeginTick();
         if (SeasonChanged is { } changed && SeasonCalendar.OnDay(DayAt(before)) != Season) changed(Season);
         Firebugs.Age();
         Beach.Tick(before);
         Boats.Tick(dt);
         if (!sleeping && !Sleep.AdvancingTime && dt > 0) FishSchools.Tick();
         Explosives.Tick(dt);
+        int day = Day;
+        bool dawn = day > S.WageDay;
+        bool dusk = Dusk && !wasDusk;
+        if (dawn) medicalLeave.AtDawn(day);
+        if (dusk) medicalLeave.AtDusk(day);
         // After the blasts, so a ferry whose Pier one of them destroyed is gone within the same tick.
         Ferries.Tick(dt);
         Tunnel.Tick(dt);
@@ -3278,18 +3303,16 @@ public sealed partial class World {
         foreach (var p in acting) using (ActAs(p)) NeedsTick(dt);
         KeepHolds();
         BindWaitingHotbars();
-        if (Day > S.WageDay) {
+        if (dawn) {
             // Workers on strike are not charged, so their wage does not count against the day.
             int wages = S.Workers.Where(w => w.WageDebt <= 0).Sum(w => w.Wage);
-            PayWages(); CloseDay(wages); S.WageDay = Day; Say(Phrase("Day ", Number(Day), "."));
+            PayWages(); CloseDay(wages); S.WageDay = day; Say(Phrase("Day ", Number(day), "."));
             LeafSpots.AtDawn();
             Holes.AtDawn();
             Bats.AtDawn();
             Saltpeter.AtDawn(this, Bats.Population(BatHabitats.Valley));
-            // A night's rest heals every worker the day before left hurt.
-            foreach (var worker in S.Workers) worker.HealthLost = 0;
         }
-        if (S.Workers.Count > 0 && Dusk && !wasDusk) Say("Dusk. Workers head home until morning.");
+        if (S.Workers.Count > 0 && dusk) Say("Dusk. Workers head to Town.");
         if (S.Workers.Count > 0 && Lunch && !wasLunch) Say("Midday. Your workers take an hour for lunch.");
         // A day restores what selling the daily amount takes, so selling it every day keeps the price steady.
         demanded.Clear(); demanded.AddRange(S.Demand.Keys);
@@ -3492,6 +3515,10 @@ public sealed partial class World {
             if (!Downed && S.Torch > 0) { S.TorchLit = true; Play("start_fire", Player); Say($"Torch lit: {S.Torch / Data.DaySeconds * 24:0.#} hours of light left."); }
         }
         Caves.Tick(dt);
+        if (!Dead) {
+            var light = SkyLight.At(DayPhase, Data.Sunset);
+            PlayerTemperature.Tick(S.Actor, Season, sunShade.At(S.Actor, light), light.Height, Data, dt);
+        }
         // Burning out uses the torch up; moving it out of the backpack puts it out, and it goes as a fresh one.
         if (S.TorchLit && (S.Torch -= dt) <= 0) { S.Torch = 0; PutOutTorch(); S.Backpack.Remove(TorchItem, 1); Say("Your torch burned out."); } else if (S.Torch > 0 && S.Backpack[TorchItem] == 0) { bool lit = S.TorchLit || S.TorchKindling > 0; S.Torch = 0; PutOutTorch(); if (lit) Say("Your torch went out as it left the backpack."); }
     }
@@ -3607,7 +3634,7 @@ public sealed partial class World {
             || !p.DoorBody.IsFinite()) return false;
         if (p.BoarHit is { } hit && (!hit.Valid || p.Health <= 0 || p.CaveFloor.HasValue || p.BoatId != 0)) return false;
         // A player who left while dead comes back still waiting to respawn.
-        return FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
+        return p.TemperatureReading.Valid && FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
             && p.Torch >= 0 && p.Torch <= Data.CampfireSeconds && p.RespawnIn >= 0 && p.RespawnIn <= Data.RespawnSeconds;
     }
     /// <summary>
@@ -3646,8 +3673,10 @@ public sealed partial class World {
             // Batches wait only for the recipe asked for, which is the one in progress when there is one.
             if (t.Batches is < 0 or > MaxQueued || t.Asked != "" && !Makes(t, t.Asked) || t.Batches > 0 && (t.Asked == "" || t.Making != "" && t.Making != t.Asked)) return false;
         }
+        int day = DayAt(save.Time);
         foreach (var w in save.Workers)
             if (w == null || !Enum.IsDefined(w.Tier) || w.HealthLost is not (>= 0 and < Worker.FullHealth)
+                || !MedicalLeave.Valid(w, day)
                 || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.CanningHaulTarget < 0
                 || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !TunnelJobs.ValidWorker(w, Tunnel.PileLimit)
                 || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true)
@@ -3695,7 +3724,7 @@ public sealed partial class World {
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !MountainStairs.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (loaded.RatBurrows == null || loaded.RatNight < 0 || loaded.RatNight > (int)(loaded.Time / Data.DaySeconds) + 1
             || loaded.RatBurrows.Any(b => b == null || !b.Valid() || b.Id >= loaded.NextId)
             || loaded.RatBurrows.Select(b => b.Id).Distinct().Count() != loaded.RatBurrows.Count)
@@ -3712,6 +3741,7 @@ public sealed partial class World {
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Farms.ApplySeason(Season);
+        Workshops.BeginTick();
         Bats.Initialize();
         foreach (var worker in loaded.Workers) worker.HeavyCarryId = 0;
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = 0;

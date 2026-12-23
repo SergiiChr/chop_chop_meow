@@ -187,11 +187,13 @@ internal static class WorldSteps {
         Require(saved == read, $"A {typeof(T).Name} should read back from a world update as it was:\n{saved}\n{read}");
     }
 
-    /// <summary>A player reads back from their entry and their backpack's, and their entry leaves the backpack out.</summary>
+    /// <summary>A player reads back from their own entry together with their separate backpack and temperature entries.</summary>
     public static void RequirePlayerReadsBack(Snapshot entries, PlayerState player) {
         var read = WorldUpdates.Read<PlayerState>(entries[new EntryKey(EntryKey.Player, player.Id)]);
         Require(read.Backpack.Count == 0, "A player's update entry should leave out the backpack, which has an entry of its own.");
+        Require(read.TemperatureReading == default, "A player's update entry should leave out the temperature, which has an entry of its own.");
         read.Backpack = WorldUpdates.Read<Inventory>(entries[new EntryKey(EntryKey.Backpack, player.Id)]);
+        read.TemperatureReading = WorldUpdates.Read<PlayerTemperature>(entries[new EntryKey(EntryKey.Temperature, player.Id)]);
         string saved = JsonSerializer.Serialize(player, GameData.Json), back = JsonSerializer.Serialize(read, GameData.Json);
         Require(saved == back, $"A player should read back from a world update as they were:\n{saved}\n{back}");
     }
