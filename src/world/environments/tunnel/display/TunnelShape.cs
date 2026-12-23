@@ -349,7 +349,7 @@ internal static class TunnelShape {
         for (int i = 0; i < 12; i++) {
             float depth = (front + back) * .5f;
             var at = TunnelTerrain.At(distance - outside * depth, p.X);
-            float height = outside < 0 ? TerrainView.CliffHeight(at) : BadlandsTerrain.Height(at);
+            float height = outside < 0 ? ValleyGround.CliffHeight(at) : BadlandsTerrain.Height(at);
             if (height >= heightOnCliff) back = depth;
             else front = depth;
         }
@@ -367,7 +367,7 @@ internal static class TunnelShape {
             for (int lane = -1; lane <= lanes + 1; lane++) {
                 float side = Mathf.Lerp(-width, width, Math.Clamp(lane, 0, lanes) / (float)lanes);
                 var at = TunnelTerrain.At(along, side);
-                float bank = outside < 0 ? TerrainView.CliffHeight(at) : BadlandsTerrain.Height(at);
+                float bank = outside < 0 ? ValleyGround.CliffHeight(at) : BadlandsTerrain.Height(at);
                 if (lane < 0 || lane > lanes) {
                     // Expose the bank's cut side beneath the original hillside where the footing meets the slope.
                     mesh.SetColor(Raw);
@@ -477,7 +477,7 @@ internal static class TunnelShape {
             if (atCliff) {
                 var at = new Vector2(p.X, p.Z);
                 float ground = TunnelTerrain.Along(at) < TunnelTerrain.Length * .5f
-                    ? TerrainView.CliffHeight(at) : BadlandsTerrain.Height(at);
+                    ? ValleyGround.CliffHeight(at) : BadlandsTerrain.Height(at);
                 mesh.SetUV(new Vector2(p.Y - ground, 0));
             }
             mesh.AddVertex(p);

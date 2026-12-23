@@ -109,12 +109,23 @@ public partial class Game {
             Require(address.Text is "" or "127.0.0.1", "The join popup must offer the last address joined.");
             await JoinFromPopup(CheckPort.ToString());
             await TryUntil(JoinStatus, status => world.Remote || status != "Connecting…", 4);
-            if (!world.Remote) {
-                await Click(FindButton(startMenu.Screen, "Back · Esc")!);
+            if (await BackOutOfJoin())
                 await Until(() => FindButton(startMenu.Screen, "Join game") != null, "the start menu after backing out of a failed join", 5);
-            }
         }
         await Until(() => !startMenu.Visible, "the join popup closing");
+    }
+
+    /// <summary>
+    /// Clicks Back on a join that has not landed, and says whether it did.
+    /// The join can still land or fail while the pointer moves, which rebuilds the popup, so Back is looked up again each time.
+    /// </summary>
+    private async Task<bool> BackOutOfJoin() {
+        for (int tries = 1; !world.Remote && FindButton(startMenu.Screen, "Back · Esc") is { } back; tries++) {
+            await ScrollIntoView(back);
+            if (Live(back)) { await Press(back, Reachable(back), false); return true; }
+            Require(tries < 5, "Back on the join popup kept being rebuilt before the pointer reached it.");
+        }
+        return false;
     }
 
     /// <summary>Joins until the server turns this window away for <paramref name="reason"/>; it may not be up yet. No input reads the refusal once the popup is closed, so this calls the join directly.</summary>

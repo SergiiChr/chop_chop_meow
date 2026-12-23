@@ -51,7 +51,7 @@ internal sealed class TerrainView {
         terrain.Call("set_camera", camera);
         parent.AddChild(terrain);
         data = terrain.Get("data").AsGodotObject()!;
-        const int regionSize = 256;
+        const int regionSize = ValleyGround.RegionSize;
         var samples = new float[regionSize * regionSize];
         var bytes = new byte[samples.Length * sizeof(float)];
         // Padding regions cover both ranges beyond the 216-tile map, avoiding a visible terrain boundary.
@@ -61,8 +61,7 @@ internal sealed class TerrainView {
                 int originX = rx * regionSize, originZ = rz * regionSize;
                 Parallel.For(0, regionSize, z => {
                     for (int x = 0; x < regionSize; x++) {
-                        var at = new Vector2(originX + x, originZ + z);
-                        samples[z * regionSize + x] = GroundHeight(at);
+                        samples[z * regionSize + x] = ValleyGround.Sample(originX + x, originZ + z);
                     }
                 });
                 MemoryMarshal.AsBytes(samples.AsSpan()).CopyTo(bytes);
@@ -75,7 +74,7 @@ internal sealed class TerrainView {
         float floor = data.Call("get_height", To3(Terrain.Spawn)).AsSingle();
         if (!float.IsFinite(floor) || Math.Abs(floor) > .001f) throw new InvalidOperationException($"Terrain3D playable floor moved to {floor}");
         foreach (var p in new[] { new Vector2(-20, 80), new Vector2(70, 30), new Vector2(260, 150), Terrain.Lake.Round() }) {
-            float expected = GroundHeight(p), actual = data.Call("get_height", To3(p)).AsSingle();
+            float expected = ValleyGround.Sample((int)p.X, (int)p.Y), actual = data.Call("get_height", To3(p)).AsSingle();
             if (!float.IsFinite(actual) || Math.Abs(actual - expected) > .001f)
                 throw new InvalidOperationException($"Terrain3D region height mismatch at {p}: {actual} instead of {expected}");
         }
@@ -176,47 +175,14 @@ internal sealed class TerrainView {
         if (size != tunnelSize) { RenderingServer.MaterialSetParam(materialRid, TunnelSize, size); tunnelSize = size; }
     }
 
-    /// <summary>The ground's height: the mountains, the flat valley floor between them, and the beds under the water.</summary>
-    private static float GroundHeight(Vector2 p) => Math.Max(0, MountainShape.Height(p) - .03f) * (1 - ValleyCaves.MouthWay(p)) - Terrain.FloorDepth(p);
-
-    /// <summary>Fits the tunnel rim to the metre-spaced height samples beneath the valley cliff.</summary>
-    internal static float CliffHeight(Vector2 at) {
-        var corner = at.Floor();
-        var offset = at - corner;
-        return Mathf.Lerp(Mathf.Lerp(GroundHeight(corner), GroundHeight(corner + Vector2.Right), offset.X),
-            Mathf.Lerp(GroundHeight(corner + Vector2.Down), GroundHeight(corner + Vector2.One), offset.X), offset.Y);
-    }
-
-    /// <summary>The slope's height where a den's hollow has its middle, how far the hollow reaches from there, and how high its floor is above the valley's.</summary>
-    private const float HollowHeight = .5f, HollowFloor = .05f;
-    internal const float HollowReach = 2.6f;
-    /// <summary>Metres the hollow's floor has risen at its reach: it rises slowly from the middle and steeply near the edge, as a bowl does.</summary>
-    private const float HollowRise = 7;
-
-    /// <summary>The middle of the hollow a blast leaves where a den stood: square into the mountain's face from the den's mouth, a little way up the slope.</summary>
-    internal static Vector2 HollowMiddle(Den den) {
-        // The way the distance from the valley shrinks fastest, which is not quite the way the den looks.
-        var mouth = den.Mouth;
-        var inward = -new Vector2(Terrain.FromMountains(mouth + Vector2.Right * .1f) - Terrain.FromMountains(mouth - Vector2.Right * .1f),
-            Terrain.FromMountains(mouth + Vector2.Down * .1f) - Terrain.FromMountains(mouth - Vector2.Down * .1f)).Normalized();
-        var middle = mouth;
-        for (int step = 0; step < 80 && GroundHeight(middle) < HollowHeight; step++) middle += inward * .1f;
-        return middle;
-    }
-
-    /// <summary>
-    /// Cuts the bowl a blast leaves where a wolf den stood into the mountain's foot, or with <paramref name="hollow"/>
-    /// false puts the slope back as it was.
-    /// </summary>
+    /// <summary>Cuts or fills the bowl left in the mountain's foot by a blasted den.</summary>
     internal void HollowDen(Den den, bool hollow) {
-        var middle = HollowMiddle(den);
-        int reach = Mathf.CeilToInt(HollowReach) + 1;
-        for (int z = -reach; z <= reach; z++)
-            for (int x = -reach; x <= reach; x++) {
-                var at = middle.Round() + new Vector2(x, z);
-                float far = at.DistanceTo(middle) / HollowReach, ground = GroundHeight(at);
-                float bowl = HollowFloor + HollowRise * far * far * far * far;
-                if (bowl < ground) data.Call("set_height", To3(at), hollow ? bowl : ground);
+        var middle = ValleyGround.HollowMiddle(den);
+        int x0 = Mathf.RoundToInt(middle.X), z0 = Mathf.RoundToInt(middle.Y);
+        for (int z = z0 - ValleyGround.HollowSamples; z <= z0 + ValleyGround.HollowSamples; z++)
+            for (int x = x0 - ValleyGround.HollowSamples; x <= x0 + ValleyGround.HollowSamples; x++) {
+                float ground = ValleyGround.Sample(x, z), bowl = ValleyGround.HollowHeightAt(middle, x, z);
+                if (bowl < ground) data.Call("set_height", new Vector3(x, 0, z), hollow ? bowl : ground);
             }
         data.Call("update_maps", HeightMaps);
     }
@@ -274,12 +240,8 @@ internal sealed class TerrainView {
             MarkMountainTiles(segment);
         }
         foreach (var tile in changedMountainTiles) {
-            Vector2 at = tile;
-            float original = GroundHeight(at), rock = original;
-            foreach (var segment in mountainStairCuts)
-                if (segment.Base.DistanceSquaredTo(at) < MountainStairSegment.CutReach * MountainStairSegment.CutReach)
-                    rock = Math.Min(rock, segment.CutHeight(at, original));
-            data.Call("set_height", To3(at), rock);
+            float rock = ValleyGround.StairCutHeight(tile, ValleyGround.Sample(tile.X, tile.Y), mountainStairCuts);
+            data.Call("set_height", To3(tile), rock);
         }
         data.Call("update_maps", HeightMaps);
     }

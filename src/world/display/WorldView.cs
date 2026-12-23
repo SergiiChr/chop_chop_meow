@@ -3270,8 +3270,6 @@ public partial class WorldView : Node3D {
     private static readonly Color NoonLight = new("ffeccc"), LowSunLight = new("ffb070"), MoonLight = new("8296d6");
     private static readonly Color DayAmbient = new("c7d3dc"), LowSunAmbient = new("d9c3ad"), NightAmbient = new("33447a");
     private static readonly Color NightGround = new("1b2733");
-    /// <summary>The noon light's heading across the ground, from the upper left and slightly behind so shadows fall to the right.</summary>
-    private static readonly Vector2 NoonHeading = new Vector2(1, -.45f).Normalized();
     /// <summary>Full moonlight is faint, so night stays dark with barely a shadow.</summary>
     private const float MoonEnergy = .05f;
     /// <summary>Night's ambient light without a moon: dark enough that fires and torches matter.</summary>
@@ -3293,13 +3291,8 @@ public partial class WorldView : Node3D {
         float dayPhase = World.DayPhaseAt(time), dusk = World.Data.DuskStarts, sunset = World.Data.Sunset;
         // Dusk deepens into full night soon after sunset and dawn fades out, so neither boundary jumps in brightness.
         night = dayPhase >= dusk ? Mathf.SmoothStep(dusk, sunset + .02f, dayPhase) : dayPhase < .05f ? 1 - dayPhase / .05f : 0;
-        bool moon = World.MoonUpAt(time);
-        float arc = World.SkyArcAt(time);
-        float height = MathF.Sin(MathF.PI * arc);
-        // The light turns a little every frame; the engine redraws the sun's shadows every frame anyway.
-        float swing = Mathf.DegToRad(Mathf.Lerp(-75, 75, arc)), elevation = Mathf.DegToRad(Mathf.Lerp(18, moon ? 35 : 40, height));
-        var heading = NoonHeading.Rotated(swing);
-        var lightDirection = Basis.LookingAt(new Vector3(heading.X * MathF.Cos(elevation), -MathF.Sin(elevation), heading.Y * MathF.Cos(elevation)), Vector3.Up);
+        var (direction, height, moon) = SkyLight.At(dayPhase, sunset);
+        var lightDirection = Basis.LookingAt(-direction, Vector3.Up);
         sun.Basis = lightDirection;
         // The moon waxes and wanes over the month: a full moon lights the night sky, a new moon leaves only firelight to see by.
         float moonlight = World.MoonlightAt(time);

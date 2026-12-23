@@ -143,7 +143,7 @@ public partial class WorldView {
         }
         // No meadow grows in the hollow a blast left of a den.
         for (int den = 0; den < WolfPatrols.Dens.Length; den++)
-            if (World.WolfPatrols.Destroyed(den)) Stamp(disturbed, TerrainView.HollowMiddle(WolfPatrols.Dens[den]), TerrainView.HollowReach + .8f, 1);
+            if (World.WolfPatrols.Destroyed(den)) Stamp(disturbed, ValleyGround.HollowMiddle(WolfPatrols.Dens[den]), ValleyGround.HollowReach + .8f, 1);
         disturbanceImage.SetData(Terrain.Size, Terrain.Size, false, Image.Format.R8, disturbed);
         disturbanceTexture.Update(disturbanceImage);
         // Scenery is placed before the first refresh and never changes after it.
@@ -157,9 +157,9 @@ public partial class WorldView {
         // The hollow is scorched earth, darkest in its middle.
         for (int den = 0; den < WolfPatrols.Dens.Length; den++) {
             if (!World.WolfPatrols.Destroyed(den)) continue;
-            var middle = TerrainView.HollowMiddle(WolfPatrols.Dens[den]);
-            BareSoil(middle, TerrainView.HollowReach + .6f);
-            ShadeObject(middle, TerrainView.HollowReach, .8f);
+            var middle = ValleyGround.HollowMiddle(WolfPatrols.Dens[den]);
+            BareSoil(middle, ValleyGround.HollowReach + .6f);
+            ShadeObject(middle, ValleyGround.HollowReach, .8f);
         }
         objectShadeImage.SetData(ContactSize, ContactSize, false, Image.Format.Rg8, objectShade);
         objectShadeTexture.Update(objectShadeImage);
