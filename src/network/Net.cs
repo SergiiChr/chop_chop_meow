@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 92;
+    private const int Protocol = 93;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -593,7 +593,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.BoarHit.HasValue || p.HeavyCarryId != 0) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.BoarHit.HasValue || p.HeavyCarryId != 0 || World.Workshops.Building(p)) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -839,7 +839,7 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0) {
+        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0 && !World.Workshops.Building(me)) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }

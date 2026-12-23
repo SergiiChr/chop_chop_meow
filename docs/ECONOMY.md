@@ -19,6 +19,7 @@ Town sells a Fishing rod for 25 coins. At the crafting bench, one Nettle rope ma
 Restringing uses one Nettle fish line.
 
 A weapon station costs ten planks, two steel sheets and four steel parts.
+The Workshop costs 32 Wood and 24 Stone. Its plan is available from the start.
 There, one steel pipe makes ten shotgun shell casings with a steel chisel in 10 base seconds, one casing, one black
 powder and one steel part make one shotgun shell in 2 seconds at the lever, and two steel pipes, two wood parts,
 two steel parts and one nettle rope make a makeshift shotgun with a steel hammer in 10 base seconds.

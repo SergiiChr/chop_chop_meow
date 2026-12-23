@@ -356,6 +356,7 @@ public partial class Game {
             await TestClean(CheckBankCoinsArePickedUpWholeAndPaidInByPuttingDown);
             await RunMineUIChecks();
             await RunPierUIChecks();
+            await RunWorkshopUIChecks();
             await RunSurfaceCrossingUIChecks();
             await RunHudUIChecks();
             await RunFoodEffectUIChecks();

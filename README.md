@@ -83,6 +83,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --neighbor` | Show a second player working at the bench |
 | `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. `--bench-recipe black_powder` or `--bench-recipe explosive_charge` has the worker make that at the bench instead, with a mortar slotted. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
+| `--showcase --workshop open` | Show the Workshop and its receiving shelf. Use `site` for the building plans, or `frame`, `fitting`, `checkout`, `blocked` or `outside` for the mine cart demo at that step. Use `run` to watch the player assemble the chassis, fit the hopper and push out the cart, `worker` for a Skilled worker doing the same, or `haul` for a worker supplying the player from a chest. Add `--panel` to show the Workshop page, `--workshop-turn 0` through `3` to turn the site and `--workshop-pitch` to look from above or from the side. |
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --mountain-stairs marked\|carved\|supplied\|built` | Show the stages of a stair segment, or two completed segments. Add `--panel` to show the first segment’s page |
@@ -1708,6 +1709,18 @@ At dawn the ferries sail into view with the crew aboard.
 You cannot board a ferry or wade out to it. A rowing boat cannot row through one, and you cannot get out of a boat
 where a ferry lands. A ferry waits for a boat in its way.
 A Pier cannot be taken down while its ferry is in view or someone is on a trip by it.
+
+## Workshop
+
+The Workshop plan is available from the start. Build it with 32 Wood and 24 Stone on dry, level ground.
+Turn the plan to aim the wide opening at clear ground. The marked space beyond the opening gives a finished assembly room to move all the way out.
+
+Walk into the bay through the front or the open side. Select the Workshop to move parts between the backpack and its five-slot receiving shelf.
+The assembly bay uses the same layout as the Pier dry dock. The recipe card lists the materials for one build. The slots below show the supplies, total working time and finished product.
+One progress bar covers every stage, including moving the assembly outside. The line underneath shows the current stage or a blocked exit.
+A hauler assigned to a Workshop brings the components the current assembly step still needs.
+Every project needs a builder in the bay. You can see the player or worker take parts from the shelf, fit them to the frame and push the finished assembly outside.
+If the builder stops, the project waits at the same stage with the materials already spent.
 
 ## Pier
 

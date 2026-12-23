@@ -107,6 +107,19 @@ public sealed class Construction(World world) {
             if (Terrain.Spawn.DistanceTo(bellows) < keep || world.Player.DistanceTo(bellows) < keep)
                 return "Leave your feet and the arrival point clear.";
         }
+        if (kind == ThingKind.Workshop) {
+            if (!WorkshopSite.GroundFits(world, p, rotation, WorkshopSite.Floor)
+                || !WorkshopSite.GroundFits(world, p, rotation, WorkshopSite.Apron))
+                return "Leave dry, level ground under the Workshop and out through its exit.";
+            if (WorkshopSite.Reserves(p, rotation, Terrain.Spawn, CaveMap.BodyRadius))
+                return "Leave the arrival point clear.";
+            foreach (var person in world.S.Players)
+                if (person.CaveFloor == null && WorkshopSite.Touches(WorkshopSite.Floor, (person.Pos - p).Rotated(-rotation), CaveMap.BodyRadius))
+                    return "Leave room for everyone to step clear of the Workshop.";
+            foreach (var worker in world.Workers)
+                if (WorkshopSite.Touches(WorkshopSite.Floor, (worker.Pos - p).Rotated(-rotation), CaveMap.BodyRadius))
+                    return "Leave room for everyone to step clear of the Workshop.";
+        }
         if (digging && !sand && world.Piers.CoversTile(p)) return "Leave the Pier deck and steps clear.";
         if (kind == ThingKind.Pump) {
             if (!Terrain.InLake(p)) return "Place the intake in the freshwater lake’s shallows.";
@@ -146,6 +159,9 @@ public sealed class Construction(World world) {
     private bool LandBlocks(ThingKind kind, Vector2 at, float rotation) {
         if (LandClaims.At(at) is not LandClaim claim) return false;
         if (kind == ThingKind.Pier) return !world.LandClaims.Owns(claim);
+        if (kind == ThingKind.Workshop)
+            return !world.LandClaims.OwnsFootprint(WorkshopSite.OnMap(at, rotation, WorkshopSite.Floor))
+                || !world.LandClaims.OwnsFootprint(WorkshopSite.OnMap(at, rotation, WorkshopSite.Apron));
         var half = kind switch {
             ThingKind.GravelPath or ThingKind.SteelPiping => Vector2.One * .5f,
             ThingKind.StrawBed => new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength).Rotated(rotation).Abs(),
@@ -167,10 +183,14 @@ public sealed class Construction(World world) {
     private const float ApproachRoom = .45f;
 
     private static bool NearApproach(ThingKind kind, Vector2 at, float rotation, Vector2 approach) =>
-        at.DistanceTo(approach) < World.Footprint(kind) + ApproachRoom || kind == ThingKind.Reinforced
+        kind == ThingKind.Workshop ? WorkshopSite.Reserves(at, rotation, approach, ApproachRoom)
+        : at.DistanceTo(approach) < World.Footprint(kind) + ApproachRoom || kind == ThingKind.Reinforced
             && (at + World.BellowsFootprintOffset.Rotated(rotation)).DistanceTo(approach) < World.BellowsFootprintRadius + ApproachRoom;
 
     private static bool TooClose(Thing t, ThingKind kind, Vector2 at, float rotation) {
+        if (t.Kind == ThingKind.Workshop) return WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, at, rotation);
+        if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, t)
+            || t.Kind == ThingKind.Tree && WorkshopSite.Reserves(at, rotation, t.Pos, TreePlanting.TrunkRadius(t.Id, t.TreeStage));
         if (t.Kind == ThingKind.Tree && TrunkOverlaps(at - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage))) return true;
         float margin = World.Footprint(kind) + (t.IsResource ? ResourceRoom : World.Footprint(t.Kind) + .45f);
         var delta = t.Pos - at;
@@ -228,6 +248,10 @@ public sealed class Construction(World world) {
         // Yards may touch edge to edge; anything else keeps its usual room from the square.
         foreach (var t in world.S.Things) {
             if (!IsZone(t.Kind) && t.IsResource && t.Kind != ThingKind.Tree && t.Remaining <= 0 || World.BuiltOver(t.Kind) || !t.TakesGround) continue;
+            if (t.Kind == ThingKind.Workshop) {
+                if (WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, p, 0)) return "Leave the Workshop and its exit clear.";
+                continue;
+            }
             if (t.Kind == ThingKind.Tree && TrunkOverlaps(p - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage)))
                 return "Leave room around resources and buildings.";
             if (t.Kind == ThingKind.Reinforced && FurnaceNeedsRoom(t.Pos, t.Rotation, p, half + .2f, yard: true))
@@ -283,6 +307,7 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.MountainStairs && t.MountainStairStage != MountainStairStage.Marked) return "The mountain stairs are part of the rock face.";
         if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
+        if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
         foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";
         foreach (var order in world.S.Orders) if (order.Signpost == t.Id) return "A cart is out from this trading post. Wait for it to come back.";
@@ -327,7 +352,9 @@ public sealed class Construction(World world) {
             var buildings = world.ThingsOf(kind);
             for (int i = buildings.Count - 1; i >= 0; i--) {
                 var building = buildings[i];
-                if (kind != ThingKind.MountainStairs && TrunkOverlaps(building.Pos - centre, kind, radius)) Crush(building);
+                if (kind == ThingKind.MountainStairs) continue;
+                if (kind == ThingKind.Workshop ? WorkshopSite.UsesFloor(building, centre, radius) : TrunkOverlaps(building.Pos - centre, kind, radius))
+                    Crush(building);
             }
         }
     }
