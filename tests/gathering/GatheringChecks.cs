@@ -582,17 +582,18 @@ public static class GatheringChecks {
 
     private static void CheckWoodcutterDigsTheirStumpBeforeANearerTree(GameData data) {
         var lot = Woodlot(data);
+        lot.World.Find(lot.Cutter.Assignment)!.Remaining = World.TreeWood;
         lot.Rack.Inventory.Add("steel_shovel", 1);
         var logs = lot.World.ThingsOf(ThingKind.Log);
         Work(lot.World, 60, () => logs.Count > 0);
-        Require(logs.Count == 1, "the woodcutter first fells a tree and leaves a Log");
-        var log = logs[0];
+        Require(logs.Count == 2, "the woodcutter should cut the fallen trunk into two Logs");
+        var last = logs[1];
         var stump = lot.World.ThingsOf(ThingKind.Stump).Single();
-        lot.World.Add(ThingKind.Tree, log.Pos + (log.Pos - stump.Pos).Normalized(), World.TreeWood);
+        var nearer = lot.World.Add(ThingKind.Tree, last.Pos + (last.Pos - stump.Pos).Normalized(), World.TreeWood);
         lot.World.Look();
-        Work(lot.World, 60, () => lot.World.Find(log.Id) == null);
-        Require(lot.World.Find(log.Id) == null && lot.Cutter.Assignment == stump.Id,
-            "after cutting the Log, the woodcutter should take their shovel to its stump before starting another tree");
+        Work(lot.World, 120, () => lot.Cutter.Assignment == stump.Id);
+        Require(logs.Count == 0 && lot.Cutter.Assignment == stump.Id && nearer.Progress == 0,
+            "the woodcutter should split both Logs and take their shovel to the stump before starting a nearer tree");
     }
 
     private static void CheckWoodcutterWithoutAShovelGoesOnChopping(GameData data) {
