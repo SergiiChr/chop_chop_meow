@@ -42,7 +42,7 @@ internal sealed class BreakSeats(World world) {
         return count;
     }
 
-    private bool OnBreak(Worker w) => w.Passage == Passage.None && w.WageDebt <= 0 && (world.Lunch || resting.Contains(w));
+    private bool OnBreak(Worker w) => w.Passage == Passage.None && !w.OnMedicalLeave && w.WageDebt <= 0 && (world.Lunch || resting.Contains(w));
 
     /// <summary>Keeps each worker's seat until their break ends, they lose the seat or take a place by a fire.</summary>
     public void Prepare() {
