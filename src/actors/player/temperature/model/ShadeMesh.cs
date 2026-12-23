@@ -13,7 +13,6 @@ internal sealed class ShadeMesh {
                 return new(low, A.Max(B).Max(C) - low);
             }
         }
-        internal Vector3 Centre => (A + B + C) / 3;
 
         internal bool Blocks(ShadeRay ray) => ray.Crosses(A, B, C, out float u, out float v) &&
             (Mask == null || Mask.Opaque(UvA + (UvB - UvA) * u + (UvC - UvA) * v));
@@ -35,10 +34,6 @@ internal sealed class ShadeMesh {
     }
 
     private readonly record struct Branch(Aabb Bounds, int First, int Count, int Right);
-    private sealed class AlongAxis(int axis) : IComparer<Face> {
-        public int Compare(Face a, Face b) => a.Centre[axis].CompareTo(b.Centre[axis]);
-    }
-    private static readonly AlongAxis[] Axes = [new(0), new(1), new(2)];
     private static readonly Dictionary<Texture2D, Cutout> Cutouts = new();
     private static readonly StringName AlbedoTexture = "albedo_texture";
     private readonly Face[] faces;
@@ -49,9 +44,11 @@ internal sealed class ShadeMesh {
     internal ShadeMesh(Node3D caster) {
         List<Face> collected = new();
         Collect(caster, Transform3D.Identity, collected);
-        faces = collected.ToArray();
+        var found = collected.ToArray();
         List<Branch> indexed = new();
-        if (faces.Length != 0) Index(0, faces.Length, indexed);
+        var indexing = new Indexing(found);
+        if (found.Length != 0) Index(indexing, 0, found.Length, indexed);
+        faces = Array.ConvertAll(indexing.Order, i => found[i]);
         branches = indexed.ToArray();
     }
 
@@ -85,18 +82,36 @@ internal sealed class ShadeMesh {
             if (node.GetChild(i) is Node3D child) Collect(child, frame, faces);
     }
 
-    private int Index(int first, int count, List<Branch> indexed) {
-        Aabb bounds = faces[first].Bounds;
-        for (int i = first + 1; i < first + count; i++) bounds = bounds.Merge(faces[i].Bounds);
+    /// <summary>What indexing reads of each face, worked out once, so the faces themselves move only at the end.</summary>
+    private sealed class Indexing(Face[] faces) {
+        internal readonly int[] Order = CountUp(faces.Length);
+        internal readonly float[] Keys = new float[faces.Length];
+        internal readonly Aabb[] Bounds = Array.ConvertAll(faces, face => face.Bounds);
+        // Three times the centre orders faces the same way and skips a division.
+        internal readonly Vector3[] Centres = Array.ConvertAll(faces, face => face.A + face.B + face.C);
+
+        private static int[] CountUp(int count) {
+            var order = new int[count];
+            for (int i = 0; i < count; i++) order[i] = i;
+            return order;
+        }
+    }
+
+    /// <summary>Splits faces at the middle along the longest side, sorting plain numbers so a large tree takes milliseconds.</summary>
+    private static int Index(Indexing at, int first, int count, List<Branch> indexed) {
+        var order = at.Order;
+        Aabb bounds = at.Bounds[order[first]];
+        for (int i = first + 1; i < first + count; i++) bounds = bounds.Merge(at.Bounds[order[i]]);
         int index = indexed.Count;
         indexed.Add(new(bounds, first, count, 0));
         if (count <= 8) return index;
         var size = bounds.Size;
         int axis = size.X >= size.Y && size.X >= size.Z ? 0 : size.Y >= size.Z ? 1 : 2;
-        Array.Sort(faces, first, count, Axes[axis]);
+        for (int i = first; i < first + count; i++) at.Keys[i] = at.Centres[order[i]][axis];
+        Array.Sort(at.Keys, order, first, count);
         int half = count / 2;
-        Index(first, half, indexed);
-        int right = Index(first + half, count - half, indexed);
+        Index(at, first, half, indexed);
+        int right = Index(at, first + half, count - half, indexed);
         indexed[index] = new(bounds, 0, 0, right);
         return index;
     }
