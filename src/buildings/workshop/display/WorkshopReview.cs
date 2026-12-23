@@ -9,7 +9,7 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
     private const string Gauge = "workshop_review_gauge";
     private static readonly Material frame = Metal("4a7276", .51f, .35f);
     private static readonly Material measure = Mat("e2bc70", .66f);
-    private Node3D? lower, upper;
+    private Node3D? gauge, lower, upper;
     private bool prepared;
 
     internal static void Show(World world, WorldView view, SidePanel panel, Control ui, string scene) {
@@ -17,7 +17,7 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         float rotation = Math.Clamp(Launch.Number("--workshop-turn", 0), 0, 3) * Mathf.Pi / 2;
         world.S.Things.RemoveAll(t => t.TakesGround && t.Pos.DistanceSquaredTo(at) < 13 * 13);
         world.Player = at + new Vector2(0, 5.25f).Rotated(rotation);
-        world.S.Time = world.Data.DaySeconds * .21f;
+        world.S.Time = world.Data.DaySeconds * .35f;
         foreach (var (item, count) in world.Data.Buildings[ThingKind.Workshop].Cost) world.S.Backpack.Add(item, count);
         world.S.Backpack.Add("steel_sheet", 2);
         world.S.Backpack.Add("steel_parts", 4);
@@ -27,8 +27,16 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         var built = world.Construction.Build(ThingKind.Workshop, at, rotation)
             ?? throw new InvalidOperationException("The Workshop review clearing should fit the rotated building.");
         world.Player = built.ToWorld(WorkshopSite.WorkStand);
-        world.Transfer(world.Backpack, built.Inventory, "steel_sheet", 2);
-        world.Transfer(world.Backpack, built.Inventory, "steel_parts", 4);
+        var stock = built.Inventory;
+        if (scene == "haul") {
+            var chest = world.Add(ThingKind.Chest, built.ToWorld(new Vector2(-5, 5)));
+            var hauler = new Worker { Id = world.S.NextId++, Name = "Morgan", Pos = chest.Pos + Vector2.Left };
+            world.S.Workers.Add(hauler);
+            world.SetDuty(hauler, built, JobKind.Haul, true);
+            stock = chest.Inventory;
+        }
+        world.Transfer(world.Backpack, stock, "steel_sheet", 2);
+        world.Transfer(world.Backpack, stock, "steel_parts", 4);
         if (scene != "open") view.AddChild(new WorkshopReview(world, view, built, scene));
         if (Launch.Has("--panel")) panel.Select(built); else panel.Close();
         if (Launch.Has("--hide-ui")) ui.Visible = false;
@@ -39,11 +47,11 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         if (!prepared) {
             if (view.PropOf(workshop.Id) is not WorkshopProp prop) return;
             Prepare(prop);
-            if (scene != "run") { SetProcess(false); return; }
+            if (scene is not ("run" or "haul")) { SetProcess(false); return; }
         }
         world.Workshops.Work(workshop, (float)delta);
         ShowFrame();
-        if (workshop.WorkshopWork is { Progress: 1 } && world.Workshops.Step(workshop) == null) SetProcess(false);
+        if (workshop.WorkshopWork is { Progress: 1 } && ReleaseGauge()) SetProcess(false);
     }
 
     private void Prepare(WorkshopProp prop) {
@@ -54,7 +62,7 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         ]));
         if (!world.Workshops.Start(workshop, Gauge)) throw new InvalidOperationException("The clearance gauge needs an empty bay.");
         float width = WorkshopSite.MaxAssemblyWidth, length = WorkshopSite.MaxAssemblyLength, height = WorkshopSite.MaxAssemblyHeight;
-        var gauge = Pivot(prop.AssemblyMount, Vector3.Zero);
+        gauge = Pivot(prop.AssemblyMount, Vector3.Zero);
         lower = Pivot(gauge, Vector3.Zero);
         foreach (float x in new[] { -width / 2 + .07f, width / 2 - .07f }) {
             Box(lower, new Vector3(.14f, .22f, length), new Vector3(x, .26f, 0), frame);
@@ -69,21 +77,23 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
                 Box(upper, new Vector3(.10f, height - .30f, .10f), new Vector3(x, (height + .30f) / 2, z), measure);
             Box(upper, new Vector3(width, .10f, .10f), new Vector3(0, height - .05f, z), measure);
         }
-        world.Workshops.Work(workshop, scene == "run" ? .05f : scene == "frame" ? 1.2f : 2);
+        if (scene != "haul") world.Workshops.Work(workshop, scene == "run" ? .05f : scene == "frame" ? 1.2f : 2);
         if (scene == "fitting") world.Workshops.Work(workshop, .6f);
-        if (scene is "checkout" or "outside") {
+        if (scene is "checkout" or "outside" or "blocked") {
             world.Workshops.Work(workshop, 2);
-            world.Workshops.Work(workshop, scene == "checkout" ? 1.65f : Workshops.CheckoutSeconds);
+            if (scene == "blocked") world.Add(ThingKind.Crate, workshop.ToWorld(WorkshopSite.Checkout));
+            else world.Workshops.Work(workshop, scene == "checkout" ? 1.65f : Workshops.CheckoutSeconds);
         }
         ShowFrame();
-        if (scene == "outside") {
-            bool released = world.Workshops.Release(workshop, at => {
-                gauge.Reparent(view);
-                gauge.GlobalPosition = WorldView.To3(at, world.WalkingHeight(at));
-                return true;
-            });
-            if (!released) throw new InvalidOperationException("The clearance gauge should check out at the end of the apron.");
-        }
+        if (scene == "outside" && !ReleaseGauge()) throw new InvalidOperationException("The clearance gauge should check out at the end of the apron.");
+    }
+
+    private bool ReleaseGauge() {
+        return world.Workshops.Release(workshop, at => {
+            gauge!.Reparent(view);
+            gauge.GlobalPosition = WorldView.To3(at, world.WalkingHeight(at));
+            return true;
+        });
     }
 
     private void ShowFrame() {

@@ -60,6 +60,16 @@ public static class WorkshopSite {
         return Touches(Floor, local, radius) || Touches(Apron, local, radius);
     }
 
+    internal static bool Overlaps(Vector2 at, float rotation, Thing other) => other.Kind == ThingKind.MountainStairs
+        ? OverlapsStairs(at, rotation, MountainStairSegment.Of(other)) : Overlaps(at, rotation, other.Kind, other.Pos, other.Rotation, other.IsResource);
+
+    internal static bool OverlapsStairs(Vector2 at, float rotation, MountainStairSegment stairs) {
+        const float room = MountainStairSegment.HalfWidth + .3f;
+        for (int tread = 0; tread <= MountainStairSegment.Treads; tread++)
+            if (Reserves(at, rotation, stairs.At(tread * MountainStairSegment.TreadDepth), room)) return true;
+        return false;
+    }
+
     internal static bool Overlaps(Vector2 at, float rotation, ThingKind kind, Vector2 other, float otherRotation, bool resource = false) {
         if (kind == ThingKind.Workshop) {
             var floor = OnMap(other, otherRotation, Floor);

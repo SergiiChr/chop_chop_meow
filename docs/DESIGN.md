@@ -2630,10 +2630,10 @@ An active cast or reel animation ends when a save loads or its player leaves. Th
 ### Workshop
 
 The Workshop plan is available from the start and builds directly with Wood and Stone.
-The floor and the open apron beyond the exit turn with the plan. They must both be dry, level and clear.
+The floor and the open apron beyond the exit turn with the plan. They must both be dry, level and clear on owned land.
 The slab, open side and center lane are walkable. The walls, posts and receiving shelf block walking where they stand.
 Worker routes check the same obstacles along each step, including walls that fall between tile centers.
-The plan keeps other buildings, yards and resources clear of the floor and apron.
+The plan keeps other buildings, yards, mountain stairs and resources clear of the floor and apron.
 Surface paths can run through the opening.
 
 The Workshop's normal inventory is its five-slot receiving shelf. Players transfer parts using the same controls as storage.

@@ -159,6 +159,9 @@ public sealed class Construction(World world) {
     private bool LandBlocks(ThingKind kind, Vector2 at, float rotation) {
         if (LandClaims.At(at) is not LandClaim claim) return false;
         if (kind == ThingKind.Pier) return !world.LandClaims.Owns(claim);
+        if (kind == ThingKind.Workshop)
+            return !world.LandClaims.OwnsFootprint(WorkshopSite.OnMap(at, rotation, WorkshopSite.Floor))
+                || !world.LandClaims.OwnsFootprint(WorkshopSite.OnMap(at, rotation, WorkshopSite.Apron));
         var half = kind switch {
             ThingKind.GravelPath or ThingKind.SteelPiping => Vector2.One * .5f,
             ThingKind.StrawBed => new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength).Rotated(rotation).Abs(),
@@ -186,7 +189,7 @@ public sealed class Construction(World world) {
 
     private static bool TooClose(Thing t, ThingKind kind, Vector2 at, float rotation) {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, at, rotation);
-        if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, t.Kind, t.Pos, t.Rotation, t.IsResource)
+        if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, t)
             || t.Kind == ThingKind.Tree && WorkshopSite.Reserves(at, rotation, t.Pos, TreePlanting.TrunkRadius(t.Id, t.TreeStage));
         if (t.Kind == ThingKind.Tree && TrunkOverlaps(at - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage))) return true;
         float margin = World.Footprint(kind) + (t.IsResource ? ResourceRoom : World.Footprint(t.Kind) + .45f);

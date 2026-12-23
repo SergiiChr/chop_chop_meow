@@ -10,6 +10,7 @@ public static class WorkshopChecks {
     public static void Run(GameData data) {
         Test(CheckWorkshopCanBeBuiltAndWalkedThrough, data);
         Test(CheckWorkshopLeavesRoomForTheWholeExit, data);
+        Test(CheckWorkshopLeavesMountainStairsClearOfItsExit, data);
         Test(CheckAssemblySurvivesLoadingAndWaitsForClearCheckout, data);
         Test(CheckHaulerBringsOnlyMissingComponentsToTheReceivingShelf, data);
         Test(WorkshopModelChecks.Check, data);
@@ -49,6 +50,16 @@ public static class WorkshopChecks {
             obstruction.Pos = center + new Vector2(3.7f, 8.8f).Rotated(rotation);
             Require(world.Construction.Build(ThingKind.Workshop, center, rotation) != null, "a rock clear of the apron should leave the turned plan buildable");
         }
+    }
+
+    private static void CheckWorkshopLeavesMountainStairsClearOfItsExit(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(26, 31);
+        Give(world, "wood", 32);
+        Give(world, "stone", 24);
+        world.Add(ThingKind.MountainStairs, new Vector2(20, 33));
+        Require(world.Construction.Build(ThingKind.Workshop, new Vector2(26, 26)) == null,
+            "the Workshop should leave stairs clear even when only the far end of the stairs touches its apron");
     }
 
     private static void CheckAssemblySurvivesLoadingAndWaitsForClearCheckout(GameData data) {

@@ -68,7 +68,7 @@ internal sealed class Workshops(World world) {
         foreach (var thing in world.Things) {
             if (thing == workshop || thing.CaveFloor != null || !thing.TakesGround || World.BuiltOver(thing.Kind) ||
                 thing.IsResource && thing.Kind != ThingKind.Tree && thing.Remaining <= 0) continue;
-            if (WorkshopSite.Overlaps(workshop.Pos, workshop.Rotation, thing.Kind, thing.Pos, thing.Rotation, thing.IsResource)) return false;
+            if (WorkshopSite.Overlaps(workshop.Pos, workshop.Rotation, thing)) return false;
         }
         return true;
     }

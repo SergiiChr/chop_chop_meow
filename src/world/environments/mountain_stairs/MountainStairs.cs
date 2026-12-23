@@ -57,6 +57,10 @@ public sealed class MountainStairs(World world) : IWalkingSurface {
         }
         foreach (var t in world.Things) {
             if (t.Kind == ThingKind.MountainStairs || !t.TakesGround || t.CaveFloor != null || t.IsResource && t.Remaining <= 0 && t.Kind != ThingKind.Tree) continue;
+            if (t.Kind == ThingKind.Workshop) {
+                if (WorkshopSite.OverlapsStairs(t.Pos, t.Rotation, segment)) return "Leave the Workshop and its exit clear.";
+                continue;
+            }
             float radius = World.Footprint(t.Kind) * (Construction.IsZone(t.Kind) ? Mathf.Sqrt2 : 1);
             if (segment.EdgeDistance(t.Pos) < radius + .3f) return "Leave room around resources and buildings.";
         }
