@@ -113,7 +113,7 @@ The window reads that season for the clock and landscape.
 ### Player temperature
 
 The server updates each player's temperature from their own position, exposure and elapsed in-game time.
-The window draws the gauge from that player's update. A save keeps the players' readings with their other needs.
+The window draws the gauge from that player's update. The reading has its own network entry, so movement does not resend it. A save keeps the players' readings with their other needs.
 The relative scale runs from −1 to 1 with 0 at comfort. `World.Temperature` gives the acting player's reading and `PlayerState.TemperatureReading` gives an individual player's reading.
 `PlayerTemperature` includes the level, sun exposure, temperature exposure and trend.
 Summer sunlight warms the player, fastest during the three hours centred on solar noon. Direct exposure for those three hours takes a comfortable player to the hot end.

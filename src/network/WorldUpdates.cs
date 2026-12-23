@@ -20,6 +20,7 @@ public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte RatBurrow = (byte)'q';
     public const byte FishSchoolRelocations = (byte)'h';
     public const byte Boar = (byte)'a';
+    public const byte Temperature = (byte)'z';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>
@@ -152,12 +153,17 @@ public sealed class WorldUpdates {
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
         foreach (var f in s.Ferries) Write(snapshot, new EntryKey(EntryKey.Ferry, f.Id), f, UpdateJson.Default.FerryState);
         foreach (var p in s.Players) {
-            // The backpack has an entry of its own, so a step or a hungrier player patches only a small entry, which a guest copies whole.
-            // Left null for the moment, the writer leaves it out as a default.
+            // Backpack and temperature have their own entries. The writer leaves their defaults out of the changing player entry.
             var backpack = p.Backpack;
+            var temperature = p.TemperatureReading;
             p.Backpack = null!;
-            try { Write(snapshot, new EntryKey(EntryKey.Player, p.Id), p, UpdateJson.Default.PlayerState); } finally { p.Backpack = backpack; }
+            p.TemperatureReading = default;
+            try { Write(snapshot, new EntryKey(EntryKey.Player, p.Id), p, UpdateJson.Default.PlayerState); } finally {
+                p.Backpack = backpack;
+                p.TemperatureReading = temperature;
+            }
             Write(snapshot, new EntryKey(EntryKey.Backpack, p.Id), backpack, UpdateJson.Default.Inventory);
+            Write(snapshot, new EntryKey(EntryKey.Temperature, p.Id), temperature, UpdateJson.Default.PlayerTemperature);
             if (p.CaveFloor != null || p.BoatId != 0 || p.PierShed != 0 || p.Sheltered != 0 || p.SleepingAt != 0 ||
                 p.Mauled || p.RespawnIn > 0 || p.Door != Doorway.None) continue;
             if (p.SurfaceCrossing.Crossing is SurfaceCrossing crossing)

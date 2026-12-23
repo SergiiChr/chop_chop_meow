@@ -12,9 +12,8 @@ public readonly record struct PlayerTemperature(double Level, SunExposure SunExp
     /// <summary>Hours of uninterrupted peak summer sun to go from comfortable to the hot end of the gauge.</summary>
     public const float PeakHeatHours = 3;
 
-    internal static bool Valid(PlayerState player) =>
-        player.Temperature is >= ColdEnd and <= HotEnd && Enum.IsDefined(player.SunExposure)
-        && Enum.IsDefined(player.TemperatureExposure) && Enum.IsDefined(player.TemperatureTrend);
+    internal bool Valid => Level is >= ColdEnd and <= HotEnd
+        && Enum.IsDefined(SunExposure) && Enum.IsDefined(Exposure) && Enum.IsDefined(Trend);
 
     internal static void Tick(PlayerState player, Season season, SunExposure sun, float sunlight, GameData data, float dt) {
         var exposure = season switch {

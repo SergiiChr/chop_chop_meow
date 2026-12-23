@@ -802,11 +802,15 @@ public partial class Net : Node {
         bool joining = applied.Count == 0;
         var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch);
         var below = (me.CaveFloor, me.CaveYaw);
-        Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, BackpackApart);
+        Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, PlayerApart);
         foreach (var key in differing) {
             if (key.Prefix == EntryKey.Backpack && World.PlayerById(key.Id) is PlayerState owner && entries.TryGetValue(key, out var bag))
                 CopyExcept(owner.Backpack, WorldUpdates.Read<Inventory>(bag), null);
-            else if (key.Prefix == EntryKey.DeerHoofprints) {
+            else if (key.Prefix == EntryKey.Temperature && World.PlayerById(key.Id) is PlayerState player && entries.TryGetValue(key, out var reading)) {
+                var temperature = WorldUpdates.Read<PlayerTemperature>(reading);
+                if (!temperature.Valid) throw new JsonException("Invalid player temperature.");
+                player.TemperatureReading = temperature;
+            } else if (key.Prefix == EntryKey.DeerHoofprints) {
                 int at = s.DeerHoofprints.Count - 1;
                 while (at >= 0 && s.DeerHoofprints[at].Bush != key.Id) at--;
                 if (!entries.TryGetValue(key, out var marks)) {
@@ -880,8 +884,11 @@ public partial class Net : Node {
         }
     }
 
-    /// <summary>A player's backpack, which comes in an entry of its own.</summary>
-    private static readonly HashSet<string> BackpackApart = [nameof(PlayerState.Backpack)];
+    /// <summary>Properties that reach the guest in their own entries.</summary>
+    private static readonly HashSet<string> PlayerApart = [
+        nameof(PlayerState.Backpack), nameof(PlayerState.Temperature), nameof(PlayerState.SunExposure),
+        nameof(PlayerState.TemperatureExposure), nameof(PlayerState.TemperatureTrend)
+    ];
 
     /// <summary>Sets the numbers that differ from the entry this copy shows, or says the new entry must be read whole.</summary>
     private bool SetInPlace<T>(T target, EntryKey key, byte[] json) where T : class => applied.TryGetValue(key, out var before) && updates.SetNumbers(target, before, json);

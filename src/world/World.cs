@@ -3600,7 +3600,7 @@ public sealed partial class World {
             || !p.DoorBody.IsFinite()) return false;
         if (p.BoarHit is { } hit && (!hit.Valid || p.Health <= 0 || p.CaveFloor.HasValue || p.BoatId != 0)) return false;
         // A player who left while dead comes back still waiting to respawn.
-        return PlayerTemperature.Valid(p) && FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
+        return p.TemperatureReading.Valid && FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
             && p.Torch >= 0 && p.Torch <= Data.CampfireSeconds && p.RespawnIn >= 0 && p.RespawnIn <= Data.RespawnSeconds;
     }
     /// <summary>
