@@ -2946,7 +2946,8 @@ Deer and roaming boars take their places from the world's clock (`BadlandsWildli
 A boar leaves its route to reach a nearby leaf spot with acorns, and returns to its route after eating one.
 It lowers its head once it can reach the leaves and waits three in-game days after eating before foraging again.
 A roaming boar that does not set out for acorns can walk to a nearby growing or ripe farm plot on reachable, dry Badlands ground.
-It roots at the crop before `Farms.Damage` leaves the plot `Uprooted`, then returns to its route.
+It spends 4.6 seconds rooting at the crop, pushing its snout into the soil and flicking it aside with each stroke.
+Then `Farms.Damage` leaves the plot `Uprooted` and the boar returns to its route.
 The plot keeps torn plants and churned soil until normal Farm cleanup. It keeps split hoofprints until noon the following day, even if the soil has already been cleared.
 A nearby player on a clear stretch of dry ground draws it away from roaming, foraging or a raid in progress.
 It turns toward the player, braces, then charges along that line. Its tusks hurt a player they reach, and it pauses before moving again.

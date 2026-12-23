@@ -1371,7 +1371,8 @@ Its trees, rocks and bushes are like the valley's: chop the trees for wood, mine
 bushes with a shovel.
 Some birches away from the water and some bushes have dry, straw-coloured leaves.
 Deer and boars roam the grassland. Boars root through leaf spots for acorns, leaving the leaves.
-Boars also raid nearby Badlands farm plots. They root up growing or ripe wheat, leaving torn plants in churned soil until a Farm worker clears them.
+Boars also raid nearby Badlands farm plots. They dig with their snouts for several seconds, scattering soil as they root up growing or ripe wheat.
+Torn plants remain in the churned soil until a Farm worker clears them.
 The split hoofprints last through the following morning, even if the plot has been cleared.
 When you get close, a boar turns, lowers its head, and charges straight ahead. Step aside to avoid its tusks.
 A hit drives one leg back and makes you stumble. If it leaves you below half health, you fall and take a moment to get back up.

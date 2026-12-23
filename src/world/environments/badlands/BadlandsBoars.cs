@@ -5,7 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>Badlands boars leave their usual routes to forage, raid farm plots, charge or react to a shot.</summary>
 internal sealed class BadlandsBoars(World world) {
-    internal const float FullHealth = 450, FallSeconds = .35f;
+    internal const float FullHealth = 450, FallSeconds = .35f, RootingSeconds = 4.6f;
     private const float Approach = 5.5f, ChargeSpeed = 5.4f, ChargeSeconds = 1.30f, BraceSeconds = .66f;
     private const float ChargeDamage = 34, ChargeRecovery = 1.4f, ReelSeconds = .42f;
     private const float WalkSpeed = 1.25f, ForageRadius = 13, Nose = .79f, NibbleSeconds = 2.2f, ForageCooldownDays = 3;
@@ -238,7 +238,7 @@ internal sealed class BadlandsBoars(World world) {
             if (!WalkTo(boar, FeedingStand(boar.Pos, farm.Pos), dt)) Change(boar, BoarMode.Returning);
             else if (boar.Pos.DistanceSquaredTo(farm.Pos) <= (Nose + .02f) * (Nose + .02f)) {
                 Face(boar, farm.Pos);
-                Change(boar, BoarMode.Rooting, NibbleSeconds);
+                Change(boar, BoarMode.Rooting, RootingSeconds);
                 world.Play("rustle", farm.Pos);
             }
         } else if (world.Time >= boar.EndsAt) {
