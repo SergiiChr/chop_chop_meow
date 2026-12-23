@@ -109,6 +109,9 @@ The season and its day come from the same world clock that a save keeps and the 
 `World.SeasonChanged` runs on the simulation's first tick in a new season, after the clock advances and before dawn and outdoor work.
 When a world is started, loaded or received from the server, its current season is available from `World.Season`.
 The window reads that season for the clock and landscape.
+At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.Damage` before anyone can harvest them.
+The same rule applies when an authoritative world loads a winter save.
+`World.BerriesCanRegrow` prevents replenishment in winter. Berries already on the bush can still be picked.
 
 ### Player temperature
 
@@ -1553,7 +1556,7 @@ Leaf spots show a second slot for acorns, and the lake shows a water droplet in 
 - Plain bushes (`bush`, `World.BushLeaves`) grow on the scenery spots `Scenery.Bush` picks (`World.GrowBushes`), away from the clearing and the mountain feet.
 - A stump or a bush is dug up whole (`GatherShape.Dug`, `Thing.IsDug`): digging adds to `Thing.Progress` at the shovel's speed until `GatherRules.DigSeconds`, then `World.Unearth` moves all it holds to the digger and removes it with a `dig_up` sound. The player's backpack must have room for all of it (`World.GatherBlock`), and a worker's hands are sized for it.
 - Stumps and bushes never block building (`World.BuiltOver`): a new building, yard or crate clears away those on the ground it keeps clear of other resources (`World.ClearGround`).
-- A berry bush holds `World.BushBerries` at the start and each time it fruits again, which is `BerryRegrowHours` after the first berry was picked from it, picked clean or not.
+- A berry bush holds `World.BushBerries` at the start and each time it fruits again. Regrowth is due `BerryRegrowHours` after the first berry was picked, whether or not the bush was picked clean. A bush due to refill during winter regrows at the start of spring.
 - Tin sits at the foot of a third cliff further inland. Like iron, it needs a pickaxe.
 - Tin ore smelts into tin bars at the stone furnace, the anvil hammers a tin bar into 2 tin sheets, and a tin sheet
   makes 4 cans at the bench.
@@ -2712,7 +2715,7 @@ The ground dressing clears meadow plants across the square.
 `Farm` in `GameTables` sets what sows it, how many days the wheat grows, how many working days the harvest takes and what it yields.
 
 `Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
-A fallow plot sows itself from its own inventory.
+A fallow plot sows itself from its own inventory outside winter. A plot cleared during winter can hold the next sowing until spring.
 The soil water reserve keeps whole liters in the plot's input inventory and any remaining fraction in `Thing.FarmWaterFraction`.
 It supplies one day of growth for every 10 L. Hand watering tops up to 10 L, and the Farm panel marks the healthy range of 5–10 L.
 `Weather.RainAt` supplies 1 L per in-game hour of light rain or 10 L per hour of heavy rain to an exposed plot. Rain and sprinklers can raise the reserve to 25 L.
