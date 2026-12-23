@@ -5,14 +5,8 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>A timber Workshop with a roof over the receiving shelf and an open view of the assembly bay.</summary>
+/// <summary>The Workshop receiving shelf and the moving assembly beneath the hoist.</summary>
 internal sealed class WorkshopProp : Prop {
-    private static readonly Material concrete = Mat("777876", .92f, surface: Surface.Stone);
-    private static readonly Material join = Mat("545954", .93f);
-    private static readonly Material timber = Mat("806347", .89f, surface: Surface.Wood);
-    private static readonly Material wall = Mat("a0825e", .87f, surface: Surface.Wood);
-    private static readonly Material metal = Metal("4c5856", .62f, .26f);
-    private static readonly Material edge = Metal("778986", .48f, .32f);
     private static readonly Material stripe = Mat("c8a165", .88f);
     private static readonly Material parcel = Mat("a07b4f", .88f);
     private static readonly Dictionary<string, Mesh> parts = new(StringComparer.Ordinal);
@@ -24,64 +18,25 @@ internal sealed class WorkshopProp : Prop {
     internal readonly Node3D AssemblyMount;
     private static readonly Aabb floorPick = new(new Vector3(-WorkshopSite.HalfWidth, -.1f, -WorkshopSite.HalfLength),
         new Vector3(2 * WorkshopSite.HalfWidth, .16f, 2 * WorkshopSite.HalfLength));
-    private static readonly Aabb roofPick = new(new Vector3(-3.67f, 2.28f, -4.33f), new Vector3(1.38f, .44f, 8.61f));
-    private static readonly Aabb headerPick = new(new Vector3(-2.34f, WorkshopSite.OpeningHeight, 3.885f), new Vector3(4.68f, .21f, .27f));
+    private static readonly Aabb[] fittings = [
+        new(new Vector3(-3.68f, 2.55f, -4.25f), new Vector3(7.36f, .45f, 2.02f)),
+        new(new Vector3(-3.68f, 2.76f, -2.23f), new Vector3(1.84f, .38f, 1.48f)),
+        new(new Vector3(-2.59f, WorkshopSite.OpeningHeight, 3.875f), new Vector3(5.18f, .26f, .29f)),
+        new(new Vector3(-3.66f, WorkshopShape.GantryHeight - .03f, -.105f), new Vector3(7.32f, .38f, .31f)),
+        new(new Vector3(1.96f, 1.92f, -.17f), new Vector3(.54f, 1.8f, .44f)),
+        new(new Vector3(-3.5f, 0, -4.17f), new Vector3(7, 2, .21f)),
+        new(new Vector3(-3.54f, 0, -4.12f), new Vector3(.22f, 1.1f, 8.16f)),
+        new(new Vector3(-3.52f, 1.1f, .46f), new Vector3(.36f, .7f, 3.18f))
+    ];
 
     internal WorkshopProp() {
-        Pad(WorkshopSite.Floor, -.10f, WorkshopSite.FloorTop, concrete);
-        for (int i = -1; i <= 1; i++) {
-            Box(Body, new Vector3(.018f, .006f, 8.48f), new Vector3(i * 1.85f, .025f, 0), join);
-            Box(Body, new Vector3(7.38f, .006f, .018f), new Vector3(0, .025f, i * 2.12f), join);
-        }
-        foreach (float x in (ReadOnlySpan<float>)[-1.73f, 1.73f])
-            for (int z = -3; z <= 5; z++)
-                Box(Body, new Vector3(.075f, .008f, .52f), new Vector3(x, .029f, z * .72f), stripe);
-
-        Pad(WorkshopSite.BackWall, 0, 1.36f, wall);
-        Pad(WorkshopSite.SideWall, 0, 1.05f, wall);
-        for (int i = 1; i < 5; i++) {
-            Box(Body, new Vector3(7, .016f, .018f), new Vector3(0, i * .25f, -4.06f), timber);
-            Box(Body, new Vector3(.018f, .016f, 8.1f), new Vector3(-3.32f, i * .24f, -.04f), timber);
-        }
-        foreach (var post in WorkshopSite.Posts) {
-            bool door = post.GetCenter().Y > 3;
-            Pad(post.Grow(WorkshopSite.PostFooting), 0, .16f, concrete);
-            Pad(post, .16f, door ? WorkshopSite.OpeningHeight + .20f : 2.61f, timber);
-            Pad(post.Grow(.012f), .23f, .38f, metal);
-        }
-        Box(Body, new Vector3(4.68f, .21f, .27f), new Vector3(0, WorkshopSite.OpeningHeight + .105f, 4.02f), timber);
-        foreach (float x in (ReadOnlySpan<float>)[-2.04f, 2.04f]) {
-            Box(Body, new Vector3(.5f, .13f, .13f), new Vector3(x, 2.91f, 4.02f), timber,
-                new Vector3(0, 0, MathF.CopySign(45, x)));
-            Box(Body, new Vector3(.15f, .43f, .018f), new Vector3(MathF.CopySign(2.24f, x), 2.64f, 4.17f), stripe);
-        }
-
-        Box(Body, new Vector3(.18f, .18f, 8.36f), new Vector3(-3.43f, 2.52f, -.04f), timber);
-        Box(Body, new Vector3(.16f, .17f, 8.36f), new Vector3(-2.43f, 2.35f, -.04f), timber);
-        foreach (float z in (ReadOnlySpan<float>)[-3.94f, .04f, 3.86f])
-            Box(Body, new Vector3(1.19f, .14f, .16f), new Vector3(-2.95f, 2.46f, z), timber, new Vector3(0, 0, -10));
-        for (int i = 0; i < 14; i++) {
-            float x = -3.65f + i * .094f;
-            Box(Body, new Vector3(.097f, .04f, 8.58f), new Vector3(x, 2.65f - i * .015f, -.03f), i % 2 == 0 ? metal : edge,
-                new Vector3(0, 0, -10));
-        }
-
-        Pad(WorkshopSite.ReceivingShelf, WorkshopSite.ShelfTop - .09f, WorkshopSite.ShelfTop, timber);
-        Pad(WorkshopSite.ReceivingShelf.Grow(-.045f), .36f, .44f, wall);
-        foreach (float x in (ReadOnlySpan<float>)[-3.3f, -2.54f])
-            foreach (float z in (ReadOnlySpan<float>)[-2.72f, -1.08f])
-                Box(Body, new Vector3(.10f, .77f, .10f), new Vector3(x, .41f, z), metal);
+        WorkshopShape.Build(Body);
         for (int i = 0; i < shelf.Length; i++) {
             int across = i % 2, along = i / 2;
             shelf[i] = Piece(new Vector3(-3.13f + across * .39f, WorkshopSite.ShelfTop + .008f, -2.49f + along * .56f));
         }
         component = Piece(Vector3.Zero);
         AssemblyMount = Pivot(Body, Vector3.Zero);
-    }
-
-    private void Pad(Rect2 rectangle, float bottom, float top, Material material) {
-        var center = rectangle.GetCenter();
-        Box(Body, new Vector3(rectangle.Size.X, top - bottom, rectangle.Size.Y), new Vector3(center.X, (top + bottom) / 2, center.Y), material);
     }
 
     private MeshInstance3D Piece(Vector3 at) {
@@ -97,7 +52,8 @@ internal sealed class WorkshopProp : Prop {
         if (item == null) return;
         if (!parts.TryGetValue(item, out var mesh)) {
             mesh = ItemShape.Has(item) ? ItemShape.Piece(item) : Parcel();
-            if (mesh.GetFaces().Length > 600) mesh = Parcel();
+            // Leave room for all five shelf pieces and a sixth component moving into the bay.
+            if (mesh.GetFaces().Length / 3 > 162) mesh = Parcel();
             parts[item] = mesh;
         }
         piece.Mesh = mesh;
@@ -138,12 +94,12 @@ internal sealed class WorkshopProp : Prop {
         origin = into * origin;
         direction = into.Basis * direction;
         WorldView.RayBox(origin, direction, floorPick, out distance);
-        if (WorldView.RayBox(origin, direction, roofPick, out float hit)) distance = Math.Min(distance, hit);
-        if (WorldView.RayBox(origin, direction, headerPick, out hit)) distance = Math.Min(distance, hit);
+        foreach (var fitting in fittings)
+            if (WorldView.RayBox(origin, direction, fitting, out float hit)) distance = Math.Min(distance, hit);
         foreach (var post in WorkshopSite.Posts) {
-            float height = post.Position.Y > 3 ? WorkshopSite.OpeningHeight + .20f : 2.61f;
+            float height = WorkshopShape.PostHeight(post.GetCenter().Y);
             var bounds = new Aabb(new Vector3(post.Position.X, 0, post.Position.Y), new Vector3(post.Size.X, height, post.Size.Y));
-            if (WorldView.RayBox(origin, direction, bounds, out hit)) distance = Math.Min(distance, hit);
+            if (WorldView.RayBox(origin, direction, bounds, out float hit)) distance = Math.Min(distance, hit);
         }
         return distance < float.MaxValue;
     }

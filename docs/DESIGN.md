@@ -194,7 +194,7 @@ Simulation and data:
 | `src/piers/display/PierPanel.cs` | Pier supply slots, dry-dock progress, jobs, shed controls, and dock icons |
 | `src/buildings/workshop/Workshops.cs`, `src/buildings/workshop/WorkshopHaul.cs` | Workshop stage work, shelf deliveries and checkout |
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
-| `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/buildings/workshop/display/WorkshopShape.cs`, `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
@@ -2631,7 +2631,9 @@ An active cast or reel animation ends when a save loads or its player leaves. Th
 
 The Workshop plan is available from the start and builds directly with Wood and Stone.
 The floor and the open apron beyond the exit turn with the plan. They must both be dry, level and clear on owned land.
-The slab, open side and center lane are walkable. The walls, posts and receiving shelf block walking where they stand.
+The open side and timber floor are walkable.
+The steel runners run along the sleepers and the hoist hangs beside the assembly.
+The walls, posts and receiving shelf block walking where they stand.
 Worker routes check the same obstacles along each step, including walls that fall between tile centers.
 The plan keeps other buildings, yards, mountain stairs and resources clear of the floor and apron.
 Surface paths can run through the opening.

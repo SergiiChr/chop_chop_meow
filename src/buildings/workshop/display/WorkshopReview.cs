@@ -13,7 +13,7 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
     private bool prepared;
 
     internal static void Show(World world, WorldView view, SidePanel panel, Control ui, string scene) {
-        var at = new Vector2(26, 26);
+        var at = new Vector2(111, 146);
         float rotation = Math.Clamp(Launch.Number("--workshop-turn", 0), 0, 3) * Mathf.Pi / 2;
         world.S.Things.RemoveAll(t => t.TakesGround && t.Pos.DistanceSquaredTo(at) < 13 * 13);
         world.Player = at + new Vector2(0, 5.25f).Rotated(rotation);
