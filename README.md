@@ -617,8 +617,9 @@ packing table is worked from need dry ground.
 The plains have occasional rocks, bushes and berry bushes, and the trees thicken into woods toward the mountains, so finding more means going out to look.
 Click a resource to see what it yields in read-only item slots with a count for each item.
 The lake shows a water droplet in an unnumbered slot.
-A berry bush holds 24 berries and is full again a day after the first one is picked from it, whether or not it was picked clean.
+A berry bush holds 24 berries and normally fills up a day after the first one is picked from it, whether or not it was picked clean.
 It shows fewer berries as they are picked, in five stages: full, three quarters, half, a quarter and bare once picked clean, each stage 6 berries apart.
+You and your workers can pick any berries left on the bushes in winter. A bush due to refill during winter grows new berries at the start of spring.
 A felled tree leaves a stump. Trees grow again from planted acorns. A couple of hundred plain bushes grow about the plains.
 Hold right mouse on a stump or a plain bush with a shovel in your backpack to dig it up: a stump gives 3 wood and a bush 36 leaves, three times what lies under an oak.
 It comes out whole after a few seconds of digging and is gone for good, so the backpack needs room for all of it.
@@ -1484,6 +1485,8 @@ A worker on Farm closes it at 10 L and opens it below 5 L when they reach the pl
 Hold right mouse on a ripe plot to harvest it by hand, no tool needed.
 An assigned worker also harvests, and everyone adds to one shared progress, so you can stop and come back.
 A harvest takes one worker about 1 working day and gives 4 wheat, 2 wheat seeds and 1 grass into the plot's output.
+At the first dawn of winter, growing and ripe crops die and leave remains to clear.
+Seeds and fertilizer can wait in a fallow plot until spring, when it sows again.
 
 Seeds do not sow themselves: move them from the output into the input slot by hand, or let a hauler do it.
 The farm panel stacks seeds, fertilizer and water on the left, with wheat, seeds and grass in a row on the right.
