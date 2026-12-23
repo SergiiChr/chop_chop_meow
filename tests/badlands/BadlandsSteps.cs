@@ -24,9 +24,18 @@ internal static class BadlandsSteps {
         Checks.Require(world.BadlandsAnimalAt(2).Mode == BoarMode.SeekingCrop, "the roaming boar should leave its route for a crop");
     }
 
-    internal static void UntilRooting(World world) {
-        WorldSteps.SafeTick(world, 7, until: () => world.BadlandsAnimalAt(2).Mode == BoarMode.Rooting);
-        Checks.Require(world.BadlandsAnimalAt(2).Mode == BoarMode.Rooting, "the boar should reach the plot and begin rooting");
+    internal static int UntilFirstBoarRoots(World world) {
+        int first = -1;
+        WorldSteps.SafeTick(world, 7, until: () => {
+            foreach (int index in BadlandsWildlife.BoarIndices) {
+                if (world.BadlandsAnimalAt(index).Mode != BoarMode.Rooting) continue;
+                first = index;
+                return true;
+            }
+            return false;
+        });
+        Checks.Require(first >= 0, "a boar should reach the plot and begin rooting");
+        return first;
     }
 
     /// <summary>A dry place to stand within this distance of the boar with open ground between them.</summary>

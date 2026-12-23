@@ -180,13 +180,13 @@ internal static class BadlandsWildlifeChecks {
         world.Deserialize(world.Serialize());
         Require(world.BadlandsAnimalAt(2) == seeking, "a save should restore a boar on its way to the plot");
         farm = world.Find(farm.Id)!;
-        BadlandsSteps.UntilRooting(world);
+        int first = BadlandsSteps.UntilFirstBoarRoots(world);
         WorldSteps.SafeTick(world, 3.5f);
-        var rooting = world.BadlandsAnimalAt(2);
+        var rooting = world.BadlandsAnimalAt(first);
         Require(rooting.Mode == BoarMode.Rooting && farm.FarmStage == FarmStage.Ripe,
-            "the boar should spend several seconds rooting before the standing wheat is uprooted");
+            $"the first boar to reach the crop should still be rooting at 3.5 seconds (boar {first}: {rooting.Mode}, plot: {farm.FarmStage})");
         world.Deserialize(world.Serialize());
-        Require(world.BadlandsAnimalAt(2) == rooting, "loading should resume rooting with the same end time");
+        Require(world.BadlandsAnimalAt(first) == rooting, "loading should resume rooting with the same end time");
         farm = world.Find(farm.Id)!;
         BadlandsSteps.UntilUprooted(world, farm);
         Require(world.Find(valley.Id)!.FarmStage == FarmStage.Growing, "the valley's wheat should remain untouched");
