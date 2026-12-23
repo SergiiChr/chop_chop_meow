@@ -75,8 +75,7 @@ internal sealed class WorkshopProp : Prop {
         var project = work == null ? null : workshops.Project(thing);
         if (work == null || project == null) { ShowPiece(component, null, ref componentItem); AssemblyMount.Visible = false; return; }
         AssemblyMount.Visible = true;
-        var at = Workshops.AssemblyOffset(work, project);
-        AssemblyMount.Position = new Vector3(at.X, 0, at.Y);
+        AssemblyMount.Position = WorkshopWorkView.Mount(work, project);
         var step = work.ComponentSlot.HasValue ? workshops.Step(thing) : null;
         ShowPiece(component, builder != null || work.Progress >= WorkshopRoute.Fitted ? step?.Component : null, ref componentItem);
         if (builder == null && componentItem == null) return;

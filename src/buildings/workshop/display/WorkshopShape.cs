@@ -8,6 +8,8 @@ namespace ChopChopMeow;
 internal static class WorkshopShape {
     private const string Pine = "c59055", Oak = "99633d", Birch = "e1b17a", Iron = "39464b", Steel = "97a8a9", Paint = "d86132";
     internal const float GantryHeight = 3.62f;
+    internal const float RailTop = .052f;
+    private const float RailOffset = .28f;
     private static readonly Material lumber = Vertex(Surface.Wood, .88f);
     private static readonly StandardMaterial3D metal = Vertex(Surface.Metal, .56f, .31f);
     private static readonly Material stone = Vertex(Surface.Stone, .95f);
@@ -43,7 +45,14 @@ internal static class WorkshopShape {
     private static void Floor(SurfaceTool wood, SurfaceTool steel, SurfaceTool blocks) {
         var floor = WorkshopSite.Floor;
         Box(blocks, new(floor.Size.X, .11f, floor.Size.Y), new(0, WorkshopSite.FloorTop - .055f, 0), "8e8776");
-        // Short sleepers carry the two flush runners right through the doorway.
+        // Only the tops of the boards and sleepers show above the bed.
+        void Board(Vector3 corner, float width, float depth) {
+            var across = Vector3.Right * width;
+            var along = Vector3.Back * depth;
+            Triangle(wood, corner, corner + across, corner + along);
+            Triangle(wood, corner + along, corner + across, corner + across + along);
+        }
+        // The plank floor leaves room for the builder on either side of the track.
         string[] boards = ["a77a51", "b2875e", "966e4b", "ba9168", "a77a51", "9c7552", "b4875e"];
         const int rows = 22;
         float back = WorkshopSite.BackWall.End.Y;
@@ -52,19 +61,19 @@ internal static class WorkshopShape {
         for (int i = 0; i < rows; i++) {
             float width = 3.7f + (i * 7 % 5) * .037f;
             float z = back + (i + .5f) * step;
-            // Only the worn top shows above the stone bed.
             var corner = new Vector3((i % 3 - 1) * .03f - width / 2, WorkshopSite.FloorTop + .008f, z - step / 2 + .009f);
-            var across = Vector3.Right * width;
-            var along = Vector3.Back * (step - .018f);
             wood.SetColor(new Color(boards[i % boards.Length]));
-            Triangle(wood, corner, corner + across, corner + along);
-            Triangle(wood, corner + along, corner + across, corner + across + along);
+            Board(corner, width, step - .018f);
         }
         float center = back + length / 2;
-        foreach (float side in (ReadOnlySpan<float>)[-1, 1]) {
-            Box(steel, new(.19f, .05f, length), new(side * 1.18f, .019f, center), Iron);
-            Box(steel, new(.095f, .012f, length), new(side * 1.18f, .046f, center), Steel);
+        // The mine cart runs on 5 cm rails, 56 cm apart from center to center.
+        wood.SetColor(new Color("6e4a2e"));
+        for (int i = 0; i < 14; i++) {
+            var corner = new Vector3(-.4f, WorkshopSite.FloorTop + .012f, center + (i - 6.5f) * .55f - .07f);
+            Board(corner, .8f, .14f);
         }
+        foreach (float x in (ReadOnlySpan<float>)[-RailOffset, RailOffset])
+            Box(steel, new(.05f, .05f, length), new(x, RailTop - .025f, center), Steel);
     }
 
     internal static float PostHeight(float z) => z > 3 ? WorkshopSite.OpeningHeight : z < -3 ? 2.55f : GantryHeight;

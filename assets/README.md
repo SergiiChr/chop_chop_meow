@@ -17,7 +17,7 @@ Buildings are DIY:
 - an anvil on a welded stand, with its slotted steel hammer lying on the stand in front of it while nobody swings it
 - a crafting bench with its slotted chisel, hammer and mortar, the hammer gone from its top while someone swings it
   and the mortar while someone grinds with it
-- a Workshop built from braced timber and salvaged roofing sheets, with a hand hoist over a bed of wooden sleepers and steel runners
+- a Workshop built from braced timber and salvaged roofing sheets, with a hand hoist over the mine cart rails
 - slatted wood crates
 - a market post with a mailbox
 - a fieldstone campfire
@@ -54,7 +54,7 @@ Measurements are in metres. Work spots are measured from the station's center to
 | Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
 | Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
 | Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
-| Workshop | Stone and timber floor 7.4 × 8.5 m. The receiving shelf is at 0.84 m. The opening between the posts is 4.2 m across and its header is 3.05 m above ground. | Keep assemblies inside 3.2 m wide × 4.8 m long × 2.6 m high. The operator stands beside the assembly and the hauler can reach the shelf behind them. The open ground beyond the opening carries an assembly until its last end is outside. |
+| Workshop | Stone and timber floor 7.4 × 8.5 m. The mine cart rails are 5 cm wide and 56 cm apart from center to center. The receiving shelf is at 0.84 m. The opening between the posts is 4.2 m across and its header is 3.05 m above ground. | Keep assemblies inside 3.2 m wide × 4.8 m long × 2.6 m high. The operator stands beside the assembly and the hauler can reach the shelf behind them. The open ground beyond the opening carries an assembly until its last end is outside. |
 
 Lay out each new station with its largest input, tool, mold and finished part at their in-game size.
 Place the standing operators with their hands on the controls or part, and check the tool swing, lift or pour through its full motion.

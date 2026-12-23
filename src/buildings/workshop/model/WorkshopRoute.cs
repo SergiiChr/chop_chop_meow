@@ -10,19 +10,20 @@ internal readonly record struct WorkshopRoute(Vector2 Stand, float Yaw, float Wa
 
     internal static WorkshopRoute At(WorkshopWork work, WorkshopProject project) {
         float p = work.Progress;
-        var start = WorkshopSite.WorkStand;
+        var start = project.WorkStand;
         if (work.Step == project.Steps.Length) return Checkout(project, p);
         if (work.ComponentSlot is not int slot) return new(start, Right, 0, 0);
         var pick = new Vector2(-2.20f, Shelf(slot).Z);
         float outwards = Travel(.025f, .22f, p), back = Travel(.42f, .62f, p);
-        float yaw = Right + Right * Mathf.SmoothStep(0, .06f, p) + Right * Mathf.SmoothStep(.18f, .255f, p)
-            + Right * Mathf.SmoothStep(.38f, .45f, p) + Right * Mathf.SmoothStep(.58f, .65f, p);
+        float angle = Mathf.Atan2(start.X - pick.X, start.Y - pick.Y);
+        float yaw = Right + (Right + angle) * Mathf.SmoothStep(0, .06f, p) + (Right - angle) * Mathf.SmoothStep(.18f, .255f, p)
+            + (Right + angle) * Mathf.SmoothStep(.38f, .45f, p) + (Right - angle) * Mathf.SmoothStep(.58f, .65f, p);
         return new(start.Lerp(pick, outwards - back), yaw, start.DistanceTo(pick) * (outwards + back),
             Stride(.025f, .22f, p) + Stride(.42f, .62f, p));
     }
 
     private static WorkshopRoute Checkout(WorkshopProject project, float p) {
-        var start = WorkshopSite.WorkStand;
+        var start = project.WorkStand;
         var corner = new Vector2(start.X, project.PushAt.Z - .48f);
         var rear = new Vector2(project.PushAt.X, corner.Y);
         float along = Travel(.02f, .24f, p), across = Travel(.24f, .4f, p);

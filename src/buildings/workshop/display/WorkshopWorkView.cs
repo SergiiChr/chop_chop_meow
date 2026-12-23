@@ -13,6 +13,13 @@ internal static class WorkshopWorkView {
         }
     }
 
+    // The assembly drops from rail height to the ground as it crosses the threshold.
+    internal static Vector3 Mount(WorkshopWork work, WorkshopProject project) {
+        var at = Workshops.AssemblyOffset(work, project);
+        float ground = Mathf.SmoothStep(WorkshopSite.HalfLength - .28f, WorkshopSite.HalfLength + .28f, at.Y);
+        return WorldView.To3(at, WorkshopShape.RailTop * (1 - ground));
+    }
+
     internal static Motion At(WorkshopWork work, WorkshopProject project) {
         var route = WorkshopRoute.At(work, project);
         var root = new Transform3D(new Basis(Vector3.Up, route.Yaw), WorldView.To3(route.Stand, WorkshopSite.FloorTop));
@@ -24,8 +31,9 @@ internal static class WorkshopWorkView {
         var right = root * new Vector3(-.25f, .78f, .23f);
         if (work.Step == project.Steps.Length) {
             float push = Mathf.SmoothStep(.4f, WorkshopRoute.Push, p) * (1 - Mathf.SmoothStep(.96f, 1, p));
-            var brace = project.PushAt + WorldView.To3(Workshops.AssemblyOffset(work, project));
-            body = body with { Lean = Mathf.Lerp(body.Lean, 23, push), Twist = 0 };
+            var brace = project.PushAt + Mount(work, project);
+            float lean = 23 + 55 * Mathf.Max(0, 1 - brace.Y);
+            body = body with { Lean = Mathf.Lerp(body.Lean, lean, Mathf.Sqrt(push)), Twist = 0 };
             return new(root, body, left.Lerp(brace + Vector3.Right * .23f, push), right.Lerp(brace + Vector3.Left * .23f, push), Transform3D.Identity, null);
         }
 
@@ -46,7 +54,7 @@ internal static class WorkshopWorkView {
         float strike = Mathf.Clamp((p - (fetch ? .76f : .1f)) / (fetch ? .17f : .83f), 0, 1);
         float swing = Mathf.Sin(strike * Mathf.Pi * 2);
         swing *= swing;
-        var crouch = ActorAnimation.OnFeet(new Pose(Hips: .78f - .09f * reach - .29f * bend,
+        var crouch = ActorAnimation.OnFeet(new Pose(Hips: .78f - .09f * reach - (.29f + Mathf.Max(0, .34f - seat.Y)) * bend,
             Lean: 7 + 31 * reach + (33 - 8 * swing) * bend, Head: 8 + 7 * bend), .09f, -.11f);
         body = Pose.Lerp(crouch, gait, route.Walking);
         // Take the near edge of a part at the back of the shelf, then draw it into both hands.
