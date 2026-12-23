@@ -111,7 +111,7 @@ When a world is started, loaded or received from the server, its current season 
 The window reads that season for the clock and landscape.
 At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.Damage` before anyone can harvest them.
 The same rule applies when an authoritative world loads a winter save.
-`World.BerriesAvailable` keeps berries out of gathering during winter. The resource count and the bush's visible fruit follow `World.ResourceStock`.
+`World.BerriesCanRegrow` prevents replenishment in winter. Berries already on the bush can still be picked.
 
 ### Interface parts
 
@@ -1537,7 +1537,7 @@ Leaf spots show a second slot for acorns, and the lake shows a water droplet in 
 - Plain bushes (`bush`, `World.BushLeaves`) grow on the scenery spots `Scenery.Bush` picks (`World.GrowBushes`), away from the clearing and the mountain feet.
 - A stump or a bush is dug up whole (`GatherShape.Dug`, `Thing.IsDug`): digging adds to `Thing.Progress` at the shovel's speed until `GatherRules.DigSeconds`, then `World.Unearth` moves all it holds to the digger and removes it with a `dig_up` sound. The player's backpack must have room for all of it (`World.GatherBlock`), and a worker's hands are sized for it.
 - Stumps and bushes never block building (`World.BuiltOver`): a new building, yard or crate clears away those on the ground it keeps clear of other resources (`World.ClearGround`).
-- A berry bush holds `World.BushBerries` at the start and each time it fruits again, which is `BerryRegrowHours` after the first berry was picked from it, picked clean or not.
+- A berry bush holds `World.BushBerries` at the start and each time it fruits again. Regrowth is due `BerryRegrowHours` after the first berry was picked, whether or not the bush was picked clean. A bush due to refill during winter regrows at the start of spring.
 - Tin sits at the foot of a third cliff further inland. Like iron, it needs a pickaxe.
 - Tin ore smelts into tin bars at the stone furnace, the anvil hammers a tin bar into 2 tin sheets, and a tin sheet
   makes 4 cans at the bench.

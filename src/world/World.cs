@@ -1160,8 +1160,8 @@ public sealed partial class World {
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
         if (t.Kind == ThingKind.Log && t.HeavyOrderBy != 0) return "Put the Log down before cutting it.";
         if (!t.IsResource) return "Select a natural resource.";
-        if (t.Kind == ThingKind.Berries && !BerriesAvailable) return WinterBerries;
         if (t.Remaining <= 0) return t.Kind switch {
+            ThingKind.Berries when !BerriesCanRegrow => "Picked clean. Berries grow again in spring.",
             ThingKind.Berries => Phrase("Picked clean. The bush fruits again within ", Number(Data.BerryRegrowHours), " hours."),
             ThingKind.LeafSpot => LeafSpots.HasLiveTree(t) ? "Raked clean. More leaves fall by tomorrow." : "Raked clean.",
             _ => "Depleted. Look for another deposit."
@@ -1179,11 +1179,8 @@ public sealed partial class World {
         if (GatherRules.Of(t.Kind)?.Shape is GatherShape.Dug or GatherShape.Plucked && S.Backpack.Room(ResourceItem(t)) < t.Remaining) return Phrase(Phrase("No room in your backpack for ", Number(t.Remaining), " "), Lower(Data.Name(ResourceItem(t))), ".");
         return null;
     }
-    internal const string WinterBerries = "Berries are unavailable in winter.";
-    /// <summary>Whether the season allows berries to be gathered from bushes.</summary>
-    public bool BerriesAvailable => Season != Season.Winter;
-    /// <summary>The stock a resource shows, with berries hidden during winter.</summary>
-    public int ResourceStock(Thing thing) => thing.Kind == ThingKind.Berries && !BerriesAvailable ? 0 : thing.Remaining;
+    /// <summary>Whether the season allows bushes to grow new berries.</summary>
+    public bool BerriesCanRegrow => Season != Season.Winter;
     public static string ResourceItem(Thing t) => ResourceItem(t.Kind);
     public static string ResourceItem(ThingKind kind) => GatherRules.Of(kind)?.Item ?? kind.Id();
     /// <summary>Seconds to gather one piece of a kind with a tool, or by hand with none.</summary>
@@ -3318,12 +3315,13 @@ public sealed partial class World {
         foreach (var t in Ticking(ThingKind.Packer)) PackTick(t, dt);
         plumbing.Tick(dt);
         foreach (var t in Ticking(ThingKind.Signpost)) AutoSell(t);
-        // A bush fruits again its hours after the first berry was picked, whether or not it was picked clean.
+        // A bush fruits again its hours after the first berry was picked, or in spring if that time falls in winter.
         // The moment is set once, so a bush waiting to fruit changes nothing from tick to tick and sends no updates.
+        bool berriesCanRegrow = BerriesCanRegrow;
         foreach (var t in S.Things.Of(ThingKind.Berries)) {
             if (t.Remaining >= BushBerries) continue;
             if (t.Regrow == 0) t.Regrow = S.Time + Data.BerryRegrowSeconds;
-            else if (S.Time >= t.Regrow) { t.Remaining = BushBerries; t.Regrow = 0; }
+            else if (berriesCanRegrow && S.Time >= t.Regrow) { t.Remaining = BushBerries; t.Regrow = 0; }
         }
         float? heavyRainStartedAt = Weather.HeavyRainStartedAt;
         foreach (var t in S.Things.Of(ThingKind.Campfire)) {

@@ -1,4 +1,3 @@
-using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -9,7 +8,8 @@ using static WorldSteps;
 public static class WinterEffectsChecks {
     public static void Run(GameData data) {
         Test(CheckFirstWinterLeavesGrowingAndRipeCropsForNormalCleanup, data);
-        Test(CheckBerryGatheringWaitsForSpring, data);
+        Test(CheckWinterBerriesCanBePickedAndRegrowInSpring, data);
+        Test(CheckWorkersCanGatherLeftoverWinterBerries, data);
         Test(CheckWinterSavesKeepDamageAndCleanupWork, data);
     }
 
@@ -52,44 +52,50 @@ public static class WinterEffectsChecks {
             "the cleared plot should sow what it was holding when spring starts");
     }
 
-    private static void CheckBerryGatheringWaitsForSpring(GameData data) {
+    private static void CheckWinterBerriesCanBePickedAndRegrowInSpring(GameData data) {
         var world = EmptyWorld(data);
         world.Player = new Vector2(20, 20);
-        var bush = world.Add(ThingKind.Berries, world.Player, 24);
-        var chest = TakeEverything(world, world.Add(ThingKind.Chest, world.Player + new Vector2(3, 0)));
-        var assigned = AddWorker(world, bush.Pos);
-        var queued = AddWorker(world, chest.Pos);
-        Give(world, Inventory.Coins, 40);
-        world.SetDuty(assigned, bush, JobKind.Gather, true);
-
+        var bush = world.Add(ThingKind.Berries, world.Player, 8);
         SkipClock(world, 90 * data.DaySeconds - world.Time - 1);
-        Require(world.ResourceStock(bush) == 24 && world.GatherBlock(bush) == null, "berries should remain available on autumn's last night");
         RunUntilDawn(world);
-        world.GiveGatherOrder(queued, ThingKind.Berries);
+        Require(world.Season == Season.Winter && bush.Remaining == 8 && world.GatherBlock(bush) == null,
+            "berries already on the bush should still be available at the first winter dawn");
         world.Gather(bush, data.GatherSeconds);
-        Work(world, data.GatherSeconds * 3);
-        Require(world.ResourceStock(bush) == 0 && world.Backpack["berries"] == 0 && chest.Inventory["berries"] == 0
-            && assigned.Bag["berries"] == 0 && queued.Bag["berries"] == 0 && bush.Remaining == 24,
-            "winter should hide the berries and stop the player and either gather order from taking any");
-        Require(assigned.Status.Contains("winter") && queued.Status.Contains("winter"),
-            "workers with a bush or a job still waiting for one should say why no berries can be gathered");
+        Require(bush.Remaining == 4 && world.Backpack["berries"] == 4, "the player should be able to pick some of the leftover berries");
+        RunUntil(world, world.Time + data.BerryRegrowSeconds + 2);
+        Require(bush.Remaining == 4, "a partially picked bush should keep only its leftover berries past the usual regrowth time");
 
         var loaded = EmptyWorld(data);
         loaded.Deserialize(world.Serialize());
         var loadedBush = loaded.Find(bush.Id)!;
-        Require(loaded.Season == Season.Winter && loaded.ResourceStock(loadedBush) == 0 && loaded.GatherBlock(loadedBush)?.Contains("winter") == true,
-            "reloading a winter settlement should still show a fruitless bush and explain why gathering is blocked");
-        SkipClock(loaded, 120 * data.DaySeconds - loaded.Time - 1);
-        RunUntilDawn(loaded);
+        Require(loaded.Season == Season.Winter && loadedBush.Remaining == 4 && loaded.GatherBlock(loadedBush) == null,
+            "the winter save should still have the same berries available to pick");
         loaded.Gather(loadedBush, data.GatherSeconds);
-        Require(loaded.Season == Season.Spring && loaded.Backpack["berries"] == 4 && loaded.ResourceStock(loadedBush) == 20,
-            "the spring bush should again give a normal gather to the player");
-        Work(loaded, data.GatherSeconds * 20, () => loaded.Find(chest.Id)!.Inventory["berries"] > 0);
-        var springGatherer = loaded.Workers.Single(w => w.Id == queued.Id);
-        Require(World.HasDuty(springGatherer, bush.Id, JobKind.Gather),
-            $"the queued order should discover the spring bush. The worker says {springGatherer.Status}, with {loadedBush.Remaining} berries still on the bush");
-        Require(loaded.Find(chest.Id)!.Inventory["berries"] > 0,
-            $"the worker should deliver spring berries. The crew says {springGatherer.Status} and {loaded.Workers.Single(w => w.Id == assigned.Id).Status}");
+        SafeTick(loaded, 1);
+        Require(loadedBush.Remaining == 0 && loaded.Backpack["berries"] == 8 && loaded.GatherBlock(loadedBush)?.Contains("spring") == true,
+            "the player should be able to pick the bush clean and see when it will fruit again");
+        SkipClock(loaded, 120 * data.DaySeconds - loaded.Time - 1);
+        RunUntil(loaded, loaded.Time + .5f);
+        Require(loadedBush.Remaining == 0, "an empty bush should stay empty on the last night of winter");
+        RunUntilDawn(loaded);
+        Require(loaded.Season == Season.Spring && loadedBush.Remaining == 24 && loaded.GatherBlock(loadedBush) == null,
+            "the bush should replenish when spring allows its overdue berries to grow");
+    }
+
+    private static void CheckWorkersCanGatherLeftoverWinterBerries(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = new Vector2(20, 20);
+        var bush = world.Add(ThingKind.Berries, world.Player, 8);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, world.Player + new Vector2(3, 0)));
+        var worker = AddWorker(world, bush.Pos);
+        Give(world, Inventory.Coins, 25);
+        SkipClock(world, 90 * data.DaySeconds - world.Time - 1);
+        RunUntilDawn(world);
+
+        world.GiveGatherOrder(worker, ThingKind.Berries);
+        Work(world, data.GatherSeconds * 20, () => chest.Inventory["berries"] == 8);
+        Require(world.Season == Season.Winter && bush.Remaining == 0 && chest.Inventory["berries"] == 8,
+            $"the worker should find, pick and deliver the berries still on the winter bush. The worker says {worker.Status}");
     }
 
     private static void CheckWinterSavesKeepDamageAndCleanupWork(GameData data) {

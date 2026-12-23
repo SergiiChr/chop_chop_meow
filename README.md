@@ -617,9 +617,9 @@ packing table is worked from need dry ground.
 The plains have occasional rocks, bushes and berry bushes, and the trees thicken into woods toward the mountains, so finding more means going out to look.
 Click a resource to see what it yields in read-only item slots with a count for each item.
 The lake shows a water droplet in an unnumbered slot.
-A berry bush holds 24 berries and is full again a day after the first one is picked from it, whether or not it was picked clean.
+A berry bush holds 24 berries and normally fills up a day after the first one is picked from it, whether or not it was picked clean.
 It shows fewer berries as they are picked, in five stages: full, three quarters, half, a quarter and bare once picked clean, each stage 6 berries apart.
-Berries are unavailable in winter, so bushes show no fruit and berry-gathering orders wait for spring.
+You and your workers can pick any berries left on the bushes in winter. A bush due to refill during winter grows new berries at the start of spring.
 A felled tree leaves a stump. Trees grow again from planted acorns. A couple of hundred plain bushes grow about the plains.
 Hold right mouse on a stump or a plain bush with a shovel in your backpack to dig it up: a stump gives 3 wood and a bush 36 leaves, three times what lies under an oak.
 It comes out whole after a few seconds of digging and is gone for good, so the backpack needs room for all of it.

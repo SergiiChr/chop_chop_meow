@@ -325,14 +325,15 @@ public static class WorldModels {
         ThingKind.Saltpeter => t.Remaining / (float)Saltpeter.Most,
         ThingKind.WolfCorpse => t.Remaining / (float)World.WolfMeat,
         ThingKind.LeafSpot => t.Remaining / (float)World.LeavesPerSpot,
+        ThingKind.Berries => t.Remaining / (float)World.BushBerries,
         _ => 1
     };
 
     /// <summary>How many stages a berry bush shows berries in; a picked-clean bush shows none.</summary>
     public const int BerryStages = 4;
 
-    /// <summary>Which stage a berry bush shows, from 0 with no berries available to <see cref="BerryStages"/> when full.</summary>
-    public static int BerryStage(int berries) => Math.Clamp((int)MathF.Ceiling(berries * BerryStages / (float)World.BushBerries), 0, BerryStages);
+    /// <summary>Which stage a berry bush shows, from 0 when picked clean to <see cref="BerryStages"/> when full, each stage a quarter of a full bush's berries rounded up.</summary>
+    public static int BerryStage(Thing t) => Math.Clamp((int)MathF.Ceiling(Fullness(t) * BerryStages), 0, BerryStages);
 
     /// <summary>How many looks the trees beyond the tide have: each species in each variant.</summary>
     public const int TreeLooks = World.TreeSpecies * NatureShape.Variants;
