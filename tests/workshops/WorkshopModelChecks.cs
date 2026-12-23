@@ -8,11 +8,11 @@ using static WorldSteps;
 internal static class WorkshopModelChecks {
     internal static void Builders(GameData data) {
         using var registration = WorkshopSteps.RegisterReviewProject(data);
-        CheckGrips(data.WorkshopProjects[WorkshopSteps.Project], WorkshopSite.WorkStand, 2.4f, .43f);
-        CheckGrips(WorkshopReview.Cart, new(-.71f, 0), .48f, .387f);
+        CheckGrips(data.WorkshopProjects[WorkshopSteps.Project], WorkshopSite.WorkStand, 2.4f);
+        CheckGrips(WorkshopReview.Cart, new(-.71f, 0), .48f);
     }
 
-    private static void CheckGrips(WorkshopProject project, Vector2 start, float rear, float impact) {
+    private static void CheckGrips(WorkshopProject project, Vector2 start, float rear) {
         foreach (var skin in new[] { ActorSkin.Player, ActorSkin.Worker }) {
             var rig = new ActorRig(skin);
             try {
@@ -33,12 +33,47 @@ internal static class WorkshopModelChecks {
                             Require(Mathf.Abs(motion.Left.Z - Workshops.AssemblyOffset(work, project).Y + rear) < .01f, "the builder should push the rear brace");
                         if (!checkout && frame == 180)
                             Require(motion.Piece.Origin.DistanceTo((motion.Left + motion.Right) * .5f) < .1f, "both hands should carry the part");
-                        if (!checkout && frame == 304)
-                            Require(Mathf.Abs((motion.Root * rig.Holds(ActorRig.HammerFace)).Y - impact) < .01f, "the hammer should meet the part");
                     }
                 }
+                for (int step = 0; step < project.Steps.Length; step++) CheckBlows(rig, project, step);
             } finally { rig.Root.Free(); }
         }
+    }
+
+    private static void CheckBlows(ActorRig rig, WorkshopProject project, int step) {
+        var work = new WorkshopWork { Step = step, ComponentSlot = 0 };
+        using var piece = ItemShape.Piece(project.Steps[step].Component!);
+        using var steel = piece.GenerateTriangleMesh();
+        int blows = 0;
+        bool raised = false;
+        float lastHeight = 0, priorHeight = 0;
+        for (int frame = 262; frame < 350; frame++) {
+            work.Progress = frame / 360f;
+            var motion = WorkshopWorkView.At(work, project);
+            if (motion.Hammer is not Basis aim) continue;
+            motion.Apply(rig);
+            var face = motion.Root * rig.Holds(ActorRig.HammerFace);
+            var fist = motion.Root * rig.Fist(false);
+            Require(fist.DistanceTo(motion.Right) < .023f, $"the hammer grip should stay in reach on step {step} at frame {frame}");
+            Require(face.DistanceTo(motion.Left) > .15f, "the hammer should clear the bracing hand");
+            if (face.Y > fist.Y + .15f) raised = true;
+            var local = motion.Piece.AffineInverse() * face;
+            using var hit = steel.IntersectSegment(local + Vector3.Up, local + Vector3.Down);
+            if (hit.TryGetValue("position", out var surface)) {
+                float gap = local.Y - surface.AsVector3().Y;
+                Require(gap >= -.01f, "the hammer should stop on the top surface of the steel");
+                if (raised && gap < .012f) {
+                    Require(aim.Z.Y > .99f, "the flat face should point down at impact");
+                    // Contact can fall between samples, so include the last full frame of the downswing.
+                    Require(priorHeight - face.Y > .1f, $"the hammer should strike at speed on frame {frame}, last two frames fell {priorHeight - face.Y:F3} m");
+                    blows++;
+                    raised = false;
+                }
+            }
+            priorHeight = lastHeight;
+            lastHeight = face.Y;
+        }
+        Require(blows == 2, $"the builder should lift the head above the fist and strike twice on step {step}, saw {blows} blows");
     }
 
     internal static void Check(GameData data) {

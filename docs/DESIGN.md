@@ -2662,7 +2662,8 @@ To add a product, register a stable project id in `GameData.WorkshopProjects` an
 Give `WorkshopProject.Icon` the product icon id used on both the recipe and output. Supply `WorkshopProject.Use` for manual work, with the product checking the action on the host.
 Set `WorkshopProject.WorkStand` beside the assembly. It defaults to `WorkshopSite.WorkStand` for a full-width project.
 Give each step a fitting position within reach of the builder there and the item id of any component to carry from the shelf.
-The builder seats the part at `WorkshopRoute.Fitted` and then hammers it in place.
+The builder seats the part at `WorkshopRoute.Fitted`, braces it with one hand and strikes it twice with the flat face of the hammer.
+Set the contact point for each new component in `WorkshopWorkView.StrikePoint` on the upper surface of its item model.
 Set `WorkshopProject.PushAt` to the center of the rear handhold, relative to the assembly mount.
 Draw the product's stages under `WorkshopProp.AssemblyMount`. The mount starts level with the rail tops at the bay center and drops to ground level on the way to `WorkshopSite.Checkout`.
 Use the largest assembly's full size when checking the 3.2 × 4.8 × 2.6 m envelope and the room for operators on either side.

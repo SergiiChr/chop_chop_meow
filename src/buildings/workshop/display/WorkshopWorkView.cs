@@ -52,25 +52,47 @@ internal static class WorkshopWorkView {
         float reach = grip * (1 - lift);
         float bend = Mathf.Clamp((1 - seat.Y) * 1.45f, 0, 1) * fit * (1 - release);
         float strike = Mathf.Clamp((p - (fetch ? .76f : .1f)) / (fetch ? .17f : .83f), 0, 1);
-        float swing = Mathf.Sin(strike * Mathf.Pi * 2);
-        swing *= swing;
+        float swing = HammerLift(strike * 2 % 1);
         var crouch = ActorAnimation.OnFeet(new Pose(Hips: .78f - .09f * reach - (.29f + Mathf.Max(0, .34f - seat.Y)) * bend,
             Lean: 7 + 31 * reach + (33 - 8 * swing) * bend, Head: 8 + 7 * bend), .09f, -.11f);
         body = Pose.Lerp(crouch, gait, route.Walking);
-        // Take the near edge of a part at the back of the shelf, then draw it into both hands.
+        // Grip the near edge when the center is out of reach on the shelf or on the assembly.
         float near = shelf.X < -3 ? .15f * (1 - lift) : 0;
-        var hand = part + Vector3.Up * .05f - root.Basis.Z * near;
+        float edge = Mathf.Max(0, seat.X - project.WorkStand.X - .46f);
+        var hand = part + Vector3.Up * .05f - root.Basis.Z * (near + edge * fit);
         var side = root.Basis.X * .16f;
         left = left.Lerp(hand + side, held);
         right = right.Lerp(hand - side, held);
         Basis? hammer = null;
         if (p >= (fetch ? .73f : .07f) && p < .96f) {
-            var aim = root.Basis * new Basis(Vector3.Up, Mathf.DegToRad(65)) * new Basis(Vector3.Right, Mathf.DegToRad(-90 + 48 * swing));
-            var face = seat + Vector3.Up * (.09f + .25f * swing) - root.Basis.X * .075f;
+            // The hammer turns about the fist. At impact the handle is level and the striking face points down.
+            var plane = root.Basis * new Basis(Vector3.Up, Mathf.DegToRad(28));
+            var level = plane * new Basis(Vector3.Right, -Mathf.Pi / 2);
+            var aim = level * new Basis(Vector3.Right, Mathf.DegToRad(-65 * swing));
+            var target = piece * StrikePoint(step.Component);
+            var fist = target - level * ActorRig.HammerFace + (Vector3.Up * .18f - plane.Z * .035f) * swing;
             float take = Mathf.SmoothStep(fetch ? .73f : .07f, fetch ? .76f : .1f, p) * (1 - Mathf.SmoothStep(.93f, .96f, p));
-            right = right.Lerp(face - aim * ActorRig.HammerFace, take);
+            right = right.Lerp(fist, take);
             if (take >= 1) hammer = aim;
         }
         return new(root, body, left, right, piece, hammer);
+    }
+
+    // Contact points on the fitted component, in the local coordinates of its shelf model.
+    private static Vector3 StrikePoint(string? component) => component switch {
+        "steel_parts" => new(-.08f, .093f, -.19f),
+        "steel_sheet" => new(-.08f, .032f, -.12f),
+        _ => new(0, .09f, -.075f)
+    };
+
+    private static float HammerLift(float phase) {
+        // Draw back, accelerate into the work, then let the head rebound a short way.
+        const float rebound = .12f;
+        if (phase < .46f) return Mathf.Lerp(rebound, 1, Mathf.SmoothStep(0, .46f, phase));
+        if (phase < .72f) {
+            float drop = (phase - .46f) / .26f;
+            return 1 - drop * drop;
+        }
+        return rebound * Mathf.SmoothStep(.8f, 1, phase);
     }
 }

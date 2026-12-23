@@ -7,8 +7,8 @@ namespace ChopChopMeow;
 internal sealed partial class WorkshopReview(World world, WorldView view, Thing workshop, string scene) : Node {
     private const float StepSeconds = 6;
     internal static readonly WorkshopProject Cart = new("Mine cart", MineCartShape.Icon, [
-        new("Assemble the chassis", StepSeconds, new() { ["steel_parts"] = 4 }, "steel_parts", new(-.275f, .297f, 0)),
-        new("Fit the hopper", StepSeconds, new() { ["steel_sheet"] = 2 }, "steel_sheet", new(-.275f, .297f, 0))
+        new("Assemble the chassis", StepSeconds, new() { ["steel_parts"] = 4 }, "steel_parts", new(-.055f, .297f, 0)),
+        new("Fit the hopper", StepSeconds, new() { ["steel_sheet"] = 2 }, "steel_sheet", new(-.055f, .297f, 0))
     ], new(0, .635f, -.48f)) { WorkStand = new(-.71f, 0) };
     private const string ProjectId = "workshop_review_mine_cart";
     private MineCartShape cart = null!;
