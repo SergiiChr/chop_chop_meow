@@ -5,12 +5,18 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>Tests the triangles along a solar ray in the valley or in the Badlands' metre grid.</summary>
-internal sealed class TerrainShade {
+internal sealed class TerrainShade(World world) {
     private readonly Dictionary<Vector2I, float> hollowed = new();
+    private readonly List<MountainStairSegment> stairCuts = new();
     private int previousDens;
 
-    internal bool Blocks(ShadeRay ray, bool badlands, int densDestroyed) {
-        if (!badlands && previousDens != densDestroyed) HollowDens(densDestroyed);
+    internal bool Blocks(ShadeRay ray, bool badlands) {
+        if (!badlands) {
+            if (previousDens != world.S.DensDestroyed) HollowDens(world.S.DensDestroyed);
+            stairCuts.Clear();
+            foreach (var site in world.ThingsOf(ThingKind.MountainStairs))
+                if (site.MountainStairStage != MountainStairStage.Marked) stairCuts.Add(MountainStairSegment.Of(site));
+        }
         if (badlands) {
             var local = BadlandsTerrain.Local(new Vector2(ray.Origin.X, ray.Origin.Z));
             ray = new ShadeRay(new Vector3(local.X, ray.Origin.Y, local.Y), ray.Direction with { Z = -ray.Direction.Z });
@@ -46,7 +52,8 @@ internal sealed class TerrainShade {
 
     private float Height(int x, int z, bool badlands) {
         if (badlands) return BadlandsTerrain.Sample(x, z).Height;
-        return hollowed.Count != 0 && hollowed.TryGetValue(new Vector2I(x, z), out float bowl) ? bowl : ValleyGround.Sample(x, z);
+        float ground = hollowed.Count != 0 && hollowed.TryGetValue(new Vector2I(x, z), out float bowl) ? bowl : ValleyGround.Sample(x, z);
+        return ValleyGround.StairCutHeight(new Vector2(x, z), ground, stairCuts);
     }
 
     private void HollowDens(int densDestroyed) {

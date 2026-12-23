@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ChopChopMeow;
@@ -43,6 +44,14 @@ internal static class ValleyGround {
     internal static float HollowHeightAt(Vector2 middle, int x, int z) {
         float far = new Vector2(x, z).DistanceTo(middle) / HollowReach;
         return Math.Min(Sample(x, z), HollowFloor + HollowRise * far * far * far * far);
+    }
+
+    internal static float StairCutHeight(Vector2 at, float original, List<MountainStairSegment> cuts) {
+        float rock = original;
+        foreach (var segment in cuts)
+            if (segment.Base.DistanceSquaredTo(at) < MountainStairSegment.CutReach * MountainStairSegment.CutReach)
+                rock = Math.Min(rock, segment.CutHeight(at, original));
+        return rock;
     }
 
     /// <summary>Fits the tunnel rim to the metre-spaced height samples beneath the valley cliff.</summary>

@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
 
 namespace ChopChopMeow;
 
 /// <summary>Finds direct sun from the body toward the same moving light the window draws.</summary>
 internal sealed class SunShade(World world) {
-    private readonly TerrainShade terrain = new();
+    private readonly TerrainShade terrain = new(world);
+    private readonly ConditionalWeakTable<Thing, ShadeMesh> stairs = new();
     private static readonly Lazy<ShadeMesh> Cliffs = new(ReadCliffs);
     private static readonly Lazy<ShadeMesh[]> Dens = new(ReadDens);
     private const float ChestHeight = .95f, ProneHeight = .32f, SeatedChestHeight = BoatShape.SeatTop + .55f;
@@ -24,15 +26,14 @@ internal sealed class SunShade(World world) {
             if (!mangrove && WorldModels.TreeLook(tree.Id).Species != Tree3DShape.Spruce) TreeMesh(tree, mangrove, bare: true);
         }
         foreach (var thing in world.Things)
-            if (thing.CaveFloor == null && CastsBuildingShade(thing.Kind) && (thing.Kind != ThingKind.Mine || thing.MineStage == MineStage.Open))
+            if (thing.CaveFloor == null && CastsBuildingShade(thing.Kind) && ShadeStructureReady(thing))
                 BuildingMesh(thing);
     }
 
     internal SunExposure At(PlayerState player, SkyLight light) {
         var at = world.BodyPart(player, World.BodyParts / 2);
-        float along = TunnelTerrain.Along(at);
-        bool inTunnel = along > 0 && along < TunnelTerrain.Length && world.Tunnel.Stands(at);
-        if (player.Sheltered != 0 || player.CaveFloor != null || inTunnel) return SunExposure.Sheltered;
+        if (player.Sheltered != 0 || player.CaveFloor != null || world.Tunnel.HasRoofAt(at)
+            || world.Mines.PassageAt(at) is MinePassage mine && mine.Depth(at) >= 0) return SunExposure.Sheltered;
         if (light.Moon || light.Height <= 0) return SunExposure.Night;
         float height = world.WalkingHeight(at) + (player.Mauled || player.SleepingAt != 0 ? ProneHeight : ChestHeight);
         if (player.BoatId != 0) {
@@ -42,7 +43,7 @@ internal sealed class SunShade(World world) {
         }
         ShadeRay ray = new(new Vector3(at.X, height, at.Y), light.Direction);
         bool badlands = BadlandsTerrain.Contains(at);
-        return terrain.Blocks(ray, badlands, world.S.DensDestroyed) || !badlands && RockBlocks(ray)
+        return terrain.Blocks(ray, badlands) || !badlands && RockBlocks(ray)
             || TreesBlock(ray, at) || BuildingsBlock(ray) ? SunExposure.Shade : SunExposure.DirectSun;
     }
 
@@ -114,7 +115,7 @@ internal sealed class SunShade(World world) {
         foreach (var kind in World.Structures) {
             if (!CastsBuildingShade(kind)) continue;
             foreach (var thing in world.ThingsOf(kind)) {
-                if (thing.CaveFloor != null || kind == ThingKind.Mine && thing.MineStage != MineStage.Open) continue;
+                if (thing.CaveFloor != null || !ShadeStructureReady(thing)) continue;
                 var position = new Vector3(thing.Pos.X, GroundOf(thing), thing.Pos.Y);
                 float yaw = kind == ThingKind.Mine ? MineModel.Yaw(Cliff.Nearest(thing.Pos).Face).Y : -thing.Rotation;
                 var inModel = new Transform3D(new Basis(Vector3.Up, yaw), position).AffineInverse();
@@ -127,8 +128,20 @@ internal sealed class SunShade(World world) {
     private bool CastsBuildingShade(ThingKind kind) => world.Data.Buildings.ContainsKey(kind) && !Construction.IsZone(kind)
         && kind is not (ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tunnel or ThingKind.Boat);
 
+    private static bool ShadeStructureReady(Thing thing) => thing.Kind switch {
+        ThingKind.Mine => thing.MineStage == MineStage.Open,
+        ThingKind.MountainStairs => thing.MountainStairStage == MountainStairStage.Built,
+        _ => true
+    };
+
     private ShadeMesh BuildingMesh(Thing thing) {
         var kind = thing.Kind;
+        if (kind == ThingKind.MountainStairs) {
+            if (stairs.TryGetValue(thing, out var steps)) return steps;
+            steps = ReadBuilding(thing, 0, false);
+            stairs.Add(thing, steps);
+            return steps;
+        }
         int stage = 0;
         if (kind == ThingKind.Pier) {
             stage = thing.PierStage == PierStage.Open ? 3 : thing.PierStage != PierStage.Supplied ? 0
@@ -147,7 +160,7 @@ internal sealed class SunShade(World world) {
             if (prop is HutProp hut) hut.RoofBarrel.Visible = fitting;
             if (prop is MineProp mine) {
                 mine.Body.Transform = Transform3D.Identity;
-                mine.Outline.Visible = mine.Supplies.Visible = mine.Glow.Visible = mine.Fire.Visible = mine.Load.Visible = false;
+                mine.Outline.Visible = mine.Supplies.Visible = mine.Passage.Visible = mine.Fire.Visible = false;
             }
             if (prop is PierProp pier) {
                 var build = stage == 3 ? PierStage.Open : stage == 0 ? PierStage.Marked : PierStage.Supplied;
@@ -159,6 +172,10 @@ internal sealed class SunShade(World world) {
     }
 
     /// <summary>The height where the world model stands, including on the lake bed and in the Badlands.</summary>
-    internal static float GroundOf(Thing thing) => thing.Kind is ThingKind.Pump or ThingKind.Pier ? 0
-        : BadlandsTerrain.Contains(thing.Pos) ? BadlandsTerrain.Height(thing.Pos) : -Terrain.BedDepth(thing.Pos);
+    private float GroundOf(Thing thing) => thing.Kind switch {
+        ThingKind.Pump or ThingKind.Pier => 0,
+        ThingKind.MountainStairs => thing.MountainStairBaseHeight,
+        _ => world.MountainStairs.FloorAt(thing.Pos, out _) ??
+            (BadlandsTerrain.Contains(thing.Pos) ? BadlandsTerrain.Height(thing.Pos) : -Terrain.BedDepth(thing.Pos))
+    };
 }

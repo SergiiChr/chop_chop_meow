@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 public partial class TemperatureGauge : Control {
     private static readonly Color Hot = new("d78269"), Cold = new("80b7d5"), Comfort = new("ddd3b3");
     private (int Level, SunExposure SunExposure, TemperatureExposure Exposure, TemperatureTrend Trend)? shown;
+    private string conditions = "";
 
     public TemperatureGauge() {
         Name = "player_temperature";
@@ -23,9 +24,32 @@ public partial class TemperatureGauge : Control {
             string trend = reading.Trend switch { TemperatureTrend.Warming => "Warming", TemperatureTrend.Cooling => "Cooling", _ => "Steady" };
             string sun = reading.SunExposure switch { SunExposure.DirectSun => "Direct sun", SunExposure.Shade => "Shade", SunExposure.Sheltered => "Sheltered", _ => "Night" };
             string exposure = reading.Exposure switch { TemperatureExposure.Hot => "Hot exposure", TemperatureExposure.Cold => "Cold exposure", _ => "Comfortable exposure" };
-            TooltipText = $"Temperature · {trend}\n{sun} · {exposure}\nComfort is in the middle.";
+            conditions = $"{trend}\n{sun} · {exposure}\nComfort is in the middle.";
+            TooltipText = $"Temperature\n{conditions}";
         }
         QueueRedraw();
+    }
+
+    public override GodotObject _MakeCustomTooltip(string forText) => new ExposureTooltip(this);
+
+    /// <summary>Keeps the text current even while the pointer remains over the gauge.</summary>
+    private sealed partial class ExposureTooltip : VBoxContainer {
+        private readonly TemperatureGauge gauge;
+        private readonly Label detail = Style.Text("", 16, Style.Rim);
+
+        internal ExposureTooltip(TemperatureGauge gauge) {
+            this.gauge = gauge;
+            TooltipTemplate.Fill(this, "Temperature", details: detail);
+        }
+
+        public override void _Ready() => UpdateText();
+        public override void _Process(double delta) => UpdateText();
+
+        private void UpdateText() {
+            if (detail.Text == gauge.conditions) return;
+            detail.Text = gauge.conditions;
+            ResetSize();
+        }
     }
 
     public override void _Draw() {

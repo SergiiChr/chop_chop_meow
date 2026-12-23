@@ -240,12 +240,8 @@ internal sealed class TerrainView {
             MarkMountainTiles(segment);
         }
         foreach (var tile in changedMountainTiles) {
-            Vector2 at = tile;
-            float original = GroundHeight(at), rock = original;
-            foreach (var segment in mountainStairCuts)
-                if (segment.Base.DistanceSquaredTo(at) < MountainStairSegment.CutReach * MountainStairSegment.CutReach)
-                    rock = Math.Min(rock, segment.CutHeight(at, original));
-            data.Call("set_height", To3(at), rock);
+            float rock = ValleyGround.StairCutHeight(tile, ValleyGround.Sample(tile.X, tile.Y), mountainStairCuts);
+            data.Call("set_height", To3(tile), rock);
         }
         data.Call("update_maps", HeightMaps);
     }
