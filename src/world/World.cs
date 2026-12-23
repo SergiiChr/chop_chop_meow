@@ -259,9 +259,12 @@ public sealed class Worker : ITraveller {
     public float X { get; set; }
     public float Y { get; set; }
     public const float FullHealth = 100;
-    /// <summary>Health lost to friendly fire. Omitted from saves and updates at full health.</summary>
+    /// <summary>Health lost to injuries. Omitted from saves and updates at full health.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float HealthLost { get; set; }
     [JsonIgnore] public float Health => FullHealth - HealthLost;
+    /// <summary>The day they can take the ferry back from medical leave, or zero while not on leave.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MedicalLeaveReturnDay { get; set; }
+    [JsonIgnore] public bool OnMedicalLeave => MedicalLeaveReturnDay != 0;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
@@ -333,11 +336,10 @@ public sealed class Worker : ITraveller {
     /// <summary>The errand to Town for fresh prices the worker is on.</summary>
     public PriceErrand Errand { get; set; }
     bool ITraveller.Stuck => WorkState == WorkerWorkState.Blocked;
-    bool ITraveller.TownBound(bool night) => Errand == PriceErrand.Going || night && Errand == PriceErrand.None;
+    bool ITraveller.TownBound(bool night) => OnMedicalLeave || Errand == PriceErrand.Going || night && Errand == PriceErrand.None;
     bool ITraveller.ArriveInTown(bool night) {
-        if (Errand != PriceErrand.Going) return night && Errand == PriceErrand.None;
-        Errand = PriceErrand.Returning;
-        return false;
+        if (Errand == PriceErrand.Going) Errand = PriceErrand.Returning;
+        return OnMedicalLeave || night && Errand == PriceErrand.None;
     }
     [JsonIgnore] public List<Vector2> Route { get; } = new();
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
@@ -569,6 +571,7 @@ public sealed partial class World {
         BadlandsBoars = new BadlandsBoars(this); Replaced += BadlandsBoars.Reset;
         Goals = new Goals(this); glassBlowing = new GlassBlowing(this);
         breakSeats = new BreakSeats(this); Replaced += breakSeats.Reset; Replaced += CampfireMusic.Reset;
+        medicalLeave = new MedicalLeave(this);
         walkSearch = new WalkSearch(this);
         barrels = new Barrels(this); plumbing = new Plumbing(this, barrels); tunnelJobs = new TunnelJobs(this);
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
@@ -635,6 +638,7 @@ public sealed partial class World {
     public SleepCycle Sleep { get; }
     public FoodEffects FoodEffects { get; }
     private readonly BreakSeats breakSeats;
+    private readonly MedicalLeave medicalLeave;
     /// <summary>Gravel path tiles: laying them, taking them up and how much faster walkers are on them.</summary>
     public GravelPaths GravelPaths { get; }
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
@@ -720,8 +724,8 @@ public sealed partial class World {
     /// <summary>From the first fading light until dawn; workers are off duty and wolves hunt.</summary>
     public bool Dusk => DayPhase >= Data.DuskStarts;
     public bool Lunch => Hour >= Data.LunchHour && Hour < Data.LunchHour + 1;
-    /// <summary>Not in Town, and neither signed out nor at lunch; one on the morning ferry in already counts.</summary>
-    public bool OnDuty(Worker w) => w.Passage != Passage.Town && !Dusk && !Lunch;
+    /// <summary>Not in Town, on medical leave, signed out or at lunch; one on the morning ferry in already counts.</summary>
+    public bool OnDuty(Worker w) => w.Passage != Passage.Town && !w.OnMedicalLeave && !Dusk && !Lunch;
     /// <summary>A worker in sight on the map, excluding ferry passengers.</summary>
     public bool Sees(Worker w) => !Ferries.Hides(w) && Sees(w.Pos);
     public bool Dead => S.RespawnIn > 0;
@@ -1328,7 +1332,7 @@ public sealed partial class World {
 
     private Worker? CrewHammer(Thing station) {
         foreach (var w in S.Workers)
-            if (w.Assignment == station.Id && w.WageDebt <= 0 && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, station.Id, JobKind.Produce))
+            if (w.Assignment == station.Id && w.WageDebt <= 0 && !w.OnMedicalLeave && w.WorkState == WorkerWorkState.Hammering && HasDuty(w, station.Id, JobKind.Produce))
                 return w;
         return null;
     }
@@ -2535,19 +2539,26 @@ public sealed partial class World {
         if (bench.Tools.TransferTo(S.Backpack, item, 1) == 0 && bench.Tools[item] > 0) Say("Backpack full.");
     }
     public string? FetchBlock(Thing sign) {
-        bool assigned = false, working = false;
-        foreach (var w in S.Workers) if (HasDuty(w, sign.Id, JobKind.Deliveries)) { assigned = true; working |= w.WageDebt <= 0; }
+        bool assigned = false, available = false, paid = false;
+        foreach (var w in S.Workers) {
+            if (!HasDuty(w, sign.Id, JobKind.Deliveries)) continue;
+            assigned = true;
+            if (w.OnMedicalLeave) continue;
+            available = true;
+            paid |= w.WageDebt <= 0;
+        }
         if (!assigned) return "No worker assigned.";
         if (Dusk) return "Your workers have signed out until morning.";
         if (Lunch) return "Your workers are at lunch.";
-        foreach (var w in S.Workers) if (HasDuty(w, sign.Id, JobKind.Deliveries) && w.Errand != PriceErrand.None) return Phrase(w.Name, " is already on the way.");
-        return working ? null : "The assigned worker is on strike.";
+        if (!available) return "The assigned worker is on medical leave.";
+        foreach (var w in S.Workers) if (!w.OnMedicalLeave && HasDuty(w, sign.Id, JobKind.Deliveries) && w.Errand != PriceErrand.None) return Phrase(w.Name, " is already on the way.");
+        return paid ? null : "The assigned worker is on strike.";
     }
     /// <summary>Sends the post's worker to Town; the price sheet refreshes when they return.</summary>
     public bool FetchPrices(Thing sign) {
         if (FetchBlock(sign) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.FetchPrices, sign.Id)) return false;
-        var w = S.Workers.First(w => HasDuty(w, sign.Id, JobKind.Deliveries) && w.WageDebt <= 0);
+        var w = S.Workers.First(w => !w.OnMedicalLeave && HasDuty(w, sign.Id, JobKind.Deliveries) && w.WageDebt <= 0);
         // One still in Town, such as a new hire waiting for the ferry, brings the prices when they come.
         w.Assignment = sign.Id; w.Errand = w.Passage == Passage.Town ? PriceErrand.Returning : PriceErrand.Going;
         Say($"{w.Name} set off to Town for fresh prices."); return true;
@@ -2942,7 +2953,7 @@ public sealed partial class World {
         bool townBound = ((ITraveller)w).TownBound(Dusk);
         switch (w.Passage) {
             case Passage.Town:
-                if (townBound) { w.Status = "Signed out · back in the morning"; return true; }
+                if (townBound) { w.Status = w.OnMedicalLeave ? "Recovering in Town" : "Signed out · back in the morning"; return true; }
                 w.Status = "Waiting in Town for the ferry";
                 Ferries.ComeBack(w, (Find(w.Assignment) ?? Nearest(ThingKind.Signpost, w.Pos))?.Pos ?? Terrain.Spawn);
                 return true;
@@ -3266,6 +3277,11 @@ public sealed partial class World {
         Boats.Tick(dt);
         if (!sleeping && !Sleep.AdvancingTime && dt > 0) FishSchools.Tick();
         Explosives.Tick(dt);
+        int day = Day;
+        bool dawn = day > S.WageDay;
+        bool dusk = Dusk && !wasDusk;
+        if (dawn) medicalLeave.AtDawn(day);
+        if (dusk) medicalLeave.AtDusk(day);
         // After the blasts, so a ferry whose Pier one of them destroyed is gone within the same tick.
         Ferries.Tick(dt);
         Tunnel.Tick(dt);
@@ -3277,18 +3293,16 @@ public sealed partial class World {
         foreach (var p in acting) using (ActAs(p)) NeedsTick(dt);
         KeepHolds();
         BindWaitingHotbars();
-        if (Day > S.WageDay) {
+        if (dawn) {
             // Workers on strike are not charged, so their wage does not count against the day.
             int wages = S.Workers.Where(w => w.WageDebt <= 0).Sum(w => w.Wage);
-            PayWages(); CloseDay(wages); S.WageDay = Day; Say(Phrase("Day ", Number(Day), "."));
+            PayWages(); CloseDay(wages); S.WageDay = day; Say(Phrase("Day ", Number(day), "."));
             LeafSpots.AtDawn();
             Holes.AtDawn();
             Bats.AtDawn();
             Saltpeter.AtDawn(this, Bats.Population(BatHabitats.Valley));
-            // A night's rest heals every worker the day before left hurt.
-            foreach (var worker in S.Workers) worker.HealthLost = 0;
         }
-        if (S.Workers.Count > 0 && Dusk && !wasDusk) Say("Dusk. Workers head home until morning.");
+        if (S.Workers.Count > 0 && dusk) Say("Dusk. Workers head to Town.");
         if (S.Workers.Count > 0 && Lunch && !wasLunch) Say("Midday. Your workers take an hour for lunch.");
         // A day restores what selling the daily amount takes, so selling it every day keeps the price steady.
         demanded.Clear(); demanded.AddRange(S.Demand.Keys);
@@ -3642,8 +3656,10 @@ public sealed partial class World {
             // Batches wait only for the recipe asked for, which is the one in progress when there is one.
             if (t.Batches is < 0 or > MaxQueued || t.Asked != "" && !Makes(t, t.Asked) || t.Batches > 0 && (t.Asked == "" || t.Making != "" && t.Making != t.Asked)) return false;
         }
+        int day = DayAt(save.Time);
         foreach (var w in save.Workers)
             if (w == null || !Enum.IsDefined(w.Tier) || w.HealthLost is not (>= 0 and < Worker.FullHealth)
+                || !MedicalLeave.Valid(w, day)
                 || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.CanningHaulTarget < 0
                 || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !TunnelJobs.ValidWorker(w, Tunnel.PileLimit)
                 || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true)

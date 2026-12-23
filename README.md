@@ -1630,6 +1630,12 @@ The crew overview shows each worker's jobs as numbered chips in that order, with
   are in Town, on the ferry or wading to it.
 - While they are away a forge cools and an anvil stops.
 
+At the end of their shift, a worker gets one full day of medical leave for each 10 percentage points of missing health, whatever the cause.
+A worker at 70% health takes three full days off. Minor injuries under 10 percentage points heal overnight.
+They recover in Town, receive their full daily wage, and take the morning ferry back at full health to pick up their jobs in the same order.
+Their card in **Your crew** and their worker page show **Medical leave** and the expected return day.
+If they reach Town after dawn, the full days of recovery start the next morning and the expected return moves back.
+
 An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wages stop growing until the strike is settled.
 
 ## Mines

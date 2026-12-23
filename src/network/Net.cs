@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 90;
+    private const int Protocol = 93;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -448,8 +448,10 @@ public partial class Net : Node {
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                     me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
                     crossing.Start, crossing.End, me.SurfaceCrossing.MovingOn, me.SurfaceCrossing.Phase, me.SurfaceCrossing.TravelOn);
-            else RpcId(ServerId, MethodName.Walked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
-                me.Sprinting, (int)me.Step, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence, me.HeavyCarryId, me.HeavyCarryDirection);
+            // Godot copies a call of more than ten values, the peer and method included, to the heap.
+            // So the report sent many times a second packs its numbers into vectors, which keeps walking within its allocation budget.
+            else RpcId(ServerId, MethodName.Walked, ++stamp, appliedSequence, me.Pos, new Vector4I(me.Warp, me.GatherTarget, (int)me.Step, me.HeavyCarryId),
+                me.Selected, me.Sprinting, new Vector4(me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch), me.HeavyCarryDirection);
         }
     }
 
@@ -484,9 +486,9 @@ public partial class Net : Node {
     private PlayerState? Guest() => World.PlayerById(Multiplayer.GetRemoteSenderId());
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
-    private void Walked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
-            float caveFloor, float yaw, float aim, float pitch, int seen, int carry, Vector2 direction) =>
-        ReceiveWalk(order, at, warp, gathering, selected, sprinting, step, caveFloor, yaw, aim, pitch, seen, default, carry, direction);
+    /// <summary>A walk report: <paramref name="place"/> holds warp, gather target, step and heavy carry, <paramref name="view"/> cave floor, yaw, aim and pitch.</summary>
+    private void Walked(int order, int seen, Vector2 at, Vector4I place, string selected, bool sprinting, Vector4 view, Vector2 direction) =>
+        ReceiveWalk(order, at, place.X, place.Y, selected, sprinting, place.Z, view.X, view.Y, view.Z, view.W, seen, default, place.W, direction);
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     private void CrossingWalked(int order, Vector2 at, int warp, int gathering, string selected, bool sprinting, int step,
