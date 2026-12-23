@@ -11,6 +11,7 @@ public sealed class Farms(World world) {
     public const int HealthyMinimum = LitersPerDay / 2, HealthyFull = LitersPerDay, WaterCapacity = 25;
     public const string OrganicWaste = "organic_waste";
     public const int WastePerCleanup = World.CompostBatch;
+    internal const string WinterSowing = "Seeds and fertilizer wait until spring.";
     private const int CropSpotsPerSide = 4;
     internal const int CropSpotCount = CropSpotsPerSide * CropSpotsPerSide;
     internal const int RipeLook = 4, FirstRemainsLook = 5, UprootedLook = 7;
@@ -90,6 +91,12 @@ public sealed class Farms(World world) {
         return true;
     }
 
+    /// <summary>Leaves planted crops as remains when the world enters or loads in winter.</summary>
+    internal void ApplySeason(Season season) {
+        if (season != Season.Winter) return;
+        foreach (var farm in world.ThingsOf(ThingKind.Farm)) Damage(farm, FarmStage.Dead);
+    }
+
     /// <summary>What the plot shows, from bare soil through ripe wheat and the three kinds of remains.</summary>
     public int CropLook(Thing farm) => farm.FarmStage switch {
         FarmStage.Ripe => RipeLook,
@@ -101,7 +108,7 @@ public sealed class Farms(World world) {
     };
 
     internal void Tick(Thing farm, float dt) {
-        if (farm.FarmStage == FarmStage.Fallow && farm.Inventory.Has(Data.Farm.Sow)) {
+        if (farm.FarmStage == FarmStage.Fallow && world.Season != Season.Winter && farm.Inventory.Has(Data.Farm.Sow)) {
             farm.Inventory.Spend(Data.Farm.Sow);
             farm.FarmStage = FarmStage.Growing;
             farm.Progress = 0;
