@@ -251,11 +251,13 @@ public sealed class Swings(World world) {
             if (deer.Activity == DeerActivity.Downed || hits.Contains(deer) || deer.Pos.DistanceSquaredTo(from) > reach * reach) continue;
             var forward = Vector2.FromAngle(deer.Heading);
             float rise = ValleyGround.CliffHeight(deer.Pos) - world.Footing.Of(world.S.Actor);
+            float size = deer.Antlers ? 1 : DeerBody.HindSize;
             foreach (var section in DeerBody.Sections(deer.Activity)) {
-                var at = deer.Pos + forward * section.Along;
-                float top = rise + section.Height + section.Radius, bottom = top - 2 * section.Radius;
-                bool touches = weapon != null ? weapon.TouchesDuring(from, swing, at, bottom, top - bottom, elapsed, bent: false, section.Radius)
-                    : shape.Touches(from, swing.Aim, at, section.Radius, top, bottom);
+                var at = deer.Pos + forward * (section.Along * size);
+                float radius = section.Radius * size;
+                float top = rise + section.Height * size + radius, bottom = top - 2 * radius;
+                bool touches = weapon != null ? weapon.TouchesDuring(from, swing, at, bottom, top - bottom, elapsed, bent: false, radius)
+                    : shape.Touches(from, swing.Aim, at, radius, top, bottom);
                 if (!touches) continue;
                 hits.Add(deer);
                 if (weapon?.IsBucket == true) world.Play("bucket_hit", deer.Pos);

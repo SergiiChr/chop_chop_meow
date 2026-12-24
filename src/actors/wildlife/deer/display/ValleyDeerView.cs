@@ -122,7 +122,7 @@ internal sealed class ValleyDeerView {
         private Vector2 pos;
         private double distance, strideDistance;
         private float ground, heading, walking;
-        private float left, run, pitch, head;
+        private float left, run, pitch, neck, head;
         private DeerActivity activity;
         public bool Seen { get; set; }
 
@@ -141,7 +141,7 @@ internal sealed class ValleyDeerView {
 
         internal bool Meets(ValleyDeer deer, Vector3 origin, Vector3 direction, ref float nearest) =>
             id == deer.Id && (hind.Root.Visible || stag.Root.Visible) &&
-            DeerBody.Meets(origin, direction, pos, ground, heading, deer.Activity, ref nearest);
+            DeerBody.Meets(origin, direction, pos, ground, heading, deer, ref nearest);
 
         public void Show(ValleyDeer deer, World world, float dt, bool firstPerson) {
             Seen = true;
@@ -155,7 +155,7 @@ internal sealed class ValleyDeerView {
                 activity = deer.Activity;
                 left = deer.Until - world.Time;
                 var initial = DeerPose.At(activity, left);
-                (run, pitch, head) = (initial.Run, initial.Pitch, initial.Head);
+                (run, pitch, neck, head) = (initial.Run, initial.Pitch, initial.Neck, initial.Head);
             } else {
                 // A window with a server gets steps in groups. Ease its display between those positions.
                 float blend = world.Remote ? 1 - MathF.Exp(-16 * dt) : 1;
@@ -180,9 +180,10 @@ internal sealed class ValleyDeerView {
             var pose = DeerPose.At(activity, left);
             run = Mathf.MoveToward(run, pose.Run, dt * 7);
             pitch = Mathf.MoveToward(pitch, pose.Pitch, dt * 2.4f);
+            neck = Mathf.MoveToward(neck, pose.Neck, dt * 3.6f);
             head = Mathf.MoveToward(head, pose.Head, dt * 3.6f);
             model.Show(pos, Vector2.Right.Rotated(heading), strideDistance, walking, progress, StrideScale(pos),
-                pose with { Run = run, Pitch = pitch, Head = head });
+                pose with { Run = run, Pitch = pitch, Neck = neck, Head = head });
         }
 
         private static float StrideScale(Vector2 at) => 1 - .29f * DeerHabitat.LedgeBlend(at);

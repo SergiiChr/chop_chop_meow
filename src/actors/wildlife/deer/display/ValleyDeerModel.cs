@@ -21,7 +21,7 @@ internal sealed class ValleyDeerModel {
 
     public ValleyDeerModel(bool antlers, Func<Vector2, float> height) {
         this.height = height;
-        size = antlers ? 1 : .92f;
+        size = antlers ? 1 : DeerBody.HindSize;
         (stride, sole, lift, hockHeight) = (.93f * size, .052f * size, .116f * size, .137f * size);
         (front, back, across) = (.288f * size, -.432f * size, .145f * size);
         torso = Pivot(Root, Vector3.Zero);

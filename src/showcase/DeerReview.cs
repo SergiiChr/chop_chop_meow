@@ -87,14 +87,26 @@ internal sealed class DeerReview(World world, WorldView view) {
             world.SelectInHand(gun.Key);
         }
         if (!Launch.Has("--deer-auto")) return;
+        view.GetTree().CreateTimer(.65).Timeout += () => PointAt(subject, MouseButton.Left, DeerBody.ChestHeight);
         // Start within the appropriate distance once the camera has had time to settle, then let the world handle the encounter.
         view.GetTree().CreateTimer(1.2).Timeout += () => {
             if (scene == "hunt") {
-                var screen = view.Screen(subject.Pos, DeerBody.ChestHeight);
-                Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = screen });
-                Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = false, Position = screen });
+                PointAt(subject, MouseButton.Right, DeerBody.ChestHeight);
+            } else if (scene == "flee") {
+                var keys = new WalkKeys();
+                keys.Hold(1, 0, sprint: true);
+                view.GetTree().CreateTimer(1.25).Timeout += () => keys.Hold();
             } else world.Player = at - toward * (scene == "kick" ? .84f : 4.2f);
         };
+        if (scene == "hunt")
+            view.GetTree().CreateTimer(2.25).Timeout += () => PointAt(subject, MouseButton.Left, .26f);
+    }
+
+    private void PointAt(ValleyDeer deer, MouseButton button, float height) {
+        var screen = view.GetViewport().GetFinalTransform() * view.Screen(deer.Pos, height);
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = screen, GlobalPosition = screen });
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = true, Position = screen, GlobalPosition = screen });
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = button, Pressed = false, Position = screen, GlobalPosition = screen });
     }
 
     private void Place(ValleyDeer deer, Vector2 at, Vector2 facing) {
