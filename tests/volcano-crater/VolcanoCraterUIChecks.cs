@@ -15,8 +15,10 @@ public partial class Game {
         await KeyStroke(Key.B);
         await DoubleClick("build_campfire");
         var pointer = view.Screen(spot, world.WalkingHeight(spot));
-        Require(view.TryGroundPoint(pointer, out var valley, height: 0) && valley.DistanceTo(spot) > 8,
-            "an explicit valley-height projection should still meet the plane below the crater");
+        Require(view.TryGroundPoint(view.Screen(spot), out var valley, height: 0) && valley.DistanceTo(spot) < .02f,
+            "an explicit valley-height projection should still round-trip on the valley plane");
+        Require(view.TryGroundPoint(pointer, out var below, height: 0) && below.DistanceTo(spot) > 2,
+            "the pixel above the visible crater tile should meet a different location on the valley plane");
         await Click(pointer);
         var campfire = await Until(() => world.ThingsOf(ThingKind.Campfire).FirstOrDefault(fire => fire.Pos == spot), fire => fire != null,
             "the click building a campfire on the visible crater tile");

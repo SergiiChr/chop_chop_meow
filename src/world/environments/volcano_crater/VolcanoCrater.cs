@@ -8,7 +8,8 @@ internal sealed class VolcanoCrater : IWalkingSurface {
     internal static readonly Vector2 Center = new(56.5f, 161), StairFoot = new(78, 142);
     internal static readonly Vector2 TowardValley = Terrain.Sideways;
     internal const float CenterHeight = 6.12f;
-    private const float EntranceHeight = 3 * MountainStairSegment.Rise, RimStretch = .86f, HeightReach = 24;
+    private const float EntranceHeight = 3 * MountainStairSegment.Rise, RimStretch = .86f, HeightReach = 54;
+    private const float FloorRadius = 5.25f;
     private const float FloorWaveHeight = .16f, FloorRippleHeight = .08f;
     private static readonly MountainStairSegment[] approach = BuildApproach();
     internal static ReadOnlySpan<MountainStairSegment> Approach => approach;
@@ -27,6 +28,18 @@ internal sealed class VolcanoCrater : IWalkingSurface {
     /// <summary>Leaves a clear apron where the first Mountain stairs plan meets the rock.</summary>
     internal static bool StairApproach(Vector2 at) => at.DistanceSquaredTo(StairFoot + Vector2.Right) < 3.5f * 3.5f;
 
+    /// <summary>Includes the stairs and their approaches when framing the exposed crater.</summary>
+    internal static float OverheadViewShare(Vector2 at) {
+        if (at.X is < 44 or > 86 || at.Y is < 133 or > 174) return 0;
+        float distance = Math.Max(0, at.DistanceTo(Center) - FloorRadius);
+        foreach (var segment in approach)
+            distance = Math.Min(distance, at.DistanceTo(segment.Base + segment.Up * AlongTread(at, segment)));
+        return 1 - Mathf.SmoothStep(2, 6, distance);
+    }
+
+    private static float AlongTread(Vector2 at, MountainStairSegment segment) =>
+        Math.Clamp((at - segment.Base).Dot(segment.Up), 0, MountainStairSegment.Length);
+
     private static Vector2 Offset(Vector2 at) {
         var offset = at - Center;
         return new Vector2(offset.Dot(TowardValley), offset.Dot(TowardValley.Orthogonal()));
@@ -40,7 +53,7 @@ internal sealed class VolcanoCrater : IWalkingSurface {
     /// <summary>The tread-height notch and the dry interior are walkable. The steep, fractured rim is solid rock.</summary>
     internal static float? FloorAt(Vector2 at) {
         var offset = Offset(at);
-        if (offset.LengthSquared() <= 5.25f * 5.25f || offset.X is >= 0 and <= 8.15f && MathF.Abs(offset.Y) <= 1.55f)
+        if (offset.LengthSquared() <= FloorRadius * FloorRadius || offset.X is >= 0 and <= 8.15f && MathF.Abs(offset.Y) <= 1.55f)
             return Floor(offset);
         return null;
     }
@@ -77,7 +90,7 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         // Follow the grade of the three segments. Leave the contour beside the path for the stair cut and masonry to meet.
         float distance = 5, height = crater;
         foreach (var segment in approach) {
-            float along = Math.Clamp((at - segment.Base).Dot(segment.Up), 0, MountainStairSegment.Length);
+            float along = AlongTread(at, segment);
             float edge = at.DistanceTo(segment.Base + segment.Up * along);
             if (edge >= distance) continue;
             distance = edge;
@@ -94,10 +107,12 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         float fractures = MathF.Sin(5 * angle + .3f) * .62f + MathF.Sin(9 * angle + 1.3f) * .38f;
         float broken = radius + fractures * Mathf.SmoothStep(5.3f, 9, radius);
         float rim = Mathf.SmoothStep(6.2f, 10, broken) * (1 - Mathf.SmoothStep(10, 17, broken));
-        float rock = Floor(offset) + rim * (16 + 3.8f * MathF.Sin(angle - .8f) + 2.1f * fractures);
+        float rock = Floor(offset) + rim * (5.8f + 1.9f * MathF.Sin(angle - .8f) + .9f * fractures);
         float saddle = Mathf.SmoothStep(3.8f, 5.3f, offset.X) * (1 - Mathf.SmoothStep(2.5f, 5.3f, MathF.Abs(offset.Y)));
         rock = Mathf.Lerp(rock, EntranceHeight, saddle);
-        float shoulder = (1 - Mathf.SmoothStep(14, HeightReach, radius)) * (1 - Mathf.SmoothStep(10, 18, offset.X));
+        // Grade the rear shoulder over a longer distance so the range leaves the basin open to the midday sun.
+        float reach = Mathf.Lerp(24, HeightReach, Mathf.SmoothStep(0, .8f, -MathF.Cos(angle)));
+        float shoulder = (1 - Mathf.SmoothStep(17, reach, radius)) * (1 - Mathf.SmoothStep(10, 18, offset.X));
         return Mathf.Lerp(mountain, rock, shoulder);
     }
 }

@@ -14,8 +14,7 @@ internal sealed class TerrainView {
     private static readonly StringName Traffic = "traffic", Gravel = "gravel", CoastalTide = "coastal_tide";
     private static readonly StringName OverheadMountainCutaway = "overhead_mountain_cutaway";
     private static readonly StringName GrassTint = "season_grass_tint", Snow = "season_snow";
-    private static readonly StringName VolcanoCraterCutaway = "volcano_crater_cutaway";
-    private bool overheadMountainCutaway, volcanoCraterCutaway;
+    private bool overheadMountainCutaway;
     private readonly Rid materialRid;
     private readonly Node3D target;
     // RenderingServer uniforms take RIDs, so retain the texture resources for their lifetime.
@@ -146,7 +145,7 @@ internal sealed class TerrainView {
         RenderingServer.MaterialSetParam(materialRid, "map_span", (float)span);
         RenderingServer.MaterialSetParam(materialRid, "woods_reach", WoodsReach);
         RenderingServer.MaterialSetParam(materialRid, "woods_band", WoodsBand);
-        RenderingServer.MaterialSetParam(materialRid, "volcano_crater", WorldView.To3(VolcanoCrater.Center, VolcanoCrater.CenterHeight));
+        RenderingServer.MaterialSetParam(materialRid, "volcano_crater", VolcanoCrater.Center);
         RenderingServer.MaterialSetParam(materialRid, "volcano_crater_out", VolcanoCrater.TowardValley);
         Use("beds", BedMap.Bake(new Vector2(-regionSize, -regionSize), span));
         // The shader's tunnel cut-outs hold exactly one entry per cliff.
@@ -198,13 +197,6 @@ internal sealed class TerrainView {
         if (show == overheadMountainCutaway) return;
         overheadMountainCutaway = show;
         RenderingServer.MaterialSetParam(materialRid, OverheadMountainCutaway, show);
-    }
-
-    /// <summary>Opens only the foreground rock that obscures the crater floor at play distance.</summary>
-    internal void SetVolcanoCraterCutaway(bool show) {
-        if (show == volcanoCraterCutaway) return;
-        volcanoCraterCutaway = show;
-        RenderingServer.MaterialSetParam(materialRid, VolcanoCraterCutaway, show);
     }
 
     internal void SetCoastalTide(float tide) => RenderingServer.MaterialSetParam(materialRid, CoastalTide, tide);

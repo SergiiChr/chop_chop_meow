@@ -229,6 +229,27 @@ public partial class WorldView : Node3D {
     private static readonly Color HeatHigh = new Color("ec552f");
     private static readonly Color HeatTick = new Color("f2e8cf");
     private readonly ShaderMaterial fog = new() { Shader = new Shader { Code = FogShader }, RenderPriority = (int)Material.RenderPriorityMax - 1 };
+    private static readonly ShaderMaterial CliffPlayerReveal = new() {
+        Shader = new Shader { Code = """
+            shader_type spatial;
+            render_mode unshaded, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+            uniform sampler2D scene_depth : hint_depth_texture, filter_nearest;
+            void fragment() {
+                float depth = texture(scene_depth, SCREEN_UV).r;
+                #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+                depth = 2.0 * depth - 1.0;
+                #endif
+                vec4 seen = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, depth, 1.0);
+                // The margin keeps nearer parts of the figure from revealing themselves through its own surface.
+                if (seen.z / seen.w - VERTEX.z < 0.9) discard;
+                float edge = 1.0 - max(0.0, dot(NORMAL, VIEW));
+                ALBEDO = mix(vec3(0.60, 0.48, 0.29), vec3(0.97, 0.86, 0.65), edge);
+                ALPHA = 0.87;
+            }
+            """ },
+        RenderPriority = (int)Material.RenderPriorityMax,
+    };
+    private ActorRig? cliffRevealedPlayer;
     private MeshInstance3D fogCover = null!;
     private Image explored = null!;
     private ImageTexture exploredTexture = null!;
@@ -591,6 +612,8 @@ public partial class WorldView : Node3D {
     /// <summary>How far below the middle of the screen the player stands, as a share of the screen's height.</summary>
     private const float BelowMiddle = .02f;
     private Vector2? outsideShed;
+    private float VolcanoOverheadShare => !CoveredView && !badlandsShown && Layer == Layer.Surface && CameraOn == null && !EnvironmentReview
+        ? VolcanoCrater.OverheadViewShare(World.Player) : 0;
 
     /// <summary>Keeps the camera on the player; called before any projection so input sees the current frame.</summary>
     private void SyncCamera() {
@@ -639,7 +662,8 @@ public partial class WorldView : Node3D {
             SetFirstPersonBackground(false);
         }
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
-        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Pitch), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
+        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Mathf.Lerp(Pitch, 58, VolcanoOverheadShare));
+        float across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
         var back = To3(OverheadCamera.RotateGround(new Vector2(across, across)), MathF.Sin(pitch))
             .Rotated(Vector3.Up, Mathf.DegToRad(turn));
@@ -1195,11 +1219,20 @@ public partial class WorldView : Node3D {
         coast.Fish.Sync(World.FishSchools, World.Time);
         bats.Update(World, World.Time, belowShown, tunnelShown || Layer == Layer.Underground);
         UpdateLook(dt);
-        bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !CoveredView && !badlandsShown;
+        bool volcanoPlayerReveal = !FirstPerson && VolcanoOverheadShare > 0;
+        bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !CoveredView && !badlandsShown && !volcanoPlayerReveal;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
-        terrainView.SetVolcanoCraterCutaway(!FirstPerson && !CoveredView && CameraOn == null && VolcanoCrater.FloorAt(World.Player).HasValue);
+        RevealCliffPlayer(volcanoPlayerReveal ? playerRig : null);
         UpdateFog();
         overlay.QueueRedraw();
+    }
+
+    /// <summary>Shows the obscured parts of the player without opening a hole in the cliff.</summary>
+    private void RevealCliffPlayer(ActorRig? rig) {
+        if (rig == cliffRevealedPlayer) return;
+        if (cliffRevealedPlayer is ActorRig old && GodotObject.IsInstanceValid(old.Root)) SetOverride(old.Root, null);
+        if (rig != null) SetOverride(rig.Root, CliffPlayerReveal);
+        cliffRevealedPlayer = rig;
     }
 
     /// <summary>

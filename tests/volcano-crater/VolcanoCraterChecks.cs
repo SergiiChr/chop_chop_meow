@@ -8,7 +8,21 @@ using static WorkerSteps;
 using static WorldSteps;
 
 internal static class VolcanoCraterChecks {
-    internal static void Run(GameData data) => Test(CheckPlayersReachTheVolcanoCraterAndBringSulfurBack, data);
+    internal static void Run(GameData data) {
+        Test(CheckTheCraterReceivesMiddaySun, data);
+        Test(CheckPlayersReachTheVolcanoCraterAndBringSulfurBack, data);
+    }
+
+    private static void CheckTheCraterReceivesMiddaySun(GameData data) {
+        var world = new World(data);
+        var shade = new TerrainShade(world);
+        var sun = SkyLight.At(data.Sunset / 2, data.Sunset).Direction;
+        foreach (var deposit in world.ThingsOf(ThingKind.SulfurDeposit)) {
+            var at = deposit.Pos;
+            var ray = new ShadeRay(new Vector3(at.X, world.WalkingHeight(at) + .25f, at.Y), sun);
+            Require(!shade.Blocks(ray, badlands: false), "the rock should leave the crater's Sulfur deposits in direct midday sunlight");
+        }
+    }
 
     private static void CheckPlayersReachTheVolcanoCraterAndBringSulfurBack(GameData data) {
         var world = new World(data);
