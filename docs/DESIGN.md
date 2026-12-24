@@ -2090,11 +2090,11 @@ The survey, trimming progress and direction of the turn save and travel with the
 The volcano crater and the approach below it are within the starting Valley claim.
 Three Mountain stairs segments from the western rock face meet a low opening in the crater rim.
 `VolcanoCrater` uses the same contour for the dry floor and the terrain, with the opening level with the third landing.
-The uneven rim bounds the walkable floor under open sky. Players and loaded workers use the same stairs and floor in both directions.
+The crater forms a bowl under open sky, with a broken crest, gullies in the inner walls and gentler slopes below its rim. Players and loaded workers use the same stairs and floor in both directions.
 The overhead camera looks down more steeply around the approach and crater. A silhouette shows the player through cliff rock when it blocks the view.
 Overhead clicks on the crater floor use its height for ground targeting and placement previews.
-Two exposed Sulfur deposits hold 12 Sulfur each. Players gather them by hand, and the exposed rock remains after the yellow crusts are spent.
-The host owns the remaining stock and saves it with the other resources.
+Two deposits where the inner walls meet the floor hold 12 Sulfur each. Players gather the yellow crusts by hand, leaving exposed rock as the crusts are spent.
+The host owns the remaining stock. Earlier settlements with floor deposits move them to the walls when loaded, keeping their IDs and stock.
 
 ### Gravel paths
 

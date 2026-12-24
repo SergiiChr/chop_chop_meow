@@ -1452,7 +1452,7 @@ Walk up and mark the next segment at the upper tread. Turn it by up to 45° to f
 The treads meet across the full width of the stairs. Workers can use the steps in either direction while carrying a barrel.
 A survey marker can be removed before the rock is trimmed.
 
-The open-air volcano crater in the western range has two yellow Sulfur deposits on its dry floor.
+The open-air volcano crater in the western range has two yellow Sulfur deposits on its inner walls, where the rock rises from the dry floor.
 Mountain stairs can reach the opening in its rim. Gather the deposits by hand once you reach them.
 Their Sulfur runs out as you gather it.
 

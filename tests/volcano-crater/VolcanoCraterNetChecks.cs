@@ -14,7 +14,7 @@ public partial class Game {
         var home = guest.Pos;
         int hostSulfur = Hosted.Backpack[SulfurDeposit.Item], guestSulfur = guest.Backpack[SulfurDeposit.Item];
         int stock = deposit.Remaining;
-        Warp(guest, deposit.Pos + Vector2.Right);
+        Warp(guest, deposit.Pos.MoveToward(VolcanoCrater.Center, 1));
         Signal("volcano-crater-ready");
         await Until(() => guest.Backpack[SulfurDeposit.Item] > guestSulfur, "the guest gathering Sulfur on the host");
         Require(guest.Backpack[SulfurDeposit.Item] - guestSulfur == stock - deposit.Remaining, "the host should deduct what the guest gathered from the shared deposit");
@@ -30,7 +30,7 @@ public partial class Game {
         var deposit = world.ThingsOf(ThingKind.SulfurDeposit)[0];
         int stock = deposit.Remaining;
         int sulfur = world.Backpack[SulfurDeposit.Item];
-        await Until(() => world.Player.DistanceTo(deposit.Pos + Vector2.Right) < .04f, "the guest standing on the crater floor");
+        await Until(() => world.Player.DistanceTo(deposit.Pos.MoveToward(VolcanoCrater.Center, 1)) < .04f, "the guest standing beside the crater wall");
         int craterWarp = world.Me.Warp;
         float aimHeight = world.WalkingHeight(deposit.Pos) + .27f;
         await Until(() => view.Pick(view.Screen(deposit.Pos, aimHeight))?.Id == deposit.Id, "the elevated Sulfur deposit under the pointer");

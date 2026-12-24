@@ -20,7 +20,7 @@ internal static class VolcanoCraterChecks {
         foreach (var deposit in world.ThingsOf(ThingKind.SulfurDeposit)) {
             var at = deposit.Pos;
             var ray = new ShadeRay(new Vector3(at.X, world.WalkingHeight(at) + .25f, at.Y), sun);
-            Require(!shade.Blocks(ray, badlands: false), "the rock should leave the crater's Sulfur deposits in direct midday sunlight");
+            Require(!shade.Blocks(ray, badlands: false), $"the rock should let midday sunlight reach the Sulfur deposit at {at}");
         }
     }
 
@@ -53,6 +53,8 @@ internal static class VolcanoCraterChecks {
         Require(deposits.Length == 2, "the starting crater should contain two Sulfur deposits");
         foreach (var deposit in deposits) {
             Require(LandClaims.At(deposit.Pos) == LandClaims.Starting, "the Sulfur deposits should stand in the starting claim");
+            var beyond = deposit.Pos + craterFloor.DirectionTo(deposit.Pos) * .7f;
+            Require(!world.CanStand(beyond), "Sulfur should lie at the foot of the crater wall");
             WalkPlayerTo(world, deposit.Pos);
             Require(world.GatherBlock(deposit) == null, "the player should be able to gather Sulfur by hand");
             for (int i = 0; i < 12 && deposit.Remaining > 0; i++) world.Gather(deposit, 3);
@@ -69,10 +71,13 @@ internal static class VolcanoCraterChecks {
         foreach (var at in bases.Reverse().Append(approach)) WalkPlayerTo(world, at);
         const int collected = 24;
         Require(world.Backpack["sulfur"] == collected, "the player should return with both deposits' Sulfur");
+        var wall = deposits[0].Pos;
+        deposits[0].Pos = new Vector2(55, 158.5f);
         var loaded = new World(data, generate: false);
         loaded.Deserialize(world.Serialize());
         Require(loaded.Backpack["sulfur"] == collected && loaded.Things.Where(t => World.ResourceItem(t) == "sulfur").Count(t => t.Remaining == 0) == 2,
             "saving and loading should keep the carried Sulfur and leave both deposits depleted");
         Require(loaded.CanStand(summit), "the loaded settlement should still have its route to the crater");
+        Require(loaded.Find(deposits[0].Id)?.Pos == wall, "an original floor deposit should move to the wall without changing its ID or stock");
     }
 }

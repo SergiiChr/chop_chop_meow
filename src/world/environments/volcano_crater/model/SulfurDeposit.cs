@@ -1,6 +1,6 @@
 namespace ChopChopMeow;
 
-/// <summary>The finite Sulfur stock exposed on the crater floor.</summary>
+/// <summary>The finite Sulfur stock exposed on the inner crater walls and reachable from the floor.</summary>
 internal static class SulfurDeposit {
     internal const string Item = "sulfur", Color = "f1d64e";
     internal const int Stock = 12;

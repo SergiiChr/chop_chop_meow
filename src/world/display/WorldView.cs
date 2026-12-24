@@ -615,6 +615,14 @@ public partial class WorldView : Node3D {
     private float VolcanoOverheadShare => !CoveredView && !badlandsShown && Layer == Layer.Surface && CameraOn == null && !EnvironmentReview
         ? VolcanoCrater.OverheadViewShare(World.Player) : 0;
 
+    private float OverheadPitch() {
+        float approach = VolcanoOverheadShare;
+        if (approach == 0) return Pitch;
+        // Show more of the basin as the player leaves the upper tread and enters the crater.
+        float basin = 1 - Mathf.SmoothStep(5.25f, 8.5f, World.Player.DistanceTo(VolcanoCrater.Center));
+        return Mathf.Lerp(Pitch, Mathf.Lerp(58, 68, basin), approach);
+    }
+
     /// <summary>Keeps the camera on the player; called before any projection so input sees the current frame.</summary>
     private void SyncCamera() {
         var followed = World.Player;
@@ -662,7 +670,7 @@ public partial class WorldView : Node3D {
             SetFirstPersonBackground(false);
         }
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
-        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Mathf.Lerp(Pitch, 58, VolcanoOverheadShare));
+        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? OverheadPitch());
         float across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
         var back = To3(OverheadCamera.RotateGround(new Vector2(across, across)), MathF.Sin(pitch))
@@ -850,6 +858,17 @@ public partial class WorldView : Node3D {
         return distance < float.MaxValue;
     }
 
+    private static bool RaySulfur(Vector3 origin, Vector3 direction, SulfurDepositProp deposit, out float distance) {
+        var foot = deposit.Root.Position;
+        RayHits(origin - Vector3.Up * foot.Y, direction, new Vector2(foot.X, foot.Z), deposit.Hits, out distance);
+        foreach (var local in deposit.CrustCenters) {
+            var crust = foot + local;
+            if (RayCylinder(origin, direction, new Vector2(crust.X, crust.Z), new Hit(.36f, crust.Y - .08f, crust.Y + .14f), out float hit))
+                distance = Math.Min(distance, hit);
+        }
+        return distance < float.MaxValue;
+    }
+
     private bool RayPier(Vector3 origin, Vector3 direction, Thing pier, out float distance) {
         var into = new Basis(Vector3.Up, pier.Rotation);
         origin = into * (origin - To3(pier.Pos));
@@ -1034,6 +1053,7 @@ public partial class WorldView : Node3D {
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
+                    : PropOf(drawn.Id) is SulfurDepositProp sulfur ? RaySulfur(origin, direction, sulfur, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
@@ -3594,7 +3614,8 @@ public partial class WorldView : Node3D {
                 : PointerAnchor(hovered);
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
             string title = hovered.Kind == ThingKind.Pile && InSight(hovered) ? World.PileTitle(hovered) : WorldModels.Label(World.Data, hovered);
-            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), title);
+            float ground = hovered.Kind == ThingKind.SulfurDeposit ? RestsAt(hovered).Y : hovered.CaveFloor ?? 0;
+            Tag(Screen(at, ground + top + .2f) - new Vector2(0, 8), title);
         }
         foreach (var w in World.Workers) {
             if (!World.Sees(w) || PassageShown && !InShownPassage(w.Pos) || w.Id != HoverWorker && w.Id != Selection.Worker) continue;

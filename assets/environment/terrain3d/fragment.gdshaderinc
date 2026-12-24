@@ -71,12 +71,17 @@
         palette = mix(palette, vec3(0.24, 0.25, 0.23), smoothstep(38.0, 53.0, v_vertex.y) * 0.55);
         vec2 crater_offset = v_vertex.xz - volcano_crater;
         vec2 crater = vec2(dot(crater_offset, volcano_crater_out), dot(crater_offset, vec2(volcano_crater_out.y, -volcano_crater_out.x)));
-        float scoria = (1.0 - smoothstep(12.0, 20.0, length(crater * vec2(1.0, 0.86)))) * (1.0 - smoothstep(10.0, 17.0, crater.x));
+        float crater_radius = length(crater);
+        float scoria = (1.0 - smoothstep(12.0, 21.0, crater_radius)) * (1.0 - smoothstep(12.0, 19.0, crater.x));
         if (scoria > 0.0) {
-            float bands = sin(v_vertex.y * 2.4 + crater.x * 0.4 + crater.y * 0.26 + grain * 2.6) * 0.5 + 0.5;
-            float iron = smoothstep(0.47, 0.8, grain) * (0.3 + 0.7 * bands);
-            vec3 scoria_color = mix(vec3(0.116, 0.10, 0.092), vec3(0.30, 0.212, 0.141), iron);
-            palette = mix(palette, scoria_color * (0.85 + bands * 0.3), scoria);
+            float wall = smoothstep(5.1, 6.7, crater_radius) * (1.0 - smoothstep(10.2, 13.0, crater_radius));
+            float tilt = sin(crater.x * 1.2 - crater.y * 0.56) * 0.46;
+            float bands = sin(v_vertex.y * 3.4 + crater.x * 0.52 + crater.y * 0.32 + grain * 2.0 + tilt) * 0.5 + 0.5;
+            float streak = sin(crater.x * 2.7 + crater.y * 3.9 + v_vertex.y * 0.65 + grain * 2.0) * 0.5 + 0.5;
+            vec3 ash = mix(vec3(0.110, 0.106, 0.103), vec3(0.195, 0.177, 0.153), grain);
+            vec3 layers = mix(vec3(0.099, 0.088, 0.079), vec3(0.226, 0.181, 0.143), bands);
+            layers = mix(layers, vec3(0.34, 0.30, 0.23), smoothstep(0.52, 0.95, streak) * (0.28 + 0.34 * bands));
+            palette = mix(palette, mix(ash, layers, wall), scoria);
             bare = max(bare, scoria);
         }
         float detail = dot(ALBEDO, LUMA) / MEAN;

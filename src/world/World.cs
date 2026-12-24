@@ -3739,6 +3739,9 @@ public sealed partial class World {
         if (loaded.Boars == null || loaded.Boars.Any(b => b == null || !b.Valid()) || loaded.Boars.Select(b => b.Id).Distinct().Count() != loaded.Boars.Count)
             throw new InvalidOperationException("This save holds an invalid Badlands boar.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        foreach (var deposit in loaded.Things.Of(ThingKind.SulfurDeposit)) VolcanoCrater.MoveDepositToWall(deposit);
+        foreach (var memory in loaded.Remembered.Values)
+            if (memory.Kind == ThingKind.SulfurDeposit) VolcanoCrater.MoveDepositToWall(memory);
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Farms.ApplySeason(Season);
