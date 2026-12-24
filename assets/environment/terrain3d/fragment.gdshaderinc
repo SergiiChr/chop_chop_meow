@@ -74,14 +74,10 @@
         float crater_radius = length(crater);
         float scoria = (1.0 - smoothstep(12.0, 21.0, crater_radius)) * (1.0 - smoothstep(12.0, 19.0, crater.x));
         if (scoria > 0.0) {
-            float wall = smoothstep(5.1, 6.7, crater_radius) * (1.0 - smoothstep(10.2, 13.0, crater_radius));
-            float tilt = sin(crater.x * 1.2 - crater.y * 0.56) * 0.46;
-            float bands = sin(v_vertex.y * 3.4 + crater.x * 0.52 + crater.y * 0.32 + grain * 2.0 + tilt) * 0.5 + 0.5;
-            float streak = sin(crater.x * 2.7 + crater.y * 3.9 + v_vertex.y * 0.65 + grain * 2.0) * 0.5 + 0.5;
-            vec3 ash = mix(vec3(0.110, 0.106, 0.103), vec3(0.195, 0.177, 0.153), grain);
-            vec3 layers = mix(vec3(0.099, 0.088, 0.079), vec3(0.226, 0.181, 0.143), bands);
-            layers = mix(layers, vec3(0.34, 0.30, 0.23), smoothstep(0.52, 0.95, streak) * (0.28 + 0.34 * bands));
-            palette = mix(palette, mix(ash, layers, wall), scoria);
+            float weathering = texture(patches, crater / 48.0 + vec2(0.5)).r;
+            vec3 ash = mix(vec3(0.119, 0.114, 0.107), vec3(0.18, 0.165, 0.145), weathering);
+            vec3 wall_rock = mix(vec3(0.103, 0.095, 0.087), vec3(0.22, 0.187, 0.15), weathering);
+            palette = mix(palette, mix(ash, wall_rock, bare), scoria);
             bare = max(bare, scoria);
         }
         float detail = dot(ALBEDO, LUMA) / MEAN;

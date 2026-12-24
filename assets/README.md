@@ -270,7 +270,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   A compost pile adds a raised border of two stacked planks on each side and shows one mound for all it holds.
   The 6×6 farm yard has a dirt pad inside a fitted log frame.
 - `MountainStairProp` draws the survey marker, stone treads, masonry support and downhill guard rail. The treads share their dimensions with the walking surface.
-- `VolcanoCrater` shapes the broken crest, inner gullies and the stair opening in the range. Terrain3D draws bands of exposed rock on the walls and ash on the basin floor.
+- `VolcanoCrater` shapes the broken crest, inner gullies and the stair opening in the range. Terrain3D draws weathered rock on the walls and ash on the basin floor.
   `SulfurDepositProp` fits yellow crusts to the wall and its foot. The crusts come away as the deposit is worked, and their pieces are used for the item icon and the heap.
   The rim and exposed rock take their direction from [Smithsonian Global Volcanism Program crater photographs](https://volcano.si.edu/gallery/ShowImage.cfm?photo=GVP-00778) and [wall deposits](https://volcano.si.edu/gallery/ShowImage.cfm?photo=GVP-00783).
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
