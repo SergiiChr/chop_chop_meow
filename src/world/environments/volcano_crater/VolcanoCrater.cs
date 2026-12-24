@@ -96,15 +96,20 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         if (at.X is < 56 or > 84 || at.Y is < 136 or > 161) return crater;
 
         // Follow the grade of the three segments. Leave the contour beside the path for the stair cut and masonry to meet.
-        float distance = 5, height = crater;
+        float distance = float.PositiveInfinity, height = crater, bank = 0;
         foreach (var segment in approach) {
             float along = AlongTread(at, segment);
-            float edge = at.DistanceTo(segment.Base + segment.Up * along);
+            var offset = at - (segment.Base + segment.Up * along);
+            float edge = offset.Length();
             if (edge >= distance) continue;
             distance = edge;
             height = segment.BaseHeight + along * MountainStairSegment.Rise / MountainStairSegment.Length;
+            // The bank above the middle of the route rises over a broader slope.
+            float run = segment.BaseHeight / MountainStairSegment.Rise * MountainStairSegment.Length + along;
+            float uphill = -offset.Dot(segment.Up.Orthogonal());
+            bank = Mathf.SmoothStep(5, 8, run) * (1 - Mathf.SmoothStep(14, 17.5f, run)) * Mathf.SmoothStep(1, 2.2f, uphill);
         }
-        return Mathf.Lerp(height, crater, Mathf.SmoothStep(2.25f, 5, distance));
+        return Mathf.Lerp(height, crater, Mathf.SmoothStep(Mathf.Lerp(2.25f, 1.8f, bank), Mathf.Lerp(5, 6.6f, bank), distance));
     }
 
     private static float ShapeCrater(Vector2 at, float mountain) {

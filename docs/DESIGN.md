@@ -2090,6 +2090,7 @@ The survey, trimming progress and direction of the turn save and travel with the
 The volcano crater and the approach below it are within the starting Valley claim.
 Three Mountain stairs segments from the western rock face meet a low opening in the crater rim.
 `VolcanoCrater` uses the same contour for the dry floor and the terrain, with the opening level with the third landing.
+The bank above the middle of the stair route rises gradually into the rock face.
 The crater forms a bowl under open sky, with a broken crest, gullies in the inner walls and gentler slopes below its rim. Players and loaded workers use the same stairs and floor in both directions.
 The overhead camera looks down more steeply around the approach and crater. A silhouette shows the player through cliff rock when it blocks the view.
 Overhead clicks on the crater floor use its height for ground targeting and placement previews.
