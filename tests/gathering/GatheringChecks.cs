@@ -19,6 +19,8 @@ public static class GatheringChecks {
         Test(CheckGathererHoldsALoadNothingTakesAndDoesJobsThatNeedNoHands, data);
         Test(CheckWorkerCutsWoodUntilTwelveAreInHand, data);
         Test(CheckWoodcutterFellsATreeAndSplitsBothItsLogs, data);
+        Test(CheckWoodcutterResumesCuttingWhenGroundClears, data);
+        Test(CheckWoodcutterKeepsTheExistingJobForTheSecondLog, data);
         Test(CheckGathererGoesOnToTheNextSpotUntilTheirHandsAreFull, data);
         Test(CheckCarriedGoodsGoToTheNearestOfAStationAndFilteredStorage, data);
         Test(CheckFuelGoesStraightIntoAFuelSlotThatBurnsIt, data);
@@ -221,6 +223,53 @@ public static class GatheringChecks {
         Require(chest.Inventory["wood"] == 42 && world.Find(tree.Id) == null && world.ThingsOf(ThingKind.FallenTrunk).Count == 0
             && world.ThingsOf(ThingKind.Log).Count == 0 && world.Backpack["wood"] == 0,
             "one woodcutter should carry all 42 split Wood to storage after cutting both Logs from the trunk");
+    }
+
+    private static void CheckWoodcutterResumesCuttingWhenGroundClears(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Spawn;
+        Give(world, "steel_axe");
+        var tree = world.Add(ThingKind.Tree, at + Vector2.Right * 2, 42);
+        HoldGather(world, tree, 18);
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single();
+        var blocker = world.Add(ThingKind.Chest, trunk.Pos);
+        var store = TakeEverything(world, world.Add(ThingKind.Chest, at + Vector2.Down * 4));
+        var cutter = AddWorker(world, trunk.Pos + Vector2.Down);
+        cutter.Tool = "steel_axe";
+        world.SetDuty(cutter, trunk, JobKind.Gather, true);
+        Work(world, 20, () => cutter.Status.Contains("clear ground", StringComparison.OrdinalIgnoreCase));
+        Require(trunk.Progress == 2 && trunk.Remaining == 42 && World.HasDuty(cutter, trunk.Id, JobKind.Gather)
+            && cutter.Status.Contains("clear ground", StringComparison.OrdinalIgnoreCase), "the woodcutter should keep their job while the final cut is blocked");
+        world.Player = trunk.Pos + Vector2.Right;
+        Require(world.Construction.Dismantle(blocker), "the player should be able to clear the obstruction");
+        Work(world, 120, () => store.Inventory["wood"] == 42);
+        Require(world.Find(trunk.Id) == null && store.Inventory["wood"] == 42, "the woodcutter should resume the same job and store all the Wood");
+    }
+
+    private static void CheckWoodcutterKeepsTheExistingJobForTheSecondLog(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Spawn;
+        Give(world, "steel_axe");
+        var tree = world.Add(ThingKind.Tree, at + Vector2.Right * 2, 42);
+        HoldGather(world, tree, 18);
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single();
+        HoldGather(world, trunk, 6);
+        var logs = world.ThingsOf(ThingKind.Log);
+        var first = logs[0];
+        var second = logs[1];
+        var nextTree = world.Add(ThingKind.Tree, at + Vector2.Down * 6, 42);
+        TakeEverything(world, world.Add(ThingKind.Chest, at + Vector2.Down * 3));
+        var cutter = AddWorker(world, first.Pos + Vector2.Down);
+        cutter.Tool = "steel_axe";
+        world.SetDuty(cutter, first, JobKind.Gather, true);
+        world.SetDuty(cutter, nextTree, JobKind.Gather, true);
+        world.SetDuty(cutter, second, JobKind.Gather, true);
+        Work(world, 60, () => world.Find(first.Id) == null);
+        Require(world.Find(first.Id) == null, "the worker should finish the first Log");
+        Require(cutter.Jobs.OfType<Duty>().Select(duty => duty.Thing).SequenceEqual(new[] { nextTree.Id, second.Id }),
+            "finishing the first Log should leave one job for the second Log in its original position");
+        world.SetDuty(cutter, second, JobKind.Gather, false);
+        Require(cutter.Jobs.OfType<Duty>().Single().Thing == nextTree.Id, "removing the second Log's job should keep the other job");
     }
 
     private static void CheckToolsGateMiningAndFelling(GameData data) {

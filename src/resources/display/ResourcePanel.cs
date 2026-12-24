@@ -41,15 +41,14 @@ public partial class ResourcePanel(PageTools tools, Thing subject) : ThingPage(t
     }
 
     private void GatherNote() {
-        if (thing.Kind == ThingKind.FallenTrunk) {
-            var shortcut = TooltipTemplate.ShortcutRow(new("Hold", "Cut with an axe", MouseButton.Right), fontSize: 14);
-            AddChild(shortcut);
-            live.Watch(() => world.GatherBlock(thing) == null, allowed => shortcut.Visible = allowed);
-        }
+        var shortcut = thing.Kind == ThingKind.FallenTrunk
+            ? TooltipTemplate.ShortcutRow(new("Hold", "Cut with an axe", MouseButton.Right), fontSize: 14) : null;
+        if (shortcut != null) AddChild(shortcut);
         string? hint = thing.Kind == ThingKind.Water ? "Hold RMB to drink or fill a container." : null;
         var note = Style.Wrapped("", 14, Style.Beige);
         AddChild(note);
         live.Watch(() => world.GatherBlock(thing) ?? hint, message => {
+            if (shortcut != null) shortcut.Visible = message == null;
             note.Text = message ?? "";
             note.Visible = message != null;
         });

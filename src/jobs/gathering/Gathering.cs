@@ -73,19 +73,25 @@ internal class Gathering {
         if (rule?.GoneWhenSpent == true) world.S.Things.Remove(spot);
         if (spot.Kind == ThingKind.Log && spot.OfTree != 0) {
             foreach (var sameTrunk in world.ThingsOf(ThingKind.Log)) {
-                if (sameTrunk.OfTree != spot.OfTree || sameTrunk.HeavyOrderBy != 0) continue;
-                World.MoveTo(w, spot.Id, sameTrunk);
+                if (sameTrunk.OfTree != spot.OfTree || sameTrunk.HeavyOrderBy != 0 && !World.HasDuty(w, sameTrunk.Id, JobKind.Gather)) continue;
+                FollowTreeWork(w, spot, sameTrunk);
                 return true;
             }
         }
         if (spot.Kind == ThingKind.Log && spot.OfTree != 0 && world.CanWork(w, ThingKind.Stump)) {
             foreach (var stump in world.ThingsOf(ThingKind.Stump)) {
                 if (stump.OfTree != spot.OfTree || stump.Remaining <= 0) continue;
-                World.MoveTo(w, spot.Id, stump);
+                FollowTreeWork(w, spot, stump);
                 return true;
             }
         }
         if (!world.NextSpot(w, spot.Id, spot.Kind == ThingKind.Log ? ThingKind.Tree : spot.Kind, spot.Pos)) w.Loading = false;
         return true;
+    }
+
+    /// <summary>Keeps a job already in the list in its original place when work on the same tree reaches it.</summary>
+    private void FollowTreeWork(Worker w, Thing spent, Thing next) {
+        if (World.HasDuty(w, next.Id, JobKind.Gather)) world.TakeDuty(w, spent, JobKind.Gather);
+        else World.MoveTo(w, spent.Id, next);
     }
 }

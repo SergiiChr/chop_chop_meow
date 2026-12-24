@@ -1192,21 +1192,22 @@ public sealed partial class World {
             _ => "Depleted. Look for another deposit."
         };
         // Workers fetch their tools from a tool station instead of needing them carried, and carry off whatever they dig up.
-        if (worker) return null;
-        if (GatherRules.Of(t.Kind)?.Needs is string kind && BestTool(kind) == null) return kind switch {
-            "axe" => t.Kind switch {
-                ThingKind.FallenTrunk => "An axe is required to cut a fallen trunk.",
-                ThingKind.Log => "An axe is required to split a Log.",
-                _ => "An axe is required to chop a tree."
-            },
-            "shovel" => Phrase("A shovel is required to dig up the ", Lower(Data.Name(t.Kind)), "."),
-            "net" => "A bug net is required to catch a firebug.",
-            _ => "A pickaxe is required to mine."
-        };
-        if (t.Kind == ThingKind.Firebug) return "Swing the bug net at the firebug to catch it.";
-        // A stump, a bush or a nettle comes out whole, so all of it has to fit.
-        if (GatherRules.Of(t.Kind)?.Shape is GatherShape.Dug or GatherShape.Plucked && S.Backpack.Room(ResourceItem(t)) < t.Remaining) return Phrase(Phrase("No room in your backpack for ", Number(t.Remaining), " "), Lower(Data.Name(ResourceItem(t))), ".");
-        return null;
+        if (!worker) {
+            if (GatherRules.Of(t.Kind)?.Needs is string kind && BestTool(kind) == null) return kind switch {
+                "axe" => t.Kind switch {
+                    ThingKind.FallenTrunk => "An axe is required to cut a fallen trunk.",
+                    ThingKind.Log => "An axe is required to split a Log.",
+                    _ => "An axe is required to chop a tree."
+                },
+                "shovel" => Phrase("A shovel is required to dig up the ", Lower(Data.Name(t.Kind)), "."),
+                "net" => "A bug net is required to catch a firebug.",
+                _ => "A pickaxe is required to mine."
+            };
+            if (t.Kind == ThingKind.Firebug) return "Swing the bug net at the firebug to catch it.";
+            // A stump, a bush or a nettle comes out whole, so all of it has to fit.
+            if (GatherRules.Of(t.Kind)?.Shape is GatherShape.Dug or GatherShape.Plucked && S.Backpack.Room(ResourceItem(t)) < t.Remaining) return Phrase(Phrase("No room in your backpack for ", Number(t.Remaining), " "), Lower(Data.Name(ResourceItem(t))), ".");
+        }
+        return t.Kind == ThingKind.FallenTrunk ? FallenTrunk.CutBlock(this, t) : null;
     }
     /// <summary>Whether the season allows bushes to grow new berries.</summary>
     public bool BerriesCanRegrow => Season != Season.Winter;

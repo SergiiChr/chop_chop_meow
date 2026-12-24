@@ -9,6 +9,7 @@ internal static class HeavyCarryChecks {
     public static void Run(GameData data) {
         Test(CheckSharedStrengthAddsUp);
         Test(CheckOnePlayerFellsAnAdultTreeCutsItsTrunkAndSplitsALog, data);
+        Test(CheckFinalCutWaitsForRoomToLiftTheLogs, data);
         Test(CheckSaveKeepsTheFallenTrunkAndPartlySplitLogs, data);
         Test(CheckWorkersCarryALogCutFromATrunk, data);
         Test(CheckOneWorkerCannotLiftTheSteelBeam, data);
@@ -45,6 +46,38 @@ internal static class HeavyCarryChecks {
         Require(logs.Count == 1 && logs[0] == other && world.Backpack["wood"] == wood + 21, "one player splits one Log into ordinary Wood at its spot");
         HoldGather(world, other, 6);
         Require(logs.Count == 0 && world.Backpack["wood"] == wood + 42, "both Logs together should yield the full Wood from the tree");
+    }
+
+    private static void CheckFinalCutWaitsForRoomToLiftTheLogs(GameData data) {
+        var world = EmptyWorld(data);
+        Give(world, "steel_axe");
+        var tree = world.Add(ThingKind.Tree, Terrain.Spawn + new Vector2(2, 0), 42);
+        HoldGather(world, tree, 18);
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk)[0];
+        for (int i = 0; i < 2; i++) {
+            world.Player = trunk.Pos + Vector2.Right;
+            world.Gather(trunk, data.GatherSeconds);
+        }
+        var blocker = world.Add(ThingKind.Chest, trunk.Pos);
+        AddWorker(world, trunk.Pos + Vector2.Left * 2);
+        AddWorker(world, trunk.Pos + Vector2.Right * 2);
+        HoldGather(world, trunk, 6);
+        Require(world.Find(trunk.Id) == trunk && trunk.Progress == 2 && trunk.Remaining == 42 && world.ThingsOf(ThingKind.Log).Count == 0,
+            "a chest in the carriers' standing room should leave both cuts and all the Wood in the fallen trunk");
+        Require(world.GatherBlock(trunk)?.Contains("clear ground", System.StringComparison.OrdinalIgnoreCase) == true,
+            "the player should be told why the final cut is blocked");
+        world.Deserialize(world.Serialize());
+        var savedTrunk = world.Find(trunk.Id)!;
+        Require(savedTrunk.Progress == 2 && savedTrunk.Remaining == 42, "the blocked cut should still be ready to finish after loading");
+        Require(world.Construction.Dismantle(world.Find(blocker.Id)!), "the player should be able to clear the obstruction");
+        HoldGather(world, savedTrunk, 6);
+        var logs = world.ThingsOf(ThingKind.Log);
+        Require(logs.Count == 2 && logs[0].Remaining + logs[1].Remaining == 42, "clearing ground should let the same cut finish without losing Wood");
+        var log = logs[0];
+        Require(world.HeavyCarry.Start(log, log.Pos + Vector2.Down * 3, false), "the newly cut Log should have room for both carriers");
+        world.HeavyCarry.Stop(log.Id);
+        var other = logs[1];
+        Require(world.HeavyCarry.Start(other, other.Pos + Vector2.Down * 3, false), "the other Log should have room for both carriers too");
     }
 
     private static void CheckSaveKeepsTheFallenTrunkAndPartlySplitLogs(GameData data) {

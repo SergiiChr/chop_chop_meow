@@ -40,6 +40,9 @@ internal static class FallenTrunk {
 
     private static float LogOffset => (LogLoad.Length + CutGap) * .5f;
 
+    internal static string? CutBlock(World world, Thing trunk) => trunk.Progress >= CutStrokes - 1 && !TryLayout(world, trunk, out _)
+        ? "Clear ground around the fallen trunk to finish the cut." : null;
+
     private static bool Fits(CarryClearance clearance, Vector2 center, float angle, bool two) {
         if (!two) return clearance.Fits(new(center, angle));
         var offset = Vector2.FromAngle(angle) * LogOffset;
@@ -56,23 +59,28 @@ internal static class FallenTrunk {
 
     /// <summary>A stroke works across the trunk. The last stroke replaces it with one or two independent loads.</summary>
     internal static Thing? Cut(World world, Thing trunk) {
-        if (++trunk.Progress < CutStrokes) return null;
+        if (trunk.Progress < CutStrokes - 1) { trunk.Progress++; return null; }
+        if (!TryLayout(world, trunk, out float angle)) return null;
         int wood = trunk.Remaining;
         bool two = LogCount(wood) == 2;
-        float angle = trunk.Rotation;
-        // A building or tide can have reached the trunk while it lay there. Try other ways to set the Logs down around the same cut.
-        var clearance = new CarryClearance(world, LogLoad, indexTrees: false);
-        foreach (float turn in Turns) {
-            if (!Fits(clearance, trunk.Pos, trunk.Rotation + turn, two)) continue;
-            angle += turn;
-            break;
-        }
         Vector2 offset = two ? Vector2.FromAngle(angle) * LogOffset : Vector2.Zero;
         world.S.Things.Remove(trunk);
         // The first Log takes over the removed trunk's empty inventory.
         var first = Drop(world, trunk, trunk.Pos - offset, angle, two ? wood - wood / 2 : wood, trunk.Inventory);
         if (two) Drop(world, trunk, trunk.Pos + offset, angle, wood / 2);
         return first;
+    }
+
+    // A building or tide can have reached the trunk while it lay there. Try other ways to set the Logs down around the same cut.
+    private static bool TryLayout(World world, Thing trunk, out float angle) {
+        var clearance = new CarryClearance(world, LogLoad, indexTrees: false);
+        bool two = LogCount(trunk.Remaining) == 2;
+        foreach (float turn in Turns) {
+            angle = trunk.Rotation + turn;
+            if (Fits(clearance, trunk.Pos, angle, two)) return true;
+        }
+        angle = trunk.Rotation;
+        return false;
     }
 
     private static Thing Drop(World world, Thing trunk, Vector2 position, float angle, int wood, Inventory? inventory = null) {

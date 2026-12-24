@@ -969,6 +969,7 @@ There are no iron tools; iron bars only go into buildings and steel.
 `HeavyLoad.Of` supplies the physical dimensions and weight of a world Log or Steel beam. `Strength.Meets` compares the combined Strength of a crew against the weight of a lift or the resistance of a push. One ordinary person supplies one unit and either heavy load requires two. Digging continues to use its own work rates.
 
 Felling with an axe leaves a stump and `ThingKind.FallenTrunk`. The fallen trunk keeps the tree's Wood yield in `Thing.Remaining`. Successive axe strokes cut it into one or two grounded `ThingKind.Log` loads, which together keep the same yield. The server gives Wood to the player or worker who splits a grounded Log with an axe.
+The final stroke uses the same clearance check as lifting a Log. When no tested direction has room, the trunk keeps its Wood and its progress until the ground clears.
 
 A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
 
