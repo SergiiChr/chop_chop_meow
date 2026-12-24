@@ -201,9 +201,12 @@ internal sealed class HumanCorpseProp : Prop {
             yaw - .55f * lag.Y, -.08f * raised + .43f * DeerPose.ImpaleShake(heldFor).Y - .81f * lag.Y));
         var loose = ActorAnimation.Flow(heldFor, ImpaleKeys);
         var shaken = loose with {
-            Twist = loose.Twist + 32 * lag.Y, Sway = 26 * lag.Y,
-            RaiseL = loose.RaiseL + 29 * limbs.Y, RaiseR = loose.RaiseR - 25 * limbs.Y,
-            KneeL = loose.KneeL + 21 * limbs.Y, KneeR = loose.KneeR - 13 * limbs.Y
+            Twist = loose.Twist + 32 * lag.Y,
+            Sway = 26 * lag.Y,
+            RaiseL = loose.RaiseL + 29 * limbs.Y,
+            RaiseR = loose.RaiseR - 25 * limbs.Y,
+            KneeL = loose.KneeL + 21 * limbs.Y,
+            KneeR = loose.KneeR - 13 * limbs.Y
         };
         var attached = Pose.Lerp(handoff?.Pose ?? new Pose(), shaken, Mathf.SmoothStep(0, .10f, heldFor));
         rig.Show(attached, null, false);
