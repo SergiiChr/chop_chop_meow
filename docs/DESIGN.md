@@ -950,6 +950,7 @@ A fleeing deer bounds faster than a player can sprint on open ground and returns
 A deer with support can kick with its front hooves. A stag can first lower its antlers and then charge along the direction it faced as it prepared.
 Both attacks damage a player through the usual combat and recovery rules, including a knockback on a hit that leaves them standing.
 `DeerBody` supplies the body sections used to pick, strike or shoot a valley deer. A hit interrupts the deer's attack.
+In first person, inspection and melee targeting use the nearest hit when a deer and a worker line up. In the overhead view, the worker keeps priority.
 A fatal hit keeps the deer and its ID in `DeerHabitat.Herd` with zero health and `DeerActivity.Downed`, so the body survives save and load and appears in every window.
 The body cannot fight, browse or add to a nearby deer's Aggression. Its former route stays occupied while the body remains.
 

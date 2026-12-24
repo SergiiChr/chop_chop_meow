@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Frames actual deer visits and hoofprints in the release build.</summary>
 internal sealed class DeerReview(World world, WorldView view) {
     public void Show(string scene) {
-        if (scene is "flee" or "kick" or "charge" or "hunt") { ShowHunt(scene); return; }
+        if (scene is "flee" or "kick" or "charge" or "hunt" or "targeting") { ShowHunt(scene); return; }
         var at = Terrain.Spawn - Terrain.Sideways * 10;
         world.Player = at + Terrain.Seaward * 7;
         world.S.Things.RemoveAll(t => t.CaveFloor == null && (t.Kind == ThingKind.Berries || t.Pos.DistanceTo(at) < 6));
@@ -67,7 +67,8 @@ internal sealed class DeerReview(World world, WorldView view) {
         var at = Terrain.Point(105, 0);
         world.Player = at - Terrain.Seaward * 15;
         Advance(8);
-        var subject = world.Deer.Herd.Single(d => d.Antlers == (scene != "kick"));
+        bool targeting = scene == "targeting";
+        var subject = world.Deer.Herd.Single(d => d.Antlers == (scene != "kick" && !targeting));
         var other = world.Deer.Herd.Single(d => d != subject);
         view.CameraTurn = Launch.Number("--camera-turn", 0);
         view.CameraPitch = Launch.Number("--camera-pitch", 36);
@@ -76,10 +77,23 @@ internal sealed class DeerReview(World world, WorldView view) {
         view.CameraOn = at - toward * 2;
         world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Kind != ThingKind.Water && t.Pos.DistanceSquaredTo(at) < 25 * 25);
         Place(subject, at, -toward);
-        bool support = scene is "kick" or "charge";
+        bool support = scene is "kick" or "charge" or "targeting";
         Place(other, at + toward.Orthogonal() * (support ? 5.5f : 20), -toward);
         world.Player = at - toward * (scene == "hunt" ? 5.2f : 6.3f);
         world.SelectInHand("steel_axe");
+        if (targeting) {
+            world.Player = at - toward * 1.25f;
+            subject.Health = 15;
+            world.S.Workers.Add(new Worker { Id = world.S.NextId++, Name = "Worker", WageDebt = 1, Pos = at + toward * .78f + toward.Orthogonal() * .26f });
+            view.FirstPersonPreview = true;
+            view.Face(toward);
+            view.Look(new Vector2(0, 95));
+            if (Launch.Has("--deer-auto")) {
+                view.GetTree().CreateTimer(1.0).Timeout += () => PointAt(subject, MouseButton.Left, DeerBody.ChestHeight);
+                view.GetTree().CreateTimer(2.1).Timeout += () => PointAt(subject, MouseButton.Right, DeerBody.ChestHeight);
+            }
+            return;
+        }
         if (scene == "hunt") {
             var gun = world.Shotguns.NewEmpty();
             gun.Contents!.Add(Shotguns.Shell, Shotguns.Barrels);

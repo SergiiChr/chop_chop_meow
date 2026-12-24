@@ -1041,9 +1041,26 @@ public partial class WorldView : Node3D {
     private static readonly Hit[] PersonHit = { new(.38f, 0, 1.75f) };
     public Worker? PickWorker(Vector2 screen, float thingDistance = float.MaxValue) {
         SyncCamera();
-        var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
-        // Overhead clicks prefer workers. From eye level the object in front takes the click.
-        Worker? best = null; float nearest = FirstPerson ? thingDistance : float.MaxValue;
+        float nearest = FirstPerson ? thingDistance : float.MaxValue;
+        return PickWorker(camera.ProjectRayOrigin(screen), camera.ProjectRayNormal(screen), ref nearest);
+    }
+
+    /// <summary>Overhead clicks prefer workers. From eye level the closest animal, worker or scenery takes the click.</summary>
+    internal (Worker? Worker, ValleyDeer? Deer) PickWorkerOrDeer(Vector2 screen, float thingDistance, bool livingOnly = false) {
+        SyncCamera();
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        bool firstPerson = FirstPerson;
+        float nearest = firstPerson ? thingDistance : float.MaxValue;
+        var worker = PickWorker(origin, direction, ref nearest);
+        if (!firstPerson && worker != null) return (worker, null);
+        if (!firstPerson) nearest = thingDistance;
+        var deer = PickDeer(origin, direction, ref nearest, livingOnly);
+        return deer == null ? (worker, null) : (null, deer);
+    }
+
+    private Worker? PickWorker(Vector3 origin, Vector3 direction, ref float nearest) {
+        Worker? best = null;
         foreach (var w in World.Workers) {
             if (!World.Sees(w) || PassageShown && !InShownPassage(w.Pos)) continue;
             var feet = WorkerFeet(w);
