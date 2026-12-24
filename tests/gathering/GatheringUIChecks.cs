@@ -150,8 +150,15 @@ public partial class Game {
         await ReleaseGather(windowPoint);
         var log = await CutSmallFallenTrunk(tree.Id);
         Require(world.Backpack["wood"] == wood, "cutting the fallen trunk should leave its Wood in a grounded Log");
+        var logModel = (await Until(() => view.PropOf(log.Id) as HeavyCarryProp, prop => prop is { Shown: true },
+            "the grounded Log ready to chop", 2))!;
         var cut = RightPress(log.Pos, .18f);
         await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 4, "an axe splitting the Log into Wood", 8);
+        var split = await Until(() => logModel.Splitting, motion => motion is { AtStrike: true, ShowingPieces: true },
+            "the Log breaking apart on the finishing axe strike", 2);
+        var rig = view.PlayerRig;
+        var axeHead = rig.Root.GlobalTransform * rig.Holds(ActorRig.AxeHeadPoint);
+        Require(split!.Touches(axeHead) && !logModel.Body.Visible, "the axe head must touch the Log when the pieces take its place");
         await ReleaseGather(cut);
         // Keep the four Wood obtained in this opening gather for the construction checks that follow.
         RemoveThings(Hosted, t => t.Kind == ThingKind.Stump && t.OfTree == tree.Id);

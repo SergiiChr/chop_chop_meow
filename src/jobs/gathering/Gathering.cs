@@ -70,7 +70,7 @@ internal class Gathering {
         }
         w.Loading = w.Bag.Room(item) > 0;
         if (spot.Remaining > 0) return true;
-        if (rule?.GoneWhenSpent == true) world.S.Things.Remove(spot);
+        if (rule?.GoneWhenSpent == true) world.FinishGatheredThing(spot, -w.Id);
         if (spot.Kind == ThingKind.Log && spot.OfTree != 0) {
             foreach (var sameTrunk in world.ThingsOf(ThingKind.Log)) {
                 if (sameTrunk.OfTree != spot.OfTree || sameTrunk.HeavyOrderBy != 0 && !World.HasDuty(w, sameTrunk.Id, JobKind.Gather)) continue;

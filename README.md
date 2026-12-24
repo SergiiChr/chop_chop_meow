@@ -1180,6 +1180,7 @@ In a haul group, every carry for a chest or crate ranks with an input short of a
 Felling a tree with an axe leaves its fallen trunk and stump. Hold the right mouse button on the fallen trunk to cut it into Logs. An adult tree normally gives two Logs, and smaller trees can give one.
 The final cut needs enough clear, dry ground for both carriers at each Log. If the ground is blocked, the trunk keeps its cuts and its Wood until there is room.
 One person can hold the same button on a grounded Log with an axe to split it into Wood on the spot. The chopped pieces go into the backpack and fuel campfires or go into the usual Wood recipes. A woodcutter fells trees, cuts their fallen trunks and splits the Logs, hauling the Wood as their hands fill.
+The finishing axe strike breaks the Log into short pieces that scatter across the ground.
 
 ### Heavy carrying
 

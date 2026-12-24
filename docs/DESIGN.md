@@ -853,6 +853,7 @@ who works a station only with its slotted tool and is drawn with it, or a player
 Felling a tree (`Chop`, `SteelChop`) is a stroke from the side: the axe is wound round to the left at shoulder height and swung across, almost level, into the trunk's flank.
 The shoulders turn through the stroke, the grip turns the blade to cut sideways (`Pose.Grip`, which `ActorRig` applies at the right fist), and the left fist is put on the handle just past the right (`ActorAnimation.TwoHanded`).
 Cutting a fallen trunk or splitting a Log (`CutGroundedWood`) brings the axe down onto the top of the wood.
+The host sends the cutter and the spent Log together. A window already showing the Log finishes the cutter’s axe stroke and scatters short pieces of Wood at contact.
 An axe swung in the air with Space or a click takes turns between two strokes.
 The first (`AxeSwing`, `SteelAxeSwing`) goes up overhead and comes straight down in front; the second (`AxeSweep`, `SteelAxeSweep`, `ActorAnimation.SweepKeys`) is wound far round behind the left shoulder and swept wide across the front at chest height and on round to the right, in one stroke.
 A torch is swung bent over at the waist with the knees giving (`ActorAnimation.TorchSwingKeys`), so its flame passes low enough to reach a wolf.

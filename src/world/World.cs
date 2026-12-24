@@ -438,6 +438,7 @@ public sealed class SaveState {
     public List<BadlandsBoar> Boars { get; set; } = new();
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
+    internal readonly List<LogSplit> LogSplits = new();
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> whose wolves are out tonight.</summary>
     public int DensOut { get; set; }
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> a blast has brought down: no wolf comes out of it again.</summary>
@@ -864,6 +865,7 @@ public sealed partial class World {
     /// <summary>Spends carried coins; coins stored elsewhere do not count.</summary>
     public bool Pay(int amount) => amount <= Coins && S.Backpack.Remove(Inventory.Coins, amount) == amount;
     public Thing? Find(int id) => S.Things.Find(id);
+    internal ListView<LogSplit> RecentLogSplits => new(S.LogSplits);
     /// <summary>Tells the acting player, or everyone while the tick runs the shared world.</summary>
     public void Say(string message) {
         if (everyone || S.Actor.Id == LocalId) Notify?.Invoke(message);
@@ -1267,12 +1269,17 @@ public sealed partial class World {
         amount = S.Backpack.Add(item, amount); t.Remaining -= amount;
         if (CaveBlockage.Is(t) && amount > 0 && t.Remaining == 0) t.Progress = Time;
         if (amount == 0) { Say("Backpack full. Store or sell some supplies."); return; }
-        if (t.Remaining <= 0 && rule?.GoneWhenSpent == true) S.Things.Remove(t);
+        if (t.Remaining <= 0 && rule?.GoneWhenSpent == true) FinishGatheredThing(t, ActorId);
         Chip(t, tool);
         if (t.Kind == ThingKind.LeafSpot) { LeafSpots.Gather(t, S.Backpack); FishingRod.FindWorm(); }
         Got(item);
         if (Diary.HiddenIn(t.Kind) is var find and not DiaryFind.None) Diary.Roll(find, t.Pos);
     }
+
+    internal void FinishGatheredThing(Thing thing, int cutter) {
+        if (S.Things.Remove(thing) && thing.Kind == ThingKind.Log) S.LogSplits.Add(new(thing.Id, cutter, Time));
+    }
+
     private void PickUp(Thing t) {
         string item = ResourceItem(t);
         int amount = S.Backpack.Add(item, t.Remaining); t.Remaining -= amount;
@@ -3294,6 +3301,8 @@ public sealed partial class World {
         everyone = true;
         float before = S.Time;
         S.AdvanceTime(dt);
+        for (int i = S.LogSplits.Count - 1; i >= 0; i--)
+            if (Time - S.LogSplits[i].At > LogSplit.FreshFor) S.LogSplits.RemoveAt(i);
         Workshops.BeginTick();
         if (SeasonChanged is { } changed && SeasonCalendar.OnDay(DayAt(before)) != Season) changed(Season);
         Firebugs.Age();

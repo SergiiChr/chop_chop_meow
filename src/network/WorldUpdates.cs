@@ -21,6 +21,7 @@ public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte FishSchoolRelocations = (byte)'h';
     public const byte Boar = (byte)'a';
     public const byte Temperature = (byte)'z';
+    public const byte LogSplits = (byte)'l';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>
@@ -133,6 +134,7 @@ public sealed class WorldUpdates {
         Keep(snapshot, new EntryKey(EntryKey.Paths, 0));
         Write(snapshot, new EntryKey(EntryKey.Sand, 0), s.StrippedSand, UpdateJson.Default.HashSetInt32);
         Write(snapshot, new EntryKey(EntryKey.FishSchoolRelocations, 0), s.FishSchoolRelocations, UpdateJson.Default.DictionaryInt32FishSchoolRelocation);
+        if (s.LogSplits.Count > 0) Write(snapshot, new EntryKey(EntryKey.LogSplits, 0), s.LogSplits, UpdateJson.Default.ListLogSplit);
         Write(snapshot, new EntryKey(EntryKey.Pipes, 0), s.SteelPipes, UpdateJson.Default.DictionaryInt32PipeTile);
         Write(snapshot, new EntryKey(EntryKey.PipeWater, 0), s.PipeWater, UpdateJson.Default.DictionaryInt32Double);
         Write(snapshot, new EntryKey(EntryKey.PipeJam, 0), s.PipeJam, UpdateJson.Default.DictionaryInt32Double);

@@ -296,6 +296,7 @@ public partial class WorldView : Node3D {
     public override void _Ready() {
         World.Replaced += () => {
             combatReactions.Clear(); localWindup.Clear(); corpseStarts.Clear();
+            logSplitting.Clear();
             worldReplaced = true; Footpaths.Clear(); counterHits.Clear(); playerSleep.Clear();
             foreach (var other in others.Values) other.Sleep.Clear();
         };
@@ -395,6 +396,7 @@ public partial class WorldView : Node3D {
         // Effects hang beside the valley's scene, not in it, so a burst shows underground too: only what a player sees makes one.
         BuildEffects(this);
         WarmImpactBlood(warmStage);
+        LogSplitMotion.Warm(warmStage);
         blasts = new BlastView(this, this);
         BlastView.Warm(warmStage);
         shotguns = new ShotgunView(this, scene);
@@ -1153,6 +1155,7 @@ public partial class WorldView : Node3D {
         bool moved = dt > 0 || worldReplaced;
         if (moved || EnvironmentReview) {
             RememberCorpseStarts();
+            AdvanceLogSplits(dt);
             ferries.Sync(World, dt, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview, drawsAt ??= DrawsAt);
             UpdateActors(dt);
         }
@@ -1315,10 +1318,13 @@ public partial class WorldView : Node3D {
         if (heavy == null && !World.Me.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
         bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
+        var split = heavy == null && door == null && !World.Mauled && !World.Dead && !World.Me.BoarHit.HasValue
+            ? FinishLogSwing(World.Me.Id, at, ref action, ref target, ref subject) : null;
+        at = split?.StandAt(at) ?? at;
         bool stopped = HitStopped(World.Player);
         // By a blow that has just landed the body holds its pose, drawn where the game has it.
-        player.Update(at, action, target, stopped ? 0 : dt, heavy != null || aims || (door?.Backing ?? false),
-            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me),
+        player.Update(at, action, target, stopped ? 0 : dt, heavy != null || aims || split != null || (door?.Backing ?? false),
+            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: split?.SwingTime ?? KindlingTime(action, World.Me),
             paced: door == null && heavy == null ? SurfaceStep.Paced(at, World.Me.SurfaceCrossing, default) : null);
         if (FirstPerson && door == null && heavy == null &&
             action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle or ActorAction.Aim) {
@@ -1326,7 +1332,7 @@ public partial class WorldView : Node3D {
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
         }
-        player.Mark = Mark(subject, player, action);
+        player.Mark = split == null ? Mark(subject, player, action) : LogSplitMark(player, split);
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
@@ -1385,16 +1391,19 @@ public partial class WorldView : Node3D {
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
             var carried = World.HeavyCarry.InHands(worker.HeavyCarryId);
             if (carried != null) { work = walking ? ActorAction.Walk : ActorAction.Idle; facing = carried.Pos; assignment = null; }
+            var workerSplit = carried == null && deck == null && !atRubble
+                ? FinishLogSwing(-worker.Id, worker.Pos, ref work, ref facing, ref assignment) : null;
+            var workerAt = workerSplit?.StandAt(worker.Pos) ?? worker.Pos;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
-            state.Update(worker.Pos, work, facing, dt, backing: carried != null || aboard || atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
-                eating: campfire.Eating, playedTime: hop >= 0 ? hop * Ferries.HopSeconds : null,
-                paced: carried == null ? SurfaceStep.Paced(worker.Pos, World.Remote ? null : worker.SurfaceCrossing, World.ReportedCrossings.GetValueOrDefault(-worker.Id)) : null);
+            state.Update(workerAt, work, facing, dt, backing: carried != null || aboard || atRubble || workerSplit != null, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
+                eating: campfire.Eating, playedTime: workerSplit?.SwingTime ?? (hop >= 0 ? hop * Ferries.HopSeconds : null),
+                paced: carried == null ? SurfaceStep.Paced(workerAt, World.Remote ? null : worker.SurfaceCrossing, World.ReportedCrossings.GetValueOrDefault(-worker.Id)) : null);
             if (pickingTunnel || assignment?.Kind == ThingKind.Tunnel && work == ActorAction.Hammer) {
                 float swing = worker.TunnelWorkClock;
                 state.Time = Math.Clamp(swing, 0, ActorAnimation.Duration(work));
             }
-            state.Mark = Mark(assignment, state, work);
+            state.Mark = workerSplit == null ? Mark(assignment, state, work) : LogSplitMark(state, workerSplit);
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
             var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
             string? vessel = waterTool ? Vessels.LookOf(World.Data, worker.Tool, toolUnit) : null;
@@ -1611,11 +1620,14 @@ public partial class WorldView : Node3D {
             }
             bool aims = heavy == null && AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
+            var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.BoarHit.HasValue
+                ? FinishLogSwing(p.Id, at, ref action, ref facing, ref subject) : null;
+            at = split?.StandAt(at) ?? at;
             bool stopped = HitStopped(p.Pos);
-            state.Update(at, action, facing, stopped ? 0 : dt, heavy != null || aims || (door?.Backing ?? steered),
-                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p),
+            state.Update(at, action, facing, stopped ? 0 : dt, heavy != null || aims || split != null || (door?.Backing ?? steered),
+                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: split?.SwingTime ?? KindlingTime(action, p),
                 paced: door == null && heavy == null ? SurfaceStep.Paced(at, null, World.ReportedCrossings.GetValueOrDefault(p.Id)) : null);
-            state.Mark = Mark(subject, state, action);
+            state.Mark = split == null ? Mark(subject, state, action) : LogSplitMark(state, split);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
@@ -2310,8 +2322,51 @@ public partial class WorldView : Node3D {
         World.Find(thing.HumanCorpseId)?.HumanCorpse is { VisibleAfter: 0 } corpse &&
         World.Time - corpse.DiedAt < HumanCorpseProp.RecoveryBoxSeconds;
 
-    /// <summary>Whether a model whose thing has left the world plays its way out: a felled tree, and a stump or bush that was dug out rather than built over.</summary>
-    private bool Departs(Prop prop) => prop is TreeProp || prop is DugProp && !BuiltOver(prop.Look.Pos);
+    /// <summary>Whether a felled tree, split Log or dug-out stump or bush plays its way out.</summary>
+    private bool Departs(Prop prop) => prop is TreeProp or HeavyCarryProp { Splitting: not null } || prop is DugProp && !BuiltOver(prop.Look.Pos);
+
+    private readonly List<LogSplitMotion> logSplitting = new();
+
+    private void AdvanceLogSplits(float dt) {
+        if (worldReplaced) return;
+        foreach (var split in World.RecentLogSplits) {
+            if (World.Time - split.At > LogSplit.FreshFor
+                || PropOf(split.Log) is not HeavyCarryProp { Shown: true, Look.Live: true, Splitting: null } log || !DrawsAt(log.Center)) continue;
+            var cutter = split.Cutter < 0 ? crew.TryGetValue(-split.Cutter, out var worker) ? worker.State : null
+                : split.Cutter == World.Me.Id ? player : others.GetValueOrDefault(split.Cutter)?.State;
+            float start = cutter?.Action == ActorAction.CutGroundedWood
+                ? ActorAnimation.Phase(ActorAction.CutGroundedWood, cutter.Time) * ActorAnimation.Duration(ActorAction.CutGroundedWood) : 0;
+            if (start >= LogSplitMotion.Strike) { start = 0; cutter?.RestartSwing(); }
+            float windup = cutter == null ? 0 : Math.Clamp(LogSplitMotion.Strike - start, .035f, .29f);
+            log.Splitting = new LogSplitMotion(log, split.Cutter, cutter?.Position, start, windup);
+            logSplitting.Add(log.Splitting);
+        }
+        for (int i = logSplitting.Count - 1; i >= 0; i--) {
+            var motion = logSplitting[i];
+            motion.Advance(dt);
+            if (motion.Finished) logSplitting.RemoveAt(i);
+        }
+    }
+
+    private LogSplitMotion? FinishLogSwing(int cutter, Vector2 at, ref ActorAction action, ref Vector2 facing, ref Thing? subject) {
+        if (action is not (ActorAction.CutGroundedWood or ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Carry)) return null;
+        for (int i = logSplitting.Count - 1; i >= 0; i--) {
+            var motion = logSplitting[i];
+            if (motion.Cutter != cutter || !motion.FinishingSwing || at.DistanceSquaredTo(motion.Center) > 1.5f * 1.5f) continue;
+            action = ActorAction.CutGroundedWood;
+            facing = motion.Center;
+            subject = null;
+            return motion;
+        }
+        return null;
+    }
+
+    private static Vector3 LogSplitMark(ActorState actor, LogSplitMotion motion) {
+        actor.PickingWall = false;
+        actor.Time = motion.SwingTime;
+        if (motion.AtAimedStrike) actor.Blend = 1;
+        return motion.AxeMark;
+    }
 
     /// <summary>Whether a thing is a rock or ore deposit, mined down piece by piece until it breaks apart.</summary>
     internal static bool Mined(ThingKind kind) => kind is ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter;
@@ -2335,6 +2390,16 @@ public partial class WorldView : Node3D {
     /// </summary>
     private bool Depart(Prop prop, float dt) {
         switch (prop) {
+            case HeavyCarryProp { Splitting: LogSplitMotion split }:
+                if (!split.ShowingPieces) {
+                    var rig = split.Cutter < 0 ? crew.TryGetValue(-split.Cutter, out var worker) ? worker.Rig : null
+                        : split.Cutter == World.Me.Id ? playerRig : others.GetValueOrDefault(split.Cutter)?.Rig;
+                    if (split.Contact(rig) is Vector3 hit) {
+                        Sounds?.Play("chop_tree", split.Center);
+                        Burst(hit, Mat("d9b07a"), 8, 2.6f, .48f, 9, .06f);
+                    }
+                }
+                return split.ShowPieces(World);
             case TreeProp tree:
                 // The wood gives as the tree starts to go: the tearing of a tall tree lasts about as long as its fall.
                 if (tree.Falling == null) {

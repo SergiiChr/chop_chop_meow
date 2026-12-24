@@ -42,10 +42,16 @@ public partial class Game {
             "the guest seeing the fallen trunk arrive from the host", 5);
         await ReleaseGather(held);
         var log = await CutSmallFallenTrunk(id);
-        await Until(() => view.PropOf(log.Id) is { Shown: true }, "the grounded Log being drawn on the guest", 3);
+        var logModel = (await Until(() => view.PropOf(log.Id) as HeavyCarryProp, prop => prop is { Shown: true },
+            "the grounded Log being drawn on the guest", 3))!;
         held = RightPress(log.Pos, .18f);
         await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 4,
             "the guest seeing the Log disappear and the Wood enter their backpack", 5);
+        bool sawSplit = false;
+        foreach (var split in world.RecentLogSplits)
+            if (split.Log == log.Id && split.Cutter == world.Me.Id) { sawSplit = true; break; }
+        Require(sawSplit, "the final axe stroke must reach the guest alongside the removed Log");
+        await Until(() => logModel.Splitting is { ShowingPieces: true }, "the guest seeing the Log break apart", 2);
         await ReleaseGather(held);
         Signal("trunk-split");
     }
