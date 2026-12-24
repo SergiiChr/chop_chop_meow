@@ -745,7 +745,7 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>
-    /// Where the ray meets the ground: the valley's, or the cave floor the player stands on while they are shown underground,
+    /// Where the ray meets the ground: the valley's, the crater floor in overhead play, or the cave floor shown underground,
     /// unless a height is given.
     /// Aiming up still gives tools a direction to swing, but no ground to click.
     /// </summary>
@@ -769,8 +769,11 @@ public partial class WorldView : Node3D {
             at = at.Round();
             return true;
         }
+        if (height == null && PickingCraterFloor && VolcanoCrater.RayFloor(origin, direction, out at)) return true;
         return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : 0), out at);
     }
+
+    private bool PickingCraterFloor => !belowShown && !FirstPerson && VolcanoCrater.FloorAt(World.Player).HasValue;
 
     private bool PointsAtTunnelOutline(Vector2 screen) {
         if (!tunnelOutline.Visible) return false;
@@ -3238,7 +3241,7 @@ public partial class WorldView : Node3D {
                 stairGhostSegment = segment;
                 shown.Tint = null;
             }
-        }
+        } else if (PickingCraterFloor && VolcanoCrater.FloorAt(at) is float craterFloor) floor = craterFloor;
         var surface = kind == ThingKind.GravelPath && sandIsland.Visible
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {

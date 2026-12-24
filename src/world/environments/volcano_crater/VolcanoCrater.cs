@@ -9,6 +9,7 @@ internal sealed class VolcanoCrater : IWalkingSurface {
     internal static readonly Vector2 TowardValley = Terrain.Sideways;
     internal const float CenterHeight = 6.12f;
     private const float EntranceHeight = 3 * MountainStairSegment.Rise, RimStretch = .86f, HeightReach = 24;
+    private const float FloorWaveHeight = .16f, FloorRippleHeight = .08f;
     private static readonly MountainStairSegment[] approach = BuildApproach();
     internal static ReadOnlySpan<MountainStairSegment> Approach => approach;
     private static readonly Vector2[] deposits = [new(55, 158.5f), new(58, 164)];
@@ -32,7 +33,7 @@ internal sealed class VolcanoCrater : IWalkingSurface {
     }
 
     private static float Floor(Vector2 offset) {
-        float shape = .16f * MathF.Sin(offset.X * .6f + offset.Y * .4f) + .08f * MathF.Sin(offset.Y * 1.3f - offset.X * .26f);
+        float shape = FloorWaveHeight * MathF.Sin(offset.X * .6f + offset.Y * .4f) + FloorRippleHeight * MathF.Sin(offset.Y * 1.3f - offset.X * .26f);
         return Mathf.Lerp(CenterHeight + shape, EntranceHeight, Mathf.SmoothStep(2.2f, 5.3f, offset.X));
     }
 
@@ -42,6 +43,24 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         if (offset.LengthSquared() <= 5.25f * 5.25f || offset.X is >= 0 and <= 8.15f && MathF.Abs(offset.Y) <= 1.55f)
             return Floor(offset);
         return null;
+    }
+
+    /// <summary>Finds where a downward overhead ray meets the crater's walkable floor.</summary>
+    internal static bool RayFloor(Vector3 origin, Vector3 direction, out Vector2 at) {
+        at = default;
+        if (direction.Y >= -1e-5f || origin.Y < EntranceHeight) return false;
+        float near = (EntranceHeight - origin.Y) / direction.Y;
+        float far = (CenterHeight - FloorWaveHeight - FloorRippleHeight - origin.Y) / direction.Y;
+        // Solve against the continuous floor before checking its edge, so a ray can enter the walkable area partway down.
+        for (int i = 0; i < 8; i++) {
+            float middle = (near + far) * .5f;
+            var point = origin + direction * middle;
+            if (point.Y > Floor(Offset(new Vector2(point.X, point.Z)))) near = middle;
+            else far = middle;
+        }
+        var hit = origin + direction * ((near + far) * .5f);
+        at = new Vector2(hit.X, hit.Z);
+        return FloorAt(at).HasValue;
     }
 
     float? IWalkingSurface.HeightAt(Vector2 at, out bool nearby) {
