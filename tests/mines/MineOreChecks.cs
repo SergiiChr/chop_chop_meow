@@ -13,11 +13,35 @@ using static WorldSteps;
 /// <summary>Real reserves, bootstrap ore and recovery from a saved mine.</summary>
 internal static class MineOreChecks {
     internal static void Run(GameData data) {
+        Test(CheckWorkerCarriesCoalAroundAChestInThePassage, data);
         Test(CheckFirstCliffsFundTheMineAndFirstSteelBatch, data);
         Test(CheckAnExposedDepositFeedsAWorkerCarry, data);
         Test(CheckMiningRecoversTheSurveyReserveExactly, data);
         Test(CheckPartialAndExhaustedDepositsSurviveAResume, data);
         Test(CheckABlastAtTheEntranceCannotResetTheMine, data);
+    }
+
+    private static void CheckWorkerCarriesCoalAroundAChestInThePassage(GameData data) {
+        var world = FundedWorld(data);
+        var cliff = Cliff.Of(ThingKind.Coal);
+        var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        while (mine.MineExcavated < 13) ExcavateLayer(world, mine);
+        var ore = world.ThingsOf(ThingKind.Coal)[1];
+        var passage = new MinePassage(mine);
+        world.Add(ThingKind.Chest, new Vector2(70, 128));
+        Require(!world.CanStand(passage.At(passage.Depth(ore.Pos))), "the chest must block the centre of the passage next to the deposit");
+        var receiver = TakeEverything(world, world.Add(ThingKind.Chest, cliff.MineSpot + cliff.Face * 3));
+        var worker = AddWorker(world, passage.Door);
+        worker.Tool = "steel_pick";
+        world.Assign(worker, ore);
+        Work(world, 45, () => ore.Remaining < 134);
+        Require(ore.Remaining == 130 && passage.Contains(worker.Pos) && worker.Pos.DistanceTo(ore.Pos) <= 1.35f,
+            $"the worker should mine within pickaxe reach inside the passage, but says '{worker.Status}' with {ore.Remaining} coal left");
+        Work(world, 45, () => receiver.Inventory["coal"] >= 12);
+        Require(receiver.Inventory["coal"] == 12 && ore.Remaining == 122 && world.ThingsOf(ThingKind.Coal)[0].Remaining == 134,
+            "the worker must deliver a load from the assigned deposit and leave the other deposit alone");
     }
 
     private static void CheckFirstCliffsFundTheMineAndFirstSteelBatch(GameData data) {

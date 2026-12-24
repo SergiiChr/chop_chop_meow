@@ -2576,6 +2576,7 @@ The nearer iron cliff supplies the bars for the first mine frame, reinforced fur
 Two surface deposits at each cliff preserve access before the frame is fitted.
 An advancing face exposes each interior deposit at a fixed depth and puts no ore into the stone output.
 A player works the deposit with a pickaxe from inside the passage. A worker assigned to Gather goes through the entrance, works the deposit and carries its ore to accepting storage.
+If an object blocks the centre of the passage beside the deposit, the worker looks for another clear stance within pickaxe reach inside the same mine.
 `MineOre.MaximumRecoverableAt` gives the survey the original mine reserve by item at a `Cliff`. Surface ore and loose pieces are outside that reserve.
 A surface deposit's loose chips come out of its supply.
 The host saves and sends `Thing.MineExcavated`, partial face work in `Thing.Progress`, and each exposed deposit's remaining ore and `Thing.MineDepositOf`.
