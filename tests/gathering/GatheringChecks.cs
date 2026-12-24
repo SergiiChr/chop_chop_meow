@@ -155,12 +155,12 @@ public static class GatheringChecks {
 
     private static void CheckCarriedGoodsGoToTheNearestOfAStationAndFilteredStorage(GameData data) {
         var world = EmptyWorld(data);
-        var tree = world.Add(ThingKind.Tree, new Vector2(10, 10), 4000);
+        var log = world.Add(ThingKind.Log, new Vector2(10, 10), World.TreeWood);
         var near = Bench(world, new Vector2(12, 10), "planks");
         var asking = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(20, 10)));
         asking.Inventory.Filter("wood", false, true);
         var open = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(11, 12)));
-        var cutter = Staff(world, tree, JobKind.Gather);
+        var cutter = Staff(world, log, JobKind.Gather);
         cutter.Tool = "steel_axe";
         Work(world, 60, () => near.Inventory["wood"] > 0);
         Require(near.Inventory["wood"] == 12 && open.Inventory["wood"] == 0, "wood should go to the table that saws it before a nearer chest with no filter");
@@ -171,11 +171,11 @@ public static class GatheringChecks {
 
     private static void CheckFuelGoesStraightIntoAFuelSlotThatBurnsIt(GameData data) {
         var world = EmptyWorld(data);
-        var tree = world.Add(ThingKind.Tree, new Vector2(10, 10), 4000);
+        var log = world.Add(ThingKind.Log, new Vector2(10, 10), World.TreeWood);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(13, 10));
         world.SetRecipe(furnace, "bread");
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(11, 12)));
-        var cutter = Staff(world, tree, JobKind.Gather);
+        var cutter = Staff(world, log, JobKind.Gather);
         cutter.Tool = "steel_axe";
         Work(world, 60, () => furnace.Burner!["wood"] > 0);
         Require(furnace.Burner!["wood"] == 12, $"wood should go into the fuel slot of a furnace that burns it: the slot holds {furnace.Burner["wood"]}");
