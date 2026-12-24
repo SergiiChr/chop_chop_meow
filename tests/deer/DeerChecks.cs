@@ -302,11 +302,24 @@ public static class DeerChecks {
             body.ShowAge(held + .12f, 0, (tine + moved, tine));
             Require(!body.Rig.Root.Basis.IsEqualApprox(heldAt.Basis), "the player should swing while staying attached");
 
+            body.LandAt(Vector3.Right * 1.8f);
             const float released = DeerDefense.ImpaleRelease + .09f;
             body.ShowAge(released, 0, (tine + moved, tine));
             var airborne = body.Rig.Root.Transform;
             body.ShowAge(released, 0, (tine + moved * 2, tine + moved));
             Require(body.Rig.Root.Transform.IsEqualApprox(airborne), "the released player should move independently of the stag");
+            var flung = body.Rig.ShownPose;
+            body.ShowAge(released + .17f, 0);
+            Require(body.Rig.ShownPose.KneeL != flung.KneeL && body.Rig.ShownPose.RaiseR != flung.RaiseR,
+                "the arms and legs should keep swinging after the stag lets go");
+
+            body.ShowAge(DeerDefense.ImpaleSeconds - .08f, 0);
+            var hip = body.Rig.Root.Transform * body.Rig.LegJoints(true).Hip;
+            var boot = body.Rig.Root.Transform * body.Rig.BootSole(true).Heel;
+            body.ShowAge(DeerDefense.ImpaleSeconds, 0);
+            var restingHip = body.Rig.Root.Transform * body.Rig.LegJoints(true).Hip;
+            Require(hip.DistanceTo(restingHip) < .04f && boot.Y > (body.Rig.Root.Transform * body.Rig.BootSole(true).Heel).Y,
+                "the hips should land before the boots settle");
         } finally { body.Root.Free(); }
     }
 

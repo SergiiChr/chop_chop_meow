@@ -15,10 +15,42 @@ internal sealed class HumanCorpseProp : Prop {
         RaiseL: -1, OutL: 34, ElbowL: 13, RaiseR: 6, OutR: 16, ElbowR: 19,
         SwingL: 8, KneeL: 15, FootL: -17, SplayL: 12, TurnL: 13,
         SwingR: 2, KneeR: 5, FootR: -12, SplayR: 6, TurnR: 8);
-    private static readonly Pose Impaled = new(Lean: -13, Twist: 7, Head: 14,
-        RaiseL: 26, OutL: 35, ElbowL: 31, RaiseR: -6, OutR: 31, ElbowR: 19,
-        SwingL: 15, KneeL: 36, SwingR: -17, KneeR: 21, SplayL: 9, SplayR: 14);
 
+    // The chest is caught first. The knees buckle, the boots sweep back and the arms swing through.
+    // After release the hips land first, then the shoulders and finally the heels.
+    private const float ImpaleLanding = DeerDefense.ImpaleSeconds - .12f;
+    private static readonly (float At, Pose Pose)[] ImpaleKeys = [
+        (0, new Pose()),
+        (.10f, new(Lean: -11, Twist: 6, Head: 8,
+            RaiseL: 19, OutL: 31, ElbowL: 35, RaiseR: 4, OutR: 24, ElbowR: 21,
+            SwingL: 21, KneeL: 43, SwingR: 13, KneeR: 25)),
+        (.29f, new(Lean: -3, Twist: 13, Head: 3,
+            RaiseL: 5, OutL: 47, ElbowL: 25, RaiseR: -22, OutR: 24, ElbowR: 22,
+            SwingL: 24, KneeL: 68, SwingR: -8, KneeR: 35, SplayL: 12, SplayR: 7)),
+        (.48f, new(Lean: 23, Twist: -7, Head: 40,
+            RaiseL: 41, OutL: 32, ElbowL: 17, RaiseR: 46, OutR: 23, ElbowR: 13,
+            SwingL: 36, KneeL: 38, SwingR: 14, KneeR: 20, SplayL: 9, SplayR: 15)),
+        (.68f, new(Lean: -13, Twist: 4, Head: -12,
+            RaiseL: 12, OutL: 27, ElbowL: 32, RaiseR: 3, OutR: 41, ElbowR: 25,
+            SwingL: 23, KneeL: 31, SwingR: 5, KneeR: 11, SplayL: 7, SplayR: 11)),
+        (.92f, new(Lean: 22, Twist: 2, Head: 37,
+            RaiseL: 34, OutL: 44, ElbowL: 14, RaiseR: 17, OutR: 22, ElbowR: 13,
+            SwingL: 31, KneeL: 52, SwingR: 1, KneeR: 34, SplayL: 12, SplayR: 9)),
+        (DeerDefense.ImpaleRelease, new(Lean: -14, Twist: 8, Head: 2,
+            RaiseL: 23, OutL: 33, ElbowL: 21, RaiseR: -6, OutR: 27, ElbowR: 19,
+            SwingL: 28, KneeL: 49, SwingR: 5, KneeR: 18, SplayL: 10, SplayR: 14)),
+        (1.32f, new(Lean: -11, Twist: -6, Head: -10,
+            RaiseL: 69, OutL: 52, ElbowL: 19, RaiseR: 37, OutR: 49, ElbowR: 11,
+            SwingL: 49, KneeL: 71, SwingR: 23, KneeR: 31, SplayL: 14, SplayR: 12)),
+        (1.51f, new(Lean: 4, Twist: -12, Head: 6,
+            RaiseL: 24, OutL: 61, ElbowL: 14, RaiseR: 4, OutR: 37, ElbowR: 24,
+            SwingL: 34, KneeL: 47, SwingR: 17, KneeR: 22, SplayL: 11, SplayR: 8)),
+        (ImpaleLanding, Resting with {
+            Lean = 9, Head = 16, RaiseL = 9, OutL = 49, RaiseR = 17, OutR = 25,
+            SwingL = 29, KneeL = 31, SwingR = 14, KneeR = 14
+        }),
+        (DeerDefense.ImpaleSeconds, Resting)
+    ];
     // The shoulder gives before the knees do, and the hands and head trail the body down.
     // The pelvis lands before the back, and the limbs go still a few frames after that.
     private static readonly (float At, Pose Pose)[] FallKeys = [
@@ -162,31 +194,23 @@ internal sealed class HumanCorpseProp : Prop {
         const float release = DeerDefense.ImpaleRelease;
         float heldFor = Math.Min(age, release);
         float raised = Mathf.SmoothStep(.04f, DeerPose.ImpaleLift, heldFor);
-        var lag = DeerPose.ImpaleShake(heldFor - .08f);
-        var limbs = DeerPose.ImpaleShake(heldFor - .14f);
-        float swing = 0.31f * MathF.Sin(11.5f * (heldFor - .08f)) * raised * MathF.Exp(-2.1f * heldFor);
-        var hanging = Basis.FromEuler(new Vector3(-.09f + .55f * raised + swing - .35f * lag.X,
-            yaw - .48f * lag.Y, -.12f * raised - .72f * lag.Y));
-        var loose = Impaled with {
-            Lean = Impaled.Lean - 27 * swing - 19 * lag.X,
-            Head = Impaled.Head + 42 * swing + 28 * limbs.X,
-            Twist = Impaled.Twist + 25 * lag.Y,
-            Sway = 24 * lag.Y,
-            RaiseL = Impaled.RaiseL + 34 * limbs.Y - 20 * swing,
-            RaiseR = Impaled.RaiseR - 29 * lag.Y + 24 * swing,
-            ElbowL = Impaled.ElbowL + 28 * limbs.X,
-            ElbowR = Impaled.ElbowR - 20 * limbs.Y,
-            SwingL = Impaled.SwingL + 43 * swing - 41 * limbs.X,
-            SwingR = Impaled.SwingR + 42 * swing - 23 * lag.X,
-            KneeL = Impaled.KneeL + 31 * limbs.Y,
-            KneeR = Impaled.KneeR - 29 * limbs.Y
+        var lag = DeerPose.ImpaleShake(heldFor - .10f);
+        var limbs = DeerPose.ImpaleShake(heldFor - .17f);
+        float swing = .34f * MathF.Sin(12 * (heldFor - .14f)) * raised * MathF.Exp(-2 * (heldFor - .25f));
+        var hanging = Basis.FromEuler(new Vector3(-.09f + .39f * raised + swing - .48f * lag.X,
+            yaw - .55f * lag.Y, -.08f * raised + .43f * DeerPose.ImpaleShake(heldFor).Y - .81f * lag.Y));
+        var loose = ActorAnimation.Flow(heldFor, ImpaleKeys);
+        var shaken = loose with {
+            Twist = loose.Twist + 32 * lag.Y, Sway = 26 * lag.Y,
+            RaiseL = loose.RaiseL + 29 * limbs.Y, RaiseR = loose.RaiseR - 25 * limbs.Y,
+            KneeL = loose.KneeL + 21 * limbs.Y, KneeR = loose.KneeR - 13 * limbs.Y
         };
-        var attached = Pose.Lerp(handoff?.Pose ?? new Pose(), loose, Mathf.SmoothStep(0, .23f, heldFor));
+        var attached = Pose.Lerp(handoff?.Pose ?? new Pose(), shaken, Mathf.SmoothStep(0, .10f, heldFor));
         rig.Show(attached, null, false);
         var hips = new Vector3(0, attached.HipHeight, attached.HipShift);
         // The tine catches the same point on the posed torso. The rest of the body can swing around that point.
         var chest = new Transform3D(Basis.Identity, hips) * rig.Torso.Transform * rig.Chest.Transform;
-        var caught = chest * new Vector3(0, .21f, .09f);
+        var caught = chest * new Vector3(-.075f, .21f, .065f);
         if (age < release) {
             if (tine is { } visible) lastTine = visible.Current;
             var onTine = lastTine ?? Vector3.Up * Mathf.Lerp(1.03f, 1.83f, raised);
@@ -198,12 +222,16 @@ internal sealed class HumanCorpseProp : Prop {
 
         // Sample the tine at the flick once. The released body follows its own path as the rack swings back.
         releasedTine ??= tine?.Release ?? lastTine ?? Vector3.Up * 1.83f;
-        float flight = Mathf.Clamp((age - release) / (DeerDefense.ImpaleSeconds - release), 0, 1);
+        const float duration = ImpaleLanding - release;
+        float air = Math.Min(age - release, duration);
+        float flight = air / duration;
         var releasedHip = releasedTine.Value - hanging * (caught - hips);
-        var pose = Pose.Lerp(attached, resting, Mathf.SmoothStep(.52f, 1, flight));
         var landedHip = ground * new Vector3(0, resting.HipHeight, resting.HipShift);
-        var center = releasedHip.Lerp(landedHip, flight) + Vector3.Up * (2.35f * flight * (1 - flight));
-        var basis = hanging.Slerp(ground.Basis, Mathf.SmoothStep(.02f, .9f, flight));
+        var center = releasedHip.Lerp(landedHip, flight) + Vector3.Up * Movement.Rise(air, duration);
+        // The turn starts on the flick and slows as the player's back comes level.
+        var basis = hanging.Slerp(ground.Basis, Mathf.Lerp(flight, Mathf.SmoothStep(0, .95f, flight), .53f));
+        var airborne = ActorAnimation.Flow(age, ImpaleKeys);
+        var pose = Pose.Lerp(attached, airborne, Mathf.SmoothStep(0, .08f, air));
         rig.Show(pose, null, false);
         rig.Root.Transform = new Transform3D(basis, center - basis * new Vector3(0, pose.HipHeight, pose.HipShift));
     }

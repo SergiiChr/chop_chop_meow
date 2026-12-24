@@ -18,13 +18,18 @@ internal sealed class ValleyDeerModel {
     private readonly float front, back, across;
 
     private readonly Func<Vector2, float> height;
-    private Vector3 headAtRest;
+    private Vector3 headAtRest, neckAtRest;
+
+    // The neck moves the whole rack, with the rest of the turn at the base of the skull.
+    private static Vector3 NeckTurn(Vector3 rack) => rack * new Vector3(.45f, .65f, .25f);
 
     internal (Vector3 Current, Vector3 Release) ImpaleTine {
         get {
             var tip = ValleyDeerShape.ImpaleTip;
-            var release = Basis.FromEuler(headAtRest + DeerPose.ImpaleShake(DeerDefense.ImpaleRelease));
-            return (head.GlobalTransform * tip, neck.GlobalTransform * (head.Position + release * tip));
+            var rack = DeerPose.ImpaleShake(DeerDefense.ImpaleRelease);
+            var turn = NeckTurn(rack);
+            var release = Basis.FromEuler(neckAtRest + turn) * (head.Position + Basis.FromEuler(headAtRest + rack - turn) * tip);
+            return (head.GlobalTransform * tip, neck.GetParent<Node3D>().GlobalTransform * release);
         }
     }
 
@@ -104,13 +109,15 @@ internal sealed class ValleyDeerModel {
         float air = 4 * flight * (1 - flight), run = defense.Run * walking;
         float boundStep = phase < duty ? Mathf.Lerp(.46f, -.46f, phase / duty) : Mathf.Lerp(-.46f, .46f, Mathf.SmoothStep(0, 1, flight));
         torso.Position += Vector3.Up * ((.21f * air - .06f) * run - .07f * defense.Pitch);
-        neck.Rotation = new Vector3(pose.Neck + defense.Neck - pitch * .27f + .024f * bounce * walking, pose.Yaw, 0);
+        neckAtRest = new Vector3(pose.Neck + defense.Neck - pitch * .27f + .024f * bounce * walking, pose.Yaw, 0);
+        var neckTurn = NeckTurn(defense.Rack);
+        neck.Rotation = neckAtRest + neckTurn;
         neckSkin.SetBonePoseRotation(1, neck.Quaternion);
         jaw.Rotation = new Vector3(pose.Jaw, 0, .04f * pose.Jaw);
         float watchFooting = (1 - strideScale) * .43f * walking;
         headAtRest = new Vector3(pose.Head + defense.Head + watchFooting + .046f * bounce * walking - pitch * .30f,
             .075f * walking * MathF.Sin(steps * MathF.Tau * .25f), 0);
-        head.Rotation = headAtRest + defense.Rack;
+        head.Rotation = headAtRest + defense.Rack - neckTurn;
 
         var toAnimal = Root.Transform.AffineInverse();
         var strideDirection = new Vector3(0, grade, 1).Normalized();

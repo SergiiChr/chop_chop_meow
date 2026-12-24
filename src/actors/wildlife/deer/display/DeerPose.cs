@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 /// <summary>Weight shifts, head angle and hoof placement for each stage of a valley deer's defense.</summary>
 internal readonly record struct DeerPose(float Run = 0, float Pitch = 0, float Neck = 0, float Head = 0, float Rear = 0,
     float Kick = 0, float Fall = 0, float StampLift = 0, float StampReach = 0, Vector3 Rack = default) {
-    internal const float ImpaleLift = .40f;
+    internal const float ImpaleLift = .34f;
 
     internal static DeerPose At(DeerActivity activity, float left) => activity switch {
         DeerActivity.Fleeing => new(Run: 1),
@@ -31,19 +31,25 @@ internal readonly record struct DeerPose(float Run = 0, float Pitch = 0, float N
 
     private static DeerPose Impale(float elapsed) {
         float lift = Mathf.SmoothStep(.03f, ImpaleLift, elapsed);
-        float rear = .15f * lift * (1 - Mathf.SmoothStep(.34f, .53f, elapsed));
+        float brace = Mathf.SmoothStep(.32f, .54f, elapsed);
+        float rear = .18f * lift * (1 - brace);
+        // The stag leans into each sweep before the head turns. Its weight follows the throw over the forelegs.
+        float dip = Mathf.SmoothStep(.61f, .75f, elapsed) - Mathf.SmoothStep(.75f, .98f, elapsed);
+        float thrust = Mathf.SmoothStep(.97f, 1.11f, elapsed) - Mathf.SmoothStep(1.15f, 1.48f, elapsed);
         var charge = Charge(1);
-        return new(Pitch: Mathf.Lerp(charge.Pitch, -.24f, lift), Neck: Mathf.Lerp(charge.Neck, -.43f, lift),
-            Head: Mathf.Lerp(charge.Head, -.13f, lift), Rear: rear, Rack: ImpaleShake(elapsed));
+        return new(Pitch: Mathf.Lerp(charge.Pitch, -.16f, lift) + .11f * brace + .09f * dip + .14f * thrust,
+            Neck: Mathf.Lerp(charge.Neck, -.12f, lift) + .16f * brace,
+            Head: Mathf.Lerp(charge.Head, -.09f, lift) + .09f * brace, Rear: rear, Rack: ImpaleShake(elapsed));
     }
 
-    /// <summary>The rack sweeps side to side, then snaps forward as the player comes off the tine.</summary>
+    /// <summary>The stag swings the load across, heaves it back, then drives the rack forward.</summary>
     internal static Vector3 ImpaleShake(float elapsed) {
-        float shake = elapsed - .48f;
-        float sweep = MathF.Sin(shake * MathF.Tau * 2.7f) * Mathf.SmoothStep(0, .1f, shake) *
-            (1 - Mathf.SmoothStep(.33f, .52f, shake));
-        float flick = Mathf.SmoothStep(.97f, 1.25f, elapsed) * (1 - Mathf.SmoothStep(1.25f, 1.62f, elapsed));
-        return new Vector3(.16f, .48f, -.24f) * sweep + new Vector3(.60f, -.31f, .27f) * flick;
+        float across = Mathf.SmoothStep(.35f, .56f, elapsed) - Mathf.SmoothStep(.56f, .79f, elapsed);
+        float back = Mathf.SmoothStep(.56f, .79f, elapsed) - Mathf.SmoothStep(.79f, 1.02f, elapsed);
+        float gather = Mathf.SmoothStep(.80f, 1.01f, elapsed) - Mathf.SmoothStep(1.01f, 1.22f, elapsed);
+        float flick = Mathf.SmoothStep(1.01f, 1.22f, elapsed) - Mathf.SmoothStep(1.22f, 1.62f, elapsed);
+        return new Vector3(.24f, .46f, -.25f) * across + new Vector3(.13f, -.59f, .29f) * back +
+            new Vector3(-.28f, .17f, -.10f) * gather + new Vector3(.65f, -.16f, .09f) * flick;
     }
 
     private static DeerPose Kicking(float elapsed) {
