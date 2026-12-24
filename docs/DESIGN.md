@@ -221,6 +221,7 @@ Simulation and data:
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
 | `src/resources/wood/display/FallenTrunkProp.cs` | The fallen trunk's tapered bark, branch stubs and axe contact |
+| `src/resources/wood/model/LogSplit.cs`, `src/resources/wood/display/LogSplitMotion.cs` | Which cutter finished a Log, and how the axe strike scatters its pieces |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
 | `src/actors/player/actions/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
 | `src/world/environments/terrain/plants/nettles/Nettles.cs`, `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` | Nettles coming up at nightfall, and a nettle plant's stems, leaves and flower strings, and the scanned sprigs its item is made of |

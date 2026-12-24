@@ -241,7 +241,7 @@ public static class ReplantingChecks {
 
     private static void CheckWoodcutterSkipsYoungTrees(GameData data) {
         var lot = Woodlot(data);
-        var young = lot.World.Add(ThingKind.Tree, new Vector2(13, 10), 21);
+        var young = lot.World.Add(ThingKind.Tree, lot.Next.Pos + Vector2.Left * 4, 21);
         young.TreeStage = 6;
         lot.World.Look();
         Work(lot.World, 30, () => lot.Next.Progress > 0);

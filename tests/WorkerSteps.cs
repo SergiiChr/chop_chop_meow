@@ -64,15 +64,16 @@ internal static class WorkerSteps {
         return (world, tree, bush, station);
     }
 
-    /// <summary>Starts a woodcutter on a tree of 5 wood, all in the player's sight.</summary>
+    /// <summary>Starts a woodcutter on a tree of 5 Wood in a clearing with room to fell and split both trees.</summary>
     public static Woodlot Woodlot(GameData data) {
         var world = EmptyWorld(data);
-        var tree = world.Add(ThingKind.Tree, new Vector2(10, 10), 5);
-        var next = world.Add(ThingKind.Tree, new Vector2(16, 10), 400);
-        var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(12, 12)));
-        var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, new Vector2(12, 8)));
+        var clearing = Terrain.Spawn;
+        var tree = world.Add(ThingKind.Tree, clearing, 5);
+        var next = world.Add(ThingKind.Tree, clearing + Vector2.Right * 10, 400);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, clearing + new Vector2(4, 5)));
+        var rack = TakeEverything(world, world.Add(ThingKind.Toolstation, clearing + new Vector2(4, -5)));
         rack.Inventory.Add("steel_axe", 1);
-        world.Player = new Vector2(13, 14); world.Look();
+        world.Player = clearing + new Vector2(3, 4); world.Look();
         var cutter = AddWorker(world, tree.Pos + new Vector2(1, 1));
         world.Assign(cutter, tree);
         return new Woodlot(world, next, chest, rack, cutter);
