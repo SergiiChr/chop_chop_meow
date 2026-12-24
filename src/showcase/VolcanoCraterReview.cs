@@ -7,31 +7,45 @@ namespace ChopChopMeow;
 internal static class VolcanoCraterReview {
     internal static void Show(World world, WorldView view, SidePanel panel, Control ui, string scene) {
         world.S.Time = world.Data.DaySeconds * Launch.Number("--day-phase", scene == "built" ? .34f : .25f);
+        var start = VolcanoCrater.StairFoot + Vector2.Right;
+        world.Player = start;
         world.S.Backpack.Add("steel_pick", 1);
-        world.Player = VolcanoCrater.StairFoot + Vector2.Right;
-        if (scene is "built" or "summit") {
-            var at = VolcanoCrater.StairFoot;
-            foreach (float heading in new[] { Mathf.Pi, 3 * MountainStairSegment.Turn, 3 * MountainStairSegment.Turn }) {
-                var site = world.Construction.Build(ThingKind.MountainStairs, at, heading)
-                    ?? throw new InvalidOperationException($"Could not mark the crater route at {at}.");
-                world.Gather(site, MountainStairs.CarvingWork);
-                world.ResetGather();
-                if (!world.MountainStairs.BuildSteps(site)) throw new InvalidOperationException($"Could not build the crater route at {at}.");
-                at = MountainStairSegment.Of(site).Landing;
-                world.Player = at;
-            }
-            world.Player = VolcanoCrater.Center + VolcanoCrater.TowardValley * 2;
-            if (scene == "built") {
-                view.EnvironmentCenter = view.CameraOn = VolcanoCrater.Center.Lerp(VolcanoCrater.StairFoot, .38f);
-                view.EnvironmentCameraDistance = 135;
-                view.ReviewCameraLift = 8.5f;
-            }
+        world.S.Backpack.Add("wood_hammer", 1);
+        foreach (var (item, amount) in world.Data.MountainStairMaterials)
+            world.S.Backpack.Add(item, amount * VolcanoCrater.Approach.Length);
+        Thing? site = null;
+        if (scene != "approach") site = PrepareRoute(world, scene, start);
+        if (scene == "built") {
+            view.EnvironmentCenter = view.CameraOn = VolcanoCrater.Center.Lerp(VolcanoCrater.StairFoot, .38f);
+            view.EnvironmentCameraDistance = 135;
+            view.ReviewCameraLift = 8.5f;
         }
         world.Look();
         view.Zoom = Launch.Number("--zoom", scene == "built" ? .51f : 1);
         view.CameraTurn = Launch.Number("--camera-turn", 0);
         if (scene == "built" || Launch.Has("--camera-pitch")) view.CameraPitch = Launch.Number("--camera-pitch", 68);
-        panel.Close();
+        if (site != null && Launch.Has("--panel")) panel.Select(site); else panel.Close();
         if (Launch.Has("--hide-ui")) ui.Visible = false;
+    }
+
+    private static Thing? PrepareRoute(World world, string scene, Vector2 start) {
+        foreach (var segment in VolcanoCrater.Approach) {
+            var site = world.Construction.Build(ThingKind.MountainStairs, segment.Base, segment.Rotation)
+                ?? throw new InvalidOperationException($"Could not mark the crater route at {segment.Base}.");
+            if (scene == "marked") return site;
+            world.Gather(site, MountainStairs.CarvingWork);
+            world.ResetGather();
+            if (scene == "carved") return site;
+            foreach (var (item, amount) in world.Data.MountainStairMaterials) world.MountainStairs.Supply(site, item, amount);
+            world.MountainStairs.Tick(site);
+            if (scene == "supplied") return site;
+            world.Gather(site, MountainStairs.FittingWork);
+            world.ResetGather();
+            if (site.MountainStairStage != MountainStairStage.Built) throw new InvalidOperationException($"Could not fit the crater route at {segment.Base}.");
+            if (scene == "fitted") return site;
+            world.Player = segment.Landing;
+        }
+        world.Player = scene == "route" ? start : VolcanoCrater.Center + VolcanoCrater.TowardValley * 2;
+        return null;
     }
 }

@@ -12,14 +12,15 @@ internal static class VolcanoCraterChecks {
 
     private static void CheckPlayersReachTheVolcanoCraterAndBringSulfurBack(GameData data) {
         var world = new World(data);
-        Vector2[] bases = [new(78, 142), new(71, 142), new(66.05f, 146.95f)];
-        float[] headings = [Mathf.Pi, 3 * Mathf.Pi / 4, 3 * Mathf.Pi / 4];
+        Vector2[] bases = [new(78, 142), new(71.938f, 145.5f), new(66.988f, 150.450f)];
+        float[] headings = [10 * MountainStairSegment.Turn, 9 * MountainStairSegment.Turn, 9 * MountainStairSegment.Turn];
         var approach = new Vector2(79, 142);
-        var summit = new Vector2(61.10f, 151.90f);
-        var craterFloor = new Vector2(55.5f, 157.5f);
-        Require(!world.CanStand(summit), "the crater's entrance should need a completed route from the valley");
+        var summit = new Vector2(62.038f, 155.399f);
+        var craterFloor = new Vector2(56.5f, 161);
+        Require(!world.CanStand(summit + Terrain.Sideways * .5f), "the slope below the crater should need a completed route from the valley");
         world.Player = approach;
         Give(world, "steel_pick", 1);
+        Give(world, "wood_hammer", 1);
         for (int i = 0; i < bases.Length; i++) {
             var at = bases[i];
             var landing = i == bases.Length - 1 ? summit : bases[i + 1];
@@ -27,7 +28,7 @@ internal static class VolcanoCraterChecks {
                 "the whole stair segment should fit within the starting claim");
             var site = Mark(world, at, headings[i]);
             Carve(world, site);
-            Require(world.MountainStairs.BuildSteps(site), "the steps should build from the preceding landing");
+            SupplyAndFit(world, site);
             WalkPlayerTo(world, landing);
         }
         Require(Mathf.IsEqualApprox(world.WalkingHeight(world.Player), 6.6f), "the summit entrance should meet the third landing");

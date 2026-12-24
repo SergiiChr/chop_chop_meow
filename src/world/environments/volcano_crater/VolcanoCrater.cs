@@ -5,11 +5,19 @@ namespace ChopChopMeow;
 
 /// <summary>The rock above the valley's west face, with an opening in its crater rim at the top of the stairs.</summary>
 internal sealed class VolcanoCrater : IWalkingSurface {
-    internal static readonly Vector2 Center = new(55.5f, 157.5f), StairFoot = new(78, 142);
+    internal static readonly Vector2 Center = new(56.5f, 161), StairFoot = new(78, 142);
     internal static readonly Vector2 TowardValley = Terrain.Sideways;
     internal const float CenterHeight = 6.12f;
-    private const float EntranceHeight = 6.6f, RimStretch = .86f, HeightReach = 24;
-    private static readonly Vector2[] deposits = [new(54, 155), new(57, 160)];
+    private const float EntranceHeight = 3 * MountainStairSegment.Rise, RimStretch = .86f, HeightReach = 24;
+    private static readonly MountainStairSegment[] approach = BuildApproach();
+    internal static ReadOnlySpan<MountainStairSegment> Approach => approach;
+    private static readonly Vector2[] deposits = [new(55, 158.5f), new(58, 164)];
+
+    private static MountainStairSegment[] BuildApproach() {
+        var first = new MountainStairSegment(StairFoot, 10 * MountainStairSegment.Turn, 0);
+        var second = new MountainStairSegment(first.Landing, 9 * MountainStairSegment.Turn, first.LandingHeight);
+        return [first, second, new MountainStairSegment(second.Landing, second.Rotation, second.LandingHeight)];
+    }
 
     internal static void PlaceDeposits(World world) {
         foreach (var at in deposits) world.Add(ThingKind.SulfurDeposit, at, SulfurDeposit.Stock);
@@ -31,7 +39,7 @@ internal sealed class VolcanoCrater : IWalkingSurface {
     /// <summary>The tread-height notch and the dry interior are walkable. The steep, fractured rim is solid rock.</summary>
     internal static float? FloorAt(Vector2 at) {
         var offset = Offset(at);
-        if (offset.LengthSquared() <= 5.25f * 5.25f || offset.X is >= 0 and <= 7 && MathF.Abs(offset.Y) <= 1.55f)
+        if (offset.LengthSquared() <= 5.25f * 5.25f || offset.X is >= 0 and <= 8.15f && MathF.Abs(offset.Y) <= 1.55f)
             return Floor(offset);
         return null;
     }
@@ -44,6 +52,22 @@ internal sealed class VolcanoCrater : IWalkingSurface {
 
     /// <summary>Fits an uneven rim and a saddle into the old range, tapering back into the undisturbed mountains.</summary>
     internal static float Shape(Vector2 at, float mountain) {
+        float crater = ShapeCrater(at, mountain);
+        if (at.X is < 56 or > 84 || at.Y is < 136 or > 161) return crater;
+
+        // Follow the grade of the three segments. Leave the contour beside the path for the stair cut and masonry to meet.
+        float distance = 5, height = crater;
+        foreach (var segment in approach) {
+            float along = Math.Clamp((at - segment.Base).Dot(segment.Up), 0, MountainStairSegment.Length);
+            float edge = at.DistanceTo(segment.Base + segment.Up * along);
+            if (edge >= distance) continue;
+            distance = edge;
+            height = segment.BaseHeight + along * MountainStairSegment.Rise / MountainStairSegment.Length;
+        }
+        return Mathf.Lerp(height, crater, Mathf.SmoothStep(2.25f, 5, distance));
+    }
+
+    private static float ShapeCrater(Vector2 at, float mountain) {
         var offset = Offset(at);
         var oval = offset with { Y = offset.Y * RimStretch };
         if (oval.LengthSquared() >= HeightReach * HeightReach || offset.X >= 18) return mountain;
