@@ -41,20 +41,29 @@ public sealed class Deaths(World world) {
         // the way it came. After a mauling the box lands past the feet, so the feeding stays visible.
         var killer = S.Mauled && !world.Caves.Underground && !blown ? world.Hunters.FirstOrDefault(w => w.Pinning) : null;
         var downed = killer == null ? Vector2.Zero : S.Actor.DownedToward != Vector2.Zero ? S.Actor.DownedToward : (killer.Pos - world.Player).Normalized();
-        int corpseId = 0;
+        Thing? corpse = null;
         if (!blown && (combat || S.Actor.FatalWolfBlow != null || S.Mauled)) {
             var toward = fallAway != Vector2.Zero ? fallAway
                 : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
-            corpseId = world.CombatCorpses.Leave(S.Actor, world.Player, toward, S.Mauled ? world.Data.RespawnSeconds : 0,
-                prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing, wound, impalingStag).Id;
+            corpse = world.CombatCorpses.Leave(S.Actor, world.Player, toward, S.Mauled ? world.Data.RespawnSeconds : 0,
+                prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing, wound, impalingStag);
         }
         S.Actor.FatalWolfBlow = null;
-        var box = blown ? null : RecoveryBox(world.Player + downed * 1.5f);
-        if (box != null) { box.Inventory = S.Backpack; box.Inventory.CarriedBy = Inventory.Carrier.None; box.HumanCorpseId = corpseId; }
+        var pack = S.Backpack;
+        if (!blown) {
+            pack.CarriedBy = Inventory.Carrier.None;
+            // Keep the pack with the thrown body until it lands, even if the player disconnects.
+            if (corpse?.HumanCorpse is { ImpalingStag: > 0 }) corpse.Inventory = pack;
+            else {
+                var box = RecoveryBox(world.Player + downed * 1.5f);
+                box.Inventory = pack;
+                box.HumanCorpseId = corpse?.Id ?? 0;
+            }
+        }
         int cabin = S.Sheltered;
         S.Backpack = new Inventory { Slots = 24, CarriedBy = Inventory.Carrier.Player }; S.RespawnIn = world.Data.RespawnSeconds; S.Sheltered = 0; S.Torch = 0; world.PutOutTorch();
         world.Doorways.UnlockEmpty(cabin);
-        if (box == null) {
+        if (blown) {
             S.Actor.Blown = true; S.Mauled = false;
             S.Health = S.Actor.BonusHealth = 0;
             world.WolfMeals.Release(S.Actor.Id);
@@ -65,14 +74,18 @@ public sealed class Deaths(World world) {
         bool wolfKill = cause == DeathCause.Collapse
             && (S.Mauled || world.Hunters.Any(w => w.Pos.DistanceTo(world.Player) < World.LeapRange));
         if (wolfKill)
-            foreach (var item in box.Inventory.Items.Keys.Where(id => world.IsFood(box.Inventory, id) && !world.Data.IsCanned(id)).ToArray())
-                world.SpendContents(box.Inventory, item, box.Inventory[item]);
+            foreach (var item in pack.Items.Keys.Where(id => world.IsFood(pack, id) && !world.Data.IsCanned(id)).ToArray())
+                world.SpendContents(pack, item, pack[item]);
         const string ate = "Wolves ate food in your backpack.";
         // The wolves that hunted the player stop hunting them and look for a body to eat: they go home only once fed.
-        if (corpseId != 0 || S.Players.Contains(S.Actor)) world.WolfMeals.Release(S.Actor.Id);
+        if (corpse != null || S.Players.Contains(S.Actor)) world.WolfMeals.Release(S.Actor.Id);
         if (S.Mauled) { world.Say(ate); return; }
+        if (impalingStag != 0) {
+            world.Say($"The stag impales you. Your recovery box will appear beside your body. Respawning in {world.Data.RespawnSeconds:0} seconds.");
+            return;
+        }
         string location = aboard ? "where you boarded the boat" : "where you fell";
-        string causeText = impalingStag != 0 ? "The stag impales you." : cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
+        string causeText = cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
         world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
     }
 

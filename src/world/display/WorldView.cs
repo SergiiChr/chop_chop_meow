@@ -2330,7 +2330,7 @@ public partial class WorldView : Node3D {
     private bool RecoveryBoxObscuresFall(Thing thing) =>
         thing.HumanCorpseId != 0 && thing.CaveFloor == null && Watched(thing.Pos) &&
         World.Find(thing.HumanCorpseId)?.HumanCorpse is { VisibleAfter: 0 } corpse &&
-        World.Time - corpse.DiedAt < (corpse.ImpalingStag > 0 ? DeerDefense.ImpaleRelease : HumanCorpseProp.RecoveryBoxSeconds);
+        World.Time - corpse.DiedAt < (corpse.ImpalingStag > 0 ? DeerDefense.ImpaleSeconds : HumanCorpseProp.RecoveryBoxSeconds);
 
     /// <summary>Whether a model whose thing has left the world plays its way out: a felled tree, and a stump or bush that was dug out rather than built over.</summary>
     private bool Departs(Prop prop) => prop is TreeProp || prop is DugProp && !BuiltOver(prop.Look.Pos);

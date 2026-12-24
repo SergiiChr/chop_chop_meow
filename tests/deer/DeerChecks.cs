@@ -267,9 +267,8 @@ public static class DeerChecks {
         Require(world.Dead && world.Health == 0 && stag.Activity == DeerActivity.Impaling && !world.Deaths.CanSkipMorning,
             "a charge reaching a player at 50 health should be fatal and start the impale");
         var corpse = world.ThingsOf(ThingKind.HumanCorpse).Single();
-        var box = world.ThingsOf(ThingKind.Grave).Single();
-        Require(corpse.HumanCorpse?.ImpalingStag == stag.Id && box.HumanCorpseId == corpse.Id && box.Inventory["wood"] == 1,
-            "the impale should identify the same stag and leave the victim's belongings in a recovery box");
+        Require(corpse.HumanCorpse?.ImpalingStag == stag.Id && world.ThingsOf(ThingKind.Grave).Count == 0,
+            "there should be no recovery box while the stag holds the player");
 
         var updates = new WorldUpdates().Capture(world);
         var sharedBody = WorldUpdates.Read<Thing>(updates[new EntryKey(EntryKey.Thing, corpse.Id)]);
@@ -277,10 +276,26 @@ public static class DeerChecks {
         Require(sharedBody.HumanCorpse == corpse.HumanCorpse && sharedStag.Activity == stag.Activity && sharedStag.Until == stag.Until,
             "a guest should receive both the impaling stag and the body's death time");
 
+        const float midThrow = DeerDefense.ImpaleRelease + .2f;
+        SafeTick(world, midThrow, step: 1f / 60);
+        Require(world.ThingsOf(ThingKind.Grave).Count == 0, "there should be no recovery box during the throw");
         world.Deserialize(world.Serialize());
         Require(world.Dead && world.Deer.Find(stag.Id)?.Activity == DeerActivity.Impaling &&
             world.Find(corpse.Id)?.HumanCorpse == corpse.HumanCorpse, "saving during the impale should keep the body, stag and attack timing");
-        SafeTick(world, DeerDefense.ImpaleSeconds + .1f);
+        SafeTick(world, DeerDefense.ImpaleSeconds - midThrow - .06f, step: 1f / 60);
+        Require(world.ThingsOf(ThingKind.Grave).Count == 0, "the body should settle before the box appears");
+        SafeTick(world, .25f, step: 1f / 60);
+        var box = world.ThingsOf(ThingKind.Grave).Single();
+        Require(world.Find(corpse.Id)?.Inventory.Count == 0, "the body should not keep a second copy of the pack");
+        var landing = world.CombatCorpses.Landing(corpse, corpse.HumanCorpse.Value.FallYaw);
+        var beside = box.Pos - corpse.Pos - new Vector2(landing.X, landing.Z);
+        Require(box.HumanCorpseId == corpse.Id && box.Inventory["wood"] == 1 && world.CanStandDry(box.Pos) &&
+            beside.Length() is > .55f and < 1.05f && Math.Abs(beside.Y) > .55f,
+            $"the belongings should land beside the body after loading mid-throw, found the box at offset {beside}");
+        var snapshot = new WorldUpdates().Capture(world);
+        var sharedBox = WorldUpdates.Read<Thing>(snapshot[new EntryKey(EntryKey.Thing, box.Id)]);
+        Require(sharedBox.Pos == box.Pos && sharedBox.Inventory["wood"] == 1 && sharedBox.HumanCorpseId == corpse.Id,
+            "the guest should see the same box with its contents beside the body");
         Require(world.Deer.Find(stag.Id)?.Activity == DeerActivity.Recovering && world.ThingsOf(ThingKind.HumanCorpse).Count == 1 && world.Deaths.CanSkipMorning,
             "the stag should release one body before recovering");
     }

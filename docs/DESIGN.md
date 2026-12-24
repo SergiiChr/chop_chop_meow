@@ -948,7 +948,7 @@ The server saves and sends each deer's identity, location, facing, distance trav
 Selecting a deer shows its **Aggression** and the reason. The server uses that same herd distance to decide whether it flees or holds its ground.
 A fleeing deer bounds faster than a player can sprint on open ground and returns toward its mountain route after putting distance between itself and the nearest pursuer.
 A deer with support can kick with its front hooves. A stag faces the approaching player, lowers its antlers and stamps one forehoof before charging along that line.
-If the charge hits a player at 50 health or below, the server records the death and the impaling stag on the victim's body. The body swings around the same tine as the stag lifts and shakes its rack. The final flick casts the body clear of the recovery box. The arms and legs keep swinging in flight, and the hips land before the heels settle.
+If the charge hits a player at 50 health or below, the server records the death and the impaling stag on the victim's body. The body swings around the same tine as the stag lifts and shakes its rack. The final flick throws the body free. The arms and legs keep swinging in flight, and the hips land before the heels settle.
 Both attacks damage a player through the usual combat and recovery rules, including a knockback on a hit that leaves them standing.
 `DeerBody` supplies the body sections used to pick, strike or shoot a valley deer. A hit can interrupt a stag before its charge lands.
 In first person, inspection and melee targeting use the nearest hit when a deer and a worker line up. In the overhead view, the worker keeps priority.
@@ -1130,9 +1130,10 @@ Recovery boxes are never automation storage and disappear once empty.
 A box made for a player in the caves rests on the cave floor there (`Deaths.RecoveryBox`).
 
 A player or worker killed in combat leaves a `HumanCorpse` for one in-game day measured from death, including across
-a save and load. It does not block movement or hold the victim’s inventory. When the living pose is visible, the
-body starts its fall from that pose. On the surface, a linked recovery box is still at the original spot but waits
-for the body to clear it before drawing. Until a pinned player respawns, their living pinned pose is drawn instead
+a save and load. It does not block movement. When the living pose is visible, the body starts its fall from that pose.
+A player impaled by a stag keeps their pack on the body, inaccessible, until the throw and landing finish.
+The server then moves the pack into a recovery box beside the body.
+For other surface deaths the linked recovery box stays at the original spot and waits for the body to clear it before drawing. Until a pinned player respawns, their living pinned pose is drawn instead
 of a second body, and their body lies on where they lay, the way they went over (`PlayerState.DownedToward`), with
 the recovery box past its feet; the wolves eating it stand round it there.
 

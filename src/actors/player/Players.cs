@@ -276,7 +276,7 @@ public sealed partial class World {
     internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.Tools, t.Wages, t.Burner, t.PlumbingSlot, t.WeaponService?.Input, t.WeaponService?.Output, t.WeaponService?.Working];
     /// <summary>One of a thing's boxes that can be used directly, looked up without building the array, as ticks do.</summary>
     private static Inventory? Box(Thing t, int index) => index switch {
-        0 => t.Inventory,
+        0 => t.Kind == ThingKind.HumanCorpse ? null : t.Inventory,
         1 => t.Output,
         2 => t.Tools,
         3 => t.Wages,
