@@ -25,14 +25,19 @@ public partial class Game {
         worker.WageDebt = 1;
         int activeSlot = world.ActiveHotbar;
         string boundItem = world.HotbarItem(8);
+        var camera = GetViewport().GetCamera3D();
+        Vector2? previousFacing = null;
+        float previousPitch = 0;
         bool gaveAxe = Hosted.Backpack["steel_axe"] == 0 && Give(Hosted, "steel_axe") == 1;
         SetHotbarSlot(Hosted, 8, "steel_axe");
         try {
             await WarpAndWait(at - toward * 1.25f);
             await ToggleFirstPersonPreviewInPauseMenu();
+            view.Screen(at);
+            previousFacing = view.FirstPersonForward;
+            previousPitch = camera.Rotation.X;
             view.Face(toward);
             view.Screen(at);
-            var camera = GetViewport().GetCamera3D();
             float height = ValleyGround.CliffHeight(at) + DeerBody.ChestHeight * DeerBody.HindSize;
             float pitch = Mathf.Atan2(height - camera.Position.Y, new Vector2(camera.Position.X, camera.Position.Z).DistanceTo(at));
             view.Look(new Vector2(0, (camera.Rotation.X - pitch) / FirstPersonCamera.Sensitivity));
@@ -49,7 +54,14 @@ public partial class Game {
             await Until(() => doe.Health < health && worker.Health == Worker.FullHealth, "the axe striking the deer in front of the worker", 3);
         } finally {
             await CloseWithEsc();
-            if (FirstPersonPreview) await ToggleFirstPersonPreviewInPauseMenu();
+            if (FirstPersonPreview) {
+                if (previousFacing is Vector2 facing) {
+                    view.Screen(at);
+                    view.Face(facing);
+                    view.Look(new Vector2(0, (camera.Rotation.X - previousPitch) / FirstPersonCamera.Sensitivity));
+                }
+                await ToggleFirstPersonPreviewInPauseMenu();
+            }
             Hosted.Fire(worker);
             SetHotbarSlot(Hosted, 8, boundItem);
             world.SelectHotbar(activeSlot);
