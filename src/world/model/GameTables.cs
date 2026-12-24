@@ -150,7 +150,7 @@ public sealed partial class GameData {
         [Beach.Sand] = new() { How = "Dig at the beach with a shovel" },
         [Lanterns.FirebugLantern] = new() { MapName = "Firebug lantern", How = "Put firebugs inside the lantern for a lasting source of light.", ShowHowOnCard = false, From = new() { Lanterns.Item }, Also = new() { Firebugs.Item } },
         [Saltpeter.Item] = new() { How = "Mine pale deposits in the caves with a pickaxe" },
-        [SulfurDeposit.Item] = new() { How = "Gather exposed Sulfur by hand" },
+        [SulfurDeposit.Item] = new() { How = "Gather by hand" },
         ["coal"] = new() { How = "Mine or pick up" },
         ["iron_ore"] = new() { How = "Mine" },
         ["tin_ore"] = new() { How = "Mine" },
