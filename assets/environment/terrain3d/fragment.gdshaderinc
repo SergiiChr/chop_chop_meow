@@ -11,14 +11,16 @@
         if (valley > 0.2 + 0.45 * grain) discard;
     }
 
-    // From inside the crater, keep the floor and distant rim, opening rock in front of the player and deposits.
+    // Open foreground rock over the crater floor and the entrance where it meets the upper tread.
     if (volcano_crater_cutaway && !IN_SHADOW_PASS && v_vertex.y > volcano_crater.y + 0.85 && cutaway_back.y > 0.05) {
         vec2 back_per_metre = cutaway_back.xz / cutaway_back.y;
         vec2 floor_at = v_vertex.xz - back_per_metre * (v_vertex.y - volcano_crater.y);
         vec2 head_at = floor_at + back_per_metre * 1.55;
         float reach = min(length(floor_at - volcano_crater.xz), length(head_at - volcano_crater.xz));
+        vec2 entrance = volcano_crater.xz + volcano_crater_out * 6.8;
+        float entrance_reach = min(length(floor_at - entrance), length(head_at - entrance));
         float grain = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-        if (reach < 5.4 + 0.7 * grain) discard;
+        if (reach < 5.4 + 0.7 * grain || entrance_reach < 2.0 + 0.55 * grain) discard;
     }
 
     // Leave the mountain open where the cave's first metres run under it: an arch a little larger than the passage,
