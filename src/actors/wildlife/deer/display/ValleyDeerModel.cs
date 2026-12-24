@@ -18,6 +18,7 @@ internal sealed class ValleyDeerModel {
     private readonly float front, back, across;
 
     private readonly Func<Vector2, float> height;
+    internal Vector3 ImpaleTip => head.GlobalTransform * ValleyDeerShape.ImpaleTip;
 
     public ValleyDeerModel(bool antlers, Func<Vector2, float> height) {
         this.height = height;
@@ -84,6 +85,7 @@ internal sealed class ValleyDeerModel {
         float actionPitch = defense.Pitch - .61f * defense.Rear;
         torso.Rotation = new Vector3(pitch + .05f * lean + actionPitch, 0, roll);
         torso.Position = new Vector3(0, (n + s) * .5f - ground + .013f * bounce * walking - .024f * lean, .037f * lean);
+        torso.Position += Vector3.Left * (.048f * defense.StampLift);
         if (defense.Rear > 0) {
             var plantedHind = new Vector3(0, .08f, back);
             torso.Position += plantedHind - new Basis(Vector3.Right, actionPitch) * plantedHind;
@@ -169,6 +171,10 @@ internal sealed class ValleyDeerModel {
         if (run > 0) {
             at = at.Lerp(FootAt(distance + leg.Hip.Z + boundStep), run);
             raised = Mathf.Lerp(raised, .29f * air, run);
+        }
+        if (i == 0) {
+            at += heading * (.17f * size * defense.StampReach * (1 - run));
+            raised += .24f * size * defense.StampLift;
         }
         leg.Hoof.Position = toAnimal * WorldView.To3(at, height(at) + raised);
         float rise = height(at + heading * .035f) - height(at - heading * .035f);

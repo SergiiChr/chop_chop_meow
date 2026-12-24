@@ -129,6 +129,8 @@ internal static class ValleyDeerShape {
         return Finish(mesh);
     }
 
+    internal static readonly Vector3 ImpaleTip = new(.24f, .432f, .082f);
+
     private static void AntlerRack(SurfaceTool mesh, int side) {
         Vector3 At(float x, float y, float z) => new(side * x, y, z);
         var brow = At(.075f, .139f, -.003f);
@@ -139,7 +141,7 @@ internal static class ValleyDeerShape {
         Taper(mesh, .034f, At(.052f, .064f, -.035f), brow, bez, trez, crown, sweeping,
             At(.431f, .609f, -.15f), At(.412f, .682f, -.124f));
         Taper(mesh, .023f, brow, At(.099f, .199f, .099f), At(.121f, .286f, .167f), At(.132f, .352f, .178f));
-        Taper(mesh, .019f, bez, At(.193f, .28f, -.022f), At(.234f, .374f, .046f), At(.24f, .432f, .082f));
+        Taper(mesh, .019f, bez, At(.193f, .28f, -.022f), At(.234f, .374f, .046f), At(ImpaleTip.X, ImpaleTip.Y, ImpaleTip.Z));
         Taper(mesh, .02f, trez, At(.288f, .382f, -.091f), At(.31f, .477f, -.035f), At(.303f, .546f, -.013f));
         Taper(mesh, .018f, crown, At(.378f, .469f, -.237f), At(.366f, .56f, -.27f), At(.353f, .616f, -.269f));
         Taper(mesh, .014f, sweeping, At(.455f, .553f, -.143f), At(.483f, .622f, -.099f), At(.473f, .678f, -.077f));

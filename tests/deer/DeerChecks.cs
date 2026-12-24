@@ -23,6 +23,7 @@ public static class DeerChecks {
         Test(CheckWildVisitorsCanComeCloseEnoughToStandTogether, data);
         Test(CheckThePlayerCanDodgeAStagsWarnedCharge, data);
         Test(CheckAStagsChargeHitsOnce, data);
+        Test(CheckAStagImpalesAPlayerWithFiftyHealth, data);
         Test(CheckAnAxeCanInterruptAStagsChargeWarning, data);
         Test(CheckAFleeingDeerAllocatesNothing, data);
     }
@@ -229,10 +230,12 @@ public static class DeerChecks {
     private static void CheckThePlayerCanDodgeAStagsWarnedCharge(GameData data) {
         var world = EmptyWorld(data);
         var (stag, _) = DeerOnOpenGround(world, Terrain.Point(105, 0), 6);
+        var warningAt = stag.Pos;
         world.Player = stag.Pos - Vector2.Right * 4;
         float healthy = world.Health;
         SafeTick(world, .6f);
-        Require(stag.Activity == DeerActivity.ChargeWarning && world.Health == healthy, "the stag should warn before crossing the gap");
+        Require(stag.Activity == DeerActivity.ChargeWarning && world.Health == healthy && stag.Pos == warningAt &&
+            Vector2.FromAngle(stag.Heading).Dot(Vector2.Left) > .99f, "the stag should face the player and warn before moving or doing damage");
         world.Player += Vector2.Down * 1.8f;
         SafeTick(world, .9f);
         Require(world.Health == healthy && stag.Pos.X < Terrain.Point(105, 0).X - 3,
@@ -243,13 +246,42 @@ public static class DeerChecks {
         var world = EmptyWorld(data);
         var (stag, _) = DeerOnOpenGround(world, Terrain.Point(105, 0), 6);
         world.Player = stag.Pos - Vector2.Right * 4;
+        SetNeeds(world, health: 51);
         float healthy = world.Health;
         SafeTick(world, 2, step: 1f / 60, until: () => world.Health < healthy);
         float hit = world.Health;
-        Require(hit < healthy && stag.Activity == DeerActivity.Recovering,
-            $"the antler strike should hurt the player and end the charge, found {hit} health and {stag.Activity}");
+        Require(hit == 15 && !world.Dead && stag.Activity == DeerActivity.Recovering,
+            $"a player hit above the impale threshold should survive the ordinary charge with 15 health, found {hit} and {stag.Activity}");
         SafeTick(world, .66f);
         Require(world.Health == hit, "the same charge should only hurt the player once");
+    }
+
+    private static void CheckAStagImpalesAPlayerWithFiftyHealth(GameData data) {
+        var world = EmptyWorld(data);
+        var (stag, _) = DeerOnOpenGround(world, Terrain.Point(105, 0), 6);
+        world.Player = stag.Pos - Vector2.Right * 4;
+        SetNeeds(world, health: 50);
+        Give(world, "wood", 1);
+        SafeTick(world, 2, step: 1f / 60, until: () => world.Dead);
+        Require(world.Dead && world.Health == 0 && stag.Activity == DeerActivity.Impaling && !world.Deaths.CanSkipMorning,
+            "a charge reaching a player at 50 health should be fatal and start the impale");
+        var corpse = world.ThingsOf(ThingKind.HumanCorpse).Single();
+        var box = world.ThingsOf(ThingKind.Grave).Single();
+        Require(corpse.HumanCorpse?.ImpalingStag == stag.Id && box.HumanCorpseId == corpse.Id && box.Inventory["wood"] == 1,
+            "the impale should identify the same stag and leave the victim's belongings in a recovery box");
+
+        var updates = new WorldUpdates().Capture(world);
+        var sharedBody = WorldUpdates.Read<Thing>(updates[new EntryKey(EntryKey.Thing, corpse.Id)]);
+        var sharedStag = WorldUpdates.Read<ValleyDeer>(updates[new EntryKey(EntryKey.Deer, stag.Id)]);
+        Require(sharedBody.HumanCorpse == corpse.HumanCorpse && sharedStag.Activity == stag.Activity && sharedStag.Until == stag.Until,
+            "a guest should receive both the impaling stag and the body's death time");
+
+        world.Deserialize(world.Serialize());
+        Require(world.Dead && world.Deer.Find(stag.Id)?.Activity == DeerActivity.Impaling &&
+            world.Find(corpse.Id)?.HumanCorpse == corpse.HumanCorpse, "saving during the impale should keep the body, stag and attack timing");
+        SafeTick(world, DeerDefense.ImpaleSeconds + .1f);
+        Require(world.Deer.Find(stag.Id)?.Activity == DeerActivity.Recovering && world.ThingsOf(ThingKind.HumanCorpse).Count == 1 && world.Deaths.CanSkipMorning,
+            "the stag should release one body before recovering");
     }
 
     private static void CheckAnAxeCanInterruptAStagsChargeWarning(GameData data) {

@@ -24,7 +24,7 @@ public sealed class Deaths(World world) {
         Die(DeathCause.Drowning);
     }
 
-    internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None) {
+    internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None, int impalingStag = 0) {
         bool blown = cause == DeathCause.Blast;
         bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer;
         bool prone = S.Mauled || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true
@@ -46,7 +46,7 @@ public sealed class Deaths(World world) {
             var toward = fallAway != Vector2.Zero ? fallAway
                 : killer == null ? S.Actor.FatalWolfBlow?.Direction ?? Vector2.Down : -downed;
             corpseId = world.CombatCorpses.Leave(S.Actor, world.Player, toward, S.Mauled ? world.Data.RespawnSeconds : 0,
-                prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing, wound).Id;
+                prone ? HumanCorpseStart.Prone : HumanCorpseStart.Standing, wound, impalingStag).Id;
         }
         S.Actor.FatalWolfBlow = null;
         var box = blown ? null : RecoveryBox(world.Player + downed * 1.5f);
@@ -72,7 +72,7 @@ public sealed class Deaths(World world) {
         if (corpseId != 0 || S.Players.Contains(S.Actor)) world.WolfMeals.Release(S.Actor.Id);
         if (S.Mauled) { world.Say(ate); return; }
         string location = aboard ? "where you boarded the boat" : "where you fell";
-        string causeText = cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
+        string causeText = impalingStag != 0 ? "The stag impales you." : cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
         world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
     }
 
@@ -106,7 +106,19 @@ public sealed class Deaths(World world) {
     internal void ClearEmptyBoxes() => S.Things.RemoveAll(ThingKind.Grave, static box => box.Inventory.Count == 0);
 
     /// <summary>Whether the local downed player may advance this shared world to dawn.</summary>
-    public bool CanSkipMorning => S.Actor.RespawnIn > 0 && !HasCabin() && NoLivingNeighbors();
+    public bool CanSkipMorning => S.Actor.RespawnIn > 0 && !ShowingImpale && !HasCabin() && NoLivingNeighbors();
+
+    internal bool ShowingImpale => RecentImpale is HumanCorpse body && body.ImpalePlaying(world.Time);
+
+    internal HumanCorpse? RecentImpale {
+        get {
+            if (!world.Dead) return null;
+            foreach (var thing in world.ThingsOf(ThingKind.HumanCorpse))
+                if (thing.HumanCorpse is { ImpalingStag: > 0 } body && body.ActorId == S.Actor.Id && world.Time - body.DiedAt <= world.Data.RespawnSeconds)
+                    return body;
+            return null;
+        }
+    }
 
     /// <summary>Whether a cabin stands anywhere in the world, so a fallen player wakes in it rather than skipping to morning.</summary>
     internal bool HasCabin() => S.Things.Of(ThingKind.Hut).Count > 0;

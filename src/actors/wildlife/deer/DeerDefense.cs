@@ -8,7 +8,7 @@ internal enum DeerAggression { Low, High }
 /// <summary>A valley deer breaks away from a threat or stands its ground with another deer nearby.</summary>
 internal sealed class DeerDefense(World world) {
     internal const float KickSeconds = .92f, KickContact = .52f, ChargeWarning = .85f, ChargeSeconds = .62f,
-        RecoverSeconds = .44f, FallSeconds = .65f;
+        RecoverSeconds = .44f, FallSeconds = .65f, ImpaleRelease = .46f, ImpaleSeconds = 1.16f;
     private const float Notice = 4.6f, HerdReach = 9, FleeSeconds = 2.1f, FleePace = 8.6f, ChargePace = 7.6f;
     private const float FleeClearance = 9;
     private const float KickFrom = .88f, KickReach = .89f, ChargeReach = 1.40f, BodyClearance = .36f,
@@ -35,7 +35,7 @@ internal sealed class DeerDefense(World world) {
         if (deer.Health <= 0) {
             Start(deer, DeerActivity.Downed, FallSeconds);
             world.Say("The deer falls.");
-        } else {
+        } else if (deer.Activity != DeerActivity.Impaling) {
             deer.Heading = (deer.Pos - from).Angle();
             Start(deer, DeerActivity.Fleeing, FleeSeconds);
         }
@@ -63,6 +63,9 @@ internal sealed class DeerDefense(World world) {
             case DeerActivity.Charging:
                 Charge(deer, facing, Math.Clamp(deer.Until - (now - dt), 0, dt));
                 if (deer.Activity == DeerActivity.Charging && now >= deer.Until) Start(deer, DeerActivity.Recovering, RecoverSeconds);
+                return true;
+            case DeerActivity.Impaling:
+                if (now >= deer.Until) Start(deer, DeerActivity.Recovering, RecoverSeconds);
                 return true;
             case DeerActivity.Recovering:
                 if (now >= deer.Until) Start(deer, DeerActivity.Fleeing, FleeSeconds);
@@ -139,8 +142,13 @@ internal sealed class DeerDefense(World world) {
             deer.Pos = next;
             deer.Distance += length / steps;
             if (Along(deer, facing, ChargeReach, .44f) is { } hit) {
-                world.HurtByDeer(hit, deer.Pos, ChargeDamage);
-                Start(deer, DeerActivity.Recovering, RecoverSeconds);
+                if (hit.Health <= World.TakedownHealth) {
+                    Start(deer, DeerActivity.Impaling, ImpaleSeconds);
+                    world.HurtByDeer(hit, deer.Pos, hit.Health, impalingStag: deer.Id);
+                } else {
+                    world.HurtByDeer(hit, deer.Pos, ChargeDamage);
+                    Start(deer, DeerActivity.Recovering, RecoverSeconds);
+                }
                 return;
             }
         }

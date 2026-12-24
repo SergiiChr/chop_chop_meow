@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-public enum DeerActivity { Entering, Foraging, Browsing, Returning, Leaving, Watching, Fleeing, Kick, KickFollowThrough, ChargeWarning, Charging, Recovering, Downed }
+public enum DeerActivity { Entering, Foraging, Browsing, Returning, Leaving, Watching, Fleeing, Kick, KickFollowThrough, ChargeWarning, Charging, Recovering, Downed, Impaling }
 
 /// <summary>One valley deer's identity and current movement, shared with every player.</summary>
 public sealed class ValleyDeer {
@@ -31,5 +31,5 @@ public sealed class ValleyDeer {
         float.IsFinite(GoalX) && float.IsFinite(GoalY) && float.IsFinite(Arrived) && Arrived >= 0 &&
         float.IsFinite(Until) && Until >= 0 && (Activity != DeerActivity.Browsing || Bush != 0) &&
         float.IsFinite(Health) && Health is >= 0 and <= FullHealth && (Health == 0) == (Activity == DeerActivity.Downed) &&
-        (Antlers || Activity is not (DeerActivity.ChargeWarning or DeerActivity.Charging));
+        (Antlers || Activity is not (DeerActivity.ChargeWarning or DeerActivity.Charging or DeerActivity.Impaling));
 }

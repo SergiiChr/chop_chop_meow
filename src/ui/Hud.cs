@@ -113,7 +113,7 @@ public partial class ModeLabel : VBoxContainer {
 /// <summary>The respawn countdown and what happened to the player.</summary>
 public partial class DeathLabel : Label {
     private readonly World world;
-    private (bool Dead, bool Mauled, bool Drowned, int Seconds) shown;
+    private (bool Dead, bool Mauled, bool Drowned, bool Impaled, bool PlayingImpale, int Seconds) shown;
 
     public DeathLabel(World world) {
         this.world = world;
@@ -125,10 +125,12 @@ public partial class DeathLabel : Label {
     }
 
     public void Refresh() {
-        var now = (world.Dead, world.Mauled, world.Me.Drowned, Seconds: (int)MathF.Ceiling(world.RespawnIn));
+        var impale = world.Deaths.RecentImpale;
+        var now = (world.Dead, world.Mauled, world.Me.Drowned, Impaled: impale.HasValue,
+            PlayingImpale: impale?.ImpalePlaying(world.Time) == true, Seconds: (int)MathF.Ceiling(world.RespawnIn));
         if (now == shown) return;
         shown = now;
-        string cause = world.Me.Drowned ? "You drowned\n" : world.Mauled ? "" : "You collapsed\n";
-        Text = world.Dead ? $"{cause}Respawning in {now.Seconds}s" : "";
+        string cause = now.Impaled ? "The stag impaled you\n" : now.Drowned ? "You drowned\n" : now.Mauled ? "" : "You collapsed\n";
+        Text = now.Dead && !now.PlayingImpale ? $"{cause}Respawning in {now.Seconds}s" : "";
     }
 }

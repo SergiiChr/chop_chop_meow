@@ -48,6 +48,9 @@ internal sealed class ValleyDeerView {
         return best;
     }
 
+    internal Vector3? ImpaleTip(int stag) => group.Visible && (uint)(stag - 1) < models.Length
+        ? models[stag - 1].ImpaleTip(stag) : null;
+
     public void Update(World world, float dt, bool visible, bool firstPerson) {
         group.Visible = visible;
         if (!visible) return;
@@ -142,6 +145,9 @@ internal sealed class ValleyDeerView {
         internal bool Meets(ValleyDeer deer, Vector3 origin, Vector3 direction, ref float nearest) =>
             id == deer.Id && (hind.Root.Visible || stag.Root.Visible) &&
             DeerBody.Meets(origin, direction, pos, ground, heading, deer, ref nearest);
+
+        internal Vector3? ImpaleTip(int stagId) => id == stagId && activity == DeerActivity.Impaling && stag.Root.Visible
+            ? stag.ImpaleTip : null;
 
         public void Show(ValleyDeer deer, World world, float dt, bool firstPerson) {
             Seen = true;

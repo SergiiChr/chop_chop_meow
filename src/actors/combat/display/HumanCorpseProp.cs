@@ -15,6 +15,9 @@ internal sealed class HumanCorpseProp : Prop {
         RaiseL: -1, OutL: 34, ElbowL: 13, RaiseR: 6, OutR: 16, ElbowR: 19,
         SwingL: 8, KneeL: 15, FootL: -17, SplayL: 12, TurnL: 13,
         SwingR: 2, KneeR: 5, FootR: -12, SplayR: 6, TurnR: 8);
+    private static readonly Pose Impaled = new(Lean: -11, Twist: 7, Head: 19,
+        RaiseL: 45, OutL: 41, ElbowL: 26, RaiseR: 29, OutR: 38, ElbowR: 24,
+        SwingL: 13, KneeL: 36, SwingR: -21, KneeR: 32, SplayL: 9, SplayR: 14);
 
     // The shoulder gives before the knees do, and the hands and head trail the body down.
     // The pelvis lands before the back, and the limbs go still a few frames after that.
@@ -46,9 +49,10 @@ internal sealed class HumanCorpseProp : Prop {
     ];
     private readonly ActorRig rig;
     private readonly Pose? lowStart;
-    private readonly bool startsProne, lostHands;
+    private readonly bool startsProne, lostHands, impaled;
     private readonly float yaw;
     private Vector3 landingOffset;
+    private Vector3? lastTine;
     private readonly SeveredLimb? severed;
     /// <summary>The limb a close shot took off, lying apart, or null.</summary>
     internal SeveredLimb? Severed => severed;
@@ -71,6 +75,7 @@ internal sealed class HumanCorpseProp : Prop {
         string? shirt = corpse is { Kind: HumanCorpseKind.Player } player ? WorldView.Shirts[player.Shirt] : null;
         var skin = shirt != null ? ActorSkin.Player : ActorSkin.Worker;
         lostHands = corpse?.Wound == Wound.BothHands;
+        impaled = corpse is { ImpalingStag: > 0 };
         rig = new ActorRig(skin, shirt, lostHands);
         // The victim's belongings are in their recovery box, not on the body.
         rig.Pack?.Hide();
@@ -104,15 +109,15 @@ internal sealed class HumanCorpseProp : Prop {
         handoff = start with { Frame = new Transform3D(start.Frame.Basis, start.Frame.Origin - anchor) };
 
     /// <summary>The body falls once, or appears already down when the previous mauling pose has finished.</summary>
-    internal void ShowAge(float age, float visibleAfter) {
+    internal void ShowAge(float age, float visibleAfter, Vector3? tine = null) {
         bool visible = age >= visibleAfter;
         if (Body.Visible != visible) Body.Visible = visible;
         severed?.Show(visibleAfter > 0 ? WoundView.FlightSeconds : age);
         if (!visible) return;
-        float progress = visibleAfter > 0 ? 1 : Math.Clamp(age / FallSeconds, 0, 1);
-        if (progress == posed) return;
+        float progress = visibleAfter > 0 ? 1 : Math.Clamp(age / (impaled ? DeerDefense.ImpaleSeconds : FallSeconds), 0, 1);
+        if (progress == posed && !impaled) return;
         posed = progress;
-        float u = startsProne ? 1 : progress;
+        float u = startsProne || impaled ? 1 : progress;
         var limbs = ActorAnimation.Flow(u, FallKeys);
         var (pose, tip, hips) = FallBackView.FallingBack(limbs, u, Knockdown.KnockDownSlide - Knockdown.FallHips);
         if (lowStart is Pose low) {
@@ -123,18 +128,18 @@ internal sealed class HumanCorpseProp : Prop {
         // A body that has room to fall away leaves the ground before the root moves.
         // Once it touches down it stays there, and a prone victim only rolls instead of standing up again.
         float takeoff = startsProne ? 0 : AtFrame(8), landing = AtFrame(startsProne ? 18 : LandingFrame);
-        float air = Math.Clamp((progress - takeoff) / (landing - takeoff), 0, 1);
+        float air = impaled ? 1 : Math.Clamp((progress - takeoff) / (landing - takeoff), 0, 1);
         float flight = (landing - takeoff) * FallSeconds;
         float lift = landingOffset != Vector3.Zero ? Movement.Rise(air * flight, flight) : 0;
         float roll = startsProne && landingOffset != Vector3.Zero ? 13 * Mathf.Sin(Mathf.Pi * air) : 0;
         float facing = yaw;
-        if (!startsProne && handoff is Handoff initial) {
+        if (!impaled && !startsProne && handoff is Handoff initial) {
             var forward = initial.Frame.Basis.Z;
             float from = ActorAnimation.Yaw(new Vector2(forward.X, forward.Z), yaw);
             facing = Mathf.LerpAngle(from, yaw, Mathf.SmoothStep(AtFrame(5), AtFrame(24), progress));
         }
         var basis = Basis.FromEuler(new Vector3(-Mathf.DegToRad(tip), facing, Mathf.DegToRad(roll)));
-        float fromShown = Mathf.SmoothStep(0, AtFrame(12), progress);
+        float fromShown = impaled ? 1 : Mathf.SmoothStep(0, AtFrame(12), progress);
         if (handoff is Handoff start && fromShown < 1) {
             pose = Pose.Lerp(start.Pose, pose, fromShown);
             basis = start.Frame.Basis.Slerp(basis, fromShown);
@@ -150,6 +155,29 @@ internal sealed class HumanCorpseProp : Prop {
         var root = along - offset + landingOffset * air + Vector3.Up * lift;
         if (handoff is Handoff shown && fromShown < 1) root = shown.Frame.Origin.Lerp(root, fromShown);
         rig.Root.Transform = new Transform3D(basis, root);
+        if (impaled && progress < 1) ShowImpale(age, tine, pose, rig.Root.Transform);
+    }
+
+    private void ShowImpale(float age, Vector3? tine, Pose resting, Transform3D ground) {
+        const float release = DeerDefense.ImpaleRelease;
+        float raised = Mathf.SmoothStep(0, release, age);
+        float flight = Mathf.Clamp((age - release) / (DeerDefense.ImpaleSeconds - release), 0, 1);
+        var attached = Pose.Lerp(handoff?.Pose ?? new Pose(), Impaled, Mathf.SmoothStep(0, .21f, age));
+        var pose = Pose.Lerp(attached, resting, Mathf.SmoothStep(.52f, 1, flight));
+        var hanging = Basis.FromEuler(new Vector3(Mathf.Lerp(-.08f, -1.02f, raised), yaw, -.12f * raised));
+        if (tine is Vector3 visible) lastTine = visible - Root.GlobalPosition;
+        var point = lastTine ?? (Vector3.Up * Mathf.Lerp(1.03f, 1.83f, raised));
+        // Hold the middle of the body to the tine as the rack comes up, then throw the hips on an arc to the landing.
+        var hip = new Vector3(0, pose.HipHeight, pose.HipShift);
+        var caughtHip = point - hanging * new Vector3(0, .24f, .05f);
+        var from = handoff is Handoff shown
+            ? shown.Frame * new Vector3(0, shown.Pose.HipHeight, shown.Pose.HipShift) : Vector3.Up * pose.HipHeight;
+        caughtHip = from.Lerp(caughtHip, Mathf.SmoothStep(0, .08f, age));
+        var landedHip = ground * new Vector3(0, resting.HipHeight, resting.HipShift);
+        var center = caughtHip.Lerp(landedHip, flight) + Vector3.Up * (2.1f * flight * (1 - flight));
+        var basis = hanging.Slerp(ground.Basis, Mathf.SmoothStep(.02f, .9f, flight));
+        rig.Show(pose, null, false);
+        rig.Root.Transform = new Transform3D(basis, center - basis * hip);
     }
 
     /// <summary>The floor under the boots, hips, back of the body, head and relaxed arms as those parts turn down.</summary>

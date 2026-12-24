@@ -2533,8 +2533,10 @@ public partial class WorldView : Node3D {
             case HumanCorpseProp body when !body.Settled && t.HumanCorpse is { } corpse:
                 float age = Math.Max(0, World.Time - corpse.DiedAt);
                 float shown = age;
-                if (first && !Watched(t.Pos) && age >= corpse.VisibleAfter) shown = Math.Max(shown, HumanCorpseProp.FallSeconds);
-                body.ShowAge(shown, corpse.VisibleAfter);
+                if (first && !Watched(t.Pos) && age >= corpse.VisibleAfter)
+                    shown = Math.Max(shown, corpse.ImpalingStag == 0 ? HumanCorpseProp.FallSeconds : DeerDefense.ImpaleSeconds);
+                var tine = corpse.ImpalingStag == 0 || shown >= DeerDefense.ImpaleSeconds ? null : valleyDeer.ImpaleTip(corpse.ImpalingStag);
+                body.ShowAge(shown, corpse.VisibleAfter, tine);
                 break;
             case CarcassProp carcass:
                 // Thrown, the carcass covers the knockback while it is in the air and stays where it lands.

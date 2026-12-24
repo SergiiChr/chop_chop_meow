@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Frames actual deer visits and hoofprints in the release build.</summary>
 internal sealed class DeerReview(World world, WorldView view) {
     public void Show(string scene) {
-        if (scene is "flee" or "kick" or "charge" or "hunt" or "targeting") { ShowHunt(scene); return; }
+        if (scene is "flee" or "kick" or "charge" or "impale" or "hunt" or "targeting") { ShowHunt(scene); return; }
         var at = Terrain.Spawn - Terrain.Sideways * 10;
         world.Player = at + Terrain.Seaward * 7;
         world.S.Things.RemoveAll(t => t.CaveFloor == null && (t.Kind == ThingKind.Berries || t.Pos.DistanceTo(at) < 6));
@@ -77,10 +77,11 @@ internal sealed class DeerReview(World world, WorldView view) {
         view.CameraOn = at - toward * 2;
         world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Kind != ThingKind.Water && t.Pos.DistanceSquaredTo(at) < 25 * 25);
         Place(subject, at, -toward);
-        bool support = scene is "kick" or "charge" or "targeting";
+        bool support = scene is "kick" or "charge" or "impale" or "targeting";
         Place(other, at + toward.Orthogonal() * (support ? 5.5f : 20), -toward);
         world.Player = at - toward * (scene == "hunt" ? 5.2f : 6.3f);
         world.SelectInHand("steel_axe");
+        if (scene == "impale") world.S.Health = World.TakedownHealth;
         if (targeting) {
             world.Player = at - toward * 1.25f;
             subject.Health = 15;
