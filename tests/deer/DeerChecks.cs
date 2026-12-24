@@ -24,6 +24,7 @@ public static class DeerChecks {
         Test(CheckThePlayerCanDodgeAStagsWarnedCharge, data);
         Test(CheckAStagsChargeHitsOnce, data);
         Test(CheckAStagImpalesAPlayerWithFiftyHealth, data);
+        Test(CheckTheImpaledBodyFollowsTheTineUntilRelease);
         Test(CheckAnAxeCanInterruptAStagsChargeWarning, data);
         Test(CheckAFleeingDeerAllocatesNothing, data);
     }
@@ -282,6 +283,31 @@ public static class DeerChecks {
         SafeTick(world, DeerDefense.ImpaleSeconds + .1f);
         Require(world.Deer.Find(stag.Id)?.Activity == DeerActivity.Recovering && world.ThingsOf(ThingKind.HumanCorpse).Count == 1 && world.Deaths.CanSkipMorning,
             "the stag should release one body before recovering");
+    }
+
+    private static void CheckTheImpaledBodyFollowsTheTineUntilRelease() {
+        var body = (HumanCorpseProp)WorldModels.Build(new Thing {
+            Kind = ThingKind.HumanCorpse,
+            HumanCorpse = new(HumanCorpseKind.Player, 0, 0, 0, ImpalingStag: 1)
+        });
+        try {
+            var tine = new Vector3(.1f, 1.5f, -.1f);
+            var moved = new Vector3(.30f, -.07f, .2f);
+            const float held = .78f;
+            body.ShowAge(held, 0, (tine, tine));
+            var heldAt = body.Rig.Root.Transform;
+            body.ShowAge(held, 0, (tine + moved, tine));
+            Require((body.Rig.Root.Position - heldAt.Origin).IsEqualApprox(moved),
+                "the held player should follow the antler through the shake");
+            body.ShowAge(held + .12f, 0, (tine + moved, tine));
+            Require(!body.Rig.Root.Basis.IsEqualApprox(heldAt.Basis), "the player should swing while staying attached");
+
+            const float released = DeerDefense.ImpaleRelease + .09f;
+            body.ShowAge(released, 0, (tine + moved, tine));
+            var airborne = body.Rig.Root.Transform;
+            body.ShowAge(released, 0, (tine + moved * 2, tine + moved));
+            Require(body.Rig.Root.Transform.IsEqualApprox(airborne), "the released player should move independently of the stag");
+        } finally { body.Root.Free(); }
     }
 
     private static void CheckAnAxeCanInterruptAStagsChargeWarning(GameData data) {

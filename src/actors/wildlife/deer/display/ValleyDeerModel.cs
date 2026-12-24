@@ -18,7 +18,15 @@ internal sealed class ValleyDeerModel {
     private readonly float front, back, across;
 
     private readonly Func<Vector2, float> height;
-    internal Vector3 ImpaleTip => head.GlobalTransform * ValleyDeerShape.ImpaleTip;
+    private Vector3 headAtRest;
+
+    internal (Vector3 Current, Vector3 Release) ImpaleTine {
+        get {
+            var tip = ValleyDeerShape.ImpaleTip;
+            var release = Basis.FromEuler(headAtRest + DeerPose.ImpaleShake(DeerDefense.ImpaleRelease));
+            return (head.GlobalTransform * tip, neck.GlobalTransform * (head.Position + release * tip));
+        }
+    }
 
     public ValleyDeerModel(bool antlers, Func<Vector2, float> height) {
         this.height = height;
@@ -100,8 +108,9 @@ internal sealed class ValleyDeerModel {
         neckSkin.SetBonePoseRotation(1, neck.Quaternion);
         jaw.Rotation = new Vector3(pose.Jaw, 0, .04f * pose.Jaw);
         float watchFooting = (1 - strideScale) * .43f * walking;
-        head.Rotation = new Vector3(pose.Head + defense.Head + watchFooting + .046f * bounce * walking - pitch * .30f,
+        headAtRest = new Vector3(pose.Head + defense.Head + watchFooting + .046f * bounce * walking - pitch * .30f,
             .075f * walking * MathF.Sin(steps * MathF.Tau * .25f), 0);
+        head.Rotation = headAtRest + defense.Rack;
 
         var toAnimal = Root.Transform.AffineInverse();
         var strideDirection = new Vector3(0, grade, 1).Normalized();

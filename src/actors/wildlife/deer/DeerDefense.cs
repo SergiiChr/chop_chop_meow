@@ -8,7 +8,7 @@ internal enum DeerAggression { Low, High }
 /// <summary>A valley deer breaks away from a threat or stands its ground with another deer nearby.</summary>
 internal sealed class DeerDefense(World world) {
     internal const float KickSeconds = .92f, KickContact = .52f, ChargeWarning = .85f, ChargeSeconds = .62f,
-        RecoverSeconds = .44f, FallSeconds = .65f, ImpaleRelease = .46f, ImpaleSeconds = 1.16f;
+        RecoverSeconds = .44f, FallSeconds = .65f, ImpaleRelease = 1.12f, ImpaleSeconds = 1.77f;
     private const float Notice = 4.6f, HerdReach = 9, FleeSeconds = 2.1f, FleePace = 8.6f, ChargePace = 7.6f;
     private const float FleeClearance = 9;
     private const float KickFrom = .88f, KickReach = .89f, ChargeReach = 1.40f, BodyClearance = .36f,

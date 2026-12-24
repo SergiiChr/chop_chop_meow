@@ -1,10 +1,13 @@
+using System;
 using Godot;
 
 namespace ChopChopMeow;
 
 /// <summary>Weight shifts, head angle and hoof placement for each stage of a valley deer's defense.</summary>
 internal readonly record struct DeerPose(float Run = 0, float Pitch = 0, float Neck = 0, float Head = 0, float Rear = 0,
-    float Kick = 0, float Fall = 0, float StampLift = 0, float StampReach = 0) {
+    float Kick = 0, float Fall = 0, float StampLift = 0, float StampReach = 0, Vector3 Rack = default) {
+    internal const float ImpaleLift = .40f;
+
     internal static DeerPose At(DeerActivity activity, float left) => activity switch {
         DeerActivity.Fleeing => new(Run: 1),
         DeerActivity.Kick or DeerActivity.KickFollowThrough => Kicking(DeerDefense.KickSeconds - left),
@@ -27,10 +30,20 @@ internal readonly record struct DeerPose(float Run = 0, float Pitch = 0, float N
     }
 
     private static DeerPose Impale(float elapsed) {
-        float lift = Mathf.SmoothStep(.05f, DeerDefense.ImpaleRelease, elapsed);
+        float lift = Mathf.SmoothStep(.03f, ImpaleLift, elapsed);
+        float rear = .15f * lift * (1 - Mathf.SmoothStep(.34f, .53f, elapsed));
         var charge = Charge(1);
         return new(Pitch: Mathf.Lerp(charge.Pitch, -.24f, lift), Neck: Mathf.Lerp(charge.Neck, -.43f, lift),
-            Head: Mathf.Lerp(charge.Head, -.13f, lift), Rear: .15f * lift);
+            Head: Mathf.Lerp(charge.Head, -.13f, lift), Rear: rear, Rack: ImpaleShake(elapsed));
+    }
+
+    /// <summary>The rack sweeps side to side, then snaps forward as the player comes off the tine.</summary>
+    internal static Vector3 ImpaleShake(float elapsed) {
+        float shake = elapsed - .48f;
+        float sweep = MathF.Sin(shake * MathF.Tau * 2.7f) * Mathf.SmoothStep(0, .1f, shake) *
+            (1 - Mathf.SmoothStep(.33f, .52f, shake));
+        float flick = Mathf.SmoothStep(.97f, 1.25f, elapsed) * (1 - Mathf.SmoothStep(1.25f, 1.62f, elapsed));
+        return new Vector3(.16f, .48f, -.24f) * sweep + new Vector3(.60f, -.31f, .27f) * flick;
     }
 
     private static DeerPose Kicking(float elapsed) {

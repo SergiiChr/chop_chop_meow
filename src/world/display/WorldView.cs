@@ -2330,7 +2330,7 @@ public partial class WorldView : Node3D {
     private bool RecoveryBoxObscuresFall(Thing thing) =>
         thing.HumanCorpseId != 0 && thing.CaveFloor == null && Watched(thing.Pos) &&
         World.Find(thing.HumanCorpseId)?.HumanCorpse is { VisibleAfter: 0 } corpse &&
-        World.Time - corpse.DiedAt < HumanCorpseProp.RecoveryBoxSeconds;
+        World.Time - corpse.DiedAt < (corpse.ImpalingStag > 0 ? DeerDefense.ImpaleRelease : HumanCorpseProp.RecoveryBoxSeconds);
 
     /// <summary>Whether a model whose thing has left the world plays its way out: a felled tree, and a stump or bush that was dug out rather than built over.</summary>
     private bool Departs(Prop prop) => prop is TreeProp || prop is DugProp && !BuiltOver(prop.Look.Pos);
@@ -2535,7 +2535,11 @@ public partial class WorldView : Node3D {
                 float shown = age;
                 if (first && !Watched(t.Pos) && age >= corpse.VisibleAfter)
                     shown = Math.Max(shown, corpse.ImpalingStag == 0 ? HumanCorpseProp.FallSeconds : DeerDefense.ImpaleSeconds);
-                var tine = corpse.ImpalingStag == 0 || shown >= DeerDefense.ImpaleSeconds ? null : valleyDeer.ImpaleTip(corpse.ImpalingStag);
+                var tine = corpse.ImpalingStag == 0 || shown >= DeerDefense.ImpaleSeconds ? null : valleyDeer.ImpaleTine(corpse.ImpalingStag);
+                if (tine is { } worldTine) {
+                    var origin = body.Root.GlobalPosition;
+                    tine = (worldTine.Current - origin, worldTine.Release - origin);
+                }
                 body.ShowAge(shown, corpse.VisibleAfter, tine);
                 break;
             case CarcassProp carcass:
