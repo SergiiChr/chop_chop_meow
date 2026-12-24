@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 public partial class ResourcePanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
     protected override void Body() {
         if (thing.Kind == ThingKind.FallenTrunk) {
-            AddLabel(FallenTrunk.LogCount(thing.Remaining) == 1 ? "Cut into 1 Log." : "Cut into 2 Logs.");
+            AddLabel(FallenTrunk.LogCount(thing.Remaining) == 1 ? "Yields 1 Log." : "Yields 2 Logs.");
             GatherNote();
             JobButtons();
             return;
