@@ -36,7 +36,7 @@ internal sealed class WorkerSafety(World world) {
             }
             message.Append(' ').Append(worker.Name);
             if (worker.Health <= 0) message.Append(" died.");
-            else message.Append(" was injured (").Append((int)Math.Ceiling(worker.Health)).Append("% health).");
+            else message.Append(" was injured (").Append(Math.Clamp((int)Math.Round(worker.Health), 1, 99)).Append("% health).");
         }
         Incident?.Invoke(new(station.Kind, station.Id, at, workerOperator?.Id ?? 0, cue,
             world.Sleep.AdvancingTime ? "" : sound, message.ToString()));

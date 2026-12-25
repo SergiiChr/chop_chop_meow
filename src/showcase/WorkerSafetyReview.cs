@@ -2,7 +2,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Exercises the shared warning and a staged incident with F8 in the Worker safety showcase.</summary>
+/// <summary>Shows the warning and a staged incident with F8, then brings dusk forward with F7.</summary>
 internal sealed partial class WorkerSafetyReview : Node {
     private static readonly StandardMaterial3D Debris = ModelKit.Flat(new Color("deb48d"));
     private static readonly StandardMaterial3D Sparks = ModelKit.Flat(new Color("ffd27a"));
@@ -17,17 +17,22 @@ internal sealed partial class WorkerSafetyReview : Node {
         world = fixture; view = scene;
         var at = Terrain.Spawn;
         world.S.Things.RemoveAll(t => t.Pos.DistanceSquaredTo(at) < 25);
-        world.S.Time = world.Data.DaySeconds * .25f;
+        world.S.Time = world.Data.DaySeconds * .2f;
         world.Player = at + new Vector2(2.6f, 1.8f);
         anvil = world.Add(ThingKind.Anvil, at);
+        anvil.Tools!.Add("steel_hammer", 1);
+        world.SetRecipe(anvil, "steel_parts");
+        anvil.Inventory.Add("steel_bar", 12);
         worker = new Worker { Id = world.S.NextId++, Name = "Marta", Pos = at + new Vector2(.8f, .6f) };
         bystander = new Worker { Id = world.S.NextId++, Name = "Ivo", Pos = at + new Vector2(-.95f, -.4f) };
         world.S.Workers.AddRange([worker, bystander]);
+        world.SetDuty(worker, anvil, JobKind.Produce, true);
         world.WorkerSafety.RegisterWarning(anvil.Kind, new(
             "An unsecured piece can fly off the anvil and hit a worker.",
             "A Skilled operator secures the piece before striking."));
         view.CameraOn = at;
         view.Zoom = Launch.Number("--zoom", 3.3f);
+        if (view.Sounds != null) view.Sounds.MusicVolume = 0;
         view.WorkerSafetyIncidentShown += ShowImpact;
         view.AddChild(this);
         world.Look();
@@ -35,7 +40,13 @@ internal sealed partial class WorkerSafetyReview : Node {
     }
 
     public override void _UnhandledKeyInput(InputEvent ev) {
-        if (happened || ev is not InputEventKey { PhysicalKeycode: Key.F8, Pressed: true, Echo: false }) return;
+        if (ev is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (key.PhysicalKeycode == Key.F7 && happened && !world.Dusk) {
+            // Leave a fraction of a second for the real dusk tick to send Marta on medical leave.
+            world.S.Time = (world.Day - 1 + world.Data.DuskStarts) * world.Data.DaySeconds - .25f;
+            GetViewport().SetInputAsHandled();
+        }
+        if (key.PhysicalKeycode != Key.F8 || happened) return;
         happened = true;
         world.WorkerSafety.Report(anvil, anvil.Pos, worker, "An unsecured piece flew off the anvil.", "loose_piece", "rock_blast",
             [new(worker, 30, WorkerSafetyReaction.Blood), new(bystander, 100, WorkerSafetyReaction.Blood)]);

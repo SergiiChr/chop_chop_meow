@@ -117,7 +117,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
     private Control DutyChip(int number, Thing at, JobKind job) {
         var row = Chip(number, Style.Chip);
         row.AddChild(Style.Icon(JobList.PlaceIcon(at), 20));
-        row.AddChild(Style.Text(JobRow.JobTitle(job, at), 13, Style.Ink, Style.Bold));
+        row.AddChild(Style.Text(JobRow.JobTitle(world, job, at), 13, Style.Ink, Style.Bold));
         var made = Style.Icon(null, 18); row.AddChild(made);
         live.Watch(() => JobList.Made(world, at), item => { made.Texture = item == null ? null : Icons.Of(item); made.Visible = item != null; });
         return row.GetParent<Control>();

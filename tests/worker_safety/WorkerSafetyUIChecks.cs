@@ -22,6 +22,8 @@ public partial class Game {
         Require(warning != null && warning.FindChildren("*", "Label", true, false).OfType<Label>().Select(label => label.Text).SequenceEqual(
             ["Safety warning", "A loose piece can strike a worker.", "A Skilled operator secures the piece."]),
             "The assignment window must show both the risk and the protection Skilled operators provide.");
+        Require(Named("job_produce")!.FindChildren("*", "Label", true, false).OfType<Label>().Any(label => label.Text == "Work"),
+            "The risky station must label its operating job Work.");
         var bottom = warning.GetGlobalRect().End.Y;
         Require(bottom <= OnPage("producing")!.GetGlobalRect().Position.Y && bottom <= Named("job_produce")!.GetGlobalRect().Position.Y &&
             bottom <= Named("job_haul")!.GetGlobalRect().Position.Y, "The warning must appear above the recipe and both jobs.");
