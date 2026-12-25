@@ -14,6 +14,8 @@ internal sealed class WorkerSafety(World world) {
     /// <summary>Each machine registers its warning during world setup, including in the window's copy of the world.</summary>
     internal void RegisterWarning(ThingKind kind, WorkerSafetyWarning warning) => warnings.Add(kind, warning);
 
+    internal void UnregisterWarning(ThingKind kind) => warnings.Remove(kind);
+
     internal WorkerSafetyWarning? WarningFor(Thing station) => warnings.TryGetValue(station.Kind, out var warning) ? warning : null;
 
     /// <summary>

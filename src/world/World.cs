@@ -3411,7 +3411,8 @@ public sealed partial class World {
         CampfireMusic.Begin();
         HeavyCarry.Tick(dt);
         crew.Clear(); crew.AddRange(S.Workers);
-        foreach (var w in crew) WorkerTick(w, dt);
+        // An incident in one job can kill a worker whose turn in this copy of the crew is still ahead.
+        foreach (var w in crew) if (w.Health > 0) WorkerTick(w, dt);
         CampfireMusic.Finish(S.Time);
         Piers.ReleaseIdleWorkers();
         for (int i = 0; i < S.Workers.Count; i++) for (int j = i + 1; j < S.Workers.Count; j++) {

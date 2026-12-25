@@ -2524,6 +2524,7 @@ Include one injury per affected worker, whether they are operating the machine o
 Use `Recoil` for a blow without blood or `Blood` for a bloody impact with an optional fatal wound.
 Use `WorkerSafetyInjury.Lost` when a worker dies where a body cannot be recovered.
 Other fatal injuries leave the body with any belongings in a recovery box beside it.
+A worker killed during another worker's job skips their turn even if they were in the crew at the start of that tick.
 Surviving injuries change worker health and follow the ordinary medical leave rules.
 An incident can also report a fault with nobody hurt, such as a defective product. The machine owns its product, player hazards and lasting changes to the station.
 
