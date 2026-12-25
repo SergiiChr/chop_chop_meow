@@ -9,6 +9,7 @@ public static class SimulationChecks {
         MountainStairsChecks.Run(data);
         DeerChecks.Run(data);
         RatChecks.Run(data);
+        OwlChecks.Run(data);
         HeavyCarryChecks.Run(data);
         MangroveChecks.Run();
         CaveChecks.Run(data);

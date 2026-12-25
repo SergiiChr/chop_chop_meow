@@ -41,7 +41,12 @@ internal class Gathering {
         };
         if (spot.Kind is ThingKind.FallenTrunk or ThingKind.Log) {
             if (!world.Walk(w, world.GatherAt(spot, w.Pos), dt, FallenTrunk.WorkReach, exact: true)) return true;
-        } else if (!world.Walk(w, spot.Pos, dt)) return true;
+        } else if (spot.MineDepositOf == 0) {
+            if (!world.Walk(w, spot.Pos, dt)) return true;
+        } else {
+            if (world.Mines.DepositPassage(spot) is not MinePassage passage) return false;
+            if (!world.Mines.ApproachDeposit(spot, passage, w, dt)) return true;
+        }
         w.WorkState = WorkerWorkState.Gathering; w.Exhausted = null;
         // A tool held only to spare the worker a sting makes the work no faster.
         string? tool = w.Tool == "" || rule?.Spares == world.ToolKind(w.Tool) ? null : w.Tool;

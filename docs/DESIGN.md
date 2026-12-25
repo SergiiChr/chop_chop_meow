@@ -193,6 +193,9 @@ Simulation and data:
 | `src/actors/wildlife/rats/display/RatBurrowView.cs`, `src/actors/wildlife/rats/display/RatBurrowModel.cs`, `src/actors/wildlife/rats/display/RatModel.cs` | Burrow entrance, the rat's gait and feeding, and the view that draws them |
 | `src/actors/wildlife/rats/display/RatBurrowEntry.cs` | The rat's last steps and descent through the entrance |
 | `src/actors/wildlife/rats/display/RatBurrowReview.cs` | Exported-game review scene with an open food pile or a woodland without exposed food |
+| `src/actors/wildlife/owls/Owls.cs`, `src/actors/wildlife/owls/model/Owl.cs` | Woodland hunting and the owl flights the server saves and shares |
+| `src/actors/wildlife/owls/display/OwlView.cs`, `src/actors/wildlife/owls/display/OwlModel.cs` | How the owl flies, reaches with its feet and climbs away |
+| `src/actors/wildlife/owls/display/OwlReview.cs` | Exported-game comparison of rat and food counts in a forest and a clearing with the same starting food |
 | `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
@@ -1651,7 +1654,7 @@ The card shows its name and Firebug shortcut, and its details explain how to giv
 The first refill records that the settlement has made a Firebug lantern.
 A carried or visible lantern with a live firebug also shows that entry as made.
 
-### Rats and burrows
+### Rats, burrows, and owls
 
 At nightfall, `RatBurrows` tries to put two occupied burrows on dry valley ground outside the players' sight.
 Burrows stay at least 2.5 m apart and at most four can stand within 24 m of any burrow, including empty burrows.
@@ -1668,7 +1671,12 @@ Its resident comes out the next night.
 A burrow without a rat shrinks until the soil has filled it two days later.
 The server runs the nightly cycle and shares each burrow, including the resident's position and activity.
 When a returning rat reaches home, the view carries its last steps through the opening with a forepaw reach, a hind-paw push, and the tail following into the soil.
-A predator can find above-ground residents through `RatBurrows.Burrows` and remove one by its burrow's id through `RatBurrows.TryHunt`.
+At night, `Owls` looks for exposed rats through `RatBurrows.Burrows`, wherever players are.
+An owl launches if at least eight mature trees stand within 14 m of the rat and the rat is at least 23 m from any owl already flying.
+It follows the rat's above-ground position and takes it through `RatBurrows.TryHunt` when it reaches the rat.
+A rat that gets inside first is safe.
+The owl then climbs out of view.
+The server saves and shares the flight, including the rat's burrow id while it is the target.
 
 ### Nettles and firebugs
 
@@ -2579,7 +2587,16 @@ The passage uses the same daylight through the mouth as the utility tunnel. Step
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
 `Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
-The host saves and sends `Thing.MineExcavated` and partial work in `Thing.Progress`.
+`MineOre` keeps the cliff's ore type and a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
+The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
+Two surface deposits at each cliff preserve access before the frame is fitted.
+An advancing face exposes each interior deposit at a fixed depth and puts no ore into the stone output.
+A player works the deposit with a pickaxe from inside the passage. A worker assigned to Gather goes through the entrance, works the deposit and carries its ore to accepting storage.
+If an object blocks the centre of the passage beside the deposit, the worker looks for another clear stance within pickaxe reach inside the same mine.
+`MineOre.MaximumRecoverableAt` gives the survey the original mine reserve by item at a `Cliff`. Surface ore and loose pieces are outside that reserve.
+A surface deposit's loose chips come out of its supply.
+The host saves and sends `Thing.MineExcavated`, partial face work in `Thing.Progress`, and each exposed deposit's remaining ore and `Thing.MineDepositOf`.
+Spent deposits keep their records. A fully excavated passage with no ore left is exhausted.
 Workers use different places across the face, visibly step forward as it recedes, then walk out through the mouth when carrying stone.
 The mine stops advancing when stone output is full and reports once if there is nowhere to take it.
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.

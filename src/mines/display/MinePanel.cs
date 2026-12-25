@@ -57,6 +57,12 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
                 var passage = new MinePassage(thing);
                 depth.Text = $"Passage · {passage.OpenLength:0.##} m";
             });
+            var ore = Style.Wrapped("", 14, Style.Beige);
+            AddChild(ore);
+            live.Watch(() => (FullyExcavated: thing.MineExcavated >= MinePassage.ExcavationLimit, HasOre: world.Mines.HasExposedOre(thing)), state => {
+                ore.Text = state.HasOre ? "Mine exposed ore deposits with a pickaxe."
+                    : state.FullyExcavated ? "The mine is exhausted." : "Excavate farther to expose ore deposits.";
+            });
             var row = Well(new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center });
             var (cell, count) = ItemSlot.Create("output_stone", 64);
             cell.Icon = Icons.Of("stone");

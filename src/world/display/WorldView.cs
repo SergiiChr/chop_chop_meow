@@ -929,7 +929,8 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>The rock face under the cursor in an open mine.</summary>
-    internal Thing? PickMineFace(Vector2 screen) {
+    internal Thing? PickMineFace(Vector2 screen, out float distance) {
+        distance = float.MaxValue;
         if (belowShown || tunnelShown) return null;
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen);
@@ -943,8 +944,9 @@ public partial class WorldView : Node3D {
             var offset = origin - To3(passage.Face);
             var start = new Vector3(offset.Dot(right), offset.Y, -offset.Dot(inward));
             var ray = new Vector3(direction.Dot(right), direction.Y, -direction.Dot(inward));
-            if (RayBox(start, ray, MinePassageView.FaceBounds, out _)) return mine;
+            if (RayBox(start, ray, MinePassageView.FaceBounds, out distance)) return mine;
         }
+        distance = float.MaxValue;
         return null;
     }
 
@@ -965,6 +967,7 @@ public partial class WorldView : Node3D {
         CollectDrawnThings(picking, everything: false);
         bool firstPerson = FirstPerson;
         foreach (var drawn in picking) {
+            if (drawn.MineDepositOf != 0 && !mineShown.HasValue) continue;
             if (drawn.Remaining <= 0 && drawn.IsResource && drawn.Kind is not (ThingKind.Berries or ThingKind.Tree) || World.Find(drawn.Id) is not Thing t) continue;
             // The first-person view shows the valley, but its pointer works on nearby live objects.
             if (firstPerson && drawn != t) continue;
@@ -1162,7 +1165,10 @@ public partial class WorldView : Node3D {
         ShowCaves(dt);
         SyncSeason();
         SyncThings(dt);
-        if (moved) ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
+        if (moved) {
+            ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
+            owlView.Sync(World, scene, dt, worldReplaced, drawsAt);
+        }
         if (moved) ShowHeavyCarryHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
@@ -2106,6 +2112,7 @@ public partial class WorldView : Node3D {
     }
 
     private readonly RatBurrowView ratBurrowView = new();
+    private readonly OwlView owlView = new();
 
     private void SyncThings(float dt) {
         // Every model is built while a world loads, hidden until the player first sees it, so exploring builds nothing mid-game.
@@ -2127,6 +2134,7 @@ public partial class WorldView : Node3D {
         CollectDrawnThings(known, everything);
         bool dark = Dark;
         foreach (var t in known) {
+            if (t.MineDepositOf != 0 && !mineShown.HasValue) continue;
             seen.Add(t.Id);
             var prop = PropFor(t);
             if (RecoveryBoxObscuresFall(t)) { Show(prop, false); continue; }
@@ -2568,7 +2576,7 @@ public partial class WorldView : Node3D {
                 if (t.Remaining > 0) rock.Crumbled = -1;
                 rock.Body.Visible = t.Remaining > 0;
                 rock.Body.Scale = Vector3.One * (t.Kind == ThingKind.Saltpeter ? Saltpeter.Size(t.Remaining)
-                    : (MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1)));
+                    : (MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1)) * (t.MineDepositOf != 0 ? .7f : 1));
                 rock.Body.Position = new Vector3(wobble * .03f, 0, 0);
                 break;
             case Prop when t.IsLoose || t.Kind is ThingKind.LeafSpot:

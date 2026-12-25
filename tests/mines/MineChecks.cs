@@ -28,6 +28,8 @@ public static class MineChecks {
         Test(CheckAMinerHoldingALoadNothingTakesDoesNotMine, data);
         Test(CheckFullMineUnloadsIntoAPackingStationPackingStone, data);
         Test(CheckAFullyExcavatedMineStopsAtItsLastLayer, data);
+        Test(CheckExcavatingExposesAnIndividualOreDeposit, data);
+        MineOreChecks.Run(data);
         Test(CheckEndGoalsWantAWorkingMineOnEveryOre, data);
     }
 
@@ -359,6 +361,28 @@ public static class MineChecks {
         Require(!world.EndGoalsComplete, "an unfinished mine must not count");
         OpenMine(world.Things.Last(t => t.Kind == ThingKind.Mine));
         Require(world.EndGoalsComplete, "a working mine on every ore and a week of profit must complete the end goals");
+    }
+
+    private static void CheckExcavatingExposesAnIndividualOreDeposit(GameData data) {
+        var world = FundedWorld(data);
+        var mine = MarkMine(world);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        for (int strike = 0; strike < 4; strike++) {
+            var passage = new MinePassage(mine);
+            world.Player = passage.At(passage.OpenLength - .82f);
+            world.Gather(mine, 2);
+        }
+        var open = new MinePassage(mine);
+        var deposit = world.ThingsOf(ThingKind.Iron).SingleOrDefault(t => open.Contains(t.Pos));
+        Require(deposit != null && deposit.Remaining > 0, "excavating the first metre must expose one mineable iron deposit");
+        Require(mine.Output!["stone"] == 4 && mine.Output.Count == 4 && world.Backpack["iron_ore"] == 0,
+            "excavating the face must yield stone without taking the exposed ore");
+        world.Player = open.At(open.Depth(deposit!.Pos));
+        world.ResetGather();
+        world.Gather(deposit, 2);
+        Require(world.Backpack["iron_ore"] == 4 && mine.Output.Count == 4,
+            "working the individual deposit with a pickaxe must bring loose ore into the backpack and no more stone");
     }
 
     /// <summary>A worker carrying stone from elsewhere cannot put it in the mine's excavation output.</summary>
