@@ -5,13 +5,21 @@ using static RainSteps;
 using static SetupSteps;
 using static WorldSteps;
 
-/// <summary>Checks construction and the rain that reaches positions and equipment under a tent.</summary>
+/// <summary>Checks the Tent's model, placement and rain protection.</summary>
 internal static class TentChecks {
     public static void Run(GameData data) {
+        Test(CheckTentFitsTheBuildingTriangleCeiling);
         Test(CheckTentCoversExistingAndNewStations, data);
         Test(CheckRemovingTentExposesTheCampfireAgain, data);
         Test(CheckTentPostsStayClearOfEquipment, data);
         Test(CheckTentPlacementClearsAnOlderTreeTrunk, data);
+    }
+
+    private static void CheckTentFitsTheBuildingTriangleCeiling() {
+        var prop = WorldModels.Build(new Thing { Kind = ThingKind.Tent });
+        int triangles = ModelSteps.Triangles(prop.Root);
+        prop.Root.Free();
+        Require(triangles is > 0 and <= 2500, $"The Tent must fit the building's 2,500-triangle ceiling, got {triangles}.");
     }
 
     private static void CheckTentCoversExistingAndNewStations(GameData data) {
