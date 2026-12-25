@@ -72,12 +72,20 @@
         vec2 crater_offset = v_vertex.xz - volcano_crater;
         vec2 crater = vec2(dot(crater_offset, volcano_crater_out), dot(crater_offset, vec2(volcano_crater_out.y, -volcano_crater_out.x)));
         float crater_radius = length(crater);
-        float scoria = (1.0 - smoothstep(12.0, 21.0, crater_radius)) * (1.0 - smoothstep(12.0, 19.0, crater.x));
+        float face = (1.0 - smoothstep(31.0, 48.0, abs(crater.y))) * (1.0 - smoothstep(55.0, 75.0, crater.x)) * smoothstep(-30.0, -12.0, crater.x);
+        float scoria = 1.0 - smoothstep(12.0, 18.0, crater_radius);
+        if (face > 0.0) {
+            float seams = texture(patches, crater / 110.0 + vec2(0.24, 0.5)).r;
+            vec3 granite = mix(vec3(0.21, 0.18, 0.155), vec3(0.47, 0.435, 0.39), seams);
+            float cliff = face * smoothstep(3.0, 15.0, v_vertex.y);
+            palette = mix(palette, granite, cliff);
+            bare = max(bare, cliff);
+        }
         if (scoria > 0.0) {
             float weathering = texture(patches, crater / 48.0 + vec2(0.5)).r;
-            vec3 ash = mix(vec3(0.119, 0.114, 0.107), vec3(0.18, 0.165, 0.145), weathering);
-            vec3 wall_rock = mix(vec3(0.103, 0.095, 0.087), vec3(0.22, 0.187, 0.15), weathering);
-            palette = mix(palette, mix(ash, wall_rock, bare), scoria);
+            vec3 ash = mix(vec3(0.18, 0.145, 0.112), vec3(0.36, 0.29, 0.215), weathering);
+            vec3 wall_rock = mix(vec3(0.094, 0.081, 0.071), vec3(0.48, 0.34, 0.19), weathering);
+            palette = mix(palette, mix(ash, wall_rock, 1.0 - smoothstep(0.42, 0.93, w_normal.y)), scoria);
             bare = max(bare, scoria);
         }
         float detail = dot(ALBEDO, LUMA) / MEAN;

@@ -9,9 +9,9 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task CheckCampfirePlacementUsesTheCraterFloor() {
         var home = world.Player;
-        var spot = new Vector2(59, 161);
+        var spot = new Vector2(16, 190);
         Give(Hosted, world.Data.Buildings[ThingKind.Campfire].Cost);
-        await WarpAndWait(new Vector2(58, 160));
+        await WarpAndWait(new Vector2(15, 189));
         await KeyStroke(Key.B);
         await DoubleClick("build_campfire");
         var pointer = view.Screen(spot, world.WalkingHeight(spot));

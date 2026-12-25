@@ -620,7 +620,10 @@ public partial class WorldView : Node3D {
         if (approach == 0) return Pitch;
         // Show more of the basin as the player leaves the upper tread and enters the crater.
         float basin = 1 - Mathf.SmoothStep(5.25f, 8.5f, World.Player.DistanceTo(VolcanoCrater.Center));
-        return Mathf.Lerp(Pitch, Mathf.Lerp(58, 68, basin), approach);
+        var back = OverheadCamera.RotateGround(Terrain.Seaward);
+        float facingRock = -VolcanoCrater.TowardValley.Dot(back);
+        float climb = Mathf.Lerp(60, 77, Mathf.SmoothStep(0, .8f, facingRock));
+        return Mathf.Lerp(Pitch, Mathf.Lerp(climb, 68, basin), approach);
     }
 
     /// <summary>Keeps the camera on the player; called before any projection so input sees the current frame.</summary>

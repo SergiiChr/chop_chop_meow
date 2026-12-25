@@ -33,7 +33,7 @@ public sealed class Mines(World world) {
     internal static bool OutcropCovers(Vector2 offset, Vector2 face, float margin) {
         float depth = offset.Dot(face);
         // The margin reaches twice as far out in front, so scattered trees and rocks stay clear of the mine approach.
-        if (depth > -MinePassage.MouthOffset + margin * 2) return false;
+        if (depth > -MinePassage.MouthOffset + margin * 2 || depth < OutcropWidths[^1].Depth - margin) return false;
         float across = Math.Abs(offset.Dot(new Vector2(-face.Y, face.X)));
         float width = OutcropWidths[^1].HalfWidth;
         for (int i = 1; i < OutcropWidths.Length; i++) {

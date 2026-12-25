@@ -5,30 +5,38 @@ namespace ChopChopMeow;
 
 /// <summary>The rock above the valley's west face, with an opening in its crater rim at the top of the stairs.</summary>
 internal sealed class VolcanoCrater : IWalkingSurface {
-    internal static readonly Vector2 Center = new(56.5f, 161), StairFoot = new(78, 142);
-    internal static readonly Vector2 TowardValley = Terrain.Sideways;
-    internal const float CenterHeight = 6.12f;
-    private const float EntranceHeight = 3 * MountainStairSegment.Rise, HeightReach = 54;
-    private const float FloorRadius = 5.25f;
-    private const float FloorWaveHeight = .16f, FloorRippleHeight = .08f;
+    internal static readonly Vector2 StairFoot = new(78, 142);
     private static readonly MountainStairSegment[] approach = BuildApproach();
     internal static ReadOnlySpan<MountainStairSegment> Approach => approach;
+    internal static readonly Vector2 TowardValley = -approach[^1].Up;
+    internal static readonly Vector2 Center = approach[^1].Landing - TowardValley * 7.75f;
+    private static readonly float EntranceHeight = approach[^1].LandingHeight;
+    private static readonly float CenterHeight = EntranceHeight - .48f;
+    private const float FloorRadius = 5.25f, HeightReach = 92;
+    private const float FloorWaveHeight = .16f, FloorRippleHeight = .08f;
     private static readonly Vector2[] deposits = [OnCrater(3.74f, 3.37f), OnCrater(2, -4.6f)];
 
+    /// <summary>The survey headings in 15-degree turns, up the valley face to the break in the rim.</summary>
     private static MountainStairSegment[] BuildApproach() {
-        var first = new MountainStairSegment(StairFoot, 10 * MountainStairSegment.Turn, 0);
-        var second = new MountainStairSegment(first.Landing, 9 * MountainStairSegment.Turn, first.LandingHeight);
-        return [first, second, new MountainStairSegment(second.Landing, second.Rotation, second.LandingHeight)];
+        ReadOnlySpan<int> headings =
+        [
+            10, 9, 9, 12, 15, 15, 15, 15, 12, 9,
+            6, 3, 3, 3, 3, 3, 3, 3, 6, 9,
+            12, 15, 15, 15, 12, 9
+        ];
+        var route = new MountainStairSegment[headings.Length];
+        var at = StairFoot;
+        float height = 0;
+        for (int i = 0; i < route.Length; i++) {
+            route[i] = new MountainStairSegment(at, headings[i] * MountainStairSegment.Turn, height);
+            at = route[i].Landing;
+            height = route[i].LandingHeight;
+        }
+        return route;
     }
 
     internal static void PlaceDeposits(World world) {
         foreach (var at in deposits) world.Add(ThingKind.SulfurDeposit, at, SulfurDeposit.Stock);
-    }
-
-    /// <summary>Moves the original floor deposits to the rim in settlements saved before the walls were dressed.</summary>
-    internal static void MoveDepositToWall(Thing deposit) {
-        if (deposit.Pos == new Vector2(55, 158.5f)) deposit.Pos = deposits[0];
-        else if (deposit.Pos == new Vector2(58, 164)) deposit.Pos = deposits[1];
     }
 
     /// <summary>Leaves a clear apron where the first Mountain stairs plan meets the rock.</summary>
@@ -36,15 +44,25 @@ internal sealed class VolcanoCrater : IWalkingSurface {
 
     /// <summary>Includes the stairs and their approaches when framing the exposed crater.</summary>
     internal static float OverheadViewShare(Vector2 at) {
-        if (at.X is < 44 or > 86 || at.Y is < 133 or > 174) return 0;
+        if (at.DistanceSquaredTo(Center) > HeightReach * HeightReach) return 0;
         float distance = Math.Max(0, at.DistanceTo(Center) - FloorRadius);
-        foreach (var segment in approach)
-            distance = Math.Min(distance, at.DistanceTo(segment.Base + segment.Up * AlongTread(at, segment)));
+        if (distance > 2) {
+            foreach (var segment in approach) {
+                var delta = at - segment.Base;
+                if (delta.LengthSquared() > 13 * 13) continue;
+                var up = segment.Up;
+                float along = Math.Clamp(delta.Dot(up), 0, MountainStairSegment.Length);
+                distance = Math.Min(distance, (delta - up * along).Length());
+            }
+        }
         return 1 - Mathf.SmoothStep(2, 6, distance);
     }
 
-    private static float AlongTread(Vector2 at, MountainStairSegment segment) =>
-        Math.Clamp((at - segment.Base).Dot(segment.Up), 0, MountainStairSegment.Length);
+    /// <summary>The exposed rock above the foothills can take a deeper cut than the lower banks.</summary>
+    internal static bool OnFace(Vector2 at) {
+        var offset = Offset(at);
+        return offset.X is >= 5 and <= 74 && MathF.Abs(offset.Y) < 32;
+    }
 
     private static Vector2 Offset(Vector2 at) {
         var offset = at - Center;
@@ -90,45 +108,42 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         return floor;
     }
 
-    /// <summary>Fits an uneven rim and a saddle into the old range, tapering back into the undisturbed mountains.</summary>
+    /// <summary>The natural rock surface. Only the player's carved segments cut treads into it.</summary>
     internal static float Shape(Vector2 at, float mountain) {
-        float crater = ShapeCrater(at, mountain);
-        if (at.X is < 56 or > 84 || at.Y is < 136 or > 161) return crater;
-
-        // Follow the grade of the three segments. Leave the contour beside the path for the stair cut and masonry to meet.
-        float distance = float.PositiveInfinity, height = crater, bank = 0;
-        foreach (var segment in approach) {
-            float along = AlongTread(at, segment);
-            var offset = at - (segment.Base + segment.Up * along);
-            float edge = offset.Length();
-            if (edge >= distance) continue;
-            distance = edge;
-            height = segment.BaseHeight + along * MountainStairSegment.Rise / MountainStairSegment.Length;
-            // The bank above the middle of the route rises over a broader slope.
-            float run = segment.BaseHeight / MountainStairSegment.Rise * MountainStairSegment.Length + along;
-            float uphill = -offset.Dot(segment.Up.Orthogonal());
-            bank = Mathf.SmoothStep(5, 8, run) * (1 - Mathf.SmoothStep(14, 17.5f, run)) * Mathf.SmoothStep(1, 2.2f, uphill);
-        }
-        return Mathf.Lerp(height, crater, Mathf.SmoothStep(Mathf.Lerp(2.25f, 1.8f, bank), Mathf.Lerp(5, 6.6f, bank), distance));
-    }
-
-    private static float ShapeCrater(Vector2 at, float mountain) {
         var offset = Offset(at);
-        if (offset.LengthSquared() >= HeightReach * HeightReach || offset.X >= 20) return mountain;
-        float radius = offset.Length(), angle = offset.Angle();
+        if (offset.LengthSquared() >= HeightReach * HeightReach) return mountain;
+        float radius = offset.Length();
+        float angle = offset.Angle();
         float fractures = MathF.Sin(5 * angle + .3f) * .62f + MathF.Sin(11 * angle + 1.3f) * .38f;
         float wall = Math.Max(0, radius - FloorRadius);
-        float crest = 4.45f + .58f * MathF.Cos(2 * angle - .1f) + .38f * fractures;
+        float crest = 5.25f + .68f * MathF.Cos(2 * angle - .1f) + .65f * fractures;
         float gullies = MathF.Sin(17 * angle + wall * .7f) * Mathf.SmoothStep(.5f, 2.8f, wall);
         float rise = Mathf.SmoothStep(0, crest, wall + .45f * gullies);
-        float outerSlope = 1 - Mathf.SmoothStep(crest, crest + 8, wall);
-        float rimHeight = 6.7f + 1.7f * MathF.Sin(angle - .8f) + .74f * fractures;
-        float rock = Floor(offset) + rise * outerSlope * (rimHeight + .43f * gullies);
+        float rimHeight = 7.5f + 1.7f * MathF.Sin(angle - .8f) + 1.25f * fractures;
+        float summit = Floor(offset) + rise * (rimHeight + .43f * gullies);
         float saddle = Mathf.SmoothStep(4.9f, 6.4f, offset.X) * (1 - Mathf.SmoothStep(1.55f, 3.6f, MathF.Abs(offset.Y)));
-        rock = Mathf.Lerp(rock, EntranceHeight, saddle);
-        // Grade the rear shoulder over a longer distance so the range leaves the basin open to the midday sun.
-        float reach = Mathf.Lerp(24, HeightReach, Mathf.SmoothStep(0, .8f, -MathF.Cos(angle)));
-        float shoulder = (1 - Mathf.SmoothStep(17, reach, radius)) * (1 - Mathf.SmoothStep(12, 20, offset.X));
-        return Mathf.Lerp(mountain, rock, shoulder);
+        summit = Mathf.Lerp(summit, EntranceHeight, saddle);
+
+        // The long valley face has two broad spurs separated by eroded gullies.
+        float outward = offset.X, side = -offset.Y;
+        float slope = 69.8f - .96f * new Vector2(outward, side * .62f).Length();
+        slope += 10 * Knoll(34, 31, 14, 18) + 4 * Knoll(55, -25, 15, 14);
+        slope -= 9 * Knoll(51, 8, 9, 19) + 7.2f * Knoll(36, -25, 11, 19);
+        float crags = .12f * (mountain - 34) + .85f * MathF.Sin(side * .44f + outward * .19f) + fractures;
+        float scree = Math.Min(mountain, Math.Max(0, 80 - outward) * .39f);
+        float face = Math.Max(scree, slope + crags - 1.3f + 2 * Knoll(18, 5, 7, 11));
+        float front = Mathf.SmoothStep(80, 87, outward);
+        face += Math.Min(4, mountain * .4f) * Knoll(73, 4, 6, 4);
+        // Keep the western foothills that shade the valley beside the lower approach.
+        front = Math.Max(front, Mathf.SmoothStep(66, 75, outward) * (1 - Mathf.SmoothStep(-23, -9, side)));
+        // A deer ledge crosses the range nearer the coast.
+        front = Math.Max(front, Mathf.SmoothStep(42, 56, outward) * Mathf.SmoothStep(14, 35, side));
+        float flank = Mathf.SmoothStep(32, 55, MathF.Abs(side));
+        float range = Math.Max(Math.Max(front, flank), Mathf.SmoothStep(14, 47, -outward));
+        float shoulder = Mathf.Lerp(face, mountain, Math.Max(range, Mathf.SmoothStep(86, HeightReach, radius)));
+        return Mathf.Lerp(summit, shoulder, Mathf.SmoothStep(crest, crest + 7, wall));
+
+        float Knoll(float x, float y, float width, float length) =>
+            MathF.Exp(-new Vector2((outward - x) / width, (side - y) / length).LengthSquared());
     }
 }
