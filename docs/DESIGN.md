@@ -949,7 +949,7 @@ Selecting a deer shows its **Aggression** and the reason. The server uses that s
 A fleeing deer bounds faster than a player can sprint on open ground and returns toward its mountain route after putting distance between itself and the nearest pursuer.
 A deer with support can kick with its front hooves. A stag faces the approaching player, lowers its antlers and stamps one forehoof before charging along that line.
 If the charge hits a player at 50 health or below, the server records the death and the impaling stag on the victim's body. The body swings around the same tine as the stag lifts and shakes its rack. The final flick throws the body free. The arms and legs keep swinging in flight, and the hips land before the heels settle.
-Both attacks damage a player through the usual combat and recovery rules, including a knockback on a hit that leaves them standing.
+Both attacks use the usual combat and recovery rules. A player who survives the hit flinches in place.
 `DeerBody` supplies the body sections used to pick, strike or shoot a valley deer. A hit can interrupt a stag before its charge lands.
 In first person, inspection and melee targeting use the nearest hit when a deer and a worker line up. In the overhead view, the worker keeps priority.
 A fatal hit keeps the deer and its ID in `DeerHabitat.Herd` with zero health and `DeerActivity.Downed`, so the body survives save and load and appears in every window.
