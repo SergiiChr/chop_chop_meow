@@ -2774,6 +2774,8 @@ The ordinary round trip from a finished Pier to the outer sea school and back st
 A shared orange float marks the set net and turns green when its fill time ends.
 Either seat can lift a ready net within reach when a school occupies its spot. The server gives four Raw fish and returns the net only when both fit in the backpack.
 The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
+Deployed nets are saved in version 43. An older build refuses the save even when every net has been set and the backpack no longer holds one.
+To bring a version-42 save forward by hand, set its top-level `Version` to 43. A save with no `FishNets` field starts with no deployed nets.
 
 School depletion and replenishment are open. The net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 

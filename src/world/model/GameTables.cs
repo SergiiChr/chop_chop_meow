@@ -81,7 +81,7 @@ public sealed partial class GameData {
         [FishingRod.Item] = new() { Name = "Fishing rod", Color = "b98552", Tool = FishingRod.Item, Description = "Starter rod for the lake or sea. Its line can snap on a larger fish." },
         [FishingRod.Worm] = new() { Name = "Worm", Color = "bb7370", Description = "Lure for a Fishing rod." },
         [FishingRod.NettleFishLine] = new() { Name = "Nettle fish line", Color = "b9b27a", Description = "Basic fishing line used in fishing rods and nets." },
-        [FishNets.Item] = new() { Name = "Nettle fish net", Color = "b9b27a", Tool = FishNets.Item, Description = "Equip aboard a rowboat and set in a sea fish school. Return when the float turns green." },
+        [FishNets.Item] = new() { Name = "Nettle fish net", Color = "b9b27a", Tool = FishNets.Item, Description = "A reusable net that catches a batch of Raw fish in a sea fish school." },
         ["burnt_steak"] = new() { Name = "Burnt steak", Color = "5e3b25", Food = true, Hunger = 40, FoodEffects = [FoodEffect.ProteinRecovery] },
         ["tin_ore"] = new() { Name = "Tin ore", Color = "c7c9c2" },
         ["tin_bar"] = new() { Name = "Tin bar", Color = "f1f2ec" },
