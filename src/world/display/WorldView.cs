@@ -430,6 +430,7 @@ public partial class WorldView : Node3D {
         ShotgunView.Warm(warmStage);
         rain = new RainView(scene, warmStage);
         FishingRodView.Warm(warmStage);
+        FishNetHandlingView.Warm(warmStage);
         FishNetView.Warm(warmStage);
         fishNets = new FishNetView(this);
         WoundView.Warm(warmStage);
@@ -1353,9 +1354,11 @@ public partial class WorldView : Node3D {
         float oarsOut = rower == null ? 0 : rower.BoatStep == BoatStep.None ||
             rower.BoatStep == BoatStep.Leaving && passenger?.BoatStep == BoatStep.None ? 1 :
             Mathf.SmoothStep(.72f, .99f, Boats.SeatShare(rower, time));
-        bool rowerFishing = rower is { BoatStep: BoatStep.None } && boat.Boat is { Thrust: 0, Helm: 0 }
+        var rowerHandling = rower == null ? null : World.FishNets.Handling(rower);
+        bool rowerFishing = rowerHandling == null && rower is { BoatStep: BoatStep.None } && boat.Boat is { Thrust: 0, Helm: 0 }
             && FishingRodView.HoldsRod(rower, rower == World.Me ? SelectedTool : rower.Selected);
-        if (rowerFishing) oarsOut = 0;
+        float rowerHandsFree = rowerHandling is { } working ? FishNetHandlingView.HandsFree(working, time) : rowerFishing ? 1 : 0;
+        oarsOut *= 1 - rowerHandsFree;
         bool occupied = rower != null || passenger != null;
         float? recovery = rower is { BoatStep: BoatStep.Recovering } ? Boats.SeatShare(rower, time) : null;
         model.Sync(boat, time, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview, recovery);
@@ -1364,8 +1367,12 @@ public partial class WorldView : Node3D {
             if (player.BoatId != boat.Id || RigOf(player.Id) is not ActorRig rig || !rig.Root.Visible) continue;
             float floor = player.BoatStep == BoatStep.None ? 0 : World.Boats.StepStartHeight(player, LakeAppearance.WaveTime(EnvironmentReview));
             float atOars = player.BoatSeat == 0 ? 1 : player.BoatStep == BoatStep.None ? Boats.HandoffShare(rower, time) : player.BoatHandoff;
-            model.Hull.ShowRider(rig, atOars, player, time, floor, freeHands: player == rower && rowerFishing);
-            rig.Fishing?.Sync(World, player, player == World.Me ? SelectedTool : player.Selected, rig, usingOars: player == rower && !rowerFishing);
+            var handling = player == rower ? rowerHandling : World.FishNets.Handling(player);
+            if (handling == null) rig.NetHandling?.Hide();
+            var netWater = handling is { } net ? FishNetView.WaterPoint(World, net.Position) : Vector3.Zero;
+            model.Hull.ShowRider(rig, atOars, player, time, floor, player == rower ? rowerHandsFree : 0, handling, netWater);
+            rig.Fishing?.Sync(World, player, player == World.Me ? SelectedTool : player.Selected, rig,
+                usingOars: handling.HasValue || player == rower && !rowerFishing);
         }
     }
 
@@ -1448,7 +1455,10 @@ public partial class WorldView : Node3D {
         if (player.Action == ActorAction.PourWater) ShowPour(playerRig, player, World.Me);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
-        if (World.Me.BoatId == 0) playerRig.Fishing?.Sync(World, World.Me, SelectedTool, playerRig);
+        if (World.Me.BoatId == 0) {
+            playerRig.Fishing?.Sync(World, World.Me, SelectedTool, playerRig);
+            playerRig.NetHandling?.Hide();
+        }
         if (FootLanded(player, playerGait)) Sounds?.Play(Footsteps.Sound(World, World.Player));
         Torch(playerRig, player, World.Me, null);
         FuseSparks(player, pulseTarget, null);
@@ -1745,7 +1755,10 @@ public partial class WorldView : Node3D {
             // A player in the caves is seen only from the caves, and one outside only from outside.
             bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
             other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && sameSide;
-            if (p.BoatId == 0) other.Rig.Fishing?.Sync(World, p, p.Selected, other.Rig);
+            if (p.BoatId == 0) {
+                other.Rig.Fishing?.Sync(World, p, p.Selected, other.Rig);
+                other.Rig.NetHandling?.Hide();
+            }
             if (FootLanded(state, other.Gait)) Sounds?.Play(Footsteps.Sound(World, p.Pos), p.Pos);
             Torch(other.Rig, state, p, p.Pos);
             FuseSparks(state, other.PulseTarget, p.Pos);

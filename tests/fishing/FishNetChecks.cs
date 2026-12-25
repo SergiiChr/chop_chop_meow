@@ -73,9 +73,19 @@ internal static class FishNetChecks {
         RowToSchool(world, boat, pier);
         Require(world.FishNets.Set(School) && world.Backpack[FishNets.Item] == 0, "setting a net should leave it at the school");
         var net = world.FishNets.Deployed[0];
+        var thrown = world.FishNets.Handling(world.Me);
+        Require(thrown is { Collecting: false } cast && cast.NetId == net.Id && cast.Position == net.Position && cast.BoatId == boat.Id,
+            "the seated throw should identify the net and where it lands");
         Require(!world.FishNets.Retrieve(net.Id) && world.Backpack[FishingRod.RawFish] == 0,
             "a net lifted immediately should refuse without paying fish");
+        Require(world.FishNets.Handling(world.Me) == thrown, "an early collection should leave the active throw alone");
+        string duringThrow = world.Serialize();
+        var reloaded = EmptyWorld(data);
+        reloaded.Deserialize(duringThrow);
+        Require(reloaded.Me.FishNetHandling == null && reloaded.FishNets.Deployed[0] == net,
+            "a save made mid-throw should restore the deployed net without replaying the throw");
         RowToPier(world, boat, pier);
+        Require(world.Me.FishNetHandling == null, "the throw should expire while the player rows back");
         string saved = world.Serialize();
         using (var json = JsonDocument.Parse(saved))
             Require(json.RootElement.GetProperty("Version").GetInt32() > 43, "a save with a deployed net needs a version newer than the builds that would discard it");
@@ -92,6 +102,8 @@ internal static class FishNetChecks {
         Require(world.Backpack[FishingRod.RawFish] == 0 && world.FishNets.Ready(net), "nothing should reach the backpack until the player returns for the net");
         Require(world.FishNets.Retrieve(net.Id) && world.Backpack[FishingRod.RawFish] == 4 && world.Backpack[FishNets.Item] == 1,
             "retrieving the ready net should give the net back with one batch of four Raw fish");
+        Require(world.FishNets.Handling(world.Me) is { Collecting: true } haul && haul.NetId == net.Id && haul.Position == net.Position,
+            "a successful collection should start the haul where the float was");
         Require(!world.FishNets.Retrieve(net.Id) && world.FishNets.Deployed.Count == 0,
             "the same net should not pay out twice");
         RowToPier(world, boat, pier);
@@ -166,12 +178,16 @@ internal static class FishNetChecks {
     private static void CheckNetModelsFitTheirTriangleCeilings(GameData data) {
         var icon = WorldModels.IconModel(FishNets.Item, false, data)!;
         var rack = (RackProp)WorldModels.Build(new Thing { Kind = ThingKind.Toolstation });
+        var spread = FishNetShape.Spread();
         try {
+            FishNetShape.Float(spread);
             foreach (var peg in rack.Pegs) peg[FishNets.Item].Show();
             int itemTriangles = ModelSteps.Triangles(icon);
+            int spreadTriangles = ModelSteps.Triangles(spread);
             int rackTriangles = ModelSteps.Triangles(rack.Root, visibleOnly: true);
             Require(itemTriangles is > 0 and <= 1000, $"the net icon must fit the item model ceiling, got {itemTriangles}");
+            Require(spreadTriangles is > 0 and <= 1000, $"the spread net must fit the item model ceiling, got {spreadTriangles}");
             Require(rackTriangles is > 0 and <= 2500, $"a rack full of nets must fit the building model ceiling, got {rackTriangles}");
-        } finally { icon.Free(); rack.Root.Free(); }
+        } finally { icon.Free(); rack.Root.Free(); spread.Free(); }
     }
 }

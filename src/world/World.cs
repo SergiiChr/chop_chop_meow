@@ -3524,6 +3524,7 @@ public sealed partial class World {
         Swings.Tick(dt);
         Shotguns.Tick(dt);
         FishingRod.Tick();
+        FishNets.Tick();
         if (S.Actor.Id != LocalId) {
             // A guest's window sends the gather they hold until word that they are busy, such as with a find's pop-up, reaches it: until then it stops without a word.
             if (!Occupied && Find(S.Actor.GatherTarget) is { IsLoose: false } held) Gather(held, dt);
@@ -3789,7 +3790,9 @@ public sealed partial class World {
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         Tunnel.ClearEmbeddedActors();
-        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); p.FishingCast = null; p.FishingCatch = null; }
+        foreach (var p in loaded.Absent.Values) {
+            TidyHotbar(p); Piers.Release(p); p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;
+        }
         // A server sends this player away again until each player joins.
         var local = loaded.Actor;
         loaded.Absent.Remove(local.Key);

@@ -478,6 +478,7 @@ Rendering and sound:
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
+| `src/fishing/display/FishNetHandlingView.cs`, `src/fishing/display/FishNetView.cs` | The seated player throwing and hauling a Nettle fish net, and its deployed float |
 | `src/fishing/display/FishNetShape.cs`, `src/fishing/display/FishNetView.cs` | The folded net and the float that marks a deployed net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
@@ -2771,7 +2772,9 @@ The hull and net must both be short of `OffshoreWater.IsDangerous` at `BoatHullP
 The ordinary round trip from a finished Pier to the outer sea school and back stays inside that limit.
 
 `FishNets` records a fixed position and the world time at which the net finishes filling, one in-game hour after setting it.
-A shared orange float marks the set net and turns green when its fill time ends.
+A successful action starts a seated throw or haul timed by the server. The net spreads on the way to the water, and its orange float appears when it lands.
+The float turns green when its fill time ends. During collection the rider pulls the line and lifts the folded net and fish into the boat.
+Both seated motions are visible to other players and do not resume when loading a save.
 Either seat can lift a ready net within reach when a school occupies its spot. The server gives four Raw fish and returns the net only when both fit in the backpack.
 The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
 Deployed nets are saved in version 44. An older build refuses the save even when every net has been set and the backpack no longer holds one.

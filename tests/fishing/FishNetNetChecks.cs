@@ -53,6 +53,8 @@ public partial class Game {
         await Until(() => world.FishNets.Deployed.Count == 1 && world.Backpack[FishNets.Item] == 0,
             "the guest seeing their net set by real right mouse input");
         var net = world.FishNets.Deployed[0];
+        Require(world.Me.FishNetHandling is { Collecting: false } cast && cast.NetId == net.Id && cast.Position == net.Position,
+            "the guest's player update should describe the throw at the deployed net");
         Signal("guest-saw-fish-net");
         await Until(() => world.FishNets.Ready(net), "the guest seeing the net's fill time elapse");
         var at = net.Position;
@@ -60,6 +62,8 @@ public partial class Game {
         await RightClick(at, level + .22f);
         await Until(() => world.FishNets.Deployed.Count == 0 && world.Backpack[FishingRod.RawFish] == 4 && world.Backpack[FishNets.Item] == 1,
             "the guest lifting the float and receiving the batch by real right mouse input");
+        Require(world.Me.FishNetHandling is { Collecting: true } haul && haul.NetId == net.Id && haul.Position == net.Position,
+            "the guest's player update should describe the haul from the former float");
         Signal("guest-saw-fish-catch");
         await Until(() => world.Me.BoatId == 0, "the guest seeing the return to shore");
     }

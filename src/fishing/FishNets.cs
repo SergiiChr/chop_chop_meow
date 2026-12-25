@@ -25,7 +25,9 @@ public sealed class FishNets(World world) {
         int previousSlot = bag.PreferredSlot;
         bag.PreferredSlot = slot;
         try { if (bag.Remove(Item, 1) == 0) return false; } finally { bag.PreferredSlot = previousSlot; }
-        world.S.FishNets.Add(new(world.S.NextId++, position.X, position.Y, world.Time + world.Data.HourSeconds));
+        var net = new FishNet(world.S.NextId++, position.X, position.Y, world.Time + world.Data.HourSeconds);
+        world.S.FishNets.Add(net);
+        StartHandling(net, collecting: false);
         world.Say("Nettle fish net set. Return when the float turns green.");
         return true;
     }
@@ -40,9 +42,25 @@ public sealed class FishNets(World world) {
         if (!world.S.Backpack.Fits(Batch)) { world.Say("Make room for the Nettle fish net and its catch."); return false; }
         foreach (var (item, count) in Batch) world.S.Backpack.Add(item, count);
         world.S.FishNets.RemoveAt(index);
+        StartHandling(net, collecting: true);
         world.Got(FishingRod.RawFish);
         world.Say($"Brought in {CatchSize} Raw fish and the Nettle fish net.");
         return true;
+    }
+
+    private void StartHandling(FishNet net, bool collecting) {
+        var player = world.S.Actor;
+        var at = net.Position;
+        player.FishNetHandling = new(net.Id, player.BoatId, at.X, at.Y, world.Time, collecting);
+    }
+
+    internal FishNetHandling? Handling(PlayerState player) =>
+        player.FishNetHandling is { } handling && handling.IsActive(player, world.Time)
+        && world.Find(handling.BoatId)?.Boat is { Overturned: false } ? handling : null;
+
+    internal void Tick() {
+        var player = world.S.Actor;
+        if (player.FishNetHandling.HasValue && Handling(player) == null) player.FishNetHandling = null;
     }
 
     private bool CanHandle(Vector2 position) {
