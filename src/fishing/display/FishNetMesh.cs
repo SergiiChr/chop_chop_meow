@@ -35,8 +35,9 @@ internal sealed class FishNetMesh {
     }
 
     /// <summary>The leading weights pull the net open, with the trailing edge and the loose strands following.</summary>
-    internal void Cast(float progress, float radius) {
+    internal void Cast(float progress, float radius, Vector3? heldRim = null, float heldWidth = 0) {
         float landing = 1 - Mathf.SmoothStep(.74f, 1, progress);
+        float free = heldRim.HasValue ? Mathf.SmoothStep(0, .43f, progress) : 1;
         for (int index = 0; index < directions.Length; index++) {
             var direction = directions[index];
             float distance = (index / Sectors + 1f) / Rings;
@@ -49,7 +50,12 @@ internal sealed class FishNetMesh {
             float drop = distance * (-.40f * (1 - open) + bow * (.24f * direction.Y + .09f * stagger));
             drop -= .26f * bow * Mathf.Sin(Mathf.Pi * distance);
             float sink = .19f * distance * Mathf.SmoothStep(.79f + .10f * trailing, 1, progress);
-            knots[index + 1] = new(direction.X * reach, drop * landing - sink, direction.Y * reach - .17f * distance * bow);
+            var openKnot = new Vector3(direction.X * reach, drop * landing - sink, direction.Y * reach - .17f * distance * bow);
+            // The portion opposite the leading fist hangs slack while the fist draws a section of the rim forward.
+            float spread = Mathf.Lerp(1, .42f, trailing);
+            var heldKnot = (heldRim.GetValueOrDefault() * (1 - trailing)
+                + new Vector3(direction.X * heldWidth * spread, -.42f * trailing, -.09f * trailing)) * distance;
+            knots[index + 1] = heldKnot.Lerp(openKnot, free);
         }
         DrawStrands();
     }
@@ -86,6 +92,8 @@ internal sealed class FishNetMesh {
             var to = knots[strand.To];
             var span = to - from;
             float length = span.Length();
+            strand.Mesh.Visible = length > .0001f;
+            if (!strand.Mesh.Visible) continue;
             var basis = new Basis(new Quaternion(Vector3.Up, span / length)).ScaledLocal(new(1, length, 1));
             strand.Mesh.Transform = new Transform3D(basis, (from + to) / 2);
         }

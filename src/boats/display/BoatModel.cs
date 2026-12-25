@@ -107,7 +107,7 @@ internal sealed partial class BoatModel : Node3D {
         return sweep;
     }
 
-    /// <summary>Keeps both seated models on the moving hull, with the rower's fists wrapped around its oar grips.</summary>
+    /// <summary>Poses the riders against the moving hull, including their hands at the oar grips or on the net.</summary>
     internal void ShowRider(ActorRig rig, float atOars, PlayerState rider, float time, float shoreHeight, float handsFree,
         FishNetHandling? netHandling, Vector3 netWater) {
         float seatZ = Mathf.Lerp(BoatShape.PassengerZ, BoatShape.RowerZ, atOars);
@@ -129,7 +129,7 @@ internal sealed partial class BoatModel : Node3D {
             return;
         }
         rig.Root.GlobalTransform = root;
-        if (netHandling is { } handling && rig.NetHandling is { } view) view.Show(rig, pose, handL, handR, handling, netWater, time);
+        if (netHandling is { } handling && rig.NetHandling is { } view) view.Show(rig, pose, handL, handR, atOars, handling, netWater, time);
         else ShowHands(rig, pose, root, handL, handR);
     }
 

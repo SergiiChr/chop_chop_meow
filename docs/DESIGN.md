@@ -478,7 +478,7 @@ Rendering and sound:
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
-| `src/fishing/display/FishNetHandlingView.cs`, `src/fishing/display/FishNetView.cs` | The seated player throwing and hauling a Nettle fish net, and its deployed float |
+| `src/fishing/display/FishNetHandlingView.cs`, `src/fishing/display/FishNetCastPose.cs`, `src/fishing/display/FishNetView.cs` | The rowboat cast and haul, and the deployed Nettle fish net's float |
 | `src/fishing/display/FishNetShape.cs`, `src/fishing/display/FishNetView.cs` | The folded net and the float that marks a deployed net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
@@ -2772,9 +2772,10 @@ The hull and net must both be short of `OffshoreWater.IsDangerous` at `BoatHullP
 The ordinary round trip from a finished Pier to the outer sea school and back stays inside that limit.
 
 `FishNets` records a fixed position and the world time at which the net finishes filling, one in-game hour after setting it.
-A successful action starts a seated throw or haul timed by the server. The leading rim opens first and the trailing mesh bows behind it before flattening at the water. The orange float appears when the net lands.
+A successful cast starts from the bench. The caster braces both boots on the rowboat floor, shifts their weight, and sweeps the net out sideways with both hands.
+The low hand sends the weighted rim ahead of the loose mesh, and the high hand keeps the line as the net opens in flight. The orange float appears when the rim lands.
 The float turns green when its fill time ends. The rider pulls up the center of the net, then the wet rim draws in beneath it as the net and fish clear the boat's side.
-Both seated motions are visible to other players and do not resume when loading a save.
+Other players see the cast and haul. Loading a save starts with the net in its saved state.
 Either seat can lift a ready net within reach when a school occupies its spot. The server gives four Raw fish and returns the net only when both fit in the backpack.
 The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
 Deployed nets are saved in version 44. An older build refuses the save even when every net has been set and the backpack no longer holds one.

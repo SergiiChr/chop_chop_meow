@@ -76,7 +76,7 @@ internal static class FishNetChecks {
         var net = world.FishNets.Deployed[0];
         var thrown = world.FishNets.Handling(world.Me);
         Require(thrown is { Collecting: false } cast && cast.NetId == net.Id && cast.Position == net.Position && cast.BoatId == boat.Id,
-            "the seated throw should identify the net and where it lands");
+            "the cast should identify the net and where it lands");
         Require(!world.FishNets.Retrieve(net.Id) && world.Backpack[FishingRod.RawFish] == 0,
             "a net lifted immediately should refuse without paying fish");
         Require(world.FishNets.Handling(world.Me) == thrown, "an early collection should leave the active throw alone");
@@ -202,6 +202,10 @@ internal static class FishNetChecks {
                 return bounds;
             }
             float radius = FishNetMesh.RadiusAt(3);
+            net.Cast(0, radius, new(.21f, -.30f, .86f), .32f);
+            var held = Bounds();
+            Require(held.End.Z > .85f && held.Position.Y < -.30f && held.Size.X > .46f,
+                "the cloth should stretch to the leading fist and hang between the grips before the rim flies free");
             net.Cast(.35f, radius);
             var opening = Bounds();
             Require(opening.End.Z > -opening.Position.Z + .25f && opening.Size.Y > .25f,
