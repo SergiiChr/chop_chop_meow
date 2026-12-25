@@ -145,6 +145,8 @@ internal sealed class TerrainView {
         RenderingServer.MaterialSetParam(materialRid, "map_span", (float)span);
         RenderingServer.MaterialSetParam(materialRid, "woods_reach", WoodsReach);
         RenderingServer.MaterialSetParam(materialRid, "woods_band", WoodsBand);
+        RenderingServer.MaterialSetParam(materialRid, "volcano_crater", VolcanoCrater.Center);
+        RenderingServer.MaterialSetParam(materialRid, "volcano_crater_out", VolcanoCrater.TowardValley);
         Use("beds", BedMap.Bake(new Vector2(-regionSize, -regionSize), span));
         // The shader's tunnel cut-outs hold exactly one entry per cliff.
         if (Cliff.All.Length != 5) throw new InvalidOperationException($"Terrain3D mine cut-outs expect 5 cliffs, not {Cliff.All.Length}.");
@@ -248,11 +250,12 @@ internal sealed class TerrainView {
 
     private void MarkMountainTiles(MountainStairSegment segment) {
         int reach = Mathf.CeilToInt(MountainStairSegment.CutReach);
+        float fade = segment.CutFade;
         var middle = (Vector2I)segment.Base.Floor();
         for (int z = -reach; z <= reach + 1; z++)
             for (int x = -reach; x <= reach + 1; x++) {
                 var tile = middle + new Vector2I(x, z);
-                if (segment.EdgeDistance(tile) <= MountainStairSegment.CutFade) changedMountainTiles.Add(tile);
+                if (segment.EdgeDistance(tile) <= fade) changedMountainTiles.Add(tile);
             }
     }
 

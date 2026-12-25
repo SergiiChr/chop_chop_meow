@@ -19,6 +19,7 @@ namespace ChopChopMeow;
 [JsonSerializable(typeof(DeerHoofprints))]
 [JsonSerializable(typeof(RatBurrow))]
 [JsonSerializable(typeof(BadlandsBoar))]
+[JsonSerializable(typeof(Owl))]
 [JsonSerializable(typeof(TradeOrder))]
 [JsonSerializable(typeof(FerryState))]
 [JsonSerializable(typeof(PlayerState))]
@@ -31,6 +32,7 @@ namespace ChopChopMeow;
 [JsonSerializable(typeof(HashSet<int>))]
 [JsonSerializable(typeof(CampfireMusicState))]
 [JsonSerializable(typeof(CrossingRange))]
+[JsonSerializable(typeof(List<LogSplit>))]
 internal partial class UpdateJson : JsonSerializerContext;
 
 /// <summary>Every inventory that is not fresh, written as <see cref="UpdateJson"/> writes the rest.</summary>

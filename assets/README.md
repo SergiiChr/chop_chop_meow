@@ -68,6 +68,7 @@ Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
+- `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -231,6 +232,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `CourierShape` — fits a reflective hi-vis vest and curved cap to the same core, with the common face details.
 - `RatModel` shares low-poly body and tail meshes with separate paws for the running gait and a head for feeding.
   `RatBurrowModel` makes the bare earth rim and shaded opening, which shrink together after the resident leaves.
+- `OwlModel` uses broad, jointed wings, a pale face and a short tail fan. The feet swing forward as the owl reaches a rat, and the wings flap as it climbs away.
 - `src/actors/enemies/wolf/display/WolfShape.cs` — one cached skinned wolf mesh on a skeleton: deep chest, full belly with a slight tuck, a croup sloping into heavy thighs, thick maned neck, wedge muzzle with a jaw and teeth, upright ears, legs with elbows, hocks and paws, and a three-bone brush tail. The coat darkens along the back, warms to tan on the flanks and pales underneath.
 - `src/actors/enemies/wolf/display/WolfModel.cs` — poses the wolf skeleton for gaits, standing, leaping, pinning, feeding, recoil and falling, with IK legs and blending between motions.
 
@@ -270,7 +272,10 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   If the remembered compost mode changes, the old heap is hidden until the pile is in sight again.
   A compost pile adds a raised border of two stacked planks on each side and shows one mound for all it holds.
   The 6×6 farm yard has a dirt pad inside a fitted log frame.
-- `MountainStairProp` draws the survey marker, stone treads, masonry support and downhill guard rail. The treads share their dimensions with the walking surface.
+- `MountainStairProp` draws the survey marker, staggered stone slabs with worn edges, masonry support and downhill guard rail. The treads share their dimensions with the walking surface.
+- `VolcanoCrater` shapes the spurs, broken crest and inner gullies above the western foothills. Terrain3D draws weathered rock on the walls and ash on the basin floor.
+  `SulfurDepositProp` fits a yellow mineral layer and clusters of Sulfur to the wall and its foot. The crusts come away as the deposit is worked, and their pieces are used for the item icon and the heap.
+  The rim and exposed rock take their direction from [Smithsonian Global Volcanism Program crater photographs](https://volcano.si.edu/gallery/ShowImage.cfm?photo=GVP-00778) and [wall deposits](https://volcano.si.edu/gallery/ShowImage.cfm?photo=GVP-00783).
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).
@@ -298,7 +303,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   Each supply comes up through the middle of the building's base.
   `FarmSpray` draws a low crown at each head and loose drops that fall onto the tilled rows.
   The spray follows the Water / Splash effect in [Patch Pixel Effects](https://patch.gg/patch/pixel-effects).
-- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split logs with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
+- `FirePitShape` — the campfire's shared ring of eleven irregular faceted fieldstones, ash bed and fitted split Wood with charred ends. A separate shared flame mesh has the flicker pivot, smoke vent and day/night light handles.
 
 ### Carried and dropped goods
 
@@ -362,12 +367,12 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 The hotbar prefers them over everything else.
 Rerun the command after changing a model.
 
-They cover every item, every building, the Boat, the workers' hard hat and the loose diary page the Diary's cells show.
+They cover every item, every building, the Boat, the fallen trunk, the Log, the workers' hard hat and the loose diary page the Diary's cells show.
 
 How they are framed:
 
-- Items show the part of a model that shows them in the world, such as a storage pile's logs.
-- Wood shows as a pair of logs and planks as three boards; wood parts as a handle, a grip and two pegs.
+- Items show the part of a model that shows them in the world, such as a storage pile's split Wood.
+- Wood shows as a short split wedge with bark and pale grain, Wood planks as three boards, and Wood parts as a handle, a grip and two pegs.
 - Goods that no world model shows have a model of their own in `ItemShape`, and show one of it.
 - The hard hat is the one workers wear, seen from nearly level so its rounded crown, low ridge and short peak show apart.
 - Berries show as a small heap of the bush's berries.

@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 98;
+    private const int Protocol = 99;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -327,7 +327,8 @@ public partial class Net : Node {
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void Hello(int protocol, string key, int window) {
         int id = Multiplayer.GetRemoteSenderId();
-        if (!Hosting || World.Players.Any(p => p.Id == id)) return;
+        // Closing still polls the line for goodbyes, when every guest's side of it is already going, so nobody can be welcomed.
+        if (!Hosting || leaving || World.Players.Any(p => p.Id == id)) return;
         Log($"Server: hello from peer {id} on {(Local(id) ? "this computer" : "another computer")}: protocol {protocol}, key {Short(key)}, window {window}.");
         var stale = World.Players.Find(p => p.Key == key);
         string? refusal = protocol != Protocol ? "The host runs a different version of the game."
@@ -490,7 +491,8 @@ public partial class Net : Node {
         answerLeft = AnswerSeconds;
     }
 
-    private PlayerState? Guest() => World.PlayerById(Multiplayer.GetRemoteSenderId());
+    /// <summary>Server: the player a message came from, or null while the server closes, when an answer has no line left to go on.</summary>
+    private PlayerState? Guest() => leaving ? null : World.PlayerById(Multiplayer.GetRemoteSenderId());
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     /// <summary>A walk report: <paramref name="place"/> holds warp, gather target, step and heavy carry, <paramref name="view"/> cave floor, yaw, aim and pitch.</summary>
@@ -763,6 +765,11 @@ public partial class Net : Node {
         var stateKey = new EntryKey(EntryKey.State, 0);
         if (Changed(entries, stateKey) is byte[] state && !SetInPlace(s, stateKey, state)) CopyExcept(s, WorldUpdates.ReadState(state), WorldUpdates.OutsideStateEntry);
         if (Changed(entries, new EntryKey(EntryKey.Clock, 0)) is byte[] clock) WorldUpdates.ReadClock(s, clock);
+        var splitKey = new EntryKey(EntryKey.LogSplits, 0);
+        if (Changed(entries, splitKey) is byte[] splitData) {
+            s.LogSplits.Clear();
+            s.LogSplits.AddRange(WorldUpdates.Read<List<LogSplit>>(splitData));
+        } else if (!entries.ContainsKey(splitKey)) s.LogSplits.Clear();
         Sync(s.Things, EntryKey.Thing, static t => t.Id, entries, false, null, null);
         Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null, null);
         biteTargets.Clear();
@@ -771,6 +778,8 @@ public partial class Net : Node {
         foreach (var deer in s.ValleyDeer) if (!deer.Valid) throw new JsonException("Invalid deer.");
         Sync(s.RatBurrows, EntryKey.RatBurrow, static b => b.Id, entries, false, null, null);
         foreach (var burrow in s.RatBurrows) if (!burrow.Valid()) throw new JsonException("Invalid rat burrow.");
+        Sync(s.Owls, EntryKey.Owl, static owl => owl.Id, entries, false, null, null);
+        foreach (var owl in s.Owls) if (!owl.Valid()) throw new JsonException("Invalid owl flight.");
         foreach (var wolf in s.Wolves) if (wolf.Jump is { Valid: false }) throw new JsonException("Invalid wolf jump.");
         Sync(s.Boars, EntryKey.Boar, static boar => boar.Id, entries, true, null, null);
         foreach (var boar in s.Boars) if (!boar.Valid()) throw new JsonException("Invalid Badlands boar.");

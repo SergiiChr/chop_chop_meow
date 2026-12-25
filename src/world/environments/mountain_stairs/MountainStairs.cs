@@ -32,6 +32,9 @@ public sealed class MountainStairs(World world) : IWalkingSurface {
         if (BadlandsTerrain.Contains(at) || !Terrain.OnMap(Terrain.TileAt(tip)) || Terrain.Sea(tip) || Terrain.InLake(tip)) return "Start on dry, open ground or the upper tread.";
         if (MountainShape.Surface(tip) < segment.BaseHeight + .65f || Terrain.FromMountains(tip) > 0) return "Aim uphill along the rock face.";
 
+        bool summit = connects && VolcanoCrater.OnFace(tip);
+        float depth = summit ? 4 : 1.35f;
+        float bank = summit ? 5 : 3.15f;
         for (int i = 0; i <= MountainStairSegment.Treads; i++) {
             const float halfWidth = MountainStairSegment.HalfWidth;
             float along = i * MountainStairSegment.TreadDepth;
@@ -40,7 +43,7 @@ public sealed class MountainStairs(World world) : IWalkingSurface {
             float rock = MountainShape.Surface(center);
             float left = MountainShape.Surface(segment.At(along, -halfWidth));
             float right = MountainShape.Surface(segment.At(along, halfWidth));
-            if (rock - tread > 1.35f || tread - rock > 1.65f || Math.Max(left, right) - tread > 3.15f || tread - Math.Min(left, right) > 2.8f)
+            if (rock - tread > depth || tread - rock > 1.65f || Math.Max(left, right) - tread > bank || tread - Math.Min(left, right) > 2.8f)
                 return "Follow the slope where the stair treads can stay close to the rock.";
             if (Terrain.FromMountains(center) < 5 && (World.InOutcrop(center, 2.5f) || TunnelTerrain.InApproach(center) || ValleyCaves.MouthWay(center) > 0))
                 return "Keep the mountain stairs clear of caves, mines and dens.";

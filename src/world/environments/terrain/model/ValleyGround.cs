@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 /// <summary>The metre-spaced ground heights drawn by Terrain3D, including mountains and water beds.</summary>
 internal static class ValleyGround {
     internal const int RegionSize = 256, First = -RegionSize, End = 2 * RegionSize;
-    internal const float Highest = 52;
+    internal const float Highest = 69;
     internal const float HollowReach = 2.6f;
     internal static readonly int HollowSamples = Mathf.CeilToInt(HollowReach) + 1;
     private const float HollowHeight = .5f, HollowFloor = .05f, HollowRise = 7;
@@ -47,6 +47,8 @@ internal static class ValleyGround {
     }
 
     internal static float StairCutHeight(Vector2 at, float original, List<MountainStairSegment> cuts) {
+        // The crater floor already meets the last tread. Keep its terrain and shadow heights together.
+        if (VolcanoCrater.FloorAt(at).HasValue) return original;
         float rock = original;
         foreach (var segment in cuts)
             if (segment.Base.DistanceSquaredTo(at) < MountainStairSegment.CutReach * MountainStairSegment.CutReach)

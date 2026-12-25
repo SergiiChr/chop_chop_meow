@@ -59,7 +59,7 @@ public partial class MapNode(World world, string item, Action<string> choose, Ac
         var recipe = data.RecipeOf(item);
         MapBuilding? building = data.TryBuilding(item, out var kind) ? MapBuilding.Of(data, kind) : null;
         string how = building != null ? "Build" : recipe != null ? Where(data, recipe)
-            : data.Sources[item] is { ShowHowOnCard: true } entry ? entry.How : "";
+            : data.Sources[item] is { ShowHowOnCard: true } entry ? entry.CardHow ?? entry.How : "";
         bool showsHow = how.Length > 0;
         var name = Style.Text("", 16, Style.Rim, Style.Head);
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;

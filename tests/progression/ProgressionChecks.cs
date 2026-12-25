@@ -33,6 +33,8 @@ public static class ProgressionChecks {
             grew = false;
             if (HasTool("axe")) { grew |= have.Add("wood"); grew |= have.Add("acorn"); }
             foreach (var ore in new[] { "iron_ore", "coal", "tin_ore", Saltpeter.Item }) if (HasTool("pickaxe")) grew |= have.Add(ore);
+            if (HasTool("pickaxe") && HasTool("hammer") && built.Contains(ThingKind.MountainStairs)
+                && data.MountainStairMaterials.Keys.All(have.Contains)) grew |= have.Add(SulfurDeposit.Item);
             // Crates of berries sold at a signpost buy what Town sells, the first pickaxe among it.
             if (built.Contains(ThingKind.Signpost) && have.Contains("crate") && have.Contains("berries")) foreach (var item in data.Market.Buys.Keys) grew |= have.Add(item);
             if (HasTool("rake")) grew |= have.Add("leaves");

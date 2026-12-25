@@ -7,9 +7,9 @@ namespace ChopChopMeow;
 /// <summary>The survey marker and the stairs it previews. The world sets their rotation and base elevation.</summary>
 internal sealed class MountainStairProp : Prop {
     private static readonly Material Timber = Wood("70513b"), Paint = Mat("ca9656", .86f);
-    private static readonly Material Masonry = Vertex(Surface.Stone, .96f), Posts = Stone("9d978b"), Iron = Mat("6b675b", .74f);
+    private static readonly Material Masonry = Vertex(Surface.Stone, .96f), Posts = Stone("837865"), Iron = Mat("938365", .74f);
     private static readonly Material SurveyTint = PlacementTint(new Color(.67f, .85f, 1, .32f));
-    private static readonly Color[] StoneColors = [new("a69c86"), new("a29c8b"), new("969081"), new("ada18d"), new("9e9787")];
+    private static readonly Color[] StoneColors = [new("bea987"), new("b5ad98"), new("b19e84"), new("c7b496"), new("a59983")];
     private readonly MountainStairSegment segment;
     private readonly Node3D marker;
     private Node3D? steps;
@@ -59,10 +59,19 @@ internal sealed class MountainStairProp : Prop {
             var farLeft = Point(end, -width, height);
             var farRight = Point(end, width, height);
             var color = StoneColors[i % StoneColors.Length];
-            Quad(left, right, farRight, farLeft, Vector3.Up, color);
-            Quad(left, left - Vector3.Up * rise, right - Vector3.Up * rise, right, (right - left).Cross(Vector3.Up), color.Darkened(.18f));
-            RetainingFace(left, farLeft, Vector3.Forward, color, i);
-            RetainingFace(right, farRight, Vector3.Back, color, i);
+            Quad(left, right, farRight, farLeft, Vector3.Up, color.Darkened(.42f));
+            Quad(left, left - Vector3.Up * rise, right - Vector3.Up * rise, right, (right - left).Cross(Vector3.Up), color.Darkened(.38f));
+            // Stagger the joints in the cut stone and wear each leading edge a little differently.
+            int row = Mathf.RoundToInt(segment.BaseHeight / rise) + i;
+            int count = row % 3 == 0 ? 2 : 3;
+            float start = -width;
+            for (int block = 0; block < count; block++) {
+                float finish = block == count - 1 ? width : width * (2f * (block + 1) / count - 1) + (Thing.Variation(row, block) - .5f) * .43f;
+                Slab(start + .009f, finish - .009f, begin, end, height, row * 3 + block);
+                start = finish;
+            }
+            RetainingFace(left, farLeft, Vector3.Forward, row);
+            RetainingFace(right, farRight, Vector3.Back, row);
             if (i == treads - 1) Quad(farLeft, farRight, Foot(farRight), Foot(farLeft), Vector3.Right, color.Darkened(.10f));
         }
         Add(root, mesh.Commit(), Masonry, Vector3.Zero);
@@ -72,21 +81,35 @@ internal sealed class MountainStairProp : Prop {
             return new Vector3(p.X, y, p.Y);
         }
 
+        void Slab(float low, float high, float from, float to, float y, int seed) {
+            var tint = StoneColors[(int)(Thing.Variation(seed, 1) * StoneColors.Length)];
+            float lip = .018f + Thing.Variation(seed, 2) * .026f;
+            float top = y + .012f + Thing.Variation(seed, 3) * .01f;
+            var a = Point(from + lip, low + .01f, top);
+            var b = Point(from + lip * .5f, high - .01f, top);
+            var c = Point(from - .006f, high, y - .035f);
+            var d = Point(from - .006f, low, y - .035f);
+            Quad(a, b, Point(to, high, top), Point(to, low, top), Vector3.Up, tint);
+            Quad(d, c, b, a, Vector3.Up, tint.Lightened(.07f));
+            Quad(d, Point(from - .006f, low, y - rise), Point(from - .006f, high, y - rise), c, Vector3.Left, tint.Darkened(.18f));
+        }
+
         Vector3 Foot(Vector3 p) {
             var at = segment.Base + new Vector2(p.X, p.Z).Rotated(segment.Rotation);
             float rock = MountainShape.Surface(at);
             return p with { Y = Math.Min(p.Y - .25f, rock - segment.BaseHeight - .2f) };
         }
 
-        void RetainingFace(Vector3 a, Vector3 b, Vector3 outward, Color tint, int tread) {
+        void RetainingFace(Vector3 a, Vector3 b, Vector3 outward, int tread) {
             var footA = Foot(a);
             var footB = Foot(b);
             const float course = .33f, joint = .016f;
             float bottom = Math.Min(footA.Y, footB.Y);
             for (float top = a.Y; top > bottom; top -= course) {
                 float low = top - course;
-                Face(top, low + joint, tint.Darkened(.08f + .025f * ((tread + Mathf.RoundToInt(low / course)) & 3)));
-                Face(low + joint, low, tint.Darkened(.22f));
+                var tint = StoneColors[(int)(Thing.Variation(tread, Mathf.RoundToInt(low / course)) * StoneColors.Length)];
+                Face(top, low + joint, tint.Darkened(.08f));
+                Face(low + joint, low, tint.Darkened(.32f));
             }
 
             void Face(float top, float low, Color color) {
@@ -118,8 +141,8 @@ internal sealed class MountainStairProp : Prop {
             var p = AlongRail(along);
             float floor = ((int)(along / MountainStairSegment.TreadDepth) + 1) * MountainStairSegment.TreadRise;
             float post = p.Y - floor + .075f;
-            Box(root, new Vector3(.17f, post, .17f), p with { Y = floor + post / 2 }, Posts);
-            Box(root, new Vector3(.21f, .075f, .21f), p with { Y = floor + post }, Posts);
+            Box(root, new Vector3(.115f, post, .115f), p with { Y = floor + post / 2 }, Posts);
+            Box(root, new Vector3(.15f, .065f, .15f), p with { Y = floor + post }, Posts);
         }
         var from = AlongRail(0);
         foreach (float along in new[] { MountainStairSegment.BendLength, MountainStairSegment.Length }) {

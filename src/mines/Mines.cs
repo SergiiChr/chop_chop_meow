@@ -11,6 +11,9 @@ public sealed class Mines(World world) {
     internal const string DiggingTool = "pickaxe", FittingTool = "hammer";
     /// <summary>How far from a cliff a mine plan still snaps to it.</summary>
     private const float Reach = 10;
+    private const float DepositReach = 1.35f, DepositArrival = .18f;
+    // From the usual spot on the centreline, try the ore's side of the passage and either side of the obstruction.
+    private static readonly Vector2[] DepositStances = [Vector2.Zero, new(0, .68f), new(-.62f, .68f), new(.45f, .68f), new(-.62f, 0), new(.45f, 0)];
     // Mines already reported full with nowhere to take the output, so the message shows once per stoppage.
     private readonly HashSet<int> fullReported = new();
     // The waiting status names what the site lacks; it is rebuilt only when that changes.
@@ -33,7 +36,7 @@ public sealed class Mines(World world) {
     internal static bool OutcropCovers(Vector2 offset, Vector2 face, float margin) {
         float depth = offset.Dot(face);
         // The margin reaches twice as far out in front, so scattered trees and rocks stay clear of the mine approach.
-        if (depth > -MinePassage.MouthOffset + margin * 2) return false;
+        if (depth > -MinePassage.MouthOffset + margin * 2 || depth < OutcropWidths[^1].Depth - margin) return false;
         float across = Math.Abs(offset.Dot(new Vector2(-face.Y, face.X)));
         float width = OutcropWidths[^1].HalfWidth;
         for (int i = 1; i < OutcropWidths.Length; i++) {
@@ -67,6 +70,37 @@ public sealed class Mines(World world) {
     internal static Vector2 Snap(Vector2 p) => Cliff.Nearest(p) is var c && NearSite(c, p) ? c.MineSpot : p;
     public static string Ore(Thing mine) => World.ResourceItem(Cliff.Nearest(mine.Pos).Ore);
     public static string Name(Thing mine) => Cliff.Nearest(mine.Pos).Ore switch { ThingKind.Iron => "iron mine", ThingKind.Coal => "coal mine", ThingKind.Tin => "tin mine", var ore => $"{ore.Id()} mine" };
+
+    internal MinePassage? DepositPassage(Thing deposit) =>
+        world.Find(deposit.MineDepositOf) is { Kind: ThingKind.Mine, MineStage: MineStage.Open } mine ? new MinePassage(mine) : null;
+
+    /// <summary>Walks a gatherer to clear ground within pickaxe reach in the deposit's own passage.</summary>
+    internal bool ApproachDeposit(Thing deposit, MinePassage passage, Worker worker, float dt) {
+        if (passage.Contains(worker.Pos) && worker.Pos.DistanceSquaredTo(deposit.Pos) <= DepositReach * DepositReach
+            && world.CanStand(worker.Pos)) return true;
+        var stand = passage.DepositStand(deposit.Pos, worker.Pos);
+        if (stand == passage.Door) {
+            world.Walk(worker, stand, dt, DepositArrival, exact: true);
+            return false;
+        }
+        float side = Math.Sign(passage.Across(deposit.Pos));
+        const float stanceReach = DepositReach - DepositArrival;
+        foreach (var offset in DepositStances) {
+            var stance = stand + passage.Inward * offset.X + passage.Right * (offset.Y * side);
+            if (!passage.Contains(stance) || stance.DistanceSquaredTo(deposit.Pos) > stanceReach * stanceReach || !world.CanStand(stance)) continue;
+            world.Walk(worker, stance, dt, DepositArrival, exact: true);
+            return false;
+        }
+        worker.Status = World.BlockedPath;
+        worker.WorkState = WorkerWorkState.Blocked;
+        return false;
+    }
+
+    internal bool HasExposedOre(Thing mine) {
+        foreach (var deposit in world.ThingsOf(Cliff.Nearest(mine.Pos).Ore))
+            if (deposit.MineDepositOf == mine.Id && deposit.Remaining > 0) return true;
+        return false;
+    }
 
     public float StageSeconds => world.Data.Mine.StageWorkdays * world.Data.WorkdaySeconds;
     /// <summary>Materials the site still needs before its frame can go in.</summary>
@@ -157,6 +191,7 @@ public sealed class Mines(World world) {
         mine.Progress = 0;
         mine.MineExcavated++;
         mine.Output!.Add("stone", 1);
+        MineOre.Expose(world, mine);
         mine.Rounds++;
         world.Got("stone");
     }
@@ -166,7 +201,7 @@ public sealed class Mines(World world) {
         if (mine.Progress < StageSeconds) return;
         mine.MineStage = MineStage.Open; mine.Progress = 0; mine.Rounds++;
         world.DropJob(mine, JobKind.Build);
-        world.Say($"The {Name(mine)} is open. Excavate the rock face with a pickaxe or assign miners.");
+        world.Say($"The {Name(mine)} is open. Excavate the rock face to expose ore deposits.");
     }
 
     internal void Tick(Thing mine) {

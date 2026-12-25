@@ -10,6 +10,10 @@ using Godot;
 namespace ChopChopMeow;
 
 public sealed class Thing {
+    public Thing() : this(new Inventory()) { }
+
+    internal Thing(Inventory inventory) => Inventory = inventory;
+
     /// <summary>A stable variation between things, from zero up to one.</summary>
     internal static float Variation(int id, int salt) {
         uint h = (uint)(id * 73856093) ^ (uint)(salt * 19349663);
@@ -44,7 +48,7 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int TreeStage { get; set; }
     /// <summary>World time of the next growth stage, or zero for an acorn waiting for water.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextTreeStageAt { get; set; }
-    public Inventory Inventory { get; set; } = new();
+    public Inventory Inventory { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WorkshopWork? WorkshopWork { get; set; }
     /// <summary>A station's recipe now: the batch in progress, else <see cref="Asked"/> while batches of it wait, else <see cref="Keep"/>; empty when it has nothing to make.</summary>
     [JsonIgnore] public string Recipe => Making != "" ? Making : NextRecipe;
@@ -110,7 +114,7 @@ public sealed class Thing {
     public float Regrow { get; set; }
     /// <summary>Acorns still missing from a leaf spot after gathering.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LeafAcornsTaken { get; set; }
-    /// <summary>The tree that left this stump, Log or leaf spot. Stumps use its species and size to match the trunk.</summary>
+    /// <summary>The tree that left this stump, fallen trunk, Log or leaf spot. Stumps use its species and size to match the trunk.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int OfTree { get; set; }
     /// <summary>The way a stump's tree fell across the ground, away from whoever landed the last blow on it, in radians from the x axis toward y.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FellToward { get; set; }
@@ -155,6 +159,8 @@ public sealed class Thing {
     public MineStage MineStage { get; set; }
     /// <summary>How many quarter-metre steps of rock have been excavated beyond the entrance.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineExcavated { get; set; }
+    /// <summary>The mine in whose passage this deposit was exposed, or zero for surface resources.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineDepositOf { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public PierStage PierStage { get; set; }
     /// <summary>The boat recipe's hard hat on a finished Pier.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool BoatMarked { get; set; }
@@ -191,7 +197,7 @@ public sealed class Thing {
     /// <summary>Where a point measured from the middle of this thing lies on the ground.</summary>
     public Vector2 ToWorld(Vector2 offset) => Pos + offset.Rotated(Rotation);
     [JsonIgnore] public bool IsResource => GatherRules.Of(Kind) != null;
-    /// <summary>Ore at the foot of a cliff, mined with a pickaxe.</summary>
+    /// <summary>Ore at a cliff or inside its mine, mined with a pickaxe.</summary>
     [JsonIgnore] public bool IsDeposit => GatherRules.Of(Kind)?.Shape == GatherShape.Deposit;
     /// <summary>Loose pieces are picked up whole in one go and vanish, instead of being worked down like a deposit.</summary>
     [JsonIgnore] public bool IsLoose => GatherRules.Of(Kind)?.Shape == GatherShape.Loose;
@@ -202,10 +208,10 @@ public sealed class Thing {
     /// <summary>Whether it is a page of the diary lying in the world.</summary>
     [JsonIgnore] public bool IsPage => Diary.IsPage(Kind);
     /// <summary>
-    /// Whether it is part of the ground everyone shares, apart from firebugs, pages, boats and human corpses.
-    /// Such a thing stops building, laying and growing where it is, marks the ground and is remembered under fog.
+    /// Whether it marks the ground and takes up space for building, laying and growing.
+    /// Ore deposits in a mine leave the floor clear.
     /// </summary>
-    [JsonIgnore] public bool TakesGround => !Roams && !IsPage && Kind is not (ThingKind.Boat or ThingKind.HumanCorpse);
+    [JsonIgnore] public bool TakesGround => MineDepositOf == 0 && !Roams && !IsPage && Kind is not (ThingKind.Boat or ThingKind.HumanCorpse);
     /// <summary>Whether a player takes it in one go once they reach it: a loose piece or a page.</summary>
     [JsonIgnore] public bool TakenWhole => IsLoose || IsPage;
     [JsonIgnore] public bool IsStorage => Kind is ThingKind.Chest or ThingKind.Grave or ThingKind.Crate or ThingKind.Toolstation or ThingKind.Pile or ThingKind.Barrel;
@@ -412,7 +418,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 41;
+    public int Version { get; set; } = 43;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
@@ -424,6 +430,7 @@ public sealed class SaveState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int NextDeerRoute { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextDeerVisit { get; set; }
     public List<RatBurrow> RatBurrows { get; set; } = new();
+    public List<Owl> Owls { get; set; } = new();
     /// <summary>The day whose rats are out this night, or zero between nights.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RatNight { get; set; }
     /// <summary>
@@ -434,6 +441,7 @@ public sealed class SaveState {
     public List<BadlandsBoar> Boars { get; set; } = new();
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
+    internal readonly List<LogSplit> LogSplits = new();
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> whose wolves are out tonight.</summary>
     public int DensOut { get; set; }
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> a blast has brought down: no wolf comes out of it again.</summary>
@@ -557,7 +565,7 @@ public sealed partial class World {
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Workshops = new Workshops(this); Tunnel = new TunnelProject(this);
         LandClaims = new LandClaims(this);
         MountainStairs = new MountainStairs(this);
-        WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs);
+        WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs); WalkingSurfaces.Add(new VolcanoCrater());
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SeasonChanged += Farms.ApplySeason;
         SteelPipes = new SteelPipes(this);
@@ -570,6 +578,7 @@ public sealed partial class World {
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         RatBurrows = new RatBurrows(this);
+        Owls = new Owls(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
         Deer = new DeerHabitat(this); Replaced += Deer.Reset;
         Diary = new Diary(this); Replaced += Diary.Reset;
@@ -614,6 +623,7 @@ public sealed partial class World {
     internal BadlandsBoars BadlandsBoars { get; }
     public Nettles Nettles { get; }
     public RatBurrows RatBurrows { get; }
+    public Owls Owls { get; }
     public Firebugs Firebugs { get; }
     public DeerHabitat Deer { get; }
     public Diary Diary { get; }
@@ -777,6 +787,7 @@ public sealed partial class World {
         ThingKind.Tunnel when t.TunnelStage == TunnelStage.UtilityTunnel => Tunnel.DigFace,
         ThingKind.Pier => PierSite.Approach(t),
         ThingKind.LeafSpot => t.Pos + (from - t.Pos).LimitLength(LeafSpots.Radius(t.TreeStage)),
+        ThingKind.FallenTrunk or ThingKind.Log => FallenTrunk.WorkFrom(this, t, from),
         ThingKind.FloatingPage => Diary.At(t),
         _ => t.Pos
     };
@@ -790,7 +801,8 @@ public sealed partial class World {
     public bool Reaches(Vector2 spot) => !Caves.Underground && !Downed && S.Sheltered == 0 && Player.DistanceTo(spot) <= ItemReach;
     public bool Near(Thing t, float radius = 3.2f, Vector2? at = null) => !Downed
         && (t.CaveFloor != null ? Caves.Sees(t) && Player.DistanceTo(t.Pos) <= radius
-            : !Caves.Underground && (S.Sheltered == 0 || S.Sheltered == t.Id) && Player.DistanceTo(at ?? GatherAt(t, Player)) <= radius);
+            : !Caves.Underground && (S.Sheltered == 0 || S.Sheltered == t.Id) && Player.DistanceTo(at ?? GatherAt(t, Player)) <= radius
+                && (t.MineDepositOf == 0 || Mines.DepositPassage(t) is MinePassage passage && passage.Contains(Player)));
     public int Coins => S.Backpack[Inventory.Coins];
     /// <summary>What every worker's wage comes to each dawn.</summary>
     public int DailyWages {
@@ -859,6 +871,7 @@ public sealed partial class World {
     /// <summary>Spends carried coins; coins stored elsewhere do not count.</summary>
     public bool Pay(int amount) => amount <= Coins && S.Backpack.Remove(Inventory.Coins, amount) == amount;
     public Thing? Find(int id) => S.Things.Find(id);
+    internal ListView<LogSplit> RecentLogSplits => new(S.LogSplits);
     /// <summary>Tells the acting player, or everyone while the tick runs the shared world.</summary>
     public void Say(string message) {
         if (everyone || S.Actor.Id == LocalId) Notify?.Invoke(message);
@@ -866,8 +879,10 @@ public sealed partial class World {
     }
     // Extra sleep steps stay silent so ordinary sounds do not pile up at the accelerated rate.
     internal void Play(string sound, Vector2 at) { if (!Sleep.AdvancingTime) Sound?.Invoke(sound, at); }
-    public Thing Add(ThingKind kind, Vector2 pos, int remaining = 0, float rotation = 0) {
-        var t = new Thing {
+    public Thing Add(ThingKind kind, Vector2 pos, int remaining = 0, float rotation = 0) => Add(kind, pos, remaining, rotation, null);
+
+    internal Thing Add(ThingKind kind, Vector2 pos, int remaining, float rotation, Inventory? inventory) {
+        var t = new Thing(inventory ?? new Inventory()) {
             Id = S.NextId++,
             Kind = kind,
             Pos = pos,
@@ -904,8 +919,7 @@ public sealed partial class World {
         foreach (var pair in S.Backpack.Items) Got(pair.Key);
         var rng = new Random(4271);
         foreach (var cliff in Cliff.All) {
-            // Two deposits flank the mine's mouth in the middle of the cliff, holding what three did before.
-            foreach (float along in new[] { -3.5f, 3.5f }) Add(cliff.Ore, cliff.Center + cliff.Face * 2.6f + cliff.Along * along, DepositOre);
+            foreach (float side in new[] { -1f, 1f }) Add(cliff.Ore, MineOre.SurfacePosition(cliff, side), MineOre.SurfaceDeposit);
             if (cliff != Cliff.Of(cliff.Ore) || cliff.Ore != ThingKind.Coal) continue;
             // Loose coal rolls well out past the deposits of the nearer coal cliff, so collecting it takes a search.
             // Iron has no loose pieces: the first pickaxe is bought with berry money.
@@ -933,13 +947,12 @@ public sealed partial class World {
         WolfPatrols.Stock();
         BadlandsGrowth.Sow(this);
         Bats.Initialize();
+        VolcanoCrater.PlaceDeposits(this);
         Look();
         Replaced?.Invoke();
     }
     /// <summary>Leaves in a full leaf spot under an oak.</summary>
     public const int LeavesPerSpot = 12;
-    /// <summary>Ore in a full coal, iron or tin deposit at a cliff.</summary>
-    public const int DepositOre = 600;
     /// <summary>Berries on a full bush, at the start and each time it fruits again.</summary>
     public const int BushBerries = 24;
     /// <summary>Stone in a full boulder.</summary>
@@ -965,7 +978,7 @@ public sealed partial class World {
         for (int placed = 0, tried = 0; placed < count && tried < tries; tried++) {
             var p = new Vector2(rng.Next(3, Terrain.Size - 3), rng.Next(3, Terrain.Size - 3));
             if (p.DistanceTo(Terrain.Spawn) < clearing || !Terrain.Open(p) || Terrain.Beach(p) || Terrain.InLake(p, 3.5f) || Cliff.All.Any(c => c.DistanceTo(p) < Cliff.Depth + 2.5f) || InOutcrop(p, 2.5f) || WolfPatrols.NearDen(p, 5)) continue;
-            if (rng.NextDouble() > chance(p) || Crowded(p) || Caves.InMouth(p) || TunnelTerrain.InApproach(p)) continue;
+            if (rng.NextDouble() > chance(p) || Crowded(p) || Caves.InMouth(p) || TunnelTerrain.InApproach(p) || VolcanoCrater.StairApproach(p)) continue;
             var t = Add(kind, p, remaining); placed++;
             if (!near.TryGetValue(Cell(p), out var cellList)) near[Cell(p)] = cellList = new();
             cellList.Add(t);
@@ -1074,7 +1087,8 @@ public sealed partial class World {
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
         ThingKind.Tree => "chop wood",
-        ThingKind.Log => "cut the Log into Wood",
+        ThingKind.FallenTrunk => "cut the fallen trunk into Logs",
+        ThingKind.Log => "split the Log into Wood",
         ThingKind.LeafSpot => "rake leaves",
         ThingKind.Stump => "dig up the stump",
         ThingKind.Bush => "dig up the bush",
@@ -1175,7 +1189,7 @@ public sealed partial class World {
         if (worker && TreePlanting.IsYoung(t)) return "Woodcutters wait for adult trees.";
         if (t.Kind == ThingKind.Tree && t.TreeStage == 1)
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
-        if (t.Kind == ThingKind.Log && t.HeavyOrderBy != 0) return "Put the Log down before cutting it.";
+        if (t.Kind == ThingKind.Log && t.HeavyOrderBy != 0) return "Put the Log down before splitting it.";
         if (!t.IsResource) return "Select a natural resource.";
         if (t.Remaining <= 0) return t.Kind switch {
             ThingKind.Berries when !BerriesCanRegrow => "Picked clean. Berries grow again in spring.",
@@ -1184,17 +1198,22 @@ public sealed partial class World {
             _ => "Depleted. Look for another deposit."
         };
         // Workers fetch their tools from a tool station instead of needing them carried, and carry off whatever they dig up.
-        if (worker) return null;
-        if (GatherRules.Of(t.Kind)?.Needs is string kind && BestTool(kind) == null) return kind switch {
-            "axe" => t.Kind == ThingKind.Log ? "An axe is required to cut a Log." : "An axe is required to chop a tree.",
-            "shovel" => Phrase("A shovel is required to dig up the ", Lower(Data.Name(t.Kind)), "."),
-            "net" => "A bug net is required to catch a firebug.",
-            _ => "A pickaxe is required to mine."
-        };
-        if (t.Kind == ThingKind.Firebug) return "Swing the bug net at the firebug to catch it.";
-        // A stump, a bush or a nettle comes out whole, so all of it has to fit.
-        if (GatherRules.Of(t.Kind)?.Shape is GatherShape.Dug or GatherShape.Plucked && S.Backpack.Room(ResourceItem(t)) < t.Remaining) return Phrase(Phrase("No room in your backpack for ", Number(t.Remaining), " "), Lower(Data.Name(ResourceItem(t))), ".");
-        return null;
+        if (!worker) {
+            if (GatherRules.Of(t.Kind)?.Needs is string kind && BestTool(kind) == null) return kind switch {
+                "axe" => t.Kind switch {
+                    ThingKind.FallenTrunk => "An axe is required to cut a fallen trunk.",
+                    ThingKind.Log => "An axe is required to split a Log.",
+                    _ => "An axe is required to chop a tree."
+                },
+                "shovel" => Phrase("A shovel is required to dig up the ", Lower(Data.Name(t.Kind)), "."),
+                "net" => "A bug net is required to catch a firebug.",
+                _ => "A pickaxe is required to mine."
+            };
+            if (t.Kind == ThingKind.Firebug) return "Swing the bug net at the firebug to catch it.";
+            // A stump, a bush or a nettle comes out whole, so all of it has to fit.
+            if (GatherRules.Of(t.Kind)?.Shape is GatherShape.Dug or GatherShape.Plucked && S.Backpack.Room(ResourceItem(t)) < t.Remaining) return Phrase(Phrase("No room in your backpack for ", Number(t.Remaining), " "), Lower(Data.Name(ResourceItem(t))), ".");
+        }
+        return t.Kind == ThingKind.FallenTrunk ? FallenTrunk.CutBlock(this, t) : null;
     }
     /// <summary>Whether the season allows bushes to grow new berries.</summary>
     public bool BerriesCanRegrow => Season != Season.Winter;
@@ -1248,17 +1267,23 @@ public sealed partial class World {
             ChopTree(t, Player, tool);
             return;
         }
+        if (t.Kind == ThingKind.FallenTrunk) { FallenTrunk.Cut(this, t); return; }
         int amount = Math.Min(t.Remaining, GatherYield(t.Kind));
         string item = ResourceItem(t);
         amount = S.Backpack.Add(item, amount); t.Remaining -= amount;
         if (CaveBlockage.Is(t) && amount > 0 && t.Remaining == 0) t.Progress = Time;
         if (amount == 0) { Say("Backpack full. Store or sell some supplies."); return; }
-        if (t.Remaining <= 0 && rule?.GoneWhenSpent == true) S.Things.Remove(t);
+        if (t.Remaining <= 0 && rule?.GoneWhenSpent == true) FinishGatheredThing(t, ActorId);
         Chip(t, tool);
         if (t.Kind == ThingKind.LeafSpot) { LeafSpots.Gather(t, S.Backpack); FishingRod.FindWorm(); }
         Got(item);
         if (Diary.HiddenIn(t.Kind) is var find and not DiaryFind.None) Diary.Roll(find, t.Pos);
     }
+
+    internal void FinishGatheredThing(Thing thing, int cutter) {
+        if (S.Things.Remove(thing) && thing.Kind == ThingKind.Log) S.LogSplits.Add(new(thing.Id, cutter, Time));
+    }
+
     private void PickUp(Thing t) {
         string item = ResourceItem(t);
         int amount = S.Backpack.Add(item, t.Remaining); t.Remaining -= amount;
@@ -3285,6 +3310,8 @@ public sealed partial class World {
         everyone = true;
         float before = S.Time;
         S.AdvanceTime(dt);
+        for (int i = S.LogSplits.Count - 1; i >= 0; i--)
+            if (Time - S.LogSplits[i].At > LogSplit.FreshFor) S.LogSplits.RemoveAt(i);
         Workshops.BeginTick();
         if (SeasonChanged is { } changed && SeasonCalendar.OnDay(DayAt(before)) != Season) changed(Season);
         Firebugs.Age();
@@ -3336,6 +3363,7 @@ public sealed partial class World {
         Nettles.Tick();
         Firebugs.Tick(dt);
         RatBurrows.Tick(before);
+        Owls.Tick(before, dt);
         StrawBed.Expire(this);
         // Only kinds that change by themselves tick; a tick that can add or remove things walks a copy.
         // A carcass keeps its age so the death animation plays once and not again after loading.
@@ -3549,7 +3577,7 @@ public sealed partial class World {
         foreach (var t in S.Things) {
             // A firebug is never where it was last seen, and a page shows to one player: neither is part of the ground everyone remembers.
             if (t.CaveFloor != null || !Sees(t.Pos) && (t.Kind != ThingKind.Water || S.Remembered.ContainsKey(t.Id)
-                || !Sees(Terrain.WaterPoint(Player))) || !t.TakesGround) continue;
+                || !Sees(Terrain.WaterPoint(Player))) || !t.TakesGround && t.MineDepositOf == 0) continue;
             if (seekOre && t.IsDeposit && t.Remaining > 0) {
                 S.Milestones.Add(Goals.OreSeen);
                 seekOre = false;
@@ -3567,6 +3595,7 @@ public sealed partial class World {
             memory.BoarHoofprintsSpot = t.BoarHoofprintsSpot;
             if (HeavyLoad.Of(t.Kind) != null) memory.Rotation = t.Rotation;
             memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
+            memory.MineDepositOf = t.MineDepositOf;
         }
     }
     public bool Explored(Vector2 p) => p.X >= 0 && p.Y >= 0 && p.X < Terrain.Size && p.Y < Terrain.Size
@@ -3729,11 +3758,15 @@ public sealed partial class World {
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind != ThingKind.Saltpeter && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
         if (loaded.RatBurrows == null || loaded.RatNight < 0 || loaded.RatNight > (int)(loaded.Time / Data.DaySeconds) + 1
             || loaded.RatBurrows.Any(b => b == null || !b.Valid() || b.Id >= loaded.NextId)
             || loaded.RatBurrows.Select(b => b.Id).Distinct().Count() != loaded.RatBurrows.Count)
             throw new InvalidOperationException("This save holds an invalid rat burrow.");
+        if (loaded.Owls == null || loaded.Owls.Any(owl => owl == null || !owl.Valid() || owl.Id >= loaded.NextId || owl.TargetBurrow >= loaded.NextId)
+            || loaded.Owls.Select(owl => owl.Id).Distinct().Count() != loaded.Owls.Count)
+            throw new InvalidOperationException("This save holds an invalid owl flight.");
         if (loaded.Wolves.Any(w => w == null || (w.Mode == WolfMode.Eat) != (w.Meal > 0) || !WolfCounter.ValidSavedPath(w) || !WolfHunt.ValidSavedReaction(w) || w.Jump is { Valid: false }))
             throw new InvalidOperationException("This save holds an invalid wolf movement.");
         if (loaded.DenWolves == null || loaded.DenWolves.Any(w => w == null || w.CaveFloor == null || w.DenHunt != null)

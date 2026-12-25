@@ -49,6 +49,7 @@ public sealed partial class GameData {
         ["stone_brick"] = new() { Name = "Stone brick", Color = "99988d" },
         [Beach.Sand] = new() { Name = "Sand", Color = "d1b17c" },
         [Saltpeter.Item] = new() { Name = "Saltpeter", Color = "ded9c8" },
+        [SulfurDeposit.Item] = new() { Name = "Sulfur", Color = SulfurDeposit.Color },
         [Explosives.Powder] = new() { Name = "Black powder", Color = "2b2a2c" },
         [Explosives.Item] = new() { Name = "Explosive charge", Color = "c9a24a", Description = "Put it down, light the fuse with a torch and run." },
         ["steel_pipe"] = new() { Name = "Steel pipe", Color = "9cabb3" },
@@ -124,7 +125,7 @@ public sealed partial class GameData {
         [ThingKind.MountainStairs] = new() { Name = "Mountain stairs", Description = "Mark a segment along the rock face or from the upper tread. Trim the rock, deliver stone and fit the steps yourself or with workers." },
         [ThingKind.Tunnel] = new() { Name = "Tunnel", Description = "Mark the valley entrance shown by GPS in the tunnel goal." },
         [ThingKind.Pier] = new() { Name = "Pier", Description = "Mark an open part of the sea shore for free. A finished Pier has a shed, a dry dock and three boat berths." },
-        [ThingKind.Mine] = new() { Name = "Mine", Description = "Marking is free and snaps to an ore cliff, one mine per cliff. Walk into its entrance, fit the frame and excavate the passage for stone." },
+        [ThingKind.Mine] = new() { Name = "Mine", Description = "A walkable passage into an ore cliff. Excavating the rock face yields stone and exposes finite ore deposits." },
         [ThingKind.Pile] = new() { Name = "Pile", Cost = new() { ["planks"] = 12 }, Description = "A 3\u00d73 yard holding 14 stacks of one resource, named by its filter or by the first one in; it stays when emptied. Snaps edge to edge with other piles. Tick Compost on an empty pile with no filter to turn leaves, grass, Organic waste and food into fertilizer." },
         [ThingKind.Farm] = new() { Name = "Farm plot", Cost = new() { ["wood"] = 8 }, Description = "A 6\u00d76 field that snaps edge to edge with piles and other plots. Wheat seeds and fertilizer sow it; the wheat grows for 3 days with 10L of water per day and is harvested by hand, by you or a worker, for wheat, more seeds and grass." },
         [ThingKind.Toolstation] = new() {
@@ -143,12 +144,13 @@ public sealed partial class GameData {
     };
     public Dictionary<string, SourceDef> Sources { get; } = new() {
         [Inventory.Coins] = new() { How = "Sell goods for money" },
-        ["wood"] = new() { How = "Cut a felled Log with an axe, pick up sticks, or dig up stumps" },
+        ["wood"] = new() { CardHow = "Split Logs", How = "Cut a fallen trunk into Logs and split a grounded Log with an axe. You can also pick up sticks or dig up stumps" },
         ["acorn"] = new() { How = "Chop trees or gather leaves" },
         ["stone"] = new() { How = "Pick up or mine" },
         [Beach.Sand] = new() { How = "Dig at the beach with a shovel" },
         [Lanterns.FirebugLantern] = new() { MapName = "Firebug lantern", How = "Put firebugs inside the lantern for a lasting source of light.", ShowHowOnCard = false, From = new() { Lanterns.Item }, Also = new() { Firebugs.Item } },
         [Saltpeter.Item] = new() { How = "Mine pale deposits in the caves with a pickaxe" },
+        [SulfurDeposit.Item] = new() { How = "Gather by hand" },
         ["coal"] = new() { How = "Mine or pick up" },
         ["iron_ore"] = new() { How = "Mine" },
         ["tin_ore"] = new() { How = "Mine" },
@@ -175,7 +177,7 @@ public sealed partial class GameData {
     };
     public List<MapRowDef> MapRows { get; } = new() {
         new() { Title = "Wood", Roots = new() { "wood", "acorn" } },
-        new() { Title = "Big rocks and small rocks", Roots = new() { "stone", Beach.Sand } },
+        new() { Title = "Big rocks and small rocks", Roots = new() { "stone", Beach.Sand, SulfurDeposit.Item } },
         new() { Title = "Blasting", Roots = new() { Saltpeter.Item } },
         new() { Title = "Metals", Roots = new() { "iron_ore", "coal", "tin_ore" } },
         new() { Title = "Food", Roots = new() { "berries", "raw_meat", "wheat_seeds" } },

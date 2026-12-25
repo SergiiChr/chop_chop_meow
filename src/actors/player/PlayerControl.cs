@@ -359,7 +359,18 @@ public sealed class PlayerControl {
                 return world.Player.DirectionTo(passage.PlayerStand(world.Player));
             }
         }
-        if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) return (world.GatherAt(gathering, world.Player) - world.Player).Normalized();
+        float reach = gathering.Kind switch {
+            ThingKind.Water => 2.5f,
+            ThingKind.FallenTrunk or ThingKind.Log => FallenTrunk.WorkReach,
+            _ => 1.35f
+        };
+        if (!world.Near(gathering, reach)) {
+            if (gathering.MineDepositOf != 0 && world.Mines.DepositPassage(gathering) is MinePassage depositPassage) {
+                world.ResetGather();
+                return world.Player.DirectionTo(depositPassage.DepositStand(gathering.Pos, world.Player));
+            }
+            return world.Player.DirectionTo(world.GatherAt(gathering, world.Player));
+        }
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
             if (world.Occupied) { gathering = null; return direction; }
@@ -652,16 +663,20 @@ public sealed class PlayerControl {
             world.Shotguns.Shoot(way, pitch, gun);
             return;
         }
-        var mineFace = Mode is ClickMode.Normal ? view.PickMineFace(at) : null;
-        var tunnelFace = Mode is ClickMode.Normal ? view.PickTunnelFace(at) : null;
-        float thingDistance = float.MaxValue;
-        var t = tunnelFace ?? mineFace ?? view.Pick(at, out thingDistance);
-        if (Mode is ClickMode.Normal && tunnelFace == null && mineFace == null && world.BucketPours.SelectedBucket == null &&
-            hotbar.ActiveWeapon() is string weapon && world.ToolKind(weapon) is not ("net" or "shovel") &&
-            view.PickWorkerOrDeer(at, thingDistance, livingOnly: true).Deer is { } deer) {
-            gathering = null; lifting = null;
-            UseSelected(deer.Pos);
-            return;
+        var t = view.Pick(at, out float thingDistance);
+        Thing? mineFace = null;
+        if (Mode is ClickMode.Normal) {
+            mineFace = view.PickMineFace(at, out float faceDistance);
+            if (t is not { MineDepositOf: > 0 } || faceDistance <= thingDistance) t = mineFace ?? t;
+            var tunnelFace = view.PickTunnelFace(at);
+            t = tunnelFace ?? t;
+            if (tunnelFace == null && mineFace == null && world.BucketPours.SelectedBucket == null &&
+                hotbar.ActiveWeapon() is string weapon && world.ToolKind(weapon) is not ("net" or "shovel") &&
+                view.PickWorkerOrDeer(at, thingDistance, livingOnly: true).Deer is { } deer) {
+                gathering = null; lifting = null;
+                UseSelected(deer.Pos);
+                return;
+            }
         }
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }

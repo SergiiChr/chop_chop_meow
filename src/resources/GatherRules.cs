@@ -51,10 +51,12 @@ public static class GatherRules {
 
     private static readonly Dictionary<ThingKind, GatherRule> All = new() {
         [ThingKind.Tree] = new("wood", Needs: "axe", Chip: ThingKind.Acorn, ToolAction: GatherAction.ChopTrees),
+        [ThingKind.FallenTrunk] = new("wood", Needs: "axe", ToolAction: GatherAction.ChopTrees),
         [ThingKind.Log] = new("wood", Needs: "axe", Shape: GatherShape.Log, ToolAction: GatherAction.ChopTrees),
         [ThingKind.Stone] = new("stone", Needs: "pickaxe", Chip: ThingKind.LooseStone, ToolAction: GatherAction.MineOres),
         [ThingKind.Saltpeter] = new(Saltpeter.Item, Needs: "pickaxe", ToolAction: GatherAction.MineOres, UndergroundOnly: true),
         [ThingKind.LooseSaltpeter] = new(Saltpeter.Item, Shape: GatherShape.Loose, UndergroundOnly: true),
+        [ThingKind.SulfurDeposit] = new(SulfurDeposit.Item, PlayersOnly: true),
         [ThingKind.LeafSpot] = new("leaves", Helps: "rake", ByHand: 3, ToolAction: GatherAction.RakeLeaves),
         [ThingKind.Berries] = new("berries"),
         [ThingKind.Water] = new(Water.Full),

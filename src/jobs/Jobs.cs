@@ -235,7 +235,7 @@ public sealed partial class World {
     }
 
     /// <summary>Takes a job at a place off a worker, on its own or in a haul group, and starts them on their next job if it was the one they were at.</summary>
-    private void TakeDuty(Worker w, Thing target, JobKind job) {
+    internal void TakeDuty(Worker w, Thing target, JobKind job) {
         w.Jobs.RemoveAll(e => e is Duty d && d.Thing == target.Id && d.Job == job);
         foreach (var e in w.Jobs) if (e is HaulGroup group) group.Hauls.RemoveAll(d => d.Thing == target.Id && d.Job == job);
         ListChanged(w);

@@ -98,6 +98,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
         if (Launch.Value("--mountain-stairs") is string stairs) { MountainStairsReview.Show(world, view, panel, ui, stairs); return; }
+        if (Launch.Value("--volcano-crater") is string crater) { VolcanoCraterReview.Show(world, view, panel, ui, crater); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
         if (Launch.Value("--fish-school-scatter") is string water) { FishSchoolReview(water == "sea"); return; }
         if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }
@@ -111,6 +112,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--cave-remains")) { CaveRemainsReview(); return; }
         if (Launch.Value("--campfire-music") is string music) { CampfireMusicScene(music); return; }
         if (Launch.Value("--rats") is string rats) { RatBurrowReview.Show(world, view, ui, rats); return; }
+        if (Launch.Value("--owls") is string owls) { OwlReview.Show(world, view, ui, owls); return; }
         Place();
         if (Launch.Has("--food-effects")) {
             world.S.Backpack.Add("meat_stew", 1); world.Consume("meat_stew");
