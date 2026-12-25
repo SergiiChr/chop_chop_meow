@@ -20,16 +20,17 @@ public partial class Game {
             Engine.MaxFps = CheckFrameRate;
             await Until(() => !view.Warming && FindButton(startMenu.Screen, "New game") != null, "the start menu being ready");
             await Test(CheckServerRefusingASlotSaysWhy);
-            await Test(CheckNewGameRunsOnAServerOfItsOwn);
-            await Test(CheckPlayerComesBackThroughEveryLoad);
-            await Test(CheckSecondGameTakesAnotherPort);
-            await Test(CheckFailedJoinKeepsTheGameRunning);
+            // Starting a server process takes 7 to 10 seconds on CI's slower runner, and a failed join waits out its 10-second limit.
+            await Test(CheckNewGameRunsOnAServerOfItsOwn, slow: true);
+            await Test(CheckPlayerComesBackThroughEveryLoad, slow: true);
+            await Test(CheckSecondGameTakesAnotherPort, slow: true);
+            await Test(CheckFailedJoinKeepsTheGameRunning, slow: true);
             await Test(CheckCancelledJoinKeepsTheGameRunning);
-            await Test(CheckRefusedJoinKeepsTheGameRunning);
+            await Test(CheckRefusedJoinKeepsTheGameRunning, slow: true);
             await Test(CheckJoiningYourOwnGameKeepsItYours);
             await Test(() => CheckWalkingStaysWithinAllocationBudget(ServerWalkingBudget));
             await LeaveAndAwaitServerEnd();
-            await Test(CheckServerDyingEndsTheGame);
+            await Test(CheckServerDyingEndsTheGame, slow: true);
             GD.Print("SERVER-TEST PASS"); Quit();
         } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
     }

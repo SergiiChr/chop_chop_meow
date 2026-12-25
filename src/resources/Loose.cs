@@ -23,10 +23,12 @@ public partial class World {
 
     /// <summary>Now and then a hit with the tool a resource needs drops a loose piece on open ground nearby.</summary>
     internal void Chip(Thing source, string? tool) {
-        if (CaveBlockage.Is(source)) return;
+        // The deposit keeps its exact reserve. A chip from a surface deposit comes out of the ore still in it.
+        if (CaveBlockage.Is(source) || source.MineDepositOf != 0 || source.IsDeposit && source.Remaining <= 0) return;
         if (tool == null || GatherRules.Of(source.Kind) is not { Chip: ThingKind kind } rule
             || Data.Items[tool].Tool != rule.Needs || chipping.NextDouble() >= GatherRules.ChipChance) return;
         if (StandSpotNear(chipping, source.Pos, GatherRules.ChipReach * .55f, GatherRules.ChipReach) is not Vector2 p) return;
+        if (source.IsDeposit) source.Remaining--;
         Add(kind, p, 1); Play("wood_rocks_inventory", p);
     }
 

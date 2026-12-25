@@ -1,0 +1,168 @@
+using System.Collections.Generic;
+using System.Linq;
+using ChopChopMeow;
+using Godot;
+using static Checks;
+using static ExplosiveSteps;
+using static MineOreSteps;
+using static PlayerSteps;
+using static SetupSteps;
+using static WorkerSteps;
+using static WorldSteps;
+
+/// <summary>Real reserves, bootstrap ore and recovery from a saved mine.</summary>
+internal static class MineOreChecks {
+    internal static void Run(GameData data) {
+        Test(CheckWorkerCarriesCoalAroundAChestInThePassage, data);
+        Test(CheckFirstCliffsFundTheMineAndFirstSteelBatch, data);
+        Test(CheckAnExposedDepositFeedsAWorkerCarry, data);
+        Test(CheckMiningRecoversTheSurveyReserveExactly, data);
+        Test(CheckPartialAndExhaustedDepositsSurviveAResume, data);
+        Test(CheckABlastAtTheEntranceCannotResetTheMine, data);
+    }
+
+    private static void CheckWorkerCarriesCoalAroundAChestInThePassage(GameData data) {
+        var world = FundedWorld(data);
+        var cliff = Cliff.Of(ThingKind.Coal);
+        var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        while (mine.MineExcavated < 13) ExcavateLayer(world, mine);
+        var ore = world.ThingsOf(ThingKind.Coal)[1];
+        var passage = new MinePassage(mine);
+        world.Add(ThingKind.Chest, new Vector2(70, 128));
+        Require(!world.CanStand(passage.At(passage.Depth(ore.Pos))), "the chest must block the centre of the passage next to the deposit");
+        var receiver = TakeEverything(world, world.Add(ThingKind.Chest, cliff.MineSpot + cliff.Face * 3));
+        var worker = AddWorker(world, passage.Door);
+        worker.Tool = "steel_pick";
+        world.Assign(worker, ore);
+        Work(world, 45, () => ore.Remaining < 134);
+        Require(ore.Remaining == 130 && passage.Contains(worker.Pos) && worker.Pos.DistanceTo(ore.Pos) <= 1.35f,
+            $"the worker should mine within pickaxe reach inside the passage, but says '{worker.Status}' with {ore.Remaining} coal left");
+        Work(world, 45, () => receiver.Inventory["coal"] >= 12);
+        Require(receiver.Inventory["coal"] == 12 && ore.Remaining == 122 && world.ThingsOf(ThingKind.Coal)[0].Remaining == 134,
+            "the worker must deliver a load from the assigned deposit and leave the other deposit alone");
+    }
+
+    private static void CheckFirstCliffsFundTheMineAndFirstSteelBatch(GameData data) {
+        var world = new World(data) { Diary = { Quiet = true } };
+        ShutDens(world);
+        Give(world, "steel_pick");
+        Give(world, "wood_hammer");
+        var iron = world.ThingsOf(ThingKind.Iron).OrderBy(t => t.Pos.DistanceSquaredTo(Terrain.Spawn)).First();
+        var coal = world.ThingsOf(ThingKind.Coal).OrderBy(t => t.Pos.DistanceSquaredTo(Terrain.Spawn)).First();
+        int bars = data.Mine.Materials["iron_bar"] + data.Buildings[ThingKind.Anvil].Cost["iron_bar"]
+            + data.Buildings[ThingKind.Reinforced].Cost["iron_bar"] + data.Recipes["steel_bar"].Inputs["iron_bar"];
+        GatherUntil(world, iron, "iron_ore", bars * data.Recipes["iron_bar"].Inputs["iron_ore"]);
+        GatherUntil(world, coal, "coal", bars + data.Recipes["steel_bar"].Inputs["coal"] + 1);
+        var furnace = world.Add(ThingKind.Furnace, world.Player + Vector2.One);
+        world.SetRecipe(furnace, "iron_bar");
+        world.LoadBatch(furnace, bars);
+        CompleteBatches(world, furnace, "iron_bar", bars);
+        world.Collect(furnace);
+        Require(world.Backpack["iron_bar"] == bars, "the first cliffs must pay for the mine frame, the first steel stations and one steel smelt");
+
+        // Only the two mined inputs above are under test. The other frame and station materials stand in for gathering wood and stone.
+        Give(world, "wood", data.Mine.Materials["wood"] + data.Buildings[ThingKind.Reinforced].Cost["wood"]);
+        Give(world, "stone", data.Mine.Materials["stone"] + data.Buildings[ThingKind.Reinforced].Cost["stone"] + data.Buildings[ThingKind.Anvil].Cost["stone"]);
+        var cliff = Cliff.Nearest(iron.Pos);
+        world.Player = cliff.MineSpot + cliff.Face * 2;
+        var mine = world.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
+        foreach (var (item, count) in data.Mine.Materials) Require(world.Mines.Supply(mine, item, count) == count, $"the player must supply {item} to the mine");
+        world.Tick(.1f);
+        world.Player = Mines.Door(mine);
+        world.Gather(mine, world.Mines.StageSeconds);
+        Require(mine.MineStage == MineStage.Open, "ore mined at the first cliff must let the player open their first mine");
+        var forge = BuildAt(world, ThingKind.Reinforced, Site(31, 25));
+        BuildAt(world, ThingKind.Anvil, Site(28, 25));
+        world.Player = forge.Pos;
+        world.SetRecipe(forge, "steel_bar");
+        world.LoadBatch(forge, 1);
+        CompleteBatches(world, forge, "steel_bar", 2, pump: true);
+    }
+
+    private static void CheckAnExposedDepositFeedsAWorkerCarry(GameData data) {
+        var world = FundedWorld(data);
+        var cliff = Cliff.Of(ThingKind.Iron);
+        var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        while (mine.MineExcavated < 4) ExcavateLayer(world, mine);
+        world.Tick(0);
+        var ore = world.ThingsOf(ThingKind.Iron).Single();
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, cliff.MineSpot + cliff.Face * 3));
+        var worker = AddWorker(world, chest.Pos + cliff.Along);
+        worker.Tool = "steel_pick";
+        world.Assign(worker, ore);
+        Work(world, 45, () => chest.Inventory["iron_ore"] >= 12);
+        Require(chest.Inventory["iron_ore"] == 12 && ore.Remaining == 122 && mine.Output!.Count == 4,
+            $"a worker must mine a load of ore and take it to storage: {worker.Status}, {ore.Remaining} left, {worker.Bag.Count} carried, {chest.Inventory["iron_ore"]} stored");
+    }
+
+    private static void CheckMiningRecoversTheSurveyReserveExactly(GameData data) {
+        foreach (var cliff in Cliff.All) {
+            var world = FundedWorld(data);
+            var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
+            OpenMine(mine);
+            Give(world, "steel_pick");
+            var item = World.ResourceItem(cliff.Ore);
+            var reported = MineOre.MaximumRecoverableAt(cliff);
+            Require(reported.Count == 1 && reported.GetValueOrDefault(item) == 1072, $"{cliff.Ore} cliff must report its exact recoverable ore");
+            int recovered = 0, stone = 0;
+            for (int layer = 0; layer < 108; layer++) {
+                ExcavateLayer(world, mine);
+                stone += mine.Output!["stone"];
+                world.Player = Mines.Door(mine);
+                Require(world.Transfer(mine.Output, world.Backpack, "stone", 1) == 1, "stone must be takeable at the entrance");
+                Drop(world, "stone");
+                foreach (var deposit in world.ThingsOf(cliff.Ore))
+                    if (deposit.Remaining > 0) recovered += WorkOreToExhaustion(world, mine, deposit);
+            }
+            Require(stone == 108 && recovered == reported[item] && world.ThingsOf(cliff.Ore).Count == 8,
+                $"the full passage must yield 108 stone and exactly its surveyed reserve, found {stone} stone and {recovered} {item}");
+            Require(!world.Mines.HasExposedOre(mine) && world.GatherBlock(mine) == "The passage is fully excavated.",
+                "the mine must run out of ore and new ground");
+        }
+    }
+
+    private static void CheckPartialAndExhaustedDepositsSurviveAResume(GameData data) {
+        var world = FundedWorld(data);
+        var cliff = Cliff.Of(ThingKind.Iron);
+        var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        while (mine.MineExcavated < 13) ExcavateLayer(world, mine);
+        var first = world.ThingsOf(ThingKind.Iron)[0];
+        var second = world.ThingsOf(ThingKind.Iron)[1];
+        Require(WorkOreToExhaustion(world, mine, first) == 134, "the first deposit must be spent");
+        world.Player = Mines.Door(mine);
+        Require(!world.Near(second, 10), "ore in reach across the rock must be worked from inside the passage");
+        var passage = new MinePassage(mine);
+        world.Player = passage.At(passage.Depth(second.Pos));
+        world.ResetGather();
+        world.Gather(second, data.GatherSeconds);
+        var resumed = EmptyWorld(data);
+        resumed.Deserialize(world.Serialize());
+        Require(resumed.Find(first.Id)?.Remaining == 0 && resumed.Find(second.Id)?.Remaining == 130,
+            "the same taken and untouched ore must survive a save and reload");
+        var reopened = resumed.Find(mine.Id)!;
+        while (reopened.MineExcavated < 24) ExcavateLayer(resumed, reopened);
+        Require(resumed.ThingsOf(ThingKind.Iron).Count == 3 && resumed.Find(first.Id)?.Remaining == 0,
+            "advancing after reload must expose the next deposit once and leave spent deposits empty");
+    }
+
+    private static void CheckABlastAtTheEntranceCannotResetTheMine(GameData data) {
+        var world = FundedWorld(data);
+        var cliff = Cliff.Of(ThingKind.Iron);
+        var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        while (mine.MineExcavated < 4) ExcavateLayer(world, mine);
+        var deposit = world.ThingsOf(ThingKind.Iron).Single();
+        var passage = new MinePassage(mine);
+        var charge = PutDownCharge(world, passage.At(-4.5f));
+        SetOff(world, charge, passage.At(-12));
+        Require(world.Find(mine.Id) == mine && world.Find(deposit.Id) == deposit && mine.MineExcavated == 4,
+            "blasting the marked site must leave the excavated passage and its deposit in the world");
+    }
+}
