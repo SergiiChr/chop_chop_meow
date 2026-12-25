@@ -13,7 +13,7 @@ public partial class Game {
     }
 
     private async Task CheckRepairHasOneAssignmentButton(ThingKind kind) {
-        var place = Hosted.Add(kind, FreeSpotNearby(kind));
+        var place = Hosted.Add(kind, ClearSpotNearby(height: .2f));
         await ClickOn(place);
         place.Repair = new RepairWork { SecondsLeft = 4 };
         await Until(() => HasLabel(panel, "Needs repair"), "the open page showing the new repair", 2);
