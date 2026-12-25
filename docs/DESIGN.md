@@ -2772,8 +2772,8 @@ The hull and net must both be short of `OffshoreWater.IsDangerous` at `BoatHullP
 The ordinary round trip from a finished Pier to the outer sea school and back stays inside that limit.
 
 `FishNets` records a fixed position and the world time at which the net finishes filling, one in-game hour after setting it.
-A successful action starts a seated throw or haul timed by the server. The net spreads on the way to the water, and its orange float appears when it lands.
-The float turns green when its fill time ends. During collection the rider pulls the line and lifts the folded net and fish into the boat.
+A successful action starts a seated throw or haul timed by the server. The leading rim opens first and the trailing mesh bows behind it before flattening at the water. The orange float appears when the net lands.
+The float turns green when its fill time ends. The rider pulls up the center of the net, then the wet rim draws in beneath it as the net and fish clear the boat's side.
 Both seated motions are visible to other players and do not resume when loading a save.
 Either seat can lift a ready net within reach when a school occupies its spot. The server gives four Raw fish and returns the net only when both fit in the backpack.
 The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.

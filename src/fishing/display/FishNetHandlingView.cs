@@ -8,7 +8,8 @@ internal sealed class FishNetHandlingView {
     private const float WindUp = .22f, Release = .39f, FollowThrough = .53f;
     private const float ReachLine = .30f, FirstPull = .55f, ReachAgain = .78f, LandCatch = 1.18f;
     private static readonly Vector3 Loop = Vector3.Down * .047f;
-    private readonly Node3D folded, spread, floatBody, fish;
+    private readonly Node3D folded, floatBody, fish;
+    private readonly FishNetMesh mesh = new();
     private readonly MeshInstance3D cap, line;
     private FishNetHandling? last;
     private Vector3? releasePoint;
@@ -16,15 +17,13 @@ internal sealed class FishNetHandlingView {
 
     internal FishNetHandlingView(Node3D parent) {
         folded = FishNetShape.Folded(detailed: false);
-        spread = FishNetShape.Spread();
         floatBody = new Node3D();
         parent.AddChild(folded);
-        parent.AddChild(spread);
+        parent.AddChild(mesh.Root);
         parent.AddChild(floatBody);
         cap = FishNetShape.Float(floatBody);
         fish = FishingGoodsShape.Fish();
-        folded.AddChild(fish);
-        fish.Position = new(.025f, -.34f, .07f);
+        mesh.Root.AddChild(fish);
         fish.Scale = Vector3.One * .80f;
         line = Box(parent, new(.019f, .019f, 1), Vector3.Zero, Mat("d7c29a"));
         line.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
@@ -34,7 +33,7 @@ internal sealed class FishNetHandlingView {
     internal static void Warm(Node3D parent) {
         var view = new FishNetHandlingView(parent);
         view.folded.Show();
-        view.spread.Show();
+        view.mesh.Root.Show();
         view.floatBody.Show();
         view.fish.Show();
         view.line.Show();
@@ -42,7 +41,7 @@ internal sealed class FishNetHandlingView {
 
     internal void Hide() {
         folded.Hide();
-        spread.Hide();
+        mesh.Root.Hide();
         floatBody.Hide();
         line.Hide();
         last = null;
@@ -114,7 +113,7 @@ internal sealed class FishNetHandlingView {
     private void DrawThrow(Transform3D root, Vector3 water, Vector3 grip, Vector3 intendedRelease, float age, float side) {
         bool airborne = age >= Release;
         folded.Visible = !airborne;
-        spread.Visible = airborne;
+        mesh.Root.Visible = airborne;
         floatBody.Visible = airborne;
         fish.Hide();
         line.Hide();
@@ -128,14 +127,16 @@ internal sealed class FishNetHandlingView {
         releasePoint ??= root * intendedRelease;
         var from = releasePoint.Value;
         float progress = (age - Release) / (FishNetHandling.LandsAt - Release);
-        float loft = Mathf.Clamp(from.DistanceTo(water) * .29f, .30f, 1.02f);
+        var travel = (water - from) with { Y = 0 };
+        float distance = travel.Length();
+        float loft = Mathf.Clamp(distance * .34f, .35f, 1.14f);
         float arc = 4 * progress * (1 - progress);
         var center = from.Lerp(water, progress) + Vector3.Up * (loft * arc);
-        float open = Mathf.SmoothStep(0, .52f, progress);
-        float width = Mathf.Lerp(.30f, 1.65f, open);
-        var spin = new Basis(Vector3.Up, side * (progress * 2.2f)) * new Basis(Vector3.Right, .55f * arc);
-        spread.GlobalTransform = new Transform3D(spin.ScaledLocal(new(width, Mathf.Lerp(.75f, .35f, open), width)), center);
-        floatBody.GlobalTransform = new Transform3D(Basis.Identity.ScaledLocal(Vector3.One * Mathf.Lerp(.37f, 1, progress)), center);
+        float yaw = TravelYaw(travel, root);
+        mesh.Root.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw + side * .36f * progress), center);
+        mesh.Cast(progress, FishNetMesh.RadiusAt(distance));
+        var floatTilt = new Basis(Vector3.Up, yaw) * new Basis(Vector3.Right, -.55f * arc);
+        floatBody.GlobalTransform = new Transform3D(floatTilt.ScaledLocal(Vector3.One * Mathf.Lerp(.37f, 1, progress)), center);
     }
 
     private void DrawCollection(Transform3D root, Vector3 water, Vector3 grip, Vector3 helpingGrip, float age) {
@@ -145,18 +146,27 @@ internal sealed class FishNetHandlingView {
         float pack = Mathf.SmoothStep(1.28f, FishNetHandling.EndsCollectionAt, age);
         var end = water.Lerp(grip with { Y = water.Y }, pull);
         end.Y = Mathf.Lerp(water.Y, grip.Y, lift) + .33f * Mathf.Sin(Mathf.Pi * lift);
-        var hold = new Basis(Vector3.Up, root.Basis.GetEuler().Y);
+        var hold = new Basis(Vector3.Up, TravelYaw(grip - water, root));
         cap.MaterialOverride = FishNetShape.Ready;
         floatBody.Visible = pack < 1;
         floatBody.GlobalTransform = new Transform3D(hold.ScaledLocal(Vector3.One * Mathf.Lerp(1, .34f, lift) * (1 - .8f * pack)), end);
-        spread.Hide();
-        folded.Visible = lift > 0;
-        fish.Visible = lift > .30f;
-        if (folded.Visible) PlaceFolded(end, hold * new Basis(Vector3.Back, .31f * Mathf.Sin(Mathf.Pi * lift)),
-            Mathf.Lerp(.65f, 1.15f, lift) * (1 - .90f * pack));
+        folded.Hide();
+        mesh.Root.Visible = lift > 0;
+        if (mesh.Root.Visible) {
+            float gather = Mathf.SmoothStep(FirstPull, LandCatch - .12f, age);
+            float sway = Mathf.Sin(Mathf.Pi * gather);
+            mesh.Root.GlobalTransform = new Transform3D(hold.ScaledLocal(Vector3.One * (1 - .90f * pack)), end);
+            mesh.Haul(gather, sway);
+            fish.Visible = lift > .49f;
+            fish.Position = new(.06f + .12f * sway, -.29f, -.10f - .22f * sway);
+            fish.Rotation = new(.19f * sway, 0, .34f * sway);
+        }
         float handOver = Mathf.SmoothStep(FirstPull, FirstPull + .12f, age) - Mathf.SmoothStep(ReachAgain, ReachAgain + .12f, age);
         DrawLine(grip.Lerp(helpingGrip, handOver), end + Vector3.Up * .09f);
     }
+
+    private static float TravelYaw(Vector3 travel, Transform3D root) => travel.X * travel.X + travel.Z * travel.Z > .0001f
+        ? Mathf.Atan2(travel.X, travel.Z) : root.Basis.GetEuler().Y;
 
     private void PlaceFolded(Vector3 anchor, Basis rotation, float size) {
         var basis = rotation.ScaledLocal(Vector3.One * size);

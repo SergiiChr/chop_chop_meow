@@ -16,6 +16,7 @@ internal static class FishNetChecks {
         Test(CheckDeployedNetSurvivesSavingWhenWadingScattersItsSchool, data);
         Test(CheckDeployedNetsAndLogSplitsTravelTogether, data);
         Test(CheckNetModelsFitTheirTriangleCeilings, data);
+        Test(CheckNetLeadsWithOneEdgeAndGathersBelowTheLine);
     }
 
     private static void CheckTwentyLengthsMakeOneNetThatCanHangOnARack(GameData data) {
@@ -178,7 +179,7 @@ internal static class FishNetChecks {
     private static void CheckNetModelsFitTheirTriangleCeilings(GameData data) {
         var icon = WorldModels.IconModel(FishNets.Item, false, data)!;
         var rack = (RackProp)WorldModels.Build(new Thing { Kind = ThingKind.Toolstation });
-        var spread = FishNetShape.Spread();
+        var spread = new FishNetMesh().Root;
         try {
             FishNetShape.Float(spread);
             foreach (var peg in rack.Pegs) peg[FishNets.Item].Show();
@@ -189,5 +190,30 @@ internal static class FishNetChecks {
             Require(spreadTriangles is > 0 and <= 1000, $"the spread net must fit the item model ceiling, got {spreadTriangles}");
             Require(rackTriangles is > 0 and <= 2500, $"a rack full of nets must fit the building model ceiling, got {rackTriangles}");
         } finally { icon.Free(); rack.Root.Free(); spread.Free(); }
+    }
+
+    private static void CheckNetLeadsWithOneEdgeAndGathersBelowTheLine() {
+        var net = new FishNetMesh();
+        try {
+            var strands = ModelSteps.AllMeshes(net.Root);
+            Aabb Bounds() {
+                Aabb bounds = new();
+                foreach (var strand in strands) bounds = bounds.Merge(strand.Transform * strand.Mesh!.GetAabb());
+                return bounds;
+            }
+            float radius = FishNetMesh.RadiusAt(3);
+            net.Cast(.35f, radius);
+            var opening = Bounds();
+            Require(opening.End.Z > -opening.Position.Z + .25f && opening.Size.Y > .25f,
+                "the leading rim should open ahead of the trailing rim while the strands bow");
+            net.Cast(.87f, radius);
+            var open = Bounds();
+            Require(open.Size.X > 2.4f && open.Position.Y < -.03f && open.Size.Y < .15f,
+                "the net should be wide and nearly flat as the leading rim starts to sink");
+            net.Haul(1, 0);
+            var gathered = Bounds();
+            Require(gathered.Size.X < .4f && gathered.Position.Y < -.45f && gathered.End.Y < .02f,
+                "the gathered net should hang narrow and below its center line");
+        } finally { net.Root.Free(); }
     }
 }

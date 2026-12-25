@@ -37,32 +37,6 @@ internal static class FishNetShape {
         strand.Quaternion = new Quaternion(Vector3.Up, (to - from).Normalized());
     }
 
-    internal static Node3D Spread() {
-        var root = new Node3D();
-        var twine = Mat("cfb785", .9f);
-        var hem = Mat("b49b64", .9f);
-        const int spokes = 10;
-        Vector3 Knot(int spoke, int row) {
-            float angle = (spoke + (row % 2 == 0 ? 0 : .5f)) * Mathf.Tau / spokes;
-            return new Vector3(.24f * row * Mathf.Cos(angle), -.06f * row * row, .24f * row * Mathf.Sin(angle));
-        }
-        void Strand(Vector3 from, Vector3 to, Material material, float width) {
-            var span = to - from;
-            var strand = Box(root, new(width, span.Length(), width), (from + to) / 2, material);
-            strand.Quaternion = new Quaternion(Vector3.Up, span.Normalized());
-        }
-        for (int spoke = 0; spoke < spokes; spoke++) {
-            var middle = Knot(spoke, 1);
-            var edge = Knot(spoke, 2);
-            Strand(Vector3.Zero, middle, twine, .018f);
-            Strand(middle, edge, twine, .018f);
-            Strand(middle, Knot(spoke + 1, 2), twine, .018f);
-            Strand(middle, Knot(spoke + 1, 1), twine, .018f);
-            Strand(edge, Knot(spoke + 1, 2), hem, .036f);
-        }
-        return root;
-    }
-
     internal static MeshInstance3D Float(Node3D root) {
         Cylinder(root, .18f, .12f, .31f, new(0, .095f, 0), Mat("e6ddc1"), sides: 10);
         return Cylinder(root, .105f, .18f, .17f, new(0, .335f, 0), Filling, sides: 10);
