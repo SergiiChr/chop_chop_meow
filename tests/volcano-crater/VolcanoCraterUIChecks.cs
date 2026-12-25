@@ -31,9 +31,11 @@ public partial class Game {
         var home = world.Player;
         var restoreWeather = RestoreWeatherFor(Hosted);
         var spot = VolcanoCrater.Center;
-        var tent = Hosted.Add(ThingKind.Tent, spot);
         RainSteps.StartRain(Hosted, Precipitation.Heavy);
         await WarpAndWait(spot + Vector2.Right * 3);
+        Give(Hosted, world.Data.Buildings[ThingKind.Tent].Cost);
+        var tent = Hosted.Construction.Build(ThingKind.Tent, spot);
+        Require(tent != null, "the Tent fits on dry ground at the center of the crater");
         await Until(() => world.Weather.Rain == Precipitation.Heavy && view.PropOf(tent.Id) is { Shown: true },
             "the Tent being drawn in heavy rain at the crater", 3);
 

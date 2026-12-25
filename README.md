@@ -734,7 +734,7 @@ A cabin needs dry, open ground at its door and at the foot of its ladder.
 Those spots stay clear of other buildings.
 The Tent has a 4 × 4 m timber-and-leaf roof supported by four corner posts.
 Put one over small stations already on the ground, or build the stations under it. Leave the posts and station work spots clear.
-Leave the roof clear of standing tree trunks.
+The whole roof needs dry ground, including on the crater floor. Leave standing tree trunks and mountain stairs clear.
 The overhead camera lifts the roof while you stand under it so you can see and select the stations.
 
 | Building | Cost |

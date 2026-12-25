@@ -1210,7 +1210,8 @@ Caves, the tunnel between its mouths, cabin roofs and Tents keep rain off the gr
 A Tent covers the whole 4 × 4 m square within its eaves and blocks walking only at its posts.
 Building a Tent leaves room for usable stations under it. A new station must leave the posts and any fixed work spots clear.
 A Tent's roof must also clear the current width of any standing tree trunk. Placement and growing trunks use the same overlap test for the roof.
-The overhead view lifts the roof when the player goes under it. Rain still stays outside the roof.
+The whole Tent can fit on the dry crater floor clear of the mountain stairs.
+The overhead view lifts the roof when the player goes under it. Rain still stays outside the roof at its rendered height.
 
 An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
 Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.

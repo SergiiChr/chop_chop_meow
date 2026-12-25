@@ -196,7 +196,7 @@ public sealed class Construction(World world) {
         for (float x = -Tent.HalfSize; x <= Tent.HalfSize; x++)
             for (float y = -Tent.HalfSize; y <= Tent.HalfSize; y++) {
                 var at = center + new Vector2(x, y);
-                if (!World.Open(at) || world.Tunnel.RubbleBlocks(at) || !AwayFromWater(at))
+                if (!(World.Open(at) || VolcanoCrater.FloorAt(at).HasValue) || world.Tunnel.RubbleBlocks(at) || !AwayFromWater(at))
                     return "Choose dry, open ground for the whole tent.";
             }
         if (Tent.NearPost(Terrain.Spawn - center, CaveMap.BodyRadius)) return "Leave the arrival point clear of the tent posts.";
