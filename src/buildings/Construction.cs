@@ -225,7 +225,8 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, at, rotation);
         if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, t)
             || t.Kind == ThingKind.Tree && WorkshopSite.Reserves(at, rotation, t.Pos, TreePlanting.TrunkRadius(t.Id, t.TreeStage));
-        if (kind == ThingKind.Tent) return TentOverlap(at, t.Kind, t.Pos, t.Rotation, t.IsResource ? YardResourceRoom : 0);
+        if (kind == ThingKind.Tent) return TentOverlap(at, t.Kind, t.Pos, t.Rotation, t.IsResource ? YardResourceRoom : 0)
+            || t.Kind == ThingKind.Tree && TrunkOverlaps(at - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage));
         if (t.Kind == ThingKind.Tent) return TentOverlap(t.Pos, kind, at, rotation);
         if (t.Kind == ThingKind.Tree && TrunkOverlaps(at - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage))) return true;
         float margin = World.Footprint(kind) + (t.IsResource ? ResourceRoom : World.Footprint(t.Kind) + .45f);

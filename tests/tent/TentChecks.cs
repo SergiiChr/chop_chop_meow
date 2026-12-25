@@ -11,6 +11,7 @@ internal static class TentChecks {
         Test(CheckTentCoversExistingAndNewStations, data);
         Test(CheckRemovingTentExposesTheCampfireAgain, data);
         Test(CheckTentPostsStayClearOfEquipment, data);
+        Test(CheckTentPlacementClearsAnOlderTreeTrunk, data);
     }
 
     private static void CheckTentCoversExistingAndNewStations(GameData data) {
@@ -68,5 +69,25 @@ internal static class TentChecks {
             "after taking the anvil down, the tent should fit");
         Require(world.Construction.Build(ThingKind.Anvil, corner) == null,
             "a tent post must keep an anvil from being placed through it");
+    }
+
+    private static void CheckTentPlacementClearsAnOlderTreeTrunk(GameData data) {
+        var world = EmptyWorld(data);
+        var center = new Vector2(22, 20);
+        world.Player = center + Vector2.Down * 3;
+        var tree = world.Add(ThingKind.Tree, center + Vector2.Right * 2.85f, 42);
+        tree.TreeStage = 201;
+        tree.NextTreeStageAt = world.Time + 1;
+        Give(world, data.Buildings[ThingKind.Tent].Cost);
+        world.Deserialize(world.Serialize());
+
+        string? overlap = world.Construction.PlacementBlock(ThingKind.Tent, center);
+        var tooNear = world.Construction.Build(ThingKind.Tent, center);
+        var clear = tooNear == null ? world.Construction.Build(ThingKind.Tent, center + Vector2.Left * 2) : null;
+        world.Tick(1, true);
+        Require(overlap != null && tooNear == null,
+            $"Placement must refuse a Tent whose roof overlaps an existing trunk. It was built: {tooNear != null}. It was crushed after growth: {tooNear != null && world.Find(tooNear.Id) == null}.");
+        Require(world.Find(tree.Id)?.TreeStage == 202 && clear != null && world.Find(clear.Id) == clear,
+            "A Tent that clears the trunk should go up nearby and stay standing through the tree's next growth.");
     }
 }

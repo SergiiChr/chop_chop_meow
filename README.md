@@ -478,6 +478,7 @@ Each slot holds a single stack of 64.
 
 The round hard hat button in a building's page header, left of its close button, opens the Worker assignment window over the page.
 It closes with its own close button, with the hard hat button again or with the page, and you can drag it by an empty spot.
+Any place with repair work has a hard hat button. Use **Repair** there to assign a worker. They fetch a hammer, and Motivated workers repair 25% faster.
 At a station and at an open Pier its top line, **Currently producing**, picks what workers make there.
 Under it is a job button for each kind of work there, with how many workers do it:
 
@@ -733,6 +734,7 @@ A cabin needs dry, open ground at its door and at the foot of its ladder.
 Those spots stay clear of other buildings.
 The Tent has a 4 × 4 m timber-and-leaf roof supported by four corner posts.
 Put one over small stations already on the ground, or build the stations under it. Leave the posts and station work spots clear.
+Leave the roof clear of standing tree trunks.
 The overhead camera lifts the roof while you stand under it so you can see and select the stations.
 
 | Building | Cost |

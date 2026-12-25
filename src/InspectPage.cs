@@ -59,6 +59,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     protected readonly Thing thing = subject;
     private readonly JobChoice job = new();
     private readonly FilterState filters = new();
+    private bool jobButtonsShown;
 
     /// <summary>The slots bound to this thing.</summary>
     protected StationSlots stationSlots => field ??= new StationSlots(kit, moves, live, thing);
@@ -70,6 +71,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     protected virtual bool ShowsPlumbing => true;
 
     protected override void Build() {
+        jobButtonsShown = false;
         Headline();
         Reach();
         if (thing.Repair != null) {
@@ -78,6 +80,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
             live.Watch(() => thing.Repair is { Needed: true }, needed => status.Visible = needed);
         }
         Body();
+        if (thing.Repair != null) JobButtons();
         if (ShowsPlumbing && thing.PlumbingSlot is Inventory plumbingSlot) {
             var window = panel.ShowTools(190);
             window.AddChild(Style.Heading("Plumbing", 19));
@@ -180,7 +183,8 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     /// The window holds what the place's workers produce, if it makes anything, over its jobs.
     /// </summary>
     protected void JobButtons() {
-        if (world.Jobs(thing).Length == 0) return;
+        if (jobButtonsShown || world.Jobs(thing).Length == 0) return;
+        jobButtonsShown = true;
         void Toggle() { job.Open = !job.Open; job.Search = ""; Redraw(); }
         var button = kit.HeaderButton(Icons.Of("hardhat"), "Worker assignment", Toggle, Style.FilterRound, "workers", null);
         button.AddThemeConstantOverride("icon_max_width", 26);

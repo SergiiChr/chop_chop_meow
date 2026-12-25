@@ -19,7 +19,7 @@ public sealed class Repairs(World world) {
         worker.Status = world.Phrase("Repairing ", targetName);
         if (world.Walk(worker, at, dt, reach)) {
             worker.WorkState = WorkerWorkState.Repairing;
-            work.Advance(dt);
+            work.Advance(dt * worker.WorkRate);
         }
         return true;
     }
