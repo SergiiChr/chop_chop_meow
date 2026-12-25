@@ -1177,9 +1177,14 @@ Two storages that both ask for an item never pass it to each other.
 So a chest asking for crates of bread sends them on to a trading post asking for them, but not to another chest asking for them.
 In a haul group, every carry for a chest or crate ranks with an input short of a batch, before full outputs and topping up.
 
-### Heavy carrying
+### Felling trees
 
-Felling a tree with an axe leaves one Log and a stump. Hold the right mouse button on the grounded Log with an axe to cut it into Wood. A woodcutter does both steps before hauling the Wood.
+Felling a tree with an axe leaves its fallen trunk and stump. Hold the right mouse button on the fallen trunk to cut it into Logs. An adult tree normally gives two Logs, and smaller trees can give one.
+The final cut needs enough clear, dry ground for both carriers at each Log. If the ground is blocked, the trunk keeps its cuts and its Wood until there is room.
+One person can hold the same button on a grounded Log with an axe to split it into Wood on the spot. The chopped pieces go into the backpack and fuel campfires or go into the usual Wood recipes. A woodcutter fells trees, cuts their fallen trunks and splits the Logs, hauling the Wood as their hands fill.
+The finishing axe strike breaks the Log into short pieces that scatter across the ground.
+
+### Heavy carrying
 
 A whole Log or Steel beam takes the combined Strength of two ordinary people. Select the load and choose **Carry with a worker** or **Send two workers**, then select a spot on dry ground. The nearest available crew walk to its ends. Feel out tight turns or choose a wider route when the people or the load would hit something.
 
@@ -1207,7 +1212,7 @@ A gatherer whose spot runs out goes on to the next known spot of the same resour
 
 Woodcutters skip trees that have yet to become adults.
 Stumps are part of gathering wood.
-After cutting the Log, a woodcutter digs up its stump if a tool station has a shovel. When looking for another spot, they choose the nearest known tree, Log or stump they have the tool for.
+After splitting a tree’s Logs, a woodcutter digs up its stump if a tool station has a shovel. When looking for another spot, they choose the nearest known tree, fallen trunk, Log or stump they have the tool for.
 With no shovel to be had they leave stumps and go on chopping.
 A worker carries one tool at a time, so they swap the axe for the shovel at a tool station and back.
 Digging up bushes is a job of its own: a worker given a bush goes on to the next known bush and never rakes leaves, and a worker raking leaves never digs up a bush.
@@ -1593,7 +1598,7 @@ There are at most forty workers.
 
 A Base or Skilled worker gathers as fast as the player does with the same tool. A Motivated worker gathers 25% faster.
 Each gathers 4 pieces a time until their hands hold 12, then carries the load off.
-A worker gathering a resource moves on to the nearest known spot of the same job once theirs is spent. Woodcutters cut the Log from each tree before moving on to another spot.
+A worker gathering a resource moves on to the nearest known spot of the same job once theirs is spent.
 They only go to spots a player has seen, even if fog hides them now.
 With no other spot known they say so and go on to their other jobs, or wait by a campfire.
 

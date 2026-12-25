@@ -135,6 +135,8 @@ public sealed class SourceDef {
     public string? MapName { get; init; }
     /// <summary>Where it comes from, in a few words.</summary>
     public string How { get; set; } = "";
+    /// <summary>A shorter source for the map card when the details need more room.</summary>
+    public string? CardHow { get; init; }
     /// <summary>Whether the map card shows the source text under its name.</summary>
     public bool ShowHowOnCard { get; init; } = true;
     /// <summary>The items it comes out of, if any; the map hangs it under the first.</summary>
@@ -569,6 +571,7 @@ public sealed partial class GameData {
             ThingKind.TunnelSpot => "Explosive spot",
             ThingKind.TunnelFuse => "Tunnel fuse",
             ThingKind.Tree => "Tree",
+            ThingKind.FallenTrunk => "Fallen trunk",
             ThingKind.Log => "Log",
             ThingKind.SteelBeam => "Steel beam",
             ThingKind.Hole => "Hole",

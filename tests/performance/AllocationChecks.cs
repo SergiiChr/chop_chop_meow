@@ -107,9 +107,9 @@ public static class AllocationChecks {
     private static void CheckAWorkingSettlementStaysWithinItsBudget(GameData data) {
         var settlement = Settlement(data);
         // Warm up worker trips and the status and cost caches.
-        // A store can see a new item during the check. Stumps and dropped acorns also create things and fog memories.
-        // Measured 7,792 bytes over 600 ticks, or 13.0 bytes per tick.
-        Check("tick: working settlement", () => { settlement.Tick(1 / 60f); Fed(settlement); }, maxBytesPerRun: 14, warmup: 1200);
+        // Only events allocate: the crew cuts two fallen trunks into four Logs, about 1.6 KB a Log with its fog memory, and a store can see a new item.
+        // Measured 8,192 bytes over 600 ticks here and 8,440 on CI. The budget still fails if every tick allocates even the smallest object, 24 bytes.
+        Check("tick: working settlement", () => { settlement.Tick(1 / 60f); Fed(settlement); }, maxBytesPerRun: 18, warmup: 1200);
     }
 
     private static void CheckAChestHaulerWithNothingToCarryAllocatesNothing(GameData data) {

@@ -359,7 +359,12 @@ public sealed class PlayerControl {
                 return world.Player.DirectionTo(passage.PlayerStand(world.Player));
             }
         }
-        if (!world.Near(gathering, gathering.Kind == ThingKind.Water ? 2.5f : 1.35f)) {
+        float reach = gathering.Kind switch {
+            ThingKind.Water => 2.5f,
+            ThingKind.FallenTrunk or ThingKind.Log => FallenTrunk.WorkReach,
+            _ => 1.35f
+        };
+        if (!world.Near(gathering, reach)) {
             if (gathering.MineDepositOf != 0 && world.Mines.DepositPassage(gathering) is MinePassage depositPassage) {
                 world.ResetGather();
                 return world.Player.DirectionTo(depositPassage.DepositStand(gathering.Pos, world.Player));

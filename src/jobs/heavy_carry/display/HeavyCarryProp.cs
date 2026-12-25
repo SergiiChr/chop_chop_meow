@@ -14,6 +14,7 @@ internal sealed class HeavyCarryProp : Prop {
     internal float Lift => lift;
     internal Vector2 Center { get; private set; }
     internal float Angle { get; private set; }
+    internal LogSplitMotion? Splitting;
 
     internal HeavyCarryProp(ThingKind kind) {
         load = HeavyLoad.Of(kind)!.Value;

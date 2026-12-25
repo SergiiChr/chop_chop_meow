@@ -18,6 +18,9 @@ public static class GatheringChecks {
         Test(CheckWaterOrderWorksFromEitherShore, data);
         Test(CheckGathererHoldsALoadNothingTakesAndDoesJobsThatNeedNoHands, data);
         Test(CheckWorkerCutsWoodUntilTwelveAreInHand, data);
+        Test(CheckWoodcutterFellsATreeAndSplitsBothItsLogs, data);
+        Test(CheckWoodcutterResumesCuttingWhenGroundClears, data);
+        Test(CheckWoodcutterKeepsTheExistingJobForTheSecondLog, data);
         Test(CheckGathererGoesOnToTheNextSpotUntilTheirHandsAreFull, data);
         Test(CheckCarriedGoodsGoToTheNearestOfAStationAndFilteredStorage, data);
         Test(CheckFuelGoesStraightIntoAFuelSlotThatBurnsIt, data);
@@ -123,7 +126,7 @@ public static class GatheringChecks {
             $"the worker should bring a full bottle from the known shore to storage, but says '{collector.Status}'");
     }
 
-    /// <summary>A steel axe cuts Wood from a Log and the worker carries a full load to storage.</summary>
+    /// <summary>A steel axe splits Wood from a Log and the worker carries a full load to storage.</summary>
     private static void CheckWorkerCutsWoodUntilTwelveAreInHand(GameData data) {
         var world = EmptyWorld(data);
         var log = world.Add(ThingKind.Log, new Vector2(10, 10), 42);
@@ -152,12 +155,12 @@ public static class GatheringChecks {
 
     private static void CheckCarriedGoodsGoToTheNearestOfAStationAndFilteredStorage(GameData data) {
         var world = EmptyWorld(data);
-        var tree = world.Add(ThingKind.Tree, new Vector2(10, 10), 4000);
+        var log = world.Add(ThingKind.Log, new Vector2(10, 10), World.TreeWood);
         var near = Bench(world, new Vector2(12, 10), "planks");
         var asking = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(20, 10)));
         asking.Inventory.Filter("wood", false, true);
         var open = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(11, 12)));
-        var cutter = Staff(world, tree, JobKind.Gather);
+        var cutter = Staff(world, log, JobKind.Gather);
         cutter.Tool = "steel_axe";
         Work(world, 60, () => near.Inventory["wood"] > 0);
         Require(near.Inventory["wood"] == 12 && open.Inventory["wood"] == 0, "wood should go to the table that saws it before a nearer chest with no filter");
@@ -168,11 +171,11 @@ public static class GatheringChecks {
 
     private static void CheckFuelGoesStraightIntoAFuelSlotThatBurnsIt(GameData data) {
         var world = EmptyWorld(data);
-        var tree = world.Add(ThingKind.Tree, new Vector2(10, 10), 4000);
+        var log = world.Add(ThingKind.Log, new Vector2(10, 10), World.TreeWood);
         var furnace = world.Add(ThingKind.Furnace, new Vector2(13, 10));
         world.SetRecipe(furnace, "bread");
         TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(11, 12)));
-        var cutter = Staff(world, tree, JobKind.Gather);
+        var cutter = Staff(world, log, JobKind.Gather);
         cutter.Tool = "steel_axe";
         Work(world, 60, () => furnace.Burner!["wood"] > 0);
         Require(furnace.Burner!["wood"] == 12, $"wood should go into the fuel slot of a furnace that burns it: the slot holds {furnace.Burner["wood"]}");
@@ -206,6 +209,67 @@ public static class GatheringChecks {
         Require(general.Inventory["wood"] == 5, "retargeted load should reach the newly accepting chest");
         Require(filtered.Inventory["wood"] == 0, "retargeted load should not leak into the old chest");
         Require(worker.Bag["wood"] == 0, "retargeted load should leave the worker's bag empty");
+    }
+
+    private static void CheckWoodcutterFellsATreeAndSplitsBothItsLogs(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Spawn;
+        var tree = world.Add(ThingKind.Tree, at + Vector2.Right * 3, 42);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, at + Vector2.Down * 4));
+        var woodcutter = AddWorker(world, tree.Pos + Vector2.Down * 1.2f);
+        woodcutter.Tool = "steel_axe";
+        world.Assign(woodcutter, tree);
+        Work(world, 200, () => chest.Inventory["wood"] == 42);
+        Require(chest.Inventory["wood"] == 42 && world.Find(tree.Id) == null && world.ThingsOf(ThingKind.FallenTrunk).Count == 0
+            && world.ThingsOf(ThingKind.Log).Count == 0 && world.Backpack["wood"] == 0,
+            "one woodcutter should carry all 42 split Wood to storage after cutting both Logs from the trunk");
+    }
+
+    private static void CheckWoodcutterResumesCuttingWhenGroundClears(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Spawn;
+        Give(world, "steel_axe");
+        var tree = world.Add(ThingKind.Tree, at + Vector2.Right * 2, 42);
+        HoldGather(world, tree, 18);
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single();
+        var blocker = world.Add(ThingKind.Chest, trunk.Pos);
+        var store = TakeEverything(world, world.Add(ThingKind.Chest, at + Vector2.Down * 4));
+        var cutter = AddWorker(world, trunk.Pos + Vector2.Down);
+        cutter.Tool = "steel_axe";
+        world.SetDuty(cutter, trunk, JobKind.Gather, true);
+        Work(world, 20, () => cutter.Status.Contains("clear ground", StringComparison.OrdinalIgnoreCase));
+        Require(trunk.Progress == 2 && trunk.Remaining == 42 && World.HasDuty(cutter, trunk.Id, JobKind.Gather)
+            && cutter.Status.Contains("clear ground", StringComparison.OrdinalIgnoreCase), "the woodcutter should keep their job while the final cut is blocked");
+        world.Player = trunk.Pos + Vector2.Right;
+        Require(world.Construction.Dismantle(blocker), "the player should be able to clear the obstruction");
+        Work(world, 120, () => store.Inventory["wood"] == 42);
+        Require(world.Find(trunk.Id) == null && store.Inventory["wood"] == 42, "the woodcutter should resume the same job and store all the Wood");
+    }
+
+    private static void CheckWoodcutterKeepsTheExistingJobForTheSecondLog(GameData data) {
+        var world = EmptyWorld(data);
+        var at = Terrain.Spawn;
+        Give(world, "steel_axe");
+        var tree = world.Add(ThingKind.Tree, at + Vector2.Right * 2, 42);
+        HoldGather(world, tree, 18);
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single();
+        HoldGather(world, trunk, 6);
+        var logs = world.ThingsOf(ThingKind.Log);
+        var first = logs[0];
+        var second = logs[1];
+        var nextTree = world.Add(ThingKind.Tree, at + Vector2.Down * 6, 42);
+        TakeEverything(world, world.Add(ThingKind.Chest, at + Vector2.Down * 3));
+        var cutter = AddWorker(world, first.Pos + Vector2.Down);
+        cutter.Tool = "steel_axe";
+        world.SetDuty(cutter, first, JobKind.Gather, true);
+        world.SetDuty(cutter, nextTree, JobKind.Gather, true);
+        world.SetDuty(cutter, second, JobKind.Gather, true);
+        Work(world, 60, () => world.Find(first.Id) == null);
+        Require(world.Find(first.Id) == null, "the worker should finish the first Log");
+        Require(cutter.Jobs.OfType<Duty>().Select(duty => duty.Thing).SequenceEqual(new[] { nextTree.Id, second.Id }),
+            "finishing the first Log should leave one job for the second Log in its original position");
+        world.SetDuty(cutter, second, JobKind.Gather, false);
+        Require(cutter.Jobs.OfType<Duty>().Single().Thing == nextTree.Id, "removing the second Log's job should keep the other job");
     }
 
     private static void CheckToolsGateMiningAndFelling(GameData data) {
@@ -471,7 +535,7 @@ public static class GatheringChecks {
         var stump = world.Things.SingleOrDefault(t => t.Kind == ThingKind.Stump);
         Require(world.Find(tree.Id) == null && stump != null && stump.Pos == tree.Pos, "a felled tree should leave a stump where it stood");
         Require(stump.OfTree == tree.Id, "a stump should keep on record which tree left it, since that tree's size shapes it");
-        Require(world.ThingsOf(ThingKind.Log).Count == 1 && world.Backpack["wood"] == 0, "felling should leave the Wood in a Log");
+        Require(world.ThingsOf(ThingKind.FallenTrunk).Count == 1 && world.Backpack["wood"] == 0, "felling should leave the Wood in the fallen trunk");
         Require(world.GatherBlock(stump)?.Contains("shovel") == true, $"a stump should ask for a shovel: {world.GatherBlock(stump)}");
         HoldGather(world, stump, 10);
         Require(world.Find(stump.Id) != null && stump.Progress == 0 && world.Backpack["wood"] == 0, "a stump should stay in the ground untouched without a shovel");
@@ -567,17 +631,18 @@ public static class GatheringChecks {
 
     private static void CheckWoodcutterDigsTheirStumpBeforeANearerTree(GameData data) {
         var lot = Woodlot(data);
+        lot.World.Find(lot.Cutter.Assignment)!.Remaining = World.TreeWood;
         lot.Rack.Inventory.Add("steel_shovel", 1);
         var logs = lot.World.ThingsOf(ThingKind.Log);
         Work(lot.World, 60, () => logs.Count > 0);
-        Require(logs.Count == 1, "the woodcutter first fells a tree and leaves a Log");
-        var log = logs[0];
+        Require(logs.Count == 2, "the woodcutter should cut the fallen trunk into two Logs");
+        var last = logs[1];
         var stump = lot.World.ThingsOf(ThingKind.Stump).Single();
-        lot.World.Add(ThingKind.Tree, log.Pos + (log.Pos - stump.Pos).Normalized(), World.TreeWood);
+        var nearer = lot.World.Add(ThingKind.Tree, last.Pos + (last.Pos - stump.Pos).Normalized(), World.TreeWood);
         lot.World.Look();
-        Work(lot.World, 60, () => lot.World.Find(log.Id) == null);
-        Require(lot.World.Find(log.Id) == null && lot.Cutter.Assignment == stump.Id,
-            "after cutting the Log, the woodcutter should take their shovel to its stump before starting another tree");
+        Work(lot.World, 120, () => lot.Cutter.Assignment == stump.Id);
+        Require(logs.Count == 0 && lot.Cutter.Assignment == stump.Id && nearer.Progress == 0,
+            "the woodcutter should split both Logs and take their shovel to the stump before starting a nearer tree");
     }
 
     private static void CheckWoodcutterWithoutAShovelGoesOnChopping(GameData data) {
@@ -638,20 +703,25 @@ public static class GatheringChecks {
         Require(world.Backpack.Count == 0, "a direct source liter should not create a bottle");
     }
 
-    /// <summary>A guest can fell a tree and cut its Log into their own backpack.</summary>
+    /// <summary>A guest can fell a tree, cut its trunk and split a Log into their own backpack.</summary>
     private static void CheckGuestCutsAFelledLogIntoTheirOwnBackpack(GameData data) {
         var (world, guest, _) = Hosted(data);
         var tree = world.Add(ThingKind.Tree, Terrain.Spawn + new Vector2(4, 0), 12);
         world.As(guest, () => world.MoveTo(tree.Pos + new Vector2(.8f, 0)));
         guest.GatherTarget = tree.Id;
         FedPlayersTick(world, data.GatherSeconds * 2 + .5f);
+        var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single();
+        Require(guest.Backpack["wood"] == 0 && world.ThingsOf(ThingKind.Log).Count == 0, "the guest felling a tree should leave a trunk in the shared world");
+        world.As(guest, () => world.MoveTo(trunk.Pos + new Vector2(.8f, 0)));
+        guest.GatherTarget = trunk.Id;
+        FedPlayersTick(world, data.GatherSeconds * 2 + .5f);
         var log = world.ThingsOf(ThingKind.Log).Single();
-        Require(guest.Backpack["wood"] == 0, "a guest felling a tree should first leave a Log in the shared world");
+        Require(guest.Backpack["wood"] == 0 && world.Find(trunk.Id) == null, "the guest cutting the trunk should produce a grounded Log");
         world.As(guest, () => world.MoveTo(log.Pos + new Vector2(.8f, 0)));
         guest.GatherTarget = log.Id;
         FedPlayersTick(world, data.GatherSeconds * 2 + .5f);
         Require(guest.Backpack["wood"] == 12 && world.Backpack["wood"] == 0 && world.Find(log.Id) == null,
-            "only the guest cutting the Log should get its Wood, and the Log should leave the shared world");
+            "only the guest splitting the Log should get its Wood, and the Log should leave the shared world");
     }
 
     /// <summary>A gatherer only starts while storage takes the resource, so the load is left with no taker by the chest's filter changing on the way.</summary>
