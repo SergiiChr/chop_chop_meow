@@ -160,6 +160,7 @@ public partial class Game {
         var axeHead = rig.Root.GlobalTransform * rig.Holds(ActorRig.AxeHeadPoint);
         Require(split!.Touches(axeHead) && !logModel.Body.Visible, "the axe head must touch the Log when the pieces take its place");
         await ReleaseGather(cut);
+        await Until(() => view.Departing == 0, "the split Wood's pieces fading away", 3);
         // Keep the four Wood obtained in this opening gather for the construction checks that follow.
         RemoveThings(Hosted, t => t.Kind == ThingKind.Stump && t.OfTree == tree.Id);
         var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3)); farm.FarmStage = FarmStage.Ripe;
@@ -361,6 +362,7 @@ public partial class Game {
         var cut = RightPress(log.Pos, .18f);
         await Until(() => world.Find(log.Id) == null && world.Backpack["wood"] == wood + 7, "splitting the Log into four Wood", 8);
         await ReleaseGather(cut);
+        await Until(() => view.Departing == 0, "the split Wood's pieces fading away before the next check counts departing models", 3);
         Drop(Hosted, "steel_shovel", 1); Drop(Hosted, "wood", 7);
         await CloseWithEsc(); await WarpAndWait(start);
     }
