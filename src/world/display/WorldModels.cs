@@ -330,6 +330,7 @@ public static class WorldModels {
         Stage(new WolfModel().Root);
         Stage(RatBurrowModel.Build());
         Stage(new RatModel().Root);
+        Stage(new OwlModel().Root);
         Stage(Build(new Thing { Kind = ThingKind.HumanCorpse, HumanCorpse = new(HumanCorpseKind.Player, 0, 0, 0, Wound: Wound.BothHands) }).Root);
         foreach (var remains in Enum.GetValues<CaveRemains>()) Stage(CaveRemainsModel.Build(remains));
         var hardHat = new Node3D(); ActorRig.HardHat(hardHat); Stage(hardHat);

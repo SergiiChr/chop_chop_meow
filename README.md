@@ -68,6 +68,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --diary` | Show the player on the lake's shore beside its floating page, with a page lying on the ground and three finds in the diary, two of their days unread; `--diary-fall` drops that page off the oak beside them a second in instead, `--panel` opens the Diary, `--diary-day 45` opens that day large, `--diary-find` shows the pop-up of a page found in leaves and `--diary-first` leaves the diary empty and no page on the ground, so the next find is the first |
 | `--showcase --firebugs` | Show a night meadow with three nettles, a tool station holding a bug net, firebugs hovering round a player who carries a bug net, and one firebug darting off; `--day-phase 0.3` shows the nettles by day, and `--chase` has the player run the firebugs down and net them |
 | `--showcase --rats clearing` | Follow a burrow beside an open berry pile and a covered chest, or use `forest` beside trees without exposed food. `--rat-nights 3` runs three complete nights first, `--rat-seconds` advances into the current night, and `--rat-daylight` shows the morning instead. |
+| `--showcase --owls forest` | Watch owls hunt rats beside an exposed berry pile, or use `clearing` to see the same starting burrows and food with the trees cleared. `--owl-nights 4` runs four nights and logs the rat and berry counts. `--owl-seconds` starts the camera partway into the first night. |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
@@ -1802,12 +1803,15 @@ A wolf that finds you already within sight goes for you without a howl.
 A galloping wolf can catch you even if you sprint straight away.
 A wolf that reaches you stops at biting distance, about a metre off, and waits there without biting while another wolf tugs you and it has no arm of yours to take.
 
-### Rats and burrows
+### Rats, burrows, and owls
 
 New rat burrows appear around the valley at nightfall.
 Rats come out to search nearby and eat loose food from open piles, compost, and station input and output slots.
 They can eat a ripe crop where it grows, leaving that plot fallow for the next sowing.
 Storage chests, wood crates, steel barrels, and sealed cans keep their food safe.
+
+At night, owls sweep down from mature woodland to catch rats above ground.
+A clearing has fewer trees for owls to hunt from, so more rats can survive there if they find exposed food.
 
 A returning rat goes into its burrow head first and draws its tail in last.
 A rat that eats and survives the night stays and can start one burrow nearby by dawn.
