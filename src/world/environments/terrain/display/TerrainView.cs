@@ -250,11 +250,12 @@ internal sealed class TerrainView {
 
     private void MarkMountainTiles(MountainStairSegment segment) {
         int reach = Mathf.CeilToInt(MountainStairSegment.CutReach);
+        float fade = segment.CutFade;
         var middle = (Vector2I)segment.Base.Floor();
         for (int z = -reach; z <= reach + 1; z++)
             for (int x = -reach; x <= reach + 1; x++) {
                 var tile = middle + new Vector2I(x, z);
-                if (segment.EdgeDistance(tile) <= MountainStairSegment.CutFade) changedMountainTiles.Add(tile);
+                if (segment.EdgeDistance(tile) <= fade) changedMountainTiles.Add(tile);
             }
     }
 

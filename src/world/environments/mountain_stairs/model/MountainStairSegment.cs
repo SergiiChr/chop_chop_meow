@@ -16,7 +16,10 @@ public readonly record struct MountainStairSegment(Vector2 Base, float Rotation,
     private const int TurningTreads = 5;
     internal const float BendLength = TreadDepth * TurningTreads;
     private const float CutShoulder = .38f;
-    internal const float CutFade = 1.22f, CutReach = Length + HalfWidth + CutFade;
+    private const float SummitFade = 3.4f;
+    internal const float CutReach = Length + HalfWidth + SummitFade;
+    // Spread the deeper cuts over several ground samples so a diagonal bank slopes evenly.
+    internal float CutFade => VolcanoCrater.OnFace(Landing) ? SummitFade : 1.22f;
     public Vector2 Up => Vector2.FromAngle(Rotation);
     public Vector2 Landing => Base + Up * Length;
     public float LandingHeight => BaseHeight + Rise;
@@ -64,9 +67,10 @@ public readonly record struct MountainStairSegment(Vector2 Base, float Rotation,
     /// <summary>Trims rock just under the treads and tapers back to the surface beside them.</summary>
     internal float CutHeight(Vector2 at, float rock) {
         float edge = EdgeDistance(at);
-        if (edge >= CutFade) return rock;
+        float fade = CutFade;
+        if (edge >= fade) return rock;
         float along = Math.Clamp(Local(at).X, 0, Length);
         float bed = Math.Max(0, BaseHeight + along / Length * (LandingHeight - BaseHeight) - .19f);
-        return Mathf.Lerp(Math.Min(rock, bed), rock, Mathf.SmoothStep(0, 1, (edge - CutShoulder) / (CutFade - CutShoulder)));
+        return Mathf.Lerp(Math.Min(rock, bed), rock, Mathf.SmoothStep(CutShoulder, fade, edge));
     }
 }
