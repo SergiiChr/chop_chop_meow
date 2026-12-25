@@ -351,7 +351,7 @@ public static class WorldModels {
     /// <summary>How full a resource is against its size from world generation; the view shrinks deposits toward 55% as they are worked.</summary>
     public static float Fullness(Thing t) => t.Kind switch {
         ThingKind.Stone => t.Remaining / (float)World.StonePile,
-        ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => t.Remaining / (float)World.DepositOre,
+        ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => t.Remaining / (float)(t.MineDepositOf != 0 ? MineOre.ExposedDeposit : MineOre.SurfaceDeposit),
         ThingKind.Saltpeter => t.Remaining / (float)Saltpeter.Most,
         ThingKind.WolfCorpse => t.Remaining / (float)World.WolfMeat,
         ThingKind.LeafSpot => t.Remaining / (float)World.LeavesPerSpot,

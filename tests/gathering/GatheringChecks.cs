@@ -246,16 +246,16 @@ public static class GatheringChecks {
     /// <summary>About one pickaxe hit in twenty on ore knocks a loose piece of it off nearby.</summary>
     private static void CheckPickaxeHitsSometimesChipRock(GameData data) {
         var world = EmptyWorld(data);
-        var deposits = new[] { world.Add(ThingKind.Iron, new Vector2(20, 20), World.DepositOre), world.Add(ThingKind.Iron, new Vector2(40, 20), World.DepositOre) };
+        var deposits = new[] { world.Add(ThingKind.Iron, new Vector2(20, 20), 600), world.Add(ThingKind.Iron, new Vector2(40, 20), 600) };
         Give(world, "steel_pick", 1);
-        int hits = 0;
+        int hits = 0, gathered = 0;
         foreach (var deposit in deposits) {
             world.Player = deposit.Pos + new Vector2(1, 0);
-            while (deposit.Remaining > 0) { world.Gather(deposit, data.GatherSeconds); hits++; Drop(world, "iron_ore", world.Backpack["iron_ore"]); }
+            while (deposit.Remaining > 0) { world.Gather(deposit, data.GatherSeconds); hits++; gathered += Drop(world, "iron_ore"); }
         }
         var chips = world.Things.Where(t => t.Kind == ThingKind.IronChip).ToList();
-        Require(hits == 300, $"each 600-ore deposit should take 150 hits of 4: {hits}");
-        Require(chips.Count is >= 5 and <= 30, $"about one hit in twenty should chip ore off, 15 of 300 on average: {chips.Count}");
+        Require(gathered + chips.Count == 1200, $"ore gathered and chipped must add up to the two deposits' reserves: {gathered} gathered, {chips.Count} chipped");
+        Require(chips.Count is >= 5 and <= 30, $"about one pickaxe hit in twenty should chip ore off: {chips.Count} of {hits}");
         Require(chips.All(c => deposits.Any(d => d.Pos.DistanceTo(c.Pos) <= GatherRules.ChipReach) && world.CanStand(c.Pos)), "a chip should land where it can be reached, within 2 tiles of its deposit");
         PickUp(world, chips[0]);
         Require(world.Backpack["iron_ore"] == 1, "a chip should give one ore");

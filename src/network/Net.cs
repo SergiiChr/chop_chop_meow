@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 95;
+    private const int Protocol = 96;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -327,7 +327,8 @@ public partial class Net : Node {
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void Hello(int protocol, string key, int window) {
         int id = Multiplayer.GetRemoteSenderId();
-        if (!Hosting || World.Players.Any(p => p.Id == id)) return;
+        // Closing still polls the line for goodbyes, when every guest's side of it is already going, so nobody can be welcomed.
+        if (!Hosting || leaving || World.Players.Any(p => p.Id == id)) return;
         Log($"Server: hello from peer {id} on {(Local(id) ? "this computer" : "another computer")}: protocol {protocol}, key {Short(key)}, window {window}.");
         var stale = World.Players.Find(p => p.Key == key);
         string? refusal = protocol != Protocol ? "The host runs a different version of the game."
@@ -490,7 +491,8 @@ public partial class Net : Node {
         answerLeft = AnswerSeconds;
     }
 
-    private PlayerState? Guest() => World.PlayerById(Multiplayer.GetRemoteSenderId());
+    /// <summary>Server: the player a message came from, or null while the server closes, when an answer has no line left to go on.</summary>
+    private PlayerState? Guest() => leaving ? null : World.PlayerById(Multiplayer.GetRemoteSenderId());
 
     [Rpc(MultiplayerApi.RpcMode.AnyPeer, TransferMode = MultiplayerPeer.TransferModeEnum.UnreliableOrdered, TransferChannel = StreamChannel)]
     /// <summary>A walk report: <paramref name="place"/> holds warp, gather target, step and heavy carry, <paramref name="view"/> cave floor, yaw, aim and pitch.</summary>
