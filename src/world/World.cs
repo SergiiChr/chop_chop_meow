@@ -418,7 +418,7 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 43;
+    public int Version { get; set; } = 44;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();

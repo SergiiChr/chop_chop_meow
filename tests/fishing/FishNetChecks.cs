@@ -76,7 +76,7 @@ internal static class FishNetChecks {
         RowToPier(world, boat, pier);
         string saved = world.Serialize();
         using (var json = JsonDocument.Parse(saved))
-            Require(json.RootElement.GetProperty("Version").GetInt32() > 42, "a save with a deployed net needs a version newer than the builds that would discard it");
+            Require(json.RootElement.GetProperty("Version").GetInt32() > 43, "a save with a deployed net needs a version newer than the builds that would discard it");
         SafeTick(world, data.HourSeconds);
         Require(world.FishNets.Ready(net), "the net should finish filling after time passes");
         world.Deserialize(saved);
