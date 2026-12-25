@@ -15,7 +15,7 @@ namespace ChopChopMeow;
 public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte Thing = (byte)'t', Worker = (byte)'w', Wolf = (byte)'f', Order = (byte)'o', Player = (byte)'p', State = (byte)'s', Work = (byte)'k', Paths = (byte)'g', Pipes = (byte)'u', PipeWater = (byte)'v', PipeJam = (byte)'j', Sand = (byte)'b', CampfireMusic = (byte)'m', Clock = (byte)'c', Backpack = (byte)'i', Ferry = (byte)'r';
     public const byte Deer = (byte)'d', DeerHoofprints = (byte)'e';
-    public const byte FishNets = (byte)'n';
+    public const byte FishNets = (byte)'y';
     /// <summary>A committed surface crossing, keyed by player ID or the negative of a worker ID.</summary>
     public const byte Crossings = (byte)'x';
     public const byte RatBurrow = (byte)'q';

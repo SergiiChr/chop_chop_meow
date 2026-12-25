@@ -3,6 +3,7 @@ using ChopChopMeow;
 using Godot;
 using static FishNetSteps;
 using static Checks;
+using static GatheringSteps;
 using static SetupSteps;
 using static WorldSteps;
 
@@ -13,6 +14,7 @@ internal static class FishNetChecks {
         Test(CheckReturnTripBringsHomeAndUnloadsABatchFromASavedNet, data);
         Test(CheckTheNetAndWholeCatchNeedSpaceTogether, data);
         Test(CheckDeployedNetSurvivesSavingWhenWadingScattersItsSchool, data);
+        Test(CheckDeployedNetsAndLogSplitsTravelTogether, data);
         Test(CheckNetModelsFitTheirTriangleCeilings, data);
     }
 
@@ -135,6 +137,30 @@ internal static class FishNetChecks {
         world.Deserialize(world.Serialize());
         Require(world.FishNets.Deployed.Count == 1 && world.FishNets.Deployed[0] == net,
             "the deployed net and its fill time should survive saving while the school is away");
+    }
+
+    private static void CheckDeployedNetsAndLogSplitsTravelTogether(GameData data) {
+        var world = EmptyWorld(data);
+        var boat = DockBoat(world, PlaceFinishedPier(world));
+        Give(world, FishNets.Item);
+        world.SelectInHand(FishNets.Item);
+        Board(world, boat);
+        SkipVoyage(world, boat);
+        Require(world.FishNets.Set(School), "the rower should set the net before the next update");
+
+        var cutter = world.Arrive("woodcutter", 2);
+        var log = world.Add(ThingKind.Log, cutter.Pos + Vector2.Right, 4);
+        world.As(cutter, () => {
+            Give(world, "steel_axe");
+            HoldGather(world, log, 6);
+        });
+        Require(world.RecentLogSplits.Count == 1 && world.RecentLogSplits[0].Log == log.Id, "the axe should split the Log for the update");
+
+        var update = new WorldUpdates().Capture(world);
+        var nets = WorldUpdates.Read<FishNet[]>(update[new EntryKey(EntryKey.FishNets, 0)]);
+        var splits = WorldUpdates.Read<LogSplit[]>(update[new EntryKey(EntryKey.LogSplits, 0)]);
+        Require(nets is [var net] && net == world.FishNets.Deployed[0] && splits is [var split] && split == world.RecentLogSplits[0],
+            "the same update should carry both the deployed net and the finishing axe stroke");
     }
 
     private static void CheckNetModelsFitTheirTriangleCeilings(GameData data) {
