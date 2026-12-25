@@ -59,7 +59,7 @@ public sealed class FishNets(World world) {
             world.Say("The water is too rough to handle a Nettle fish net.");
             return false;
         }
-        if (world.FishSchools.WaterAt(position) != FishingWater.Sea || FishSchools.SchoolAt(FishingWater.Sea, position) == null) {
+        if (world.FishSchools.WaterAt(position) != FishingWater.Sea || world.FishSchools.SchoolAt(FishingWater.Sea, position) == null) {
             world.Say("Use the Nettle fish net inside a sea fish school.");
             return false;
         }
@@ -78,7 +78,7 @@ public sealed class FishNets(World world) {
             if (net.Id <= 0 || net.Id >= nextId || !ids.Add(net.Id) ||
                 !(float.IsFinite(net.ReadyAt) && net.ReadyAt > 0) ||
                 !net.Position.IsFinite() || !positions.Add(net.Position) ||
-                FishSchools.SchoolAt(FishingWater.Sea, net.Position) == null ||
+                !Beach.Covered(net.Position, 1) ||
                 OffshoreWater.IsDangerous(net.Position, BoatHullPlan.RoughWaterLimit)) return false;
         return true;
     }

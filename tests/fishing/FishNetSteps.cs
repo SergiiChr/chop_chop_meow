@@ -49,10 +49,10 @@ internal static class FishNetSteps {
         Require(!OffshoreWater.IsDangerous(at, BoatHullPlan.RoughWaterLimit), "the entire net trip should stay in the hull's safe range");
 
     /// <summary>Moves a seated player alongside the school for a check that exercises handling rather than rowing.</summary>
-    internal static void SkipVoyage(World world, Thing boat) {
+    internal static void SkipVoyage(World world, Thing boat, Vector2? alongside = null) {
         world.Boats.Row(1, 0);
         world.Boats.Row(0, 0);
-        boat.Pos = AlongsideSchool;
+        boat.Pos = alongside ?? AlongsideSchool;
         world.Tick(.01f);
     }
 }
