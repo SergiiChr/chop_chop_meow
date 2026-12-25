@@ -295,7 +295,7 @@ public partial class WorldView : Node3D {
     /// A corpse rests at the walking height, including on a deck.
     /// A page floats on the water instead, a firebug flies above it and a pump's intake is built into it.
     /// </summary>
-    private Vector3 RestsAt(Thing t) {
+    internal Vector3 RestsAt(Thing t) {
         if (t.CaveFloor is float floor) return To3(t.Pos, floor);
         if (t.Kind == ThingKind.MountainStairs) return To3(t.Pos, t.MountainStairBaseHeight);
         if (t.Kind == ThingKind.HumanCorpse) return To3(t.Pos, World.WalkingHeight(t.Pos));
@@ -1257,7 +1257,7 @@ public partial class WorldView : Node3D {
         if (moved) ShowHeavyCarryHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
-            To3(player.Position, player.Ground), Elapsed, World);
+            To3(player.Position, player.Ground), Elapsed, this);
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         playerRig.Lanterns?.FollowHand(playerRig, player);

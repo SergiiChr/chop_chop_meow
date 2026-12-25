@@ -18,6 +18,7 @@ internal sealed class RainView {
         material.SetShaderParameter(RoofShape, new Vector3(Tent.HalfSize, Tent.Eave, Tent.Ridge));
         var quad = new QuadMesh { Size = Vector2.One };
         drops = Build(quad, HeavyDrops);
+        drops.Name = "RainStreaks";
         drops.Hide();
         scene.AddChild(drops);
         warm.AddChild(Build(quad, 1));
@@ -34,7 +35,7 @@ internal sealed class RainView {
         };
     }
 
-    public void Update(Precipitation rain, Vector3 position, float elapsed, World world) {
+    public void Update(Precipitation rain, Vector3 position, float elapsed, WorldView view) {
         bool falling = rain != Precipitation.None;
         if (falling != drops.Visible) drops.Visible = falling;
         if (!falling) return;
@@ -42,17 +43,17 @@ internal sealed class RainView {
         if (drops.Multimesh.VisibleInstanceCount != count) drops.Multimesh.VisibleInstanceCount = count;
         drops.Position = position;
         material.SetShaderParameter(Seconds, elapsed);
-        UpdateRoofs(new Vector2(position.X, position.Z), world);
+        UpdateRoofs(new Vector2(position.X, position.Z), view);
     }
 
-    private void UpdateRoofs(Vector2 at, World world) {
+    private void UpdateRoofs(Vector2 at, WorldView view) {
         const float reach = RainHalfWidth + Tent.HalfSize;
         int count = 0;
         bool changed = false;
-        foreach (var tent in world.ThingsOf(ThingKind.Tent)) {
+        foreach (var tent in view.World.ThingsOf(ThingKind.Tent)) {
             var offset = (tent.Pos - at).Abs();
             if (offset.X > reach || offset.Y > reach) continue;
-            var roof = new Vector4(tent.X, tent.Y, WorldView.StandsAt(tent.Pos).Y, Mathf.RoundToInt(tent.Rotation / (Mathf.Pi / 2)) % 2);
+            var roof = new Vector4(tent.X, tent.Y, view.RestsAt(tent).Y, Mathf.RoundToInt(tent.Rotation / (Mathf.Pi / 2)) % 2);
             if (roofs[count] != roof) { roofs[count] = roof; changed = true; }
             if (++count == roofs.Length) break;
         }
