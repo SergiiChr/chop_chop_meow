@@ -44,8 +44,12 @@ internal sealed class FishNetMesh {
     private static readonly StandardMaterial3D WeightedRim = Thread(new Color("b49767"), .24f);
 
     private static StandardMaterial3D Thread(Color color, float bounce) => new() {
-        AlbedoColor = color, Roughness = .97f, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        EmissionEnabled = true, Emission = color, EmissionEnergyMultiplier = bounce
+        AlbedoColor = color,
+        Roughness = .97f,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        EmissionEnabled = true,
+        Emission = color,
+        EmissionEnergyMultiplier = bounce
     };
 
     /// <summary>Preserves the rim's release momentum and lets different parts of the cloth follow at different speeds.</summary>
