@@ -11,19 +11,19 @@ internal sealed class FishNetView(Node3D parent) {
 
     private sealed class FloatView {
         internal readonly Node3D Root = new();
-        internal readonly MeshInstance3D Cap;
+        internal readonly MeshInstance3D Band;
         internal int Id;
         internal bool Ready;
 
         internal FloatView(Node3D parent) {
             parent.AddChild(Root);
-            Cap = FishNetShape.Float(Root);
+            Band = FishNetShape.Float(Root);
         }
 
         internal void SetReady(bool ready) {
             if (Ready == ready) return;
             Ready = ready;
-            Cap.MaterialOverride = ready ? FishNetShape.Ready : FishNetShape.Filling;
+            Band.MaterialOverride = ready ? FishNetShape.Ready : FishNetShape.Filling;
         }
     }
 
@@ -32,7 +32,7 @@ internal sealed class FishNetView(Node3D parent) {
         new FloatView(stage).SetReady(true);
     }
 
-    internal void Update(World world, bool surface) {
+    internal void Update(World world, bool surface, bool still) {
         int count = 0;
         if (surface && !world.Caves.Underground) {
             airborne.Clear();
@@ -45,7 +45,7 @@ internal sealed class FishNetView(Node3D parent) {
                 var marker = floats[count++];
                 marker.Id = net.Id;
                 marker.Root.Visible = true;
-                marker.Root.Position = WaterPoint(world, at);
+                marker.Root.Transform = FloatPose(world, at, still);
                 marker.SetReady(world.FishNets.Ready(net));
             }
         }
@@ -53,17 +53,27 @@ internal sealed class FishNetView(Node3D parent) {
         shown = count;
     }
 
-    internal static Vector3 WaterPoint(World world, Vector2 at) =>
-        new(at.X, Beach.LevelAtTide(world.Beach.Tide) + LakeAppearance.SeaHeight(at) - Terrain.LakeLevel, at.Y);
+    internal static Transform3D FloatPose(World world, Vector2 at, bool still) {
+        const float span = .18f;
+        double time = LakeAppearance.WaveTime(still);
+        float here = WaterBody.SeaRise(at, time);
+        float across = WaterBody.SeaRise(at + Vector2.Right * span, time) - WaterBody.SeaRise(at - Vector2.Right * span, time);
+        float ahead = WaterBody.SeaRise(at + Vector2.Down * span, time) - WaterBody.SeaRise(at - Vector2.Down * span, time);
+        var tilt = Basis.FromEuler(new Vector3(Mathf.Atan2(-ahead, 2 * span), .37f, Mathf.Atan2(across, 2 * span)));
+        return new Transform3D(tilt, new(at.X, Beach.LevelAtTide(world.Beach.Tide) + here, at.Y));
+    }
 
     internal int Pick(Camera3D camera, Vector2 pointer) {
         int picked = 0;
         float nearest = 14 * 14;
         for (int i = 0; i < shown; i++) {
             var marker = floats[i];
-            var at = marker.Root.Position + Vector3.Up * .22f;
-            if (camera.IsPositionBehind(at)) continue;
-            float distance = camera.UnprojectPosition(at).DistanceSquaredTo(pointer);
+            var at = marker.Root.Transform;
+            var center = at * FishNetShape.FloatPick;
+            if (camera.IsPositionBehind(center)) continue;
+            var along = at.Basis.X * FishNetShape.FloatPickLength;
+            var nearestPart = Geometry2D.GetClosestPointToSegment(pointer, camera.UnprojectPosition(center - along), camera.UnprojectPosition(center + along));
+            float distance = nearestPart.DistanceSquaredTo(pointer);
             if (distance > nearest) continue;
             picked = marker.Id;
             nearest = distance;

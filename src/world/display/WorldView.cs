@@ -1280,7 +1280,7 @@ public partial class WorldView : Node3D {
         UpdateEffects(dt);
         UpdateMarkers();
         coast.Update(World.Beach, World.GravelPaths, terrainView);
-        fishNets.Update(World, Layer == Layer.Surface);
+        fishNets.Update(World, Layer == Layer.Surface, EnvironmentReview);
         if (Layer == Layer.Underground) {
             surfacePeople.Clear();
             AddFooting(playerRig);
@@ -1369,7 +1369,7 @@ public partial class WorldView : Node3D {
             float atOars = player.BoatSeat == 0 ? 1 : player.BoatStep == BoatStep.None ? Boats.HandoffShare(rower, time) : player.BoatHandoff;
             var handling = player == rower ? rowerHandling : World.FishNets.Handling(player);
             if (handling == null) rig.NetHandling?.Hide();
-            var netWater = handling is { } net ? FishNetView.WaterPoint(World, net.Position) : Vector3.Zero;
+            var netWater = handling is { } net ? FishNetView.FloatPose(World, net.Position, EnvironmentReview) : Transform3D.Identity;
             model.Hull.ShowRider(rig, atOars, player, time, floor, player == rower ? rowerHandsFree : 0, handling, netWater);
             rig.Fishing?.Sync(World, player, player == World.Me ? SelectedTool : player.Selected, rig,
                 usingOars: handling.HasValue || player == rower && !rowerFishing);

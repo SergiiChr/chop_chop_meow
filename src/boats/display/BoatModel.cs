@@ -109,7 +109,7 @@ internal sealed partial class BoatModel : Node3D {
 
     /// <summary>Poses the riders against the moving hull, including their hands at the oar grips or on the net.</summary>
     internal void ShowRider(ActorRig rig, float atOars, PlayerState rider, float time, float shoreHeight, float handsFree,
-        FishNetHandling? netHandling, Vector3 netWater) {
+        FishNetHandling? netHandling, Transform3D netWater) {
         float seatZ = Mathf.Lerp(BoatShape.PassengerZ, BoatShape.RowerZ, atOars);
         var root = GlobalTransform * new Transform3D(new Basis(Vector3.Up, Mathf.Pi * atOars), new(0, BoatShape.FloorTop, seatZ));
         var pose = ActorAnimation.OnBoatSeat(new Pose(Hips: BoatShape.SeatTop - BoatShape.FloorTop + .052f,

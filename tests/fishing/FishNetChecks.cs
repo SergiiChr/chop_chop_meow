@@ -195,27 +195,26 @@ internal static class FishNetChecks {
     private static void CheckNetLeadsWithOneEdgeAndGathersBelowTheLine() {
         var net = new FishNetMesh();
         try {
-            var strands = ModelSteps.AllMeshes(net.Root);
-            Aabb Bounds() {
-                Aabb bounds = new();
-                foreach (var strand in strands) bounds = bounds.Merge(strand.Transform * strand.Mesh!.GetAabb());
-                return bounds;
-            }
             float radius = FishNetMesh.RadiusAt(3);
-            net.Cast(0, radius, new(.21f, -.30f, .86f), .32f);
-            var held = Bounds();
-            Require(held.End.Z > .85f && held.Position.Y < -.30f && held.Size.X > .46f,
+            var heldRim = new Vector3(.21f, -.30f, .86f);
+            net.Cast(0, radius, heldRim, .32f);
+            var held = net.StrandBounds();
+            Require(held.End.Z > .84f && held.Position.Y < -.30f && held.Size.X > .46f,
                 "the cloth should stretch to the leading fist and hang between the grips before the rim flies free");
+            net.Cast(.20f, radius, heldRim, .32f);
+            float stillRim = net.StrandBounds().End.Z;
+            net.Cast(.20f, radius, heldRim, .32f, Vector3.Back);
+            Require(net.StrandBounds().End.Z > stillRim + .15f, "the motion of the hand should carry the freed rim ahead of the slack twine");
             net.Cast(.35f, radius);
-            var opening = Bounds();
-            Require(opening.End.Z > -opening.Position.Z + .25f && opening.Size.Y > .25f,
+            var opening = net.StrandBounds();
+            Require(opening.End.Z > -opening.Position.Z + .17f && opening.Size.Y > .25f,
                 "the leading rim should open ahead of the trailing rim while the strands bow");
             net.Cast(.87f, radius);
-            var open = Bounds();
-            Require(open.Size.X > 2.4f && open.Position.Y < -.03f && open.Size.Y < .15f,
-                "the net should be wide and nearly flat as the leading rim starts to sink");
+            var open = net.StrandBounds();
+            Require(open.Size.X > 2.9f && open.Size.X > 1.25f * open.Size.Z && open.Position.Y < -.03f && open.Size.Y < .19f,
+                "the net should spread wide and oblong as the leading rim starts to sink");
             net.Haul(1, 0);
-            var gathered = Bounds();
+            var gathered = net.StrandBounds();
             Require(gathered.Size.X < .4f && gathered.Position.Y < -.45f && gathered.End.Y < .02f,
                 "the gathered net should hang narrow and below its center line");
         } finally { net.Root.Free(); }

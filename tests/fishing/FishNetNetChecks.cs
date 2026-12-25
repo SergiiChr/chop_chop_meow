@@ -57,9 +57,8 @@ public partial class Game {
             "the guest's player update should describe the throw at the deployed net");
         Signal("guest-saw-fish-net");
         await Until(() => world.FishNets.Ready(net), "the guest seeing the net's fill time elapse");
-        var at = net.Position;
-        float level = Beach.LevelAtTide(world.Beach.Tide) + LakeAppearance.SeaHeight(at) - Terrain.LakeLevel;
-        await RightClick(at, level + .22f);
+        var band = FishNetView.FloatPose(world, net.Position, still: false) * FishNetShape.FloatPick;
+        await RightClick(new Vector2(band.X, band.Z), band.Y);
         await Until(() => world.FishNets.Deployed.Count == 0 && world.Backpack[FishingRod.RawFish] == 4 && world.Backpack[FishNets.Item] == 1,
             "the guest lifting the float and receiving the batch by real right mouse input");
         Require(world.Me.FishNetHandling is { Collecting: true } haul && haul.NetId == net.Id && haul.Position == net.Position,
