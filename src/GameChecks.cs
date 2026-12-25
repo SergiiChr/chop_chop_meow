@@ -397,6 +397,7 @@ public partial class Game {
             await TestClean(CheckTickBoxesFollowTheServer);
             await TestClean(CheckLoadRemembersWhatIsOutOfSight);
             await RunWorkerJobUIChecks();
+            await RunRepairUIChecks();
             await RunStorageUIChecks();
             await RunHaulingUIChecks();
             await RunWorkerHandsUIChecks();
@@ -408,7 +409,6 @@ public partial class Game {
             await RunWaterPumpUIChecks();
             await RunSteelPipeUIChecks();
             await RunBuildingEffectsUIChecks();
-            await RunRepairUIChecks();
             await TestClean(CheckCampfirePlacementUsesTheCraterFloor);
             await TestClean(CheckIntroFilmCoversTheStartMenuUntilEsc);
             GD.Print("UI-TEST PASS"); Quit();
