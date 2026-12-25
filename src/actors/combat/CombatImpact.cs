@@ -9,4 +9,4 @@ internal enum CombatantKind : byte { Player, Worker, Wolf, Boar, Deer }
 /// shot from close by left.
 /// </summary>
 internal readonly record struct CombatImpact(CombatantKind Kind, int Id, Vector2 At, float Height, float? CaveFloor,
-    Vector2 Direction, float Damage, bool Fatal, Wound Wound = Wound.None, bool BoarCharge = false);
+    Vector2 Direction, float Damage, bool Fatal, Wound Wound = Wound.None, bool BoarCharge = false, bool Blood = true);
