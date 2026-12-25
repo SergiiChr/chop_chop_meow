@@ -169,7 +169,10 @@ Simulation and data:
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
 | `src/world/environments/weather/Weather.cs`, `src/world/environments/weather/model/Precipitation.cs` | Daily rain, ground exposure and the time exposed campfires stay lit in heavy rain |
-| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground |
+| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground and outside tent roofs |
+| `src/buildings/tent/Tent.cs`, `src/buildings/tent/display/TentProp.cs` | The 4 × 4 m roof, walkable area between the posts, model and roof cutaway |
+| `src/buildings/tent/TentReview.cs` | The Tent's rain comparison and the isolated Repair duty fixture |
+| `src/jobs/repair/Repairs.cs`, `src/jobs/repair/model/RepairWork.cs` | Repair duty, and the work left on a damaged target |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/land_claims/LandClaims.cs`, `src/land_claims/model/LandClaim.cs` | Surface claim bounds, prices, settlement ownership and the building footprint check |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
@@ -1203,10 +1206,21 @@ The start time is chosen from the hours that let the shower finish by the next d
 The saved settlement seed and world clock give the server, a reloaded save and every connected player the same rain.
 `Weather.RainAt` gives the rain reaching a point or a thing at ground level.
 It uses the same roof check as `Weather.IsExposed`, which also works in clear weather.
-Caves, the tunnel between its mouths and cabin roofs keep rain off the ground they cover. The surface above a cave remains exposed.
+Caves, the tunnel between its mouths, cabin roofs and Tents keep rain off the ground they cover. The surface above a cave remains exposed.
+A Tent covers the whole 4 × 4 m square within its eaves and blocks walking only at its posts.
+Building a Tent leaves room for usable stations under it. A new station must leave the posts and any fixed work spots clear.
+A Tent's roof must also clear the current width of any standing tree trunk. Placement and growing trunks use the same overlap test for the roof.
+The whole Tent can fit on the dry crater floor clear of the mountain stairs.
+The overhead view lifts the roof when the player goes under it. Rain still stays outside the roof at its rendered height.
 
 An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
 Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
+
+A place with repair work offers **Repair** in the Worker assignment window, including places that offer no other jobs.
+An assigned worker gets a hammer from a tool station, walks to the place and works until its remaining work reaches zero. Motivated workers make 25% more progress per second.
+The assignment stays on their list and waits for more work. The place saves its outstanding work alongside the worker's saved job list.
+Each damage producer supplies the work its target needs and owns the conditions for using that target.
+The showcase's damaged Anvil supplies repair work directly for reviewing the duty.
 
 ### Night and wolves
 

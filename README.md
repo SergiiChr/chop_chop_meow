@@ -98,6 +98,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
+| `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -477,6 +478,7 @@ Each slot holds a single stack of 64.
 
 The round hard hat button in a building's page header, left of its close button, opens the Worker assignment window over the page.
 It closes with its own close button, with the hard hat button again or with the page, and you can drag it by an empty spot.
+Any place with repair work has a hard hat button. Use **Repair** there to assign a worker. They fetch a hammer, and Motivated workers repair 25% faster.
 At a station and at an open Pier its top line, **Currently producing**, picks what workers make there.
 Under it is a job button for each kind of work there, with how many workers do it:
 
@@ -730,12 +732,17 @@ The placement preview stays visible over the shoreline, water and existing build
 A building, yard or crate goes up over stumps and plain bushes and clears them away, giving nothing for them.
 A cabin needs dry, open ground at its door and at the foot of its ladder.
 Those spots stay clear of other buildings.
+The Tent has a 4 × 4 m timber-and-leaf roof supported by four corner posts.
+Put one over small stations already on the ground, or build the stations under it. Leave the posts and station work spots clear.
+The whole roof needs dry ground, including on the crater floor. Leave standing tree trunks and mountain stairs clear.
+The overhead camera lifts the roof while you stand under it so you can see and select the stations.
 
 | Building | Cost |
 | --- | --- |
 | Storage chest | 8 wood |
 | Campfire | 6 wood, 4 stone |
 | Cabin | 20 wood, 8 stone |
+| Tent | 8 wood, 12 leaves |
 | Pile | 12 planks |
 | Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
@@ -1910,7 +1917,7 @@ One log burns about 4 in-game hours.
 A campfire with no wood left burns anyway while workers sit at it.
 Heavy rain puts out an exposed campfire after 15 continuous in-game minutes.
 It stays out until the heavy rain lets up, then stored wood or seated workers can relight it.
-Campfires inside caves stay dry.
+Campfires under a Tent or inside a cave stay dry.
 Cabin windows glow but do not deter wolves; a campfire whose light reaches a cabin's door keeps them off the door.
 
 ### Torch

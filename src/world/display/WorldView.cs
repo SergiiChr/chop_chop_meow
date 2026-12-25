@@ -295,7 +295,7 @@ public partial class WorldView : Node3D {
     /// A corpse rests at the walking height, including on a deck.
     /// A page floats on the water instead, a firebug flies above it and a pump's intake is built into it.
     /// </summary>
-    private Vector3 RestsAt(Thing t) {
+    internal Vector3 RestsAt(Thing t) {
         if (t.CaveFloor is float floor) return To3(t.Pos, floor);
         if (t.Kind == ThingKind.MountainStairs) return To3(t.Pos, t.MountainStairBaseHeight);
         if (t.Kind == ThingKind.HumanCorpse) return To3(t.Pos, World.WalkingHeight(t.Pos));
@@ -1066,6 +1066,7 @@ public partial class WorldView : Node3D {
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is SulfurDepositProp sulfur ? RaySulfur(origin, direction, sulfur, out d)
                     : PropOf(drawn.Id) is FallenTrunkProp fallen ? fallen.Pick(origin, direction, out d)
+                    : PropOf(drawn.Id) is TentProp tent ? tent.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
@@ -1256,7 +1257,7 @@ public partial class WorldView : Node3D {
         if (moved) ShowHeavyCarryHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
-            To3(player.Position, player.Ground), Elapsed);
+            To3(player.Position, player.Ground), Elapsed, this);
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         playerRig.Lanterns?.FollowHand(playerRig, player);
@@ -1467,7 +1468,7 @@ public partial class WorldView : Node3D {
             if (blowing.TryGetValue(-worker.Id, out var glassForge)) {
                 work = ActorAction.Glassblow; assignment = glassForge;
             }
-            if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs)) work = ActorAction.Idle;
+            if (worker.WorkState != WorkerWorkState.Repairing && work is (ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope) && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs)) work = ActorAction.Idle;
             var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
             var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
@@ -2259,6 +2260,7 @@ public partial class WorldView : Node3D {
             bool watched = live && prop.Seen && prop.Look.Live;
             // Preview distant shapes and positions without replacing the small details the overhead view remembers.
             bool closeDetails = live && (!firstPerson || World.Sees(t.Pos));
+            if (prop is TentProp tent) tent.OpenRoof(!FirstPerson && !belowShown && Tent.Covers(t, World.Player));
             Animate(prop, t, live ? dt : SettleSeconds, closeDetails, watched && closeDetails);
             prop.Look = look;
         }
@@ -3427,7 +3429,8 @@ public partial class WorldView : Node3D {
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {
             placeTile.Transform = surface.Translated(Vector3.Up * (sand && SandIsland.Dry(at) ? SandIsland.Height(at) + .04f : sand ? .023f : .02f));
-            if (sand) placeTile.Scale = new Vector3(1 / PlacementSize, 1, 1 / PlacementSize);
+            float size = sand ? 1 : kind == ThingKind.Tent ? Tent.Size : PlacementSize;
+            placeTile.Scale = new Vector3(size / PlacementSize, 1, size / PlacementSize);
             placeTile.MaterialOverride = valid ? GhostValid : GhostBlocked;
         }
         if (shown == null) return;

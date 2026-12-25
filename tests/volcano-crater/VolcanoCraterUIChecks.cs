@@ -26,4 +26,31 @@ public partial class Game {
         await CloseWithEsc();
         await WarpAndWait(home);
     }
+
+    private async Task CheckTentRainCoverUsesTheCraterFloor() {
+        var home = world.Player;
+        var restoreWeather = RestoreWeatherFor(Hosted);
+        var spot = VolcanoCrater.Center;
+        RainSteps.StartRain(Hosted, Precipitation.Heavy);
+        await WarpAndWait(spot + Vector2.Right * 3);
+        Give(Hosted, world.Data.Buildings[ThingKind.Tent].Cost);
+        var tent = Hosted.Construction.Build(ThingKind.Tent, spot);
+        Require(tent != null, "the Tent fits on dry ground at the center of the crater");
+        await Until(() => world.Weather.Rain == Precipitation.Heavy && view.PropOf(tent.Id) is { Shown: true },
+            "the Tent being drawn in heavy rain at the crater", 3);
+
+        float ground = view.PropOf(tent.Id)!.Root.Position.Y;
+        Require(VolcanoCrater.FloorAt(spot) is float crater && Mathf.IsEqualApprox(ground, crater)
+            && ground > WorldView.StandsAt(spot).Y + Tent.Ridge, "the Tent stands well above the valley floor");
+        var streaks = (MultiMeshInstance3D)view.FindChild("RainStreaks", true, false);
+        var material = (ShaderMaterial)streaks.MaterialOverride;
+        var roofs = material.GetShaderParameter("tent_roofs").AsVector4Array();
+        Require(streaks.Visible && roofs.Take(material.GetShaderParameter("roof_count").AsInt32()).Any(roof =>
+            Mathf.IsEqualApprox(roof.X, spot.X) && Mathf.IsEqualApprox(roof.Y, spot.Y) && Mathf.IsEqualApprox(roof.Z, ground)),
+            "the visible rain uses the rendered Tent's height for its shelter");
+
+        RemoveThings(Hosted, t => t.Id == tent.Id);
+        restoreWeather();
+        await WarpAndWait(home);
+    }
 }

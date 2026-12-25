@@ -397,6 +397,7 @@ public partial class Game {
             await TestClean(CheckTickBoxesFollowTheServer);
             await TestClean(CheckLoadRemembersWhatIsOutOfSight);
             await RunWorkerJobUIChecks();
+            await RunRepairUIChecks();
             await RunStorageUIChecks();
             await RunHaulingUIChecks();
             await RunWorkerHandsUIChecks();
@@ -409,6 +410,7 @@ public partial class Game {
             await RunSteelPipeUIChecks();
             await RunBuildingEffectsUIChecks();
             await TestClean(CheckCampfirePlacementUsesTheCraterFloor);
+            await TestClean(CheckTentRainCoverUsesTheCraterFloor);
             await TestClean(CheckIntroFilmCoversTheStartMenuUntilEsc);
             GD.Print("UI-TEST PASS"); Quit();
         } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }

@@ -226,14 +226,20 @@ public sealed partial class World {
     internal enum Kit { Ready, Busy, Lacking }
 
     /// <summary>Gets a worker the tool a job needs: puts back one of another kind, then takes the best from a tool station; tells whether they hold it, are on the way, or have none to take.</summary>
-    internal Kit Equip(Worker w, string need, Thing target, float dt, int tier = 0) {
+    internal Kit Equip(Worker w, string need, Thing target, float dt, int tier = 0) =>
+        Equip(w, need, dt, tier, target, null);
+
+    internal Kit Equip(Worker w, string need, string task, float dt) =>
+        Equip(w, need, dt, 0, null, task);
+
+    private Kit Equip(Worker w, string need, float dt, int tier, Thing? target, string? task) {
         if (w.Tool != "" && (ToolKind(w.Tool) != need || tier > 0 && Data.Items[w.Tool].Tier < tier)) {
             if (!ReturnTool(w, dt)) return Kit.Busy;
             // With no room in a tool station the tool stays in hand, and a job that needs another kind waits for room.
             if (w.Tool != "") { w.Status = Phrase("No room to put back the ", Lower(Data.Name(w.Tool))); return Kit.Lacking; }
         }
         if (w.Tool != "") return Kit.Ready;
-        FetchTool(w, need, target, dt, tier);
+        FetchTool(w, need, target, task, dt, tier);
         return w.Missing != "" ? Kit.Lacking : Kit.Busy;
     }
 

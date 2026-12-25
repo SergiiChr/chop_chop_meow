@@ -22,6 +22,7 @@ Buildings are DIY:
 - a market post with a mailbox
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
+- an open timber Tent with rope lashings and a thick pitched roof of overlapping leaf bunches
 
 Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 
@@ -151,6 +152,7 @@ Models are assembled from code-built or baked Godot meshes.
   bushes by their own shader (`NatureShape.ScrubMaterials`). Skin, hair, fur, glass, leaf cards and flames stay flat.
   The surfaces' grain and bump textures and the scans' colour, bump and height maps are in `models/surfaces/`, packed
   by `tools/surface_textures.py`.
+- `src/buildings/tent/display/TentProp.cs` — the Tent assembled from four lashed timber posts, roof beams and a thick roof with curled leaves layered in uneven bunches. The overhead cutaway keeps the roof shadow when the player stands underneath.
 - `src/buildings/sleep/straw_bed/display/StrawBedModel.cs` — a shallow leaf bed with a folded-leaf rim. Its model and sleep pose references are in [straw_bed/references](models/straw_bed/references/).
 - `src/items/containers/bottles/display/BottleShape.cs` — refillable steel flask with a wood stopper. Icons, heaps, the tool rack and actors' hands use this model. The gauge uses blue for water and #9b2f4f for jam and stays dark when empty.
 - `src/items/containers/barrel/display/VesselShape.cs` — a ribbed 50 L steel barrel with a tap and a movable bung in its recessed lid,
