@@ -9,9 +9,9 @@ namespace ChopChopMeow;
 /// </summary>
 internal sealed class CombatCorpses(World world) {
     internal Thing Leave(PlayerState victim, Vector2 at, Vector2 fallToward, float visibleAfter = 0,
-        HumanCorpseStart start = HumanCorpseStart.Standing, Wound wound = Wound.None) =>
+        HumanCorpseStart start = HumanCorpseStart.Standing, Wound wound = Wound.None, int impalingStag = 0) =>
         Leave(at, victim.CaveFloor,
-            new HumanCorpse(HumanCorpseKind.Player, victim.Shirt, fallToward.Angle(), world.Time, visibleAfter, start, victim.Id, wound));
+            new HumanCorpse(HumanCorpseKind.Player, victim.Shirt, fallToward.Angle(), world.Time, visibleAfter, start, victim.Id, wound, impalingStag));
 
     internal Thing Leave(Worker victim, Vector2 fallToward, Wound wound = Wound.None) {
         var start = victim.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching
@@ -37,7 +37,7 @@ internal sealed class CombatCorpses(World world) {
         var away = Vector2.FromAngle(fallYaw);
         var across = away.Orthogonal();
         if ((corpse.Id & 1) != 0) across = -across;
-        ReadOnlySpan<Vector2> options = [
+        ReadOnlySpan<Vector2> options = corpse.HumanCorpse is { ImpalingStag: > 0 } ? [away * 1.8f, away * 1.42f, away * 1.08f] : [
             away * .63f + across * .68f,
             away * .63f - across * .68f,
             away * 1.08f
@@ -68,15 +68,37 @@ internal sealed class CombatCorpses(World world) {
         float now = world.Time, day = world.Data.DaySeconds;
         for (int i = corpses.Count - 1; i >= 0; --i) {
             var corpse = corpses[i];
-            if (corpse.HumanCorpse is HumanCorpse body && now - body.DiedAt >= day) world.S.Things.Remove(corpse);
+            if (corpse.HumanCorpse is not HumanCorpse body) continue;
+            if (body.ImpalingStag > 0 && corpse.Inventory.Count > 0 && !body.ImpalePlaying(now)) {
+                var box = world.Add(ThingKind.Grave, BesideBody(corpse, body.FallYaw));
+                box.HumanCorpseId = corpse.Id;
+                (box.Inventory, corpse.Inventory) = (corpse.Inventory, box.Inventory);
+            }
+            if (now - body.DiedAt >= day) world.S.Things.Remove(corpse);
         }
+    }
+
+    /// <summary>Try either side of the landed player, then beyond the boots or head when space is tight.</summary>
+    private Vector2 BesideBody(Thing corpse, float yaw) {
+        var offset = Landing(corpse, yaw);
+        var at = corpse.Pos + new Vector2(offset.X, offset.Z);
+        var away = Vector2.FromAngle(yaw);
+        var knees = at - away * .30f;
+        var side = away.Orthogonal() * .82f;
+        float floor = world.WalkingHeight(corpse.Pos) + offset.Y;
+        ReadOnlySpan<Vector2> spots = [knees - side, knees + side, at - away * 1.12f, at + away * 1.30f];
+        foreach (var spot in spots)
+            if (world.CanStandDry(spot) && Math.Abs(world.WalkingHeight(spot) - floor) <= .12f) return spot;
+        return offset == Vector3.Zero ? at : at - away * .53f;
     }
 
     internal static bool Valid(Thing thing, float now, float day, float hour) {
         if (thing.Kind != ThingKind.HumanCorpse)
             return thing.HumanCorpse == null && (thing.HumanCorpseId == 0 || thing.Kind == ThingKind.Grave && thing.HumanCorpseId > 0);
-        if (thing.HumanCorpse is not HumanCorpse body || !thing.Pos.IsFinite() || thing.Inventory.Count != 0
+        if (thing.HumanCorpse is not HumanCorpse body || !thing.Pos.IsFinite() || thing.Inventory.Count != 0 && !body.ImpalePlaying(now)
             || thing.HumanCorpseId != 0 || !ValidPose(body, now, day) || thing.Progress < 0 || thing.Progress > hour) return false;
+        if (body.ImpalingStag != 0 && (body.ImpalingStag < 0 || body.ImpalingStag > DeerHabitat.RouteCount ||
+            body.Kind != HumanCorpseKind.Player || thing.CaveFloor != null || body.VisibleAfter != 0 || body.Wound != Wound.None)) return false;
         return body.Kind switch {
             HumanCorpseKind.Player => body.Shirt is >= 0 and < 4,
             HumanCorpseKind.Worker => body.Shirt == 0 && body.VisibleAfter == 0 && thing.CaveFloor == null && body.Wound != Wound.BothHands,

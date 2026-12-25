@@ -719,7 +719,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>
     /// The spot in the world a gun's aim dot is on, at a point of the screen or, in first person, at its middle: in the
-    /// nearest wolf, boar, worker or other player the line of sight passes through, else on the ground or the water it meets,
+    /// nearest animal, worker or other player the line of sight passes through, else on the ground or the water it meets,
     /// else, looking over the horizon, as far off as the player sees.
     /// </summary>
     public Vector3 AimPoint(Vector2 screen) {
@@ -749,7 +749,10 @@ public partial class WorldView : Node3D {
                 }
             }
         }
-        if (cave == null) foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
+        if (cave == null) {
+            foreach (var worker in World.Workers) if (World.Sees(worker)) Try(worker.Pos, PersonHit);
+            PickDeer(origin, direction, ref nearest, livingOnly: true);
+        }
         foreach (var other in World.Players)
             if (other != World.Me && other.RespawnIn <= 0 && other.CaveFloor.HasValue == cave.HasValue && other.Pos.DistanceTo(World.Player) <= World.Data.SightRadius)
                 Try(other.Pos, PersonHit);
@@ -1103,9 +1106,26 @@ public partial class WorldView : Node3D {
     private static readonly Hit[] PersonHit = { new(.38f, 0, 1.75f) };
     public Worker? PickWorker(Vector2 screen, float thingDistance = float.MaxValue) {
         SyncCamera();
-        var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
-        // Overhead clicks prefer workers. From eye level the object in front takes the click.
-        Worker? best = null; float nearest = FirstPerson ? thingDistance : float.MaxValue;
+        float nearest = FirstPerson ? thingDistance : float.MaxValue;
+        return PickWorker(camera.ProjectRayOrigin(screen), camera.ProjectRayNormal(screen), ref nearest);
+    }
+
+    /// <summary>Overhead clicks prefer workers. From eye level the closest animal, worker or scenery takes the click.</summary>
+    internal (Worker? Worker, ValleyDeer? Deer) PickWorkerOrDeer(Vector2 screen, float thingDistance, bool livingOnly = false) {
+        SyncCamera();
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        bool firstPerson = FirstPerson;
+        float nearest = firstPerson ? thingDistance : float.MaxValue;
+        var worker = PickWorker(origin, direction, ref nearest);
+        if (!firstPerson && worker != null) return (worker, null);
+        if (!firstPerson) nearest = thingDistance;
+        var deer = PickDeer(origin, direction, ref nearest, livingOnly);
+        return deer == null ? (worker, null) : (null, deer);
+    }
+
+    private Worker? PickWorker(Vector3 origin, Vector3 direction, ref float nearest) {
+        Worker? best = null;
         foreach (var w in World.Workers) {
             if (!World.Sees(w) || PassageShown && !InShownPassage(w.Pos)) continue;
             var feet = WorkerFeet(w);
@@ -1138,6 +1158,15 @@ public partial class WorldView : Node3D {
         }
         return best;
     }
+
+    /// <summary>The valley deer under the pointer, when it is closer than the object behind it.</summary>
+    internal ValleyDeer? PickDeer(Vector2 screen, float nearest, bool livingOnly = false) {
+        SyncCamera();
+        return PickDeer(camera.ProjectRayOrigin(screen), camera.ProjectRayNormal(screen), ref nearest, livingOnly);
+    }
+
+    private ValleyDeer? PickDeer(Vector3 origin, Vector3 direction, ref float nearest, bool livingOnly) =>
+        belowShown || !valleyGround.Visible ? null : valleyDeer.Pick(World, origin, direction, ref nearest, livingOnly);
 
     private Vector3 WorkerFeet(Worker worker) =>
         crew.TryGetValue(worker.Id, out var entry) ? entry.Rig.Root.Position : To3(worker.Pos);
@@ -2393,7 +2422,7 @@ public partial class WorldView : Node3D {
     private bool RecoveryBoxObscuresFall(Thing thing) =>
         thing.HumanCorpseId != 0 && thing.CaveFloor == null && Watched(thing.Pos) &&
         World.Find(thing.HumanCorpseId)?.HumanCorpse is { VisibleAfter: 0 } corpse &&
-        World.Time - corpse.DiedAt < HumanCorpseProp.RecoveryBoxSeconds;
+        World.Time - corpse.DiedAt < (corpse.ImpalingStag > 0 ? DeerDefense.ImpaleSeconds : HumanCorpseProp.RecoveryBoxSeconds);
 
     /// <summary>Whether a felled tree, split Log or dug-out stump or bush plays its way out.</summary>
     private bool Departs(Prop prop) => prop is TreeProp or HeavyCarryProp { Splitting: not null } || prop is DugProp && !BuiltOver(prop.Look.Pos);
@@ -2662,8 +2691,14 @@ public partial class WorldView : Node3D {
             case HumanCorpseProp body when !body.Settled && t.HumanCorpse is { } corpse:
                 float age = Math.Max(0, World.Time - corpse.DiedAt);
                 float shown = age;
-                if (first && !Watched(t.Pos) && age >= corpse.VisibleAfter) shown = Math.Max(shown, HumanCorpseProp.FallSeconds);
-                body.ShowAge(shown, corpse.VisibleAfter);
+                if (first && !Watched(t.Pos) && age >= corpse.VisibleAfter)
+                    shown = Math.Max(shown, corpse.ImpalingStag == 0 ? HumanCorpseProp.FallSeconds : DeerDefense.ImpaleSeconds);
+                var tine = corpse.ImpalingStag == 0 || shown >= DeerDefense.ImpaleSeconds ? null : valleyDeer.ImpaleTine(corpse.ImpalingStag);
+                if (tine is { } worldTine) {
+                    var origin = body.Root.GlobalPosition;
+                    tine = (worldTine.Current - origin, worldTine.Release - origin);
+                }
+                body.ShowAge(shown, corpse.VisibleAfter, tine);
                 break;
             case CarcassProp carcass:
                 // Thrown, the carcass covers the knockback while it is in the air and stays where it lands.

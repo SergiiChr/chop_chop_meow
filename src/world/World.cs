@@ -2012,14 +2012,19 @@ public sealed partial class World {
     internal void HurtByPlayer(PlayerState victim, float damage, Wound wound = Wound.None) =>
         HurtInCombat(victim, Player, damage, wound);
 
+    internal void HurtByDeer(PlayerState victim, Vector2 from, float damage, int impalingStag = 0) =>
+        HurtInCombat(victim, from, damage, cause: DeathCause.Deer, contact: BodyOf(victim), impalingStag: impalingStag);
+
     /// <summary>Damages a player, bringing them down with their belongings intact on a killing blow.</summary>
-    internal void HurtInCombat(PlayerState victim, Vector2 from, float damage, Wound wound = Wound.None, Vector2? boarHeading = null) {
+    internal void HurtInCombat(PlayerState victim, Vector2 from, float damage, Wound wound = Wound.None,
+        Vector2? boarHeading = null, DeathCause cause = DeathCause.FriendlyFire, Vector2? contact = null, int impalingStag = 0) {
         using var acting = ActAs(victim);
         float health = S.Health, height = boarHeading.HasValue ? .55f : HitHeight(victim);
+        var at = contact ?? Player;
         HurtPlayer(damage);
-        ReportCombatImpact(CombatantKind.Player, victim.Id, Player, height, victim.CaveFloor, from, health, S.Health,
+        ReportCombatImpact(CombatantKind.Player, victim.Id, at, height, victim.CaveFloor, from, health, S.Health,
             wound: wound, boarCharge: boarHeading.HasValue);
-        if (S.Health <= 0) Deaths.Die(boarHeading.HasValue ? DeathCause.BoarCharge : DeathCause.FriendlyFire, FallAway(from, Player), wound);
+        if (S.Health <= 0) Deaths.Die(boarHeading.HasValue ? DeathCause.BoarCharge : cause, FallAway(from, at), wound, impalingStag);
         else {
             if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
             if (boarHeading is Vector2 away && S.Health < health) StumbleFromBoar(victim, from, away);

@@ -17,7 +17,7 @@ public sealed class WolfMeals(World world) {
     internal float Left(Thing body) => world.Data.HourSeconds - body.Progress;
 
     /// <summary>Whether a body still feeds wolves: on the surface, with some of its hour of eating left.</summary>
-    private bool Edible(Thing body) => body.CaveFloor == null && Left(body) > 0;
+    private bool Edible(Thing body) => body.CaveFloor == null && Left(body) > 0 && body.HumanCorpse?.ImpalePlaying(world.Time) != true;
 
     /// <summary>
     /// Every wolf hunting a player who just died goes to eat the nearest body it smells, which is usually theirs.

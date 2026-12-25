@@ -241,11 +241,11 @@ internal sealed class WeaponSwing(string item, ActorAction action, float duratio
     }
 
     /// <summary>Whether the working end reaches a body running upright from its feet to its head.</summary>
-    public bool TouchesDuring(Vector2 player, Swing swing, Vector2 at, float feet, float top, float until, bool bent) {
+    public bool TouchesDuring(Vector2 player, Swing swing, Vector2 at, float feet, float top, float until, bool bent,
+        float halfWidth = CaveMap.BodyRadius) {
         var offset = at - player;
         float x = offset.Dot(BodySide.Out(swing.Aim, BodySide.Left));
         float z = offset.Dot(swing.Aim);
-        const float halfWidth = CaveMap.BodyRadius;
         float inset = Math.Min(halfWidth, top / 2);
         return TouchesDuring(new(x, feet + inset, z), new(x, feet + top - inset, z),
             halfWidth, swing.Elapsed, until, bent);

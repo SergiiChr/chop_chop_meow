@@ -668,7 +668,15 @@ public sealed class PlayerControl {
         if (Mode is ClickMode.Normal) {
             mineFace = view.PickMineFace(at, out float faceDistance);
             if (t is not { MineDepositOf: > 0 } || faceDistance <= thingDistance) t = mineFace ?? t;
-            t = view.PickTunnelFace(at) ?? t;
+            var tunnelFace = view.PickTunnelFace(at);
+            t = tunnelFace ?? t;
+            if (tunnelFace == null && mineFace == null && world.BucketPours.SelectedBucket == null &&
+                hotbar.ActiveWeapon() is string weapon && world.ToolKind(weapon) is not ("net" or "shovel") &&
+                view.PickWorkerOrDeer(at, thingDistance, livingOnly: true).Deer is { } deer) {
+                gathering = null; lifting = null;
+                UseSelected(deer.Pos);
+                return;
+            }
         }
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
@@ -749,8 +757,9 @@ public sealed class PlayerControl {
         if (Mode.Placing != null && Mode is not ClickMode.Dig) { Place(at); return; }
         if (Mode is ClickMode.Remove) { world.Construction.Remove(RemovalAt(t, at)); return; }
         if (Mode is ClickMode.Assign assign) { AssignGather(assign, t); return; }
-        var w = view.PickWorker(at, thingDistance);
-        if (w != null) panel.Select(w);
+        var (worker, deer) = Mode is ClickMode.Normal ? view.PickWorkerOrDeer(at, thingDistance) : (view.PickWorker(at, thingDistance), null);
+        if (worker != null) panel.Select(worker);
+        else if (deer != null) kit.Notify(world.Deer.Inspect(deer));
         else if (t != null) ClickThing(t);
         else panel.Close();
     }

@@ -57,6 +57,7 @@ Play accepts Godot arguments after `--`:
 | --- | --- |
 | `--showcase` | Load a populated review fixture instead of a fresh game |
 | `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `hoofprints` to see the browsed bush the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
+| `--showcase --valley-deer hunt` | Try the loaded shotgun on a valley deer on open ground. Use `flee`, `kick`, `charge` or `impale` to approach a deer and see how it reacts. Add `--deer-auto` to start the encounter for a recording. Use `targeting` to inspect or swing at a deer in front of a worker in first person. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -1799,6 +1800,10 @@ Even with wolves in the valley, one or two deer visit from the mountains to feed
 Deer use narrow ledges and rock steps on mountain faces you cannot walk on. With fewer wolves, more deer come down and stay longer.
 A deer reaches into a bush, pulls back to chew, and leaves a trail of split hoofprints beside it.
 The hoofprints last through the following morning.
+Select a deer in the world to see its **Aggression** and the reason for it. A lone deer usually bounds away and can outrun you on open ground.
+With another deer nearby, it can stand its ground. Watch for the forelegs coming up before a kick. A stag warns you by lowering its antlers toward you and stamping one forehoof before it charges straight ahead.
+If a charge hits you at 50 health or below, the stag impales you, lifts you and shakes you off its antlers. Once your body settles on the ground, a recovery box with your belongings appears beside it.
+A weapon can wound or bring down a valley deer. A deer that falls remains on the ground.
 
 ## Wolves and night
 
@@ -1833,7 +1838,7 @@ Once empty, a burrow shrinks as the soil fills it in over two days.
 ### Fighting
 
 A swing keeps the direction you gave it at the start.
-Right-click open ground with a weapon selected to aim at the pointer, or right-click a wolf to aim at the wolf.
+Right-click open ground with a weapon selected to aim at the pointer, or right-click a wolf or valley deer to aim at the animal.
 A shovel still digs and a bug net still catches firebugs with right-click.
 Press Space to attack with either tool, or with any other selected weapon.
 Overhead, Space aims along the held movement keys or, with none held, the way your character faces.

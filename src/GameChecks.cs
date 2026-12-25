@@ -321,6 +321,7 @@ public partial class Game {
             await RunBadlandsWildlifeUIChecks();
             await RunLandClaimUIChecks();
             await RunFirstPersonUIChecks(inGame: true);
+            await RunDeerUIChecks();
             await RunOverheadCameraUIChecks();
             await TestClean(CheckWasdJogsAndShiftSprintsUnlessTooThirsty);
             await TestClean(CheckMessagesStackFadeAndKeepClearOfHud);

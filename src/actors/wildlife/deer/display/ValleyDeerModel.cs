@@ -14,14 +14,28 @@ internal sealed class ValleyDeerModel {
     private readonly Node3D torso, head, neck, jaw;
     private readonly Skeleton3D neckSkin;
     private readonly Leg[] legs = new Leg[4];
-    private readonly float stride, sole, lift, hockHeight;
+    private readonly float size, stride, sole, lift, hockHeight;
     private readonly float front, back, across;
 
     private readonly Func<Vector2, float> height;
+    private Vector3 headAtRest, neckAtRest;
+
+    // The neck moves the whole rack, with the rest of the turn at the base of the skull.
+    private static Vector3 NeckTurn(Vector3 rack) => rack * new Vector3(.45f, .65f, .25f);
+
+    internal (Vector3 Current, Vector3 Release) ImpaleTine {
+        get {
+            var tip = ValleyDeerShape.ImpaleTip;
+            var rack = DeerPose.ImpaleShake(DeerDefense.ImpaleRelease);
+            var turn = NeckTurn(rack);
+            var release = Basis.FromEuler(neckAtRest + turn) * (head.Position + Basis.FromEuler(headAtRest + rack - turn) * tip);
+            return (head.GlobalTransform * tip, neck.GetParent<Node3D>().GlobalTransform * release);
+        }
+    }
 
     public ValleyDeerModel(bool antlers, Func<Vector2, float> height) {
         this.height = height;
-        float size = antlers ? 1 : .92f;
+        size = antlers ? 1 : DeerBody.HindSize;
         (stride, sole, lift, hockHeight) = (.93f * size, .052f * size, .116f * size, .137f * size);
         (front, back, across) = (.288f * size, -.432f * size, .145f * size);
         torso = Pivot(Root, Vector3.Zero);
@@ -63,7 +77,8 @@ internal sealed class ValleyDeerModel {
         new(1, 0, 0, 0, 0),
     ];
 
-    public void Show(Vector2 position, Vector2 heading, double distance, float walking = 1, float browse = -1, float strideScale = 1) {
+    public void Show(Vector2 position, Vector2 heading, double distance, float walking = 1, float browse = -1,
+        float strideScale = 1, DeerPose defense = default) {
         var right = new Vector2(heading.Y, -heading.X);
         float ground = height(position);
         Root.Transform = new Transform3D(new Basis(WorldView.To3(right), Vector3.Up, WorldView.To3(heading)),
@@ -80,21 +95,37 @@ internal sealed class ValleyDeerModel {
         // The hooves follow the ground while the deer's weight stays over them.
         float pitch = Math.Clamp(-MathF.Atan(grade) * .59f, -.27f, .27f);
         float roll = Math.Clamp(MathF.Atan(crossGrade) * .32f, -.14f, .14f);
-        torso.Rotation = new Vector3(pitch + .05f * lean, 0, roll);
+        float actionPitch = defense.Pitch - .61f * defense.Rear;
+        torso.Rotation = new Vector3(pitch + .05f * lean + actionPitch, 0, roll);
         torso.Position = new Vector3(0, (n + s) * .5f - ground + .013f * bounce * walking - .024f * lean, .037f * lean);
-        neck.Rotation = new Vector3(pose.Neck - pitch * .27f + .024f * bounce * walking, pose.Yaw, 0);
+        torso.Position += Vector3.Left * (.048f * defense.StampLift);
+        if (defense.Rear > 0) {
+            var plantedHind = new Vector3(0, .08f, back);
+            torso.Position += plantedHind - new Basis(Vector3.Right, actionPitch) * plantedHind;
+        }
+        const float boundStride = 2.55f, duty = .39f;
+        float phase = (float)(distance % boundStride) / boundStride;
+        float flight = Mathf.Clamp((phase - duty) / (1 - duty), 0, 1);
+        float air = 4 * flight * (1 - flight), run = defense.Run * walking;
+        float boundStep = phase < duty ? Mathf.Lerp(.46f, -.46f, phase / duty) : Mathf.Lerp(-.46f, .46f, Mathf.SmoothStep(0, 1, flight));
+        torso.Position += Vector3.Up * ((.21f * air - .06f) * run - .07f * defense.Pitch);
+        neckAtRest = new Vector3(pose.Neck + defense.Neck - pitch * .27f + .024f * bounce * walking, pose.Yaw, 0);
+        var neckTurn = NeckTurn(defense.Rack);
+        neck.Rotation = neckAtRest + neckTurn;
         neckSkin.SetBonePoseRotation(1, neck.Quaternion);
         jaw.Rotation = new Vector3(pose.Jaw, 0, .04f * pose.Jaw);
         float watchFooting = (1 - strideScale) * .43f * walking;
-        head.Rotation = new Vector3(pose.Head + watchFooting + .046f * bounce * walking - pitch * .30f,
+        headAtRest = new Vector3(pose.Head + defense.Head + watchFooting + .046f * bounce * walking - pitch * .30f,
             .075f * walking * MathF.Sin(steps * MathF.Tau * .25f), 0);
+        head.Rotation = headAtRest + defense.Rack - neckTurn;
 
         var toAnimal = Root.Transform.AffineInverse();
         var strideDirection = new Vector3(0, grade, 1).Normalized();
         float climb = Mathf.SmoothStep(.34f, .77f, grade);
         Span<(Vector3 Ankle, Vector3 Hock)> contacts = stackalloc (Vector3, Vector3)[4];
         for (int i = 0; i < legs.Length; i++)
-            contacts[i] = PlaceHoof(i, distance, position, heading, right, walking, strideDirection.Z, strideScale, climb, toAnimal);
+            contacts[i] = PlaceHoof(i, distance, position, heading, right, walking, strideDirection.Z, strideScale, climb, toAnimal,
+                defense, run, boundStep, air);
         var hips = torso.Transform;
         float support = torso.Position.Y;
         for (int i = 0; i < legs.Length; i++) {
@@ -108,6 +139,12 @@ internal sealed class ValleyDeerModel {
         }
         torso.Position = torso.Position with { Y = support };
         for (int i = 0; i < legs.Length; i++) BendLeg(i, contacts[i].Ankle, contacts[i].Hock);
+        if (defense.Fall > 0) {
+            var turn = new Basis(Vector3.Back, defense.Fall * 1.54f);
+            var chest = Vector3.Up * (.96f * size);
+            Root.Position += Root.Basis * (chest - turn * chest) - Vector3.Up * (.69f * size * defense.Fall);
+            Root.Basis *= turn;
+        }
     }
 
     private static BrowsePose PoseBrowsing(float time) {
@@ -124,7 +161,8 @@ internal sealed class ValleyDeerModel {
     }
 
     private (Vector3 Ankle, Vector3 Hock) PlaceHoof(int i, double distance, Vector2 position, Vector2 heading,
-        Vector2 right, float walking, float projectedStride, float strideScale, float climb, Transform3D toAnimal) {
+        Vector2 right, float walking, float projectedStride, float strideScale, float climb, Transform3D toAnimal,
+        DeerPose defense, float run, float boundStep, float air) {
         var leg = legs[i];
         bool hind = i >= 2;
         // Left hind, left front, right hind, right front. The middle of stance is under the hip or shoulder.
@@ -146,11 +184,27 @@ internal sealed class ValleyDeerModel {
         }
         if (walking < 1) at = FootAt(distance + leg.Hip.Z).Lerp(at, walking);
         raised *= walking * (strideScale + (hind ? .35f : .68f) * climb);
+        if (run > 0) {
+            at = at.Lerp(FootAt(distance + leg.Hip.Z + boundStep), run);
+            raised = Mathf.Lerp(raised, .29f * air, run);
+        }
+        if (i == 0) {
+            at += heading * (.17f * size * defense.StampReach * (1 - run));
+            raised += .24f * size * defense.StampLift;
+        }
         leg.Hoof.Position = toAnimal * WorldView.To3(at, height(at) + raised);
         float rise = height(at + heading * .035f) - height(at - heading * .035f);
         float crossRise = height(at + right * .025f) - height(at - right * .025f);
         float tilt = -.20f * raised / lift;
         leg.Hoof.Basis = GroundBasis(rise / .07f, crossRise / .05f) * new Basis(Vector3.Right, tilt);
+        if (!hind && defense.Rear > 0) {
+            var folded = new Vector3(0, -.34f, .14f);
+            var extended = new Vector3(0, -.08f, .72f);
+            leg.Hoof.Position = leg.Hoof.Position.Lerp(torso.Transform * leg.Hip + folded.Lerp(extended, defense.Kick) * size, defense.Rear);
+            leg.Hoof.Basis *= new Basis(Vector3.Right, -1.12f * defense.Kick);
+        }
+        if (defense.Fall > 0)
+            leg.Hoof.Position = leg.Hoof.Position.Lerp(torso.Transform * leg.Hip + new Vector3(0, -.40f, hind ? -.31f : .22f) * size, defense.Fall);
         var ankle = leg.Hoof.Transform * (Vector3.Up * sole);
         float setback = hind ? -.064f : -.015f;
         var hock = ankle + new Vector3(0, hockHeight, setback);

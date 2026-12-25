@@ -39,6 +39,18 @@ internal sealed class ValleyDeerView {
         hoofprints.Clear();
     }
 
+    internal ValleyDeer? Pick(World world, Vector3 origin, Vector3 direction, ref float nearest, bool livingOnly) {
+        ValleyDeer? best = null;
+        foreach (var deer in world.Deer.Herd) {
+            if (livingOnly && deer.Activity == DeerActivity.Downed) continue;
+            if (models[deer.Route].Meets(deer, origin, direction, ref nearest)) best = deer;
+        }
+        return best;
+    }
+
+    internal (Vector3 Current, Vector3 Release)? ImpaleTine(int stag) => group.Visible && (uint)(stag - 1) < models.Length
+        ? models[stag - 1].ImpaleTine(stag) : null;
+
     public void Update(World world, float dt, bool visible, bool firstPerson) {
         group.Visible = visible;
         if (!visible) return;
@@ -113,6 +125,8 @@ internal sealed class ValleyDeerView {
         private Vector2 pos;
         private double distance, strideDistance;
         private float ground, heading, walking;
+        private float left, run, pitch, neck, head;
+        private DeerActivity activity;
         public bool Seen { get; set; }
 
         public DeerModel(Node3D scene) {
@@ -128,6 +142,13 @@ internal sealed class ValleyDeerView {
             hind.Root.Visible = stag.Root.Visible = false;
         }
 
+        internal bool Meets(ValleyDeer deer, Vector3 origin, Vector3 direction, ref float nearest) =>
+            id == deer.Id && (hind.Root.Visible || stag.Root.Visible) &&
+            DeerBody.Meets(origin, direction, pos, ground, heading, deer, ref nearest);
+
+        internal (Vector3 Current, Vector3 Release)? ImpaleTine(int stagId) => id == stagId && activity == DeerActivity.Impaling && stag.Root.Visible
+            ? stag.ImpaleTine : null;
+
         public void Show(ValleyDeer deer, World world, float dt, bool firstPerson) {
             Seen = true;
             bool browse = deer.Activity == DeerActivity.Browsing;
@@ -137,6 +158,10 @@ internal sealed class ValleyDeerView {
                 strideDistance = deer.Distance;
                 ground = ValleyGround.CliffHeight(pos);
                 walking = 0;
+                activity = deer.Activity;
+                left = deer.Until - world.Time;
+                var initial = DeerPose.At(activity, left);
+                (run, pitch, neck, head) = (initial.Run, initial.Pitch, initial.Neck, initial.Head);
             } else {
                 // A window with a server gets steps in groups. Ease its display between those positions.
                 float blend = world.Remote ? 1 - MathF.Exp(-16 * dt) : 1;
@@ -149,13 +174,22 @@ internal sealed class ValleyDeerView {
                 distance += (deer.Distance - distance) * blend;
                 heading = Mathf.RotateToward(heading, deer.Heading, dt * 8);
                 walking = Mathf.MoveToward(walking, moving && !browse ? 1 : 0, dt * 4);
+                float serverLeft = deer.Until - world.Time;
+                left = activity == deer.Activity && world.Remote ? Mathf.Lerp(left - dt, serverLeft, blend) : serverLeft;
+                activity = deer.Activity;
             }
             var model = deer.Antlers ? stag : hind;
             (deer.Antlers ? hind : stag).Root.Visible = false;
             model.Root.Visible = firstPerson || world.Sees(pos);
             if (!model.Root.Visible) return;
             float progress = browse ? Math.Clamp(1 - (deer.Until - world.Time) / DeerHabitat.BrowseSeconds, 0, 1) : -1;
-            model.Show(pos, Vector2.Right.Rotated(heading), strideDistance, walking, progress, StrideScale(pos));
+            var pose = DeerPose.At(activity, left);
+            run = Mathf.MoveToward(run, pose.Run, dt * 7);
+            pitch = Mathf.MoveToward(pitch, pose.Pitch, dt * 2.4f);
+            neck = Mathf.MoveToward(neck, pose.Neck, dt * 3.6f);
+            head = Mathf.MoveToward(head, pose.Head, dt * 3.6f);
+            model.Show(pos, Vector2.Right.Rotated(heading), strideDistance, walking, progress, StrideScale(pos),
+                pose with { Run = run, Pitch = pitch, Neck = neck, Head = head });
         }
 
         private static float StrideScale(Vector2 at) => 1 - .29f * DeerHabitat.LedgeBlend(at);

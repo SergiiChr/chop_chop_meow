@@ -28,7 +28,7 @@ public partial class RecoveryPrompt : PanelContainer {
     public void Refresh() {
         bool eligible = world.Me.RespawnIn > 0 && !world.Deaths.HasCabin();
         if (!eligible) dismissed = false;
-        bool show = eligible && !dismissed;
+        bool show = eligible && !dismissed && !world.Deaths.ShowingImpale;
         Visible = show;
         if (!show) { shownAllowed = null; return; }
         bool allowed = world.Deaths.CanSkipMorning;
