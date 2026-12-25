@@ -582,6 +582,7 @@ public sealed partial class GameData {
             ThingKind.Tin => "Tin deposit",
             ThingKind.Saltpeter => "Saltpeter deposit",
             ThingKind.LooseSaltpeter => "Saltpeter",
+            ThingKind.SulfurDeposit => "Sulfur deposit",
             ThingKind.ExplosiveCharge => "Explosive charge",
             ThingKind.LooseCoal => "Coal",
             ThingKind.LooseStone => "Loose stone",

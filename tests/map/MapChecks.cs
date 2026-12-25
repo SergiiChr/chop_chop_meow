@@ -46,9 +46,10 @@ public static class MapChecks {
             Require(found.Count >= 15 && found.All(t => t.Pos.DistanceTo(Terrain.Spawn) >= 9 && found.All(o => o == t || o.Pos.DistanceTo(t.Pos) >= spacing)),
                     $"{kind} should be scattered singly away from the clearing, so more of it takes exploring");
         }
-        // What lies in the caves is under the mountains, not on them, and what grows in the Badlands is on its dry ground.
-        Require(world.Things.All(t => Terrain.Open(t.Pos) || t.IsDeposit || t.CaveFloor != null || world.CanStandDry(t.Pos) && BadlandsTerrain.Contains(t.Pos)),
-                "nothing should be placed in the sea, the lake, the mountains or the Badlands' water");
+        // The crater and Badlands have their own walking surfaces outside the open valley.
+        Require(world.Things.All(t => Terrain.Open(t.Pos) || t.IsDeposit || t.CaveFloor != null
+            || (t.Kind == ThingKind.SulfurDeposit || BadlandsTerrain.Contains(t.Pos)) && world.CanStandDry(t.Pos)),
+            "starting resources should stand on open ground, at a cliff, in a cave or on the dry crater floor");
         var trees = world.Things.Where(t => t.Kind == ThingKind.Tree).ToList();
         float woods = trees.Count(t => Terrain.FromMountains(t.Pos) < 15), plains = trees.Count(t => Terrain.FromMountains(t.Pos) >= 30);
         Require(trees.Count > 400 && woods > plains * 3, $"trees should thicken toward the mountains ({trees.Count} in all, {woods} near them, {plains} on the plains)");

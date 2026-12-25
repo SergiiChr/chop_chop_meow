@@ -98,6 +98,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
         if (Launch.Value("--tunnel") is string tunnel) { new TunnelReview(world, view, panel, ui).Show(tunnel); return; }
         if (Launch.Value("--mountain-stairs") is string stairs) { MountainStairsReview.Show(world, view, panel, ui, stairs); return; }
+        if (Launch.Value("--volcano-crater") is string crater) { VolcanoCraterReview.Show(world, view, panel, ui, crater); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
         if (Launch.Value("--fish-school-scatter") is string water) { FishSchoolReview(water == "sea"); return; }
         if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }

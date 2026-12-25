@@ -69,6 +69,25 @@
         float bare = max(smoothstep(18.0, 35.0, v_vertex.y), 1.0 - smoothstep(0.45, 0.82, w_normal.y));
         vec3 palette = mix(meadow * season_grass_tint, stone, bare);
         palette = mix(palette, vec3(0.24, 0.25, 0.23), smoothstep(38.0, 53.0, v_vertex.y) * 0.55);
+        vec2 crater_offset = v_vertex.xz - volcano_crater;
+        vec2 crater = vec2(dot(crater_offset, volcano_crater_out), dot(crater_offset, vec2(volcano_crater_out.y, -volcano_crater_out.x)));
+        float crater_radius = length(crater);
+        float face = (1.0 - smoothstep(31.0, 48.0, abs(crater.y))) * (1.0 - smoothstep(55.0, 75.0, crater.x)) * smoothstep(-30.0, -12.0, crater.x);
+        float scoria = 1.0 - smoothstep(12.0, 18.0, crater_radius);
+        if (face > 0.0) {
+            float seams = texture(patches, crater / 110.0 + vec2(0.24, 0.5)).r;
+            vec3 granite = mix(vec3(0.21, 0.18, 0.155), vec3(0.47, 0.435, 0.39), seams);
+            float cliff = face * smoothstep(3.0, 15.0, v_vertex.y);
+            palette = mix(palette, granite, cliff);
+            bare = max(bare, cliff);
+        }
+        if (scoria > 0.0) {
+            float weathering = texture(patches, crater / 48.0 + vec2(0.5)).r;
+            vec3 ash = mix(vec3(0.18, 0.145, 0.112), vec3(0.36, 0.29, 0.215), weathering);
+            vec3 wall_rock = mix(vec3(0.094, 0.081, 0.071), vec3(0.48, 0.34, 0.19), weathering);
+            palette = mix(palette, mix(ash, wall_rock, 1.0 - smoothstep(0.42, 0.93, w_normal.y)), scoria);
+            bare = max(bare, scoria);
+        }
         float detail = dot(ALBEDO, LUMA) / MEAN;
         ALBEDO = palette * mix(1.0, detail, DETAIL);
         // Sparse broad patches of the meadow take the moss photoscan as it is: the patch noise read at a larger scale

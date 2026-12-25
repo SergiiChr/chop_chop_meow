@@ -21,8 +21,8 @@ public partial class Game {
         string before = world.HotbarItem(7);
         Give(Hosted, "nettle", 2); Give(Hosted, "bug_net"); SetHotbarSlot(Hosted, 7, "bug_net");
         await KeyStroke(Key.Tab);
-        await Until(() => FindBagCellOf("nettle") != null && hotbar.Buttons[7].TooltipText.StartsWith("Bug net\n", StringComparison.Ordinal),
-            "the nettles showing in the backpack and the bug net on the hotbar", 2);
+        await Until(() => FindBagCellOf("nettle") != null && !hotbar.Buttons[7].Disabled && hotbar.Buttons[7].TooltipText.StartsWith("Bug net\n", StringComparison.Ordinal),
+            "the nettles showing in the backpack and the bug net ready to equip from the hotbar", 2);
         Require(BagCellOf("nettle").TooltipText == "Nettle\n\"It stings but my grandma used to make ropes out of it.\"\nAlt-click: Recipe map",
             $"a stack must show its item name without the count, then the quoted description and one control on each row: {BagCellOf("nettle").TooltipText}");
         Require(hotbar.Buttons[7].TooltipText == "Bug net\n\"I can catch all kinds of bugs with this.\"\nLeft click: Equip\nRight click: Equip\nDouble click: Equip\nAlt-click: Recipe map",

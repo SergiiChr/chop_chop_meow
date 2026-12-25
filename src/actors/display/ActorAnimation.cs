@@ -1610,7 +1610,7 @@ public static class ActorAnimation {
             ThingKind.Log or ThingKind.FallenTrunk => backpack["steel_axe"] > 0 ? ActorAction.CutGroundedWood : ActorAction.Idle,
             ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter => backpack["steel_pick"] > 0 ? ActorAction.SteelMine : ActorAction.Gather,
             ThingKind.LeafSpot when backpack["rake"] > 0 => ActorAction.Rake,
-            ThingKind.Berries or ThingKind.Water or ThingKind.WolfCorpse or ThingKind.LeafSpot or ThingKind.Nettle => ActorAction.Gather,
+            ThingKind.Berries or ThingKind.Water or ThingKind.WolfCorpse or ThingKind.LeafSpot or ThingKind.Nettle or ThingKind.SulfurDeposit => ActorAction.Gather,
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
             // A hammer fits the portal frame and a pickaxe excavates the mine face.
             ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,

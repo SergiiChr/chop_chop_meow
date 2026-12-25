@@ -229,6 +229,27 @@ public partial class WorldView : Node3D {
     private static readonly Color HeatHigh = new Color("ec552f");
     private static readonly Color HeatTick = new Color("f2e8cf");
     private readonly ShaderMaterial fog = new() { Shader = new Shader { Code = FogShader }, RenderPriority = (int)Material.RenderPriorityMax - 1 };
+    private static readonly ShaderMaterial CliffPlayerReveal = new() {
+        Shader = new Shader { Code = """
+            shader_type spatial;
+            render_mode unshaded, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+            uniform sampler2D scene_depth : hint_depth_texture, filter_nearest;
+            void fragment() {
+                float depth = texture(scene_depth, SCREEN_UV).r;
+                #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+                depth = 2.0 * depth - 1.0;
+                #endif
+                vec4 seen = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, depth, 1.0);
+                // The margin keeps nearer parts of the figure from revealing themselves through its own surface.
+                if (seen.z / seen.w - VERTEX.z < 0.9) discard;
+                float edge = 1.0 - max(0.0, dot(NORMAL, VIEW));
+                ALBEDO = mix(vec3(0.60, 0.48, 0.29), vec3(0.97, 0.86, 0.65), edge);
+                ALPHA = 0.87;
+            }
+            """ },
+        RenderPriority = (int)Material.RenderPriorityMax,
+    };
+    private ActorRig? cliffRevealedPlayer;
     private MeshInstance3D fogCover = null!;
     private Image explored = null!;
     private ImageTexture exploredTexture = null!;
@@ -281,7 +302,12 @@ public partial class WorldView : Node3D {
         if (t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse)
             return To3(t.Pos);
         if (World.Tunnel.Stands(t.Pos)) return To3(t.Pos, TunnelTerrain.Floor);
-        return World.MountainStairs.FloorAt(t.Pos, out _) is float stair ? To3(t.Pos, stair) : StandsAt(t.Pos);
+        return MountainFloor(t.Pos) is float height ? To3(t.Pos, height) : StandsAt(t.Pos);
+    }
+
+    private float? MountainFloor(Vector2 at) {
+        var stair = World.MountainStairs.FloorAt(at, out _);
+        return VolcanoCrater.FloorAt(at) is float crater ? Math.Max(crater, stair ?? crater) : stair;
     }
 
     // Some actions put down the whole rig themselves, including pouring water.
@@ -588,6 +614,19 @@ public partial class WorldView : Node3D {
     /// <summary>How far below the middle of the screen the player stands, as a share of the screen's height.</summary>
     private const float BelowMiddle = .02f;
     private Vector2? outsideShed;
+    private float VolcanoOverheadShare => !CoveredView && !badlandsShown && Layer == Layer.Surface && CameraOn == null && !EnvironmentReview
+        ? VolcanoCrater.OverheadViewShare(World.Player) : 0;
+
+    private float OverheadPitch() {
+        float approach = VolcanoOverheadShare;
+        if (approach == 0) return Pitch;
+        // Show more of the basin as the player leaves the upper tread and enters the crater.
+        float basin = 1 - Mathf.SmoothStep(5.25f, 8.5f, World.Player.DistanceTo(VolcanoCrater.Center));
+        var back = OverheadCamera.RotateGround(Terrain.Seaward);
+        float facingRock = -VolcanoCrater.TowardValley.Dot(back);
+        float climb = Mathf.Lerp(60, 77, Mathf.SmoothStep(0, .8f, facingRock));
+        return Mathf.Lerp(Pitch, Mathf.Lerp(climb, 68, basin), approach);
+    }
 
     /// <summary>Keeps the camera on the player; called before any projection so input sees the current frame.</summary>
     private void SyncCamera() {
@@ -636,14 +675,15 @@ public partial class WorldView : Node3D {
             SetFirstPersonBackground(false);
         }
         camera.Size = (AnimationReview ? (ReviewWolfClip >= 0 ? 3.2f : ReviewClip >= 0 ? 2.6f : WaterReview != null ? 3.4f : 11) / ReviewZoom : BaseSize) / Zoom;
-        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? Pitch), across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
+        float pitch = Mathf.DegToRad(AnimationReview ? ReviewPitch : CameraPitch ?? OverheadPitch());
+        float across = MathF.Cos(pitch) * Mathf.Sqrt2 / 2;
         float turn = AnimationReview && WaterReview != null ? CameraTurn - ReviewTurn : CameraTurn;
         var back = To3(OverheadCamera.RotateGround(new Vector2(across, across)), MathF.Sin(pitch))
             .Rotated(Vector3.Up, Mathf.DegToRad(turn));
         var target = AnimationReview ? ReviewCenter + To3(reviewActor.Position, WaterReview != null ? reviewActor.Lift : 0)
             : To3(EnvironmentReview ? EnvironmentCenter ?? World.Player : CameraOn ?? followed, ReviewCameraLift + caveCameraFloor);
         if (badlandsShown && !World.Tunnel.Stands(followed)) target.Y += BadlandsTerrain.Height(followed);
-        else if (!belowShown && World.MountainStairs.FloorAt(CameraOn ?? followed, out _) is float stairs) target.Y += stairs;
+        else if (!belowShown && MountainFloor(CameraOn ?? followed) is float mountain) target.Y += mountain;
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
         camera.Position = target + back * (EnvironmentReview ? EnvironmentCameraDistance : 60);
         if (EnvironmentReview && EnvironmentCameraDistance > 60) {
@@ -742,7 +782,7 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>
-    /// Where the ray meets the ground: the valley's, or the cave floor the player stands on while they are shown underground,
+    /// Where the ray meets the ground: the valley's, the crater floor in overhead play, or the cave floor shown underground,
     /// unless a height is given.
     /// Aiming up still gives tools a direction to swing, but no ground to click.
     /// </summary>
@@ -766,8 +806,11 @@ public partial class WorldView : Node3D {
             at = at.Round();
             return true;
         }
+        if (height == null && PickingCraterFloor && VolcanoCrater.RayFloor(origin, direction, out at)) return true;
         return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : 0), out at);
     }
+
+    private bool PickingCraterFloor => !belowShown && !FirstPerson && VolcanoCrater.FloorAt(World.Player).HasValue;
 
     private bool PointsAtTunnelOutline(Vector2 screen) {
         if (!tunnelOutline.Visible) return false;
@@ -817,6 +860,17 @@ public partial class WorldView : Node3D {
         distance = float.MaxValue;
         foreach (var hit in hits)
             if (RayCylinder(origin, direction, at, hit, out float d)) distance = Math.Min(distance, d);
+        return distance < float.MaxValue;
+    }
+
+    private static bool RaySulfur(Vector3 origin, Vector3 direction, SulfurDepositProp deposit, out float distance) {
+        var foot = deposit.Root.Position;
+        RayHits(origin - Vector3.Up * foot.Y, direction, new Vector2(foot.X, foot.Z), deposit.Hits, out distance);
+        foreach (var local in deposit.CrustCenters) {
+            var crust = foot + local;
+            if (RayCylinder(origin, direction, new Vector2(crust.X, crust.Z), new Hit(.36f, crust.Y - .08f, crust.Y + .14f), out float hit))
+                distance = Math.Min(distance, hit);
+        }
         return distance < float.MaxValue;
     }
 
@@ -1007,6 +1061,7 @@ public partial class WorldView : Node3D {
                     : t.Kind == ThingKind.Stump && PropOf(drawn.Id)?.MangroveRoots is { } stumpRoots
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
+                    : PropOf(drawn.Id) is SulfurDepositProp sulfur ? RaySulfur(origin, direction, sulfur, out d)
                     : PropOf(drawn.Id) is FallenTrunkProp fallen ? fallen.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
@@ -1201,10 +1256,20 @@ public partial class WorldView : Node3D {
         coast.Fish.Sync(World.FishSchools, World.Time);
         bats.Update(World, World.Time, belowShown, tunnelShown || Layer == Layer.Underground);
         UpdateLook(dt);
-        bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !CoveredView && !badlandsShown;
+        bool volcanoPlayerReveal = !FirstPerson && VolcanoOverheadShare > 0;
+        bool mountainCutaway = !OverheadCamera.AtStartingAngle && !FirstPerson && !CoveredView && !badlandsShown && !volcanoPlayerReveal;
         terrainView.SetOverheadMountainCutaway(mountainCutaway);
+        RevealCliffPlayer(volcanoPlayerReveal ? playerRig : null);
         UpdateFog();
         overlay.QueueRedraw();
+    }
+
+    /// <summary>Shows the obscured parts of the player without opening a hole in the cliff.</summary>
+    private void RevealCliffPlayer(ActorRig? rig) {
+        if (rig == cliffRevealedPlayer) return;
+        if (cliffRevealedPlayer is ActorRig old && GodotObject.IsInstanceValid(old.Root)) SetOverride(old.Root, null);
+        if (rig != null) SetOverride(rig.Root, CliffPlayerReveal);
+        cliffRevealedPlayer = rig;
     }
 
     /// <summary>
@@ -2558,6 +2623,9 @@ public partial class WorldView : Node3D {
                     + Vector3.Up * Thrown.ChipHeight(chip.Flight, WorldModels.ChipFlight, chip.From.Y);
                 prop.Body.Transform = spin.Translated(along) * new Transform3D(chip.Rest, Vector3.Zero);
                 break;
+            case SulfurDepositProp deposit when !still:
+                deposit.ShowStock(t.Remaining);
+                break;
             case Prop rock when Mined(rock.Kind):
                 // Its last piece mined while watched, the rock breaks into chips with a puff of dust and crumbles away.
                 if (t.Remaining <= 0 && watched && prop.Look.Remaining > 0) {
@@ -3319,7 +3387,7 @@ public partial class WorldView : Node3D {
                 stairGhostSegment = segment;
                 shown.Tint = null;
             }
-        }
+        } else if (PickingCraterFloor && VolcanoCrater.FloorAt(at) is float craterFloor) floor = craterFloor;
         var surface = kind == ThingKind.GravelPath && sandIsland.Visible
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {
@@ -3639,7 +3707,8 @@ public partial class WorldView : Node3D {
                 : PointerAnchor(hovered);
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
             string title = hovered.Kind == ThingKind.Pile && InSight(hovered) ? World.PileTitle(hovered) : WorldModels.Label(World.Data, hovered);
-            Tag(Screen(at, (hovered.CaveFloor ?? 0) + top + .2f) - new Vector2(0, 8), title);
+            float ground = hovered.Kind == ThingKind.SulfurDeposit ? RestsAt(hovered).Y : hovered.CaveFloor ?? 0;
+            Tag(Screen(at, ground + top + .2f) - new Vector2(0, 8), title);
         }
         foreach (var w in World.Workers) {
             if (!World.Sees(w) || PassageShown && !InShownPassage(w.Pos) || w.Id != HoverWorker && w.Id != Selection.Worker) continue;
