@@ -67,16 +67,23 @@ internal static class TooltipTemplate {
 
         void AddShortcutRow(Shortcut shortcut) {
             if (shortcut.Button == MouseButton.None) { rows.AddChild(Style.Text(shortcut.Action, Px(16), Style.Rim)); return; }
-            var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            row.AddThemeConstantOverride("separation", Px(6));
-            if (shortcut.Modifier != "") row.AddChild(Style.Text(shortcut.Modifier == "Double" ? "Double" : $"{shortcut.Modifier} +", Px(16), Style.Rim));
-            var mouse = Style.Glyph("line_mouse", Px(24), Style.Rim);
-            mouse.Name = "mouse_button";
-            mouse.FlipH = shortcut.Button == MouseButton.Left;
-            row.AddChild(mouse);
-            row.AddChild(Style.Text(shortcut.Action, Px(16), Style.Rim));
-            rows.AddChild(row);
+            rows.AddChild(ShortcutRow(shortcut, Px(16), Px(24), Px(6)));
         }
+    }
+
+    internal static HBoxContainer ShortcutRow(Shortcut shortcut, int fontSize = 16, int iconSize = 24, int spacing = 6) {
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", spacing);
+        if (shortcut.Modifier != "") {
+            string modifier = shortcut.Modifier is "Double" or "Hold" ? shortcut.Modifier : $"{shortcut.Modifier} +";
+            row.AddChild(Style.Text(modifier, fontSize, Style.Rim));
+        }
+        var mouse = Style.Glyph("line_mouse", iconSize, Style.Rim);
+        mouse.Name = "mouse_button";
+        mouse.FlipH = shortcut.Button == MouseButton.Left;
+        row.AddChild(mouse);
+        row.AddChild(Style.Text(shortcut.Action, fontSize, Style.Rim));
+        return row;
     }
 
     internal const int DetailLabelWidth = 62, DetailGap = 8;

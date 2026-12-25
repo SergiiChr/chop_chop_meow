@@ -43,6 +43,8 @@ public partial class IconRender : Node {
         foreach (var kind in Data.Buildings.Keys) ids.Add((kind.Id(), true));
         ids.Add((ThingKind.Boat.Id(), false));
         ids.Add((MineCartShape.Icon, false));
+        ids.Add((ThingKind.FallenTrunk.Id(), false));
+        ids.Add((ThingKind.Log.Id(), false));
         // The workers' hard hat marks them in the panels.
         ids.Add(("hardhat", false));
         // The Diary's cells show a loose page.

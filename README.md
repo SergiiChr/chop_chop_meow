@@ -68,6 +68,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --diary` | Show the player on the lake's shore beside its floating page, with a page lying on the ground and three finds in the diary, two of their days unread; `--diary-fall` drops that page off the oak beside them a second in instead, `--panel` opens the Diary, `--diary-day 45` opens that day large, `--diary-find` shows the pop-up of a page found in leaves and `--diary-first` leaves the diary empty and no page on the ground, so the next find is the first |
 | `--showcase --firebugs` | Show a night meadow with three nettles, a tool station holding a bug net, firebugs hovering round a player who carries a bug net, and one firebug darting off; `--day-phase 0.3` shows the nettles by day, and `--chase` has the player run the firebugs down and net them |
 | `--showcase --rats clearing` | Follow a burrow beside an open berry pile and a covered chest, or use `forest` beside trees without exposed food. `--rat-nights 3` runs three complete nights first, `--rat-seconds` advances into the current night, and `--rat-daylight` shows the morning instead. |
+| `--showcase --owls forest` | Watch owls hunt rats beside an exposed berry pile, or use `clearing` to see the same starting burrows and food with the trees cleared. `--owl-nights 4` runs four nights and logs the rat and berry counts. `--owl-seconds` starts the camera partway into the first night. |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
@@ -636,7 +637,8 @@ It comes out whole after a few seconds of digging and is gone for good, so the b
 Iron and coal deposits sit at the foot of rock faces at the base of both ranges and need a pickaxe.
 Loose coal is scattered below the nearer coal face and is picked up whole with one right-click, with no tool.
 Loose stones and sticks lie about the plains: each picks up the same way as 1 stone or 1 wood, and is gone once picked.
-A pickaxe hit on a rock or an ore deposit knocks a loose piece of it off one time in twenty; it flies off and lands within 2 tiles, ready to pick up.
+A pickaxe hit on a surface rock or ore deposit knocks off a loose piece about one time in twenty. It lands within 2 tiles and is ready to pick up.
+The piece comes out of the ore deposit's own supply.
 A pale grey cliff further inland holds tin. Mine it with a pickaxe.
 
 ### Rod fishing
@@ -1176,9 +1178,14 @@ Two storages that both ask for an item never pass it to each other.
 So a chest asking for crates of bread sends them on to a trading post asking for them, but not to another chest asking for them.
 In a haul group, every carry for a chest or crate ranks with an input short of a batch, before full outputs and topping up.
 
-### Heavy carrying
+### Felling trees
 
-Felling a tree with an axe leaves one Log and a stump. Hold the right mouse button on the grounded Log with an axe to cut it into Wood. A woodcutter does both steps before hauling the Wood.
+Felling a tree with an axe leaves its fallen trunk and stump. Hold the right mouse button on the fallen trunk to cut it into Logs. An adult tree normally gives two Logs, and smaller trees can give one.
+The final cut needs enough clear, dry ground for both carriers at each Log. If the ground is blocked, the trunk keeps its cuts and its Wood until there is room.
+One person can hold the same button on a grounded Log with an axe to split it into Wood on the spot. The chopped pieces go into the backpack and fuel campfires or go into the usual Wood recipes. A woodcutter fells trees, cuts their fallen trunks and splits the Logs, hauling the Wood as their hands fill.
+The finishing axe strike breaks the Log into short pieces that scatter across the ground.
+
+### Heavy carrying
 
 A whole Log or Steel beam takes the combined Strength of two ordinary people. Select the load and choose **Carry with a worker** or **Send two workers**, then select a spot on dry ground. The nearest available crew walk to its ends. Feel out tight turns or choose a wider route when the people or the load would hit something.
 
@@ -1206,7 +1213,7 @@ A gatherer whose spot runs out goes on to the next known spot of the same resour
 
 Woodcutters skip trees that have yet to become adults.
 Stumps are part of gathering wood.
-After cutting the Log, a woodcutter digs up its stump if a tool station has a shovel. When looking for another spot, they choose the nearest known tree, Log or stump they have the tool for.
+After splitting a tree’s Logs, a woodcutter digs up its stump if a tool station has a shovel. When looking for another spot, they choose the nearest known tree, fallen trunk, Log or stump they have the tool for.
 With no shovel to be had they leave stumps and go on chopping.
 A worker carries one tool at a time, so they swap the axe for the shovel at a tool station and back.
 Digging up bushes is a job of its own: a worker given a bush goes on to the next known bush and never rakes leaves, and a worker raking leaves never digs up a bush.
@@ -1597,7 +1604,7 @@ There are at most forty workers.
 
 A Base or Skilled worker gathers as fast as the player does with the same tool. A Motivated worker gathers 25% faster.
 Each gathers 4 pieces a time until their hands hold 12, then carries the load off.
-A worker gathering a resource moves on to the nearest known spot of the same job once theirs is spent. Woodcutters cut the Log from each tree before moving on to another spot.
+A worker gathering a resource moves on to the nearest known spot of the same job once theirs is spent.
 They only go to spots a player has seen, even if fog hides them now.
 With no other spot known they say so and go on to their other jobs, or wait by a campfire.
 
@@ -1659,6 +1666,7 @@ An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wage
 
 Mark a mine for free from the building plans. The plan snaps to a cliff between its two deposits, with one mine per cliff.
 Walk through the entrance as soon as it is marked. The overhead view switches to the underground cutaway as you cross the entrance. The valley comes back into view as you step outside.
+Mine iron from the surface deposits to get the bars for the frame and the first steelmaking equipment.
 
 Deliver 50 wood, 10 iron bars and 50 stone from the backpack or assign workers to haul them.
 Hold the right mouse button on the supplied mine with a hammer or assign a builder to fit the frame. One builder takes about a working day.
@@ -1666,6 +1674,9 @@ Workers fetch their hammer or pickaxe from a tool station.
 
 Once the frame is fitted, hold the right mouse button on the rock face with a pickaxe or assign up to three workers to Mine.
 Each piece of stone opens another quarter metre of passage until it reaches 30 metres from the entrance.
+As the face advances, it exposes individual ore deposits along the sides of the passage.
+Work each exposed deposit with a pickaxe to take ore into your backpack, or assign a worker to gather it and carry it to accepting storage.
+Once the passage is fully excavated and those deposits are spent, the mine is exhausted.
 You can follow the face as it moves. The mine panel shows the length of the passage, its stone output, and a lit hard hat for each miner at the face.
 Hover a lit hat for the worker’s name.
 
@@ -1803,12 +1814,15 @@ A wolf that finds you already within sight goes for you without a howl.
 A galloping wolf can catch you even if you sprint straight away.
 A wolf that reaches you stops at biting distance, about a metre off, and waits there without biting while another wolf tugs you and it has no arm of yours to take.
 
-### Rats and burrows
+### Rats, burrows, and owls
 
 New rat burrows appear around the valley at nightfall.
 Rats come out to search nearby and eat loose food from open piles, compost, and station input and output slots.
 They can eat a ripe crop where it grows, leaving that plot fallow for the next sowing.
 Storage chests, wood crates, steel barrels, and sealed cans keep their food safe.
+
+At night, owls sweep down from mature woodland to catch rats above ground.
+A clearing has fewer trees for owls to hunt from, so more rats can survive there if they find exposed food.
 
 A returning rat goes into its burrow head first and draws its tail in last.
 A rat that eats and survives the night stays and can start one burrow nearby by dawn.

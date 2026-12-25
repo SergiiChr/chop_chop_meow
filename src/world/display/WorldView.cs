@@ -322,6 +322,7 @@ public partial class WorldView : Node3D {
     public override void _Ready() {
         World.Replaced += () => {
             combatReactions.Clear(); localWindup.Clear(); corpseStarts.Clear();
+            logSplitting.Clear();
             worldReplaced = true; Footpaths.Clear(); counterHits.Clear(); playerSleep.Clear();
             foreach (var other in others.Values) other.Sleep.Clear();
         };
@@ -421,6 +422,7 @@ public partial class WorldView : Node3D {
         // Effects hang beside the valley's scene, not in it, so a burst shows underground too: only what a player sees makes one.
         BuildEffects(this);
         WarmImpactBlood(warmStage);
+        LogSplitMotion.Warm(warmStage);
         blasts = new BlastView(this, this);
         BlastView.Warm(warmStage);
         shotguns = new ShotgunView(this, scene);
@@ -981,7 +983,8 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>The rock face under the cursor in an open mine.</summary>
-    internal Thing? PickMineFace(Vector2 screen) {
+    internal Thing? PickMineFace(Vector2 screen, out float distance) {
+        distance = float.MaxValue;
         if (belowShown || tunnelShown) return null;
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen);
@@ -995,8 +998,9 @@ public partial class WorldView : Node3D {
             var offset = origin - To3(passage.Face);
             var start = new Vector3(offset.Dot(right), offset.Y, -offset.Dot(inward));
             var ray = new Vector3(direction.Dot(right), direction.Y, -direction.Dot(inward));
-            if (RayBox(start, ray, MinePassageView.FaceBounds, out _)) return mine;
+            if (RayBox(start, ray, MinePassageView.FaceBounds, out distance)) return mine;
         }
+        distance = float.MaxValue;
         return null;
     }
 
@@ -1017,6 +1021,7 @@ public partial class WorldView : Node3D {
         CollectDrawnThings(picking, everything: false);
         bool firstPerson = FirstPerson;
         foreach (var drawn in picking) {
+            if (drawn.MineDepositOf != 0 && !mineShown.HasValue) continue;
             if (drawn.Remaining <= 0 && drawn.IsResource && drawn.Kind is not (ThingKind.Berries or ThingKind.Tree) || World.Find(drawn.Id) is not Thing t) continue;
             // The first-person view shows the valley, but its pointer works on nearby live objects.
             if (firstPerson && drawn != t) continue;
@@ -1057,12 +1062,14 @@ public partial class WorldView : Node3D {
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is SulfurDepositProp sulfur ? RaySulfur(origin, direction, sulfur, out d)
+                    : PropOf(drawn.Id) is FallenTrunkProp fallen ? fallen.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
                         ? marker.Pick(origin, direction, out d)
                         : RayHits(origin - Vector3.Up * RestsAt(t).Y, direction, PointerAnchor(t), hits, out d);
-            if (hit && d < nearest) {
+            // The stump's exposed cut stays selectable where the nearby fallen trunk overlaps it in the camera.
+            if (hit && (IsStumpOfTrunk(t, best) || d < nearest && !IsStumpOfTrunk(best, t))) {
                 nearest = d;
                 best = t;
             } else if (t.Kind == ThingKind.Stump) PickMangroveRoots(drawn, t);
@@ -1086,6 +1093,9 @@ public partial class WorldView : Node3D {
             if (at.Y >= StandsAt(new Vector2(at.X, at.Z)).Y) (wideTreeBase, wideTreeBaseDistance) = (live, hit);
         }
     }
+
+    private static bool IsStumpOfTrunk(Thing? stump, Thing? trunk) => stump is { Kind: ThingKind.Stump, OfTree: > 0 }
+        && trunk is { Kind: ThingKind.FallenTrunk } && stump.OfTree == trunk.OfTree;
 
     private static Hit TrunkPickHeight(Hit trunk, bool firstPerson) =>
         firstPerson ? trunk : trunk with { Top = Math.Min(trunk.Top, StumpHeight) };
@@ -1203,13 +1213,17 @@ public partial class WorldView : Node3D {
         bool moved = dt > 0 || worldReplaced;
         if (moved || EnvironmentReview) {
             RememberCorpseStarts();
+            AdvanceLogSplits(dt);
             ferries.Sync(World, dt, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview, drawsAt ??= DrawsAt);
             UpdateActors(dt);
         }
         ShowCaves(dt);
         SyncSeason();
         SyncThings(dt);
-        if (moved) ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
+        if (moved) {
+            ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
+            owlView.Sync(World, scene, dt, worldReplaced, drawsAt);
+        }
         if (moved) ShowHeavyCarryHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
@@ -1375,10 +1389,13 @@ public partial class WorldView : Node3D {
         if (heavy == null && !World.Me.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
         bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
+        var split = heavy == null && door == null && !World.Mauled && !World.Dead && !World.Me.BoarHit.HasValue
+            ? FinishLogSwing(World.Me.Id, at, ref action, ref target, ref subject) : null;
+        at = split?.StandAt(at) ?? at;
         bool stopped = HitStopped(World.Player);
         // By a blow that has just landed the body holds its pose, drawn where the game has it.
-        player.Update(at, action, target, stopped ? 0 : dt, heavy != null || aims || (door?.Backing ?? false),
-            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: KindlingTime(action, World.Me),
+        player.Update(at, action, target, stopped ? 0 : dt, heavy != null || aims || split != null || (door?.Backing ?? false),
+            ActorAnimation.SwingsOnTheMove(action) ? target : null, playedTime: split?.SwingTime ?? KindlingTime(action, World.Me),
             paced: door == null && heavy == null ? SurfaceStep.Paced(at, World.Me.SurfaceCrossing, default) : null);
         if (FirstPerson && door == null && heavy == null &&
             action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Brake or ActorAction.Halt or ActorAction.Kindle or ActorAction.Aim) {
@@ -1386,7 +1403,7 @@ public partial class WorldView : Node3D {
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
         }
-        player.Mark = Mark(subject, player, action);
+        player.Mark = split == null ? Mark(subject, player, action) : LogSplitMark(player, split);
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
@@ -1445,16 +1462,19 @@ public partial class WorldView : Node3D {
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
             var carried = World.HeavyCarry.InHands(worker.HeavyCarryId);
             if (carried != null) { work = walking ? ActorAction.Walk : ActorAction.Idle; facing = carried.Pos; assignment = null; }
+            var workerSplit = carried == null && deck == null && !atRubble
+                ? FinishLogSwing(-worker.Id, worker.Pos, ref work, ref facing, ref assignment) : null;
+            var workerAt = workerSplit?.StandAt(worker.Pos) ?? worker.Pos;
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
-            state.Update(worker.Pos, work, facing, dt, backing: carried != null || aboard || atRubble, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
-                eating: campfire.Eating, playedTime: hop >= 0 ? hop * Ferries.HopSeconds : null,
-                paced: carried == null ? SurfaceStep.Paced(worker.Pos, World.Remote ? null : worker.SurfaceCrossing, World.ReportedCrossings.GetValueOrDefault(-worker.Id)) : null);
+            state.Update(workerAt, work, facing, dt, backing: carried != null || aboard || atRubble || workerSplit != null, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
+                eating: campfire.Eating, playedTime: workerSplit?.SwingTime ?? (hop >= 0 ? hop * Ferries.HopSeconds : null),
+                paced: carried == null ? SurfaceStep.Paced(workerAt, World.Remote ? null : worker.SurfaceCrossing, World.ReportedCrossings.GetValueOrDefault(-worker.Id)) : null);
             if (pickingTunnel || assignment?.Kind == ThingKind.Tunnel && work == ActorAction.Hammer) {
                 float swing = worker.TunnelWorkClock;
                 state.Time = Math.Clamp(swing, 0, ActorAnimation.Duration(work));
             }
-            state.Mark = Mark(assignment, state, work);
+            state.Mark = workerSplit == null ? Mark(assignment, state, work) : LogSplitMark(state, workerSplit);
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
             var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
             string? vessel = waterTool ? Vessels.LookOf(World.Data, worker.Tool, toolUnit) : null;
@@ -1671,11 +1691,14 @@ public partial class WorldView : Node3D {
             }
             bool aims = heavy == null && AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
+            var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.BoarHit.HasValue
+                ? FinishLogSwing(p.Id, at, ref action, ref facing, ref subject) : null;
+            at = split?.StandAt(at) ?? at;
             bool stopped = HitStopped(p.Pos);
-            state.Update(at, action, facing, stopped ? 0 : dt, heavy != null || aims || (door?.Backing ?? steered),
-                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: KindlingTime(action, p),
+            state.Update(at, action, facing, stopped ? 0 : dt, heavy != null || aims || split != null || (door?.Backing ?? steered),
+                ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: split?.SwingTime ?? KindlingTime(action, p),
                 paced: door == null && heavy == null ? SurfaceStep.Paced(at, null, World.ReportedCrossings.GetValueOrDefault(p.Id)) : null);
-            state.Mark = Mark(subject, state, action);
+            state.Mark = split == null ? Mark(subject, state, action) : LogSplitMark(state, split);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
@@ -1934,7 +1957,7 @@ public partial class WorldView : Node3D {
     /// <summary>Actors face into a leaf spot even when it extends under them.</summary>
     private Vector2 GatherFacing(Thing? subject, Vector2 from) => subject switch {
         null => from,
-        { Kind: ThingKind.LeafSpot } => subject.Pos,
+        { Kind: ThingKind.LeafSpot or ThingKind.FallenTrunk or ThingKind.Log } => subject.Pos,
         { Kind: ThingKind.Pier } => PierSite.ConstructionTarget(subject),
         { Kind: ThingKind.Mine } => Mines.Facing(subject, from),
         { Kind: ThingKind.MountainStairs } => subject.Pos + MountainStairSegment.Of(subject).Up,
@@ -1952,7 +1975,8 @@ public partial class WorldView : Node3D {
         }
         if (subject == null) return null;
         if (action == ActorAction.Rake) return To3(subject.Pos);
-        if (action == ActorAction.CutLog) return RestsAt(subject) + Vector3.Up * HeavyLoad.Of(subject.Kind)!.Value.Height;
+        if (action == ActorAction.CutGroundedWood) return PropOf(subject.Id) is FallenTrunkProp trunk
+            ? trunk.AxeMark : RestsAt(subject) + Vector3.Up * HeavyLoad.Of(ThingKind.Log)!.Value.Height;
         if (subject.Kind == ThingKind.Mine) {
             var passage = new MinePassage(subject);
             if (action is ActorAction.Mine or ActorAction.SteelMine) return To3(passage.StrikeFrom(state.Position), .95f);
@@ -2030,7 +2054,7 @@ public partial class WorldView : Node3D {
         bool inSight = World.Sees(subject.Kind is ThingKind.Tunnel or ThingKind.Mine ? impactAt : subject.Pos);
         if (inSight && prop != null && action != ActorAction.CutStoneBricks && subject.Kind is not (ThingKind.Tunnel or ThingKind.Mine)) prop.Shake = 1;
         // A recipe with a sound of its own is heard in place of its station's.
-        string? sound = action == ActorAction.CutLog ? "chop_tree"
+        string? sound = action == ActorAction.CutGroundedWood ? "chop_tree"
             : action is ActorAction.Mine or ActorAction.SteelMine || action == ActorAction.Hammer && subject.Kind == ThingKind.Tunnel ? "mine_ore"
             : action == ActorAction.Dig ? "dig_earth"
             : action is ActorAction.Pump or ActorAction.PumpWater ? "bellows_pump"
@@ -2052,7 +2076,7 @@ public partial class WorldView : Node3D {
             case ThingKind.Bench when action == ActorAction.CutStoneBricks && prop is BenchProp bench:
                 Burst(Hit(1), Stone("99988d", .94f), 4, 1.5f, .6f, 9, .034f - .005f * bench.StoneBrickStage);
                 break;
-            case ThingKind.Log: Burst(Hit(.3f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f); break;
+            case ThingKind.FallenTrunk or ThingKind.Log: Burst(Hit(.3f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f); break;
             case ThingKind.Tree when prop is TreeProp tree:
                 Burst(Hit(1.1f), Mat("d9b07a"), 7, 2.6f, .55f, 9, .06f);
                 Burst(To3(subject.Pos, 3.6f * TreePlanting.BaseScale(subject.Id) * tree.GrowthScale), Mat("5d8a3c"), 3, .6f, 1.8f, 1.2f, .09f);
@@ -2153,6 +2177,7 @@ public partial class WorldView : Node3D {
     }
 
     private readonly RatBurrowView ratBurrowView = new();
+    private readonly OwlView owlView = new();
 
     private void SyncThings(float dt) {
         // Every model is built while a world loads, hidden until the player first sees it, so exploring builds nothing mid-game.
@@ -2174,6 +2199,7 @@ public partial class WorldView : Node3D {
         CollectDrawnThings(known, everything);
         bool dark = Dark;
         foreach (var t in known) {
+            if (t.MineDepositOf != 0 && !mineShown.HasValue) continue;
             seen.Add(t.Id);
             var prop = PropFor(t);
             if (RecoveryBoxObscuresFall(t)) { Show(prop, false); continue; }
@@ -2198,6 +2224,7 @@ public partial class WorldView : Node3D {
             if (!live && prop.Seen && prop.Look == look) continue;
             Show(prop, true);
             if (prop is HeavyCarryProp carried) carried.Place(World, t, live, dt);
+            else if (prop is FallenTrunkProp trunk && (!prop.Seen || prop.Look.Pos != t.Pos)) trunk.Place(World, t);
             else if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
             // A change plays out only where the player was already watching, not on a thing first seen or seen again this frame.
             bool watched = live && prop.Seen && prop.Look.Live;
@@ -2368,8 +2395,51 @@ public partial class WorldView : Node3D {
         World.Find(thing.HumanCorpseId)?.HumanCorpse is { VisibleAfter: 0 } corpse &&
         World.Time - corpse.DiedAt < HumanCorpseProp.RecoveryBoxSeconds;
 
-    /// <summary>Whether a model whose thing has left the world plays its way out: a felled tree, and a stump or bush that was dug out rather than built over.</summary>
-    private bool Departs(Prop prop) => prop is TreeProp || prop is DugProp && !BuiltOver(prop.Look.Pos);
+    /// <summary>Whether a felled tree, split Log or dug-out stump or bush plays its way out.</summary>
+    private bool Departs(Prop prop) => prop is TreeProp or HeavyCarryProp { Splitting: not null } || prop is DugProp && !BuiltOver(prop.Look.Pos);
+
+    private readonly List<LogSplitMotion> logSplitting = new();
+
+    private void AdvanceLogSplits(float dt) {
+        if (worldReplaced) return;
+        foreach (var split in World.RecentLogSplits) {
+            if (World.Time - split.At > LogSplit.FreshFor
+                || PropOf(split.Log) is not HeavyCarryProp { Shown: true, Look.Live: true, Splitting: null } log || !DrawsAt(log.Center)) continue;
+            var cutter = split.Cutter < 0 ? crew.TryGetValue(-split.Cutter, out var worker) ? worker.State : null
+                : split.Cutter == World.Me.Id ? player : others.GetValueOrDefault(split.Cutter)?.State;
+            float start = cutter?.Action == ActorAction.CutGroundedWood
+                ? ActorAnimation.Phase(ActorAction.CutGroundedWood, cutter.Time) * ActorAnimation.Duration(ActorAction.CutGroundedWood) : 0;
+            if (start >= LogSplitMotion.Strike) { start = 0; cutter?.RestartSwing(); }
+            float windup = cutter == null ? 0 : Math.Clamp(LogSplitMotion.Strike - start, .035f, .29f);
+            log.Splitting = new LogSplitMotion(log, split.Cutter, cutter?.Position, start, windup);
+            logSplitting.Add(log.Splitting);
+        }
+        for (int i = logSplitting.Count - 1; i >= 0; i--) {
+            var motion = logSplitting[i];
+            motion.Advance(dt);
+            if (motion.Finished) logSplitting.RemoveAt(i);
+        }
+    }
+
+    private LogSplitMotion? FinishLogSwing(int cutter, Vector2 at, ref ActorAction action, ref Vector2 facing, ref Thing? subject) {
+        if (action is not (ActorAction.CutGroundedWood or ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Carry)) return null;
+        for (int i = logSplitting.Count - 1; i >= 0; i--) {
+            var motion = logSplitting[i];
+            if (motion.Cutter != cutter || !motion.FinishingSwing || at.DistanceSquaredTo(motion.Center) > 1.5f * 1.5f) continue;
+            action = ActorAction.CutGroundedWood;
+            facing = motion.Center;
+            subject = null;
+            return motion;
+        }
+        return null;
+    }
+
+    private static Vector3 LogSplitMark(ActorState actor, LogSplitMotion motion) {
+        actor.PickingWall = false;
+        actor.Time = motion.SwingTime;
+        if (motion.AtAimedStrike) actor.Blend = 1;
+        return motion.AxeMark;
+    }
 
     /// <summary>Whether a thing is a rock or ore deposit, mined down piece by piece until it breaks apart.</summary>
     internal static bool Mined(ThingKind kind) => kind is ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter;
@@ -2393,11 +2463,29 @@ public partial class WorldView : Node3D {
     /// </summary>
     private bool Depart(Prop prop, float dt) {
         switch (prop) {
+            case HeavyCarryProp { Splitting: LogSplitMotion split }:
+                if (!split.ShowingPieces) {
+                    var rig = split.Cutter < 0 ? crew.TryGetValue(-split.Cutter, out var worker) ? worker.Rig : null
+                        : split.Cutter == World.Me.Id ? playerRig : others.GetValueOrDefault(split.Cutter)?.Rig;
+                    if (split.Contact(rig) is Vector3 hit) {
+                        Sounds?.Play("chop_tree", split.Center);
+                        Burst(hit, Mat("d9b07a"), 8, 2.6f, .48f, 9, .06f);
+                    }
+                }
+                return split.ShowPieces(World);
             case TreeProp tree:
                 // The wood gives as the tree starts to go: the tearing of a tall tree lasts about as long as its fall.
                 if (tree.Falling == null) {
                     tree.MangroveRoots?.Hide(); // The rooted stump takes over at the cut.
-                    tree.Falling = WorldModels.Topple(tree, FellToward(tree));
+                    float angle = FellToward(tree);
+                    foreach (var trunk in World.ThingsOf(ThingKind.FallenTrunk)) {
+                        if (trunk.OfTree != tree.Id) continue;
+                        angle = trunk.Rotation;
+                        tree.FallenTrunk = PropFor(trunk) as FallenTrunkProp;
+                        tree.FallenTrunk?.Body.Hide();
+                        break;
+                    }
+                    tree.Falling = WorldModels.Topple(tree, angle);
                     Sounds?.Play(tree.Tall >= TearsFrom ? "tree_bend" : "tree_crack", prop.Look.Pos, pitch: TreePitch(tree.Tall));
                 }
                 var fall = tree.Falling;
@@ -2410,7 +2498,9 @@ public partial class WorldView : Node3D {
                 prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
                 tree.Sway.Transform = fall.Turn * tree.Swayed(TreeShake(prop.Shake));
                 SetFade(tree.SwayParts, TreeFallFade(tree));
-                return tree.Lying < TreeLiesSeconds + TreeFadeSeconds;
+                if (tree.Lying < TreeLiesSeconds + TreeFadeSeconds) return true;
+                if (GodotObject.IsInstanceValid(tree.FallenTrunk?.Body)) tree.FallenTrunk!.Body.Show();
+                return false;
             case DugProp dug:
                 if (dug.Out < 0) {
                     dug.Out = 0; dug.Launch = prop.Body.Transform;
@@ -2554,7 +2644,7 @@ public partial class WorldView : Node3D {
                 if (t.Remaining > 0) rock.Crumbled = -1;
                 rock.Body.Visible = t.Remaining > 0;
                 rock.Body.Scale = Vector3.One * (t.Kind == ThingKind.Saltpeter ? Saltpeter.Size(t.Remaining)
-                    : (MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1)));
+                    : (MinedSize + (1 - MinedSize) * Math.Clamp(WorldModels.Fullness(t), 0, 1)) * (t.MineDepositOf != 0 ? .7f : 1));
                 rock.Body.Position = new Vector3(wobble * .03f, 0, 0);
                 break;
             case Prop when t.IsLoose || t.Kind is ThingKind.LeafSpot:

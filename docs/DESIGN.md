@@ -193,6 +193,9 @@ Simulation and data:
 | `src/actors/wildlife/rats/display/RatBurrowView.cs`, `src/actors/wildlife/rats/display/RatBurrowModel.cs`, `src/actors/wildlife/rats/display/RatModel.cs` | Burrow entrance, the rat's gait and feeding, and the view that draws them |
 | `src/actors/wildlife/rats/display/RatBurrowEntry.cs` | The rat's last steps and descent through the entrance |
 | `src/actors/wildlife/rats/display/RatBurrowReview.cs` | Exported-game review scene with an open food pile or a woodland without exposed food |
+| `src/actors/wildlife/owls/Owls.cs`, `src/actors/wildlife/owls/model/Owl.cs` | Woodland hunting and the owl flights the server saves and shares |
+| `src/actors/wildlife/owls/display/OwlView.cs`, `src/actors/wildlife/owls/display/OwlModel.cs` | How the owl flies, reaches with its feet and climbs away |
+| `src/actors/wildlife/owls/display/OwlReview.cs` | Exported-game comparison of rat and food counts in a forest and a clearing with the same starting food |
 | `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
@@ -219,6 +222,9 @@ Simulation and data:
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
+| `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
+| `src/resources/wood/display/FallenTrunkProp.cs` | The fallen trunk's tapered bark, branch stubs and axe contact |
+| `src/resources/wood/model/LogSplit.cs`, `src/resources/wood/display/LogSplitMotion.cs` | Which cutter finished a Log, and how the axe strike scatters its pieces |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
 | `src/actors/player/actions/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
 | `src/world/environments/terrain/plants/nettles/Nettles.cs`, `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` | Nettles coming up at nightfall, and a nettle plant's stems, leaves and flower strings, and the scanned sprigs its item is made of |
@@ -852,6 +858,8 @@ who works a station only with its slotted tool and is drawn with it, or a player
 
 Felling a tree (`Chop`, `SteelChop`) is a stroke from the side: the axe is wound round to the left at shoulder height and swung across, almost level, into the trunk's flank.
 The shoulders turn through the stroke, the grip turns the blade to cut sideways (`Pose.Grip`, which `ActorRig` applies at the right fist), and the left fist is put on the handle just past the right (`ActorAnimation.TwoHanded`).
+Cutting a fallen trunk or splitting a Log (`CutGroundedWood`) brings the axe down onto the top of the wood.
+The host sends the cutter and the spent Log together. A window already showing the Log finishes the cutter’s axe stroke and scatters short pieces of Wood at contact.
 An axe swung in the air with Space or a click takes turns between two strokes.
 The first (`AxeSwing`, `SteelAxeSwing`) goes up overhead and comes straight down in front; the second (`AxeSweep`, `SteelAxeSweep`, `ActorAnimation.SweepKeys`) is wound far round behind the left shoulder and swept wide across the front at chest height and on round to the right, in one stroke.
 A torch is swung bent over at the waist with the knees giving (`ActorAnimation.TorchSwingKeys`), so its flame passes low enough to reach a wolf.
@@ -951,7 +959,7 @@ The server saves and sends each deer's identity, location, facing, walking dista
 The intended fresh-start loop starts by securing water, shelter and fire, then uses the steel axe the player carries:
 
 1. Collect water, wood, stone and berries; build a cabin and campfire before dusk.
-2. Fell trees with the starting steel axe; pick up loose stones and gather berries by hand.
+2. Fell trees with the starting steel axe, cut the fallen trunks into Logs and split grounded Logs into Wood. Pick up loose stones and gather berries by hand.
 3. Knap a stone chisel, then carve planks and a mallet.
 4. Build a crafting bench and make crates there.
 5. Build a trading post and sell crates of berries for a steel pickaxe.
@@ -967,7 +975,10 @@ There are no iron tools; iron bars only go into buildings and steel.
 
 `HeavyLoad.Of` supplies the physical dimensions and weight of a world Log or Steel beam. `Strength.Meets` compares the combined Strength of a crew against the weight of a lift or the resistance of a push. One ordinary person supplies one unit and either heavy load requires two. Digging continues to use its own work rates.
 
-Felling creates `ThingKind.Log` with its Wood yield in `Thing.Remaining`. The server gives that Wood to the player or worker who cuts the grounded Log with an axe. A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
+Felling with an axe leaves a stump and `ThingKind.FallenTrunk`. The fallen trunk keeps the tree's Wood yield in `Thing.Remaining`. Successive axe strokes cut it into one or two grounded `ThingKind.Log` loads, which together keep the same yield. The server gives Wood to the player or worker who splits a grounded Log with an axe.
+The final stroke uses the same clearance check as lifting a Log. When no tested direction has room, the trunk keeps its Wood and its progress until the ground clears.
+
+A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
 
 `HeavyCarry.Start` assigns the two ends, then `HeavyCarryRoute` checks the two standing spaces and the length and width between them while translating or turning. The server applies the carrying player's movement input to the formation. The worker resumes the route after half a second without input. Carry orders are cleared when loading while the same load stays at its saved position.
 
@@ -1561,7 +1572,7 @@ Leaf spots show a second slot for acorns, and the lake shows a water droplet in 
 - Loose stones and sticks (`loose_stone`, `stick`) sit on the baked scenery spots `Scenery.Loose` picks; `World.ScatterLoose` lays them when a world is made, and the view dresses the remaining spots with plants. Each gives 1 stone or 1 wood and does not come back.
 - `World.Chip` drops a loose piece within `GatherRules.ChipReach` of the target on `GatherRules.ChipChance` of
   successful player or worker hits. A pickaxe chips rock and ore. An axe drops an acorn from a tree.
-- A felled tree is taken out of the world and its stump (`stump`, `World.StumpWood`) put in its place by `World.Fell`, as a thing of its own with a new id that keeps the tree's id in `Thing.OfTree`.
+- A felled tree is taken out of the world and its stump (`stump`, `World.StumpWood`) put in its place by `World.Fell`, as a thing of its own with a new id that keeps the tree's id in `Thing.OfTree`. A tree felled with an axe also leaves a fallen trunk beyond the stump with the same tree id.
 - Plain bushes (`bush`, `World.BushLeaves`) grow on the scenery spots `Scenery.Bush` picks (`World.GrowBushes`), away from the clearing and the mountain feet.
 - A stump or a bush is dug up whole (`GatherShape.Dug`, `Thing.IsDug`): digging adds to `Thing.Progress` at the shovel's speed until `GatherRules.DigSeconds`, then `World.Unearth` moves all it holds to the digger and removes it with a `dig_up` sound. The player's backpack must have room for all of it (`World.GatherBlock`), and a worker's hands are sized for it.
 - Stumps and bushes never block building (`World.BuiltOver`): a new building, yard or crate clears away those on the ground it keeps clear of other resources (`World.ClearGround`).
@@ -1645,7 +1656,7 @@ The card shows its name and Firebug shortcut, and its details explain how to giv
 The first refill records that the settlement has made a Firebug lantern.
 A carried or visible lantern with a live firebug also shows that entry as made.
 
-### Rats and burrows
+### Rats, burrows, and owls
 
 At nightfall, `RatBurrows` tries to put two occupied burrows on dry valley ground outside the players' sight.
 Burrows stay at least 2.5 m apart and at most four can stand within 24 m of any burrow, including empty burrows.
@@ -1662,7 +1673,12 @@ Its resident comes out the next night.
 A burrow without a rat shrinks until the soil has filled it two days later.
 The server runs the nightly cycle and shares each burrow, including the resident's position and activity.
 When a returning rat reaches home, the view carries its last steps through the opening with a forepaw reach, a hind-paw push, and the tail following into the soil.
-A predator can find above-ground residents through `RatBurrows.Burrows` and remove one by its burrow's id through `RatBurrows.TryHunt`.
+At night, `Owls` looks for exposed rats through `RatBurrows.Burrows`, wherever players are.
+An owl launches if at least eight mature trees stand within 14 m of the rat and the rat is at least 23 m from any owl already flying.
+It follows the rat's above-ground position and takes it through `RatBurrows.TryHunt` when it reaches the rat.
+A rat that gets inside first is safe.
+The owl then climbs out of view.
+The server saves and shares the flight, including the rat's burrow id while it is the target.
 
 ### Nettles and firebugs
 
@@ -2414,7 +2430,7 @@ A gatherer works at the player's pace, `World.GatherYield` pieces a cycle, until
 A gatherer whose spot is spent moves the duty to the nearest spot of the same job in `SaveState.Remembered` that still holds something (`World.NextSpot`): seen by any player, even if now under fog, never under black fog.
 Spots that need a tool count only while the worker can get one (`World.CanWork`), and loose pieces come only after every other spot; a gatherer with no tool to be had for their spot goes to the nearest spot they can work at once (`World.OtherSpot`).
 Woodcutters skip trees that have yet to become adults.
-A woodcutter who fells a tree takes its stump as their spot while a shovel is to be had, without waiting for a player to see it; other stumps count once a player has seen them.
+A woodcutter who fells a tree cuts its fallen trunk into Logs, then splits its grounded Logs, without waiting for a player to see them. When a shovel is available, they dig up that tree's stump before moving to another tree.
 A worker carries one tool, so going between a tree and a stump takes a walk to a tool station to swap.
 With none known they say so once, carry off what they hold and go on to their other jobs.
 A worker with no duties sits at the nearest campfire, or with none waits at the nearest trading post.
@@ -2587,7 +2603,16 @@ The passage uses the same daylight through the mouth as the utility tunnel. Step
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
 `Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
-The host saves and sends `Thing.MineExcavated` and partial work in `Thing.Progress`.
+`MineOre` keeps the cliff's ore type and a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
+The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
+Two surface deposits at each cliff preserve access before the frame is fitted.
+An advancing face exposes each interior deposit at a fixed depth and puts no ore into the stone output.
+A player works the deposit with a pickaxe from inside the passage. A worker assigned to Gather goes through the entrance, works the deposit and carries its ore to accepting storage.
+If an object blocks the centre of the passage beside the deposit, the worker looks for another clear stance within pickaxe reach inside the same mine.
+`MineOre.MaximumRecoverableAt` gives the survey the original mine reserve by item at a `Cliff`. Surface ore and loose pieces are outside that reserve.
+A surface deposit's loose chips come out of its supply.
+The host saves and sends `Thing.MineExcavated`, partial face work in `Thing.Progress`, and each exposed deposit's remaining ore and `Thing.MineDepositOf`.
+Spent deposits keep their records. A fully excavated passage with no ore left is exhausted.
 Workers use different places across the face, visibly step forward as it recedes, then walk out through the mouth when carrying stone.
 The mine stops advancing when stone output is full and reports once if there is nowhere to take it.
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.

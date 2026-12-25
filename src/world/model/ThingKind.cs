@@ -77,6 +77,7 @@ public enum ThingKind {
     SteelBeam,
     MountainStairs,
     Workshop,
+    FallenTrunk,
     SulfurDeposit,
 }
 

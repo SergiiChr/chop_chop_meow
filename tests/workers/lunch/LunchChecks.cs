@@ -46,10 +46,12 @@ internal static class LunchChecks {
         Require(pumper.Assignment == forge.Id, "lunch should keep the pumper's assignment");
         Require(hauler.Assignment == forge.Id, "lunch should keep the hauler's assignment");
         Require(forge.Heat < World.SteelHeat, "with the crew at lunch the forge should cool below the clear bar");
+        int woodAtLunch = log.Remaining;
         SafeTick(world, At(data.LunchHour + 1) - world.Time + 10);
+        Require(log.Remaining < woodAtLunch, "the woodcutter should resume splitting the Log after lunch");
         // Both forge workers hold the bellows and the haul job: whichever gets to the bellows first pumps.
-        Require(cutter.WorkState == WorkerWorkState.Gathering && new[] { pumper, hauler }.Count(w => w.WorkState == WorkerWorkState.Pumping) == 1,
-                "after lunch workers should walk back to their jobs");
+        Require(new[] { pumper, hauler }.Count(w => w.WorkState == WorkerWorkState.Pumping) == 1,
+                "one forge worker should resume pumping after lunch");
     }
 
     private static void CheckWorkerUsesTheNextFireWhenTheNearestIsUnreachable(GameData data) {

@@ -38,4 +38,7 @@ public readonly record struct MinePassage(Cliff Cliff, float OpenLength) {
     internal Vector2 StrikeFrom(Vector2 point) => At(OpenLength, Math.Clamp(Across(point), -HalfWidth + .15f, HalfWidth - .15f));
     internal Vector2 PlayerStand(Vector2 point) => Depth(point) < 0 && point.DistanceSquaredTo(Door) > .18f
         && Math.Abs(Across(point)) > .35f ? Door : At(OpenLength - StandBack, Math.Clamp(Across(point), -.27f, .27f));
+
+    internal Vector2 DepositStand(Vector2 deposit, Vector2 from) =>
+        !Contains(from) && Math.Abs(Across(from)) > .35f ? Door : At(Depth(deposit));
 }
