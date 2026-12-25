@@ -88,7 +88,7 @@ public sealed class Construction(World world) {
         // A charge may go by a den's mouth: its blast brings the den down.
         if (!below && kind != ThingKind.ExplosiveCharge && world.WolfPatrols.NearStandingDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
         if (kind == ThingKind.MountainStairs) return world.MountainStairs.PlacementBlock(p, rotation);
-        if (!below && world.MountainStairs.Reserved(p, World.Footprint(kind))) return "Leave the mountain stairs clear.";
+        if (!below && world.MountainStairs.Reserved(p, tent ? Tent.HalfSize * Mathf.Sqrt2 : World.Footprint(kind))) return "Leave the mountain stairs clear.";
         if (kind == ThingKind.Tunnel) return world.Tunnel.PlacementBlock(p);
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p)
@@ -160,6 +160,7 @@ public sealed class Construction(World world) {
         };
     }
     private bool LandBlocks(ThingKind kind, Vector2 at, float rotation) {
+        if (kind == ThingKind.Tent) return !world.LandClaims.OwnsFootprint(Tent.RoofAt(at));
         if (LandClaims.At(at) is not LandClaim claim) return false;
         if (kind == ThingKind.Pier) return !world.LandClaims.Owns(claim);
         if (kind == ThingKind.Workshop)

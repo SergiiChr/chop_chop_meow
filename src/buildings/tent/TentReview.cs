@@ -6,12 +6,12 @@ namespace ChopChopMeow;
 /// <summary>A heavy-rain comparison and an isolated Repair duty fixture for the exported showcase.</summary>
 internal sealed class TentReview(World world, WorldView view, SidePanel panel, Control ui) {
     public void Show(string mode) {
-        if (mode is not ("roof" or "inside" or "repair")) throw new ArgumentException("Use roof, inside or repair for --tent-review.");
+        if (mode is not ("build" or "roof" or "inside" or "repair")) throw new ArgumentException("Use build, roof, inside or repair for --tent-review.");
         var center = Terrain.Spawn + new Vector2(0, -3);
         world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Pos.DistanceTo(center) < 9);
-        world.Player = center + new Vector2(0, mode == "roof" ? 2.8f : 1.58f);
+        world.Player = center + new Vector2(0, mode is "build" or "roof" ? 2.8f : 1.58f);
         world.S.WeatherSeed = 17;
-        world.S.Time = world.Weather.RainWindow(1).Start + .1f;
+        world.S.Time = world.Weather.RainWindow(1).Start + (mode == "build" ? -6 : .1f);
 
         var bench = world.Add(ThingKind.Bench, center + new Vector2(-1.12f, -.65f));
         var anvil = world.Add(ThingKind.Anvil, center + new Vector2(.98f, -.66f));
@@ -19,6 +19,13 @@ internal sealed class TentReview(World world, WorldView view, SidePanel panel, C
         var exposed = world.Add(ThingKind.Campfire, center + new Vector2(3.2f, .82f));
         covered.Burn = exposed.Burn = world.Data.CampfireSeconds;
         foreach (var (item, count) in world.Data.Buildings[ThingKind.Tent].Cost) world.S.Backpack.Add(item, count);
+        view.Zoom = Launch.Number("--zoom", 1.45f);
+        world.Tick(0);
+        if (mode == "build") {
+            panel.Open(Page.Build);
+            return;
+        }
+
         var tent = world.Construction.Build(ThingKind.Tent, center)
             ?? throw new InvalidOperationException($"Tent showcase placement failed: {world.Construction.PlacementBlock(ThingKind.Tent, center)}");
 
@@ -37,7 +44,6 @@ internal sealed class TentReview(World world, WorldView view, SidePanel panel, C
         GD.Print($"Tent review: {world.Weather.Rain} rain. Bench {world.Weather.RainAt(bench)}, anvil {world.Weather.RainAt(anvil)}, covered fire {world.Weather.RainAt(covered)}, exposed fire {world.Weather.RainAt(exposed)}.");
         view.GetTree().CreateTimer(world.Data.HourSeconds * .25f + .75f).Timeout += () =>
             GD.Print($"Tent review after 15 in-game minutes: covered fire burning={covered.Burn > 0}, exposed fire burning={exposed.Burn > 0}.");
-        view.Zoom = Launch.Number("--zoom", 1.45f);
         if (Launch.Has("--hide-ui")) ui.Hide();
     }
 }

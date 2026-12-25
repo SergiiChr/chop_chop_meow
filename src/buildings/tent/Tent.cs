@@ -15,6 +15,8 @@ public static class Tent {
     /// <summary>Whether a point on the surface lies under the roof, all the way to the eaves.</summary>
     public static bool Covers(Thing tent, Vector2 at) => tent.CaveFloor == null && InsideRoof(at - tent.Pos);
 
+    internal static Rect2 RoofAt(Vector2 center) => new(center - Vector2.One * HalfSize, Vector2.One * Size);
+
     internal static bool InsideRoof(Vector2 offset, float room = 0) =>
         Math.Abs(offset.X) <= HalfSize + room && Math.Abs(offset.Y) <= HalfSize + room;
 

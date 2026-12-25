@@ -115,7 +115,7 @@ public sealed partial class GameData {
     public Dictionary<ThingKind, BuildingDef> Buildings { get; } = new() {
         [ThingKind.Chest] = new() { Name = "Storage chest", Cost = new() { ["wood"] = 8 }, Description = "Holds 5 stacks of items." },
         [ThingKind.Campfire] = new() { Name = "Campfire", Cost = new() { ["wood"] = 6, ["stone"] = 4 }, Description = "Burns wood. Keeps wolves back until five or more are near." },
-        [ThingKind.Tent] = new() { Name = "Tent", Cost = new() { ["wood"] = 8, ["leaves"] = 12 }, Description = "A 4 × 4 m timber-and-leaf roof. Place it over small stations or build them under it." },
+        [ThingKind.Tent] = new() { Name = "Tent", Cost = new() { ["wood"] = 8, ["leaves"] = 12 }, Description = "A 4 × 4 m timber-and-leaf roof that keeps rain off small stations." },
         [ThingKind.StrawBed] = new() { Name = "Straw bed", Cost = new() { ["leaves"] = 20 }, Description = "Not the best sleep score." },
         [ThingKind.Hut] = new() { Name = "Cabin", Cost = new() { ["wood"] = 20, ["stone"] = 8 }, Description = "Shelter from wolves. Sleep inside at any hour." },
         [ThingKind.Furnace] = new() { Name = "Stone furnace", Cost = new() { ["stone"] = 16, ["wood"] = 6 }, Description = "Smelts iron and tin ore with coal or charcoal; sears meat, bakes bread and makes charcoal over wood, coal or charcoal." },

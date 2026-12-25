@@ -575,7 +575,8 @@ public sealed partial class World {
         BucketPours = new BucketPouring(this); Replaced += BucketPours.Reset;
         Beach = new Beach(this);
         FishSchools = new FishSchools(this);
-        Weather = new Weather(this); Repairs = new Repairs(this);
+        Weather = new Weather(this);
+        Repairs = new Repairs(this);
         FishingRod = new FishingRod(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
