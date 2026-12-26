@@ -1,4 +1,6 @@
+using System;
 using System.Linq;
+using System.Text.Json.Nodes;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -13,6 +15,7 @@ internal static class WolfDeerChecks {
         Test(CheckAFeedingWolfDefendsAPlayersKillAndReturnsAfterTheyRetreat, data);
         Test(CheckTheSavedNightRecordsActualFeedingAndAnEatenDeerYieldsNoMeat, data);
         Test(CheckAPlayerCanRecoverTheMeatFromAnUnguardedDeer, data);
+        Test(CheckDeerFeedingSavesRequireTheNewVersion, data);
         Test(CheckClearingOneOfFiveSavedCarcassesLetsADeerVisitAtDawn, data);
     }
 
@@ -83,6 +86,16 @@ internal static class WolfDeerChecks {
             "the player should get the carcass's meat once, and a player recovering meat should never count as a wolf meal");
     }
 
+    private static void CheckDeerFeedingSavesRequireTheNewVersion(GameData data) {
+        var world = EmptyWorld(data);
+        var save = JsonNode.Parse(world.Serialize())!.AsObject();
+        Require(save["Version"]!.GetValue<int>() > 44, "deer feeding saves need a version older builds will refuse");
+        save["Version"] = 43;
+        bool refused = false;
+        try { world.Deserialize(save.ToJsonString()); } catch (InvalidOperationException e) when (e.Message.Contains("another version", StringComparison.Ordinal)) { refused = true; }
+        Require(refused, "the game should refuse a version 43 save until it is brought forward");
+    }
+
     private static void CheckClearingOneOfFiveSavedCarcassesLetsADeerVisitAtDawn(GameData data) {
         var world = EmptyWorld(data);
         OccupyEveryDeerRoute(world, Field);
@@ -98,6 +111,9 @@ internal static class WolfDeerChecks {
         world.Deer.RecoverMeat(1);
         Require(world.Backpack["raw_meat"] == 4 && world.Deer.Find(1) is { Activity: DeerActivity.Downed, MeatLeft: 0 },
             "recovering the meat should leave the empty body visible until dawn");
+        world.Deserialize(world.Serialize());
+        Require(world.Deer.Find(1) is { Activity: DeerActivity.Downed, MeatLeft: 0 } empty && empty.MeatDepletedDay == world.Day,
+            "loading should keep the body empty and due to clear at dawn");
         var untouched = world.Deer.Find(2)!;
         var position = untouched.Pos;
         RunUntilDawn(world);

@@ -415,10 +415,10 @@ public sealed class SaveState {
     /// <summary>The key of the machine that last started this world, whose player follows the save to another computer.</summary>
     public string Owner { get; set; } = "";
     /// <summary>
-    /// Raised whenever a change would make saves written before it load wrong.
+    /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 43;
+    public int Version { get; set; } = 45;
     public ThingList Things { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
