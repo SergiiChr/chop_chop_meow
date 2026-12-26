@@ -418,8 +418,9 @@ public sealed class SaveState {
     /// Raised whenever a change would make saves written before it load wrong.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 43;
+    public int Version { get; set; } = 44;
     public ThingList Things { get; set; } = new();
+    public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
@@ -575,6 +576,7 @@ public sealed partial class World {
         FishSchools = new FishSchools(this);
         Weather = new Weather(this);
         FishingRod = new FishingRod(this);
+        FishNets = new FishNets(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
         Nettles = new Nettles(this);
         RatBurrows = new RatBurrows(this);
@@ -662,6 +664,7 @@ public sealed partial class World {
     public Beach Beach { get; }
     public FishSchools FishSchools { get; }
     public FishingRod FishingRod { get; }
+    public FishNets FishNets { get; }
     public SteelPipes SteelPipes { get; }
     private readonly Plumbing plumbing;
     private readonly TunnelJobs tunnelJobs;
@@ -3521,6 +3524,7 @@ public sealed partial class World {
         Swings.Tick(dt);
         Shotguns.Tick(dt);
         FishingRod.Tick();
+        FishNets.Tick();
         if (S.Actor.Id != LocalId) {
             // A guest's window sends the gather they hold until word that they are busy, such as with a find's pop-up, reaches it: until then it stops without a word.
             if (!Occupied && Find(S.Actor.GatherTarget) is { IsLoose: false } held) Gather(held, dt);
@@ -3775,7 +3779,7 @@ public sealed partial class World {
             throw new InvalidOperationException("This save holds an invalid wolf in a den.");
         if (loaded.Boars == null || loaded.Boars.Any(b => b == null || !b.Valid()) || loaded.Boars.Select(b => b.Id).Distinct().Count() != loaded.Boars.Count)
             throw new InvalidOperationException("This save holds an invalid Badlands boar.");
-        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Farms.ApplySeason(Season);
@@ -3786,7 +3790,9 @@ public sealed partial class World {
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         Tunnel.ClearEmbeddedActors();
-        foreach (var p in loaded.Absent.Values) { TidyHotbar(p); Piers.Release(p); p.FishingCast = null; p.FishingCatch = null; }
+        foreach (var p in loaded.Absent.Values) {
+            TidyHotbar(p); Piers.Release(p); p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;
+        }
         // A server sends this player away again until each player joins.
         var local = loaded.Actor;
         loaded.Absent.Remove(local.Key);

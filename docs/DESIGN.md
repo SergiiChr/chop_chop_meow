@@ -477,6 +477,10 @@ Rendering and sound:
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
+| `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
+| `src/fishing/display/FishNetHandlingView.cs`, `src/fishing/display/FishNetCastPose.cs` | The rowboat cast and haul |
+| `src/fishing/display/FishNetLandingView.cs`, `src/fishing/display/FishNetView.cs` | The net entering the sea, its spray and foam, and the float that marks the deployed net |
+| `src/fishing/display/FishNetShape.cs` | The folded Nettle fish net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
@@ -2760,6 +2764,27 @@ A refused handoff leaves the assembly available to retry.
 
 The mine cart, car, Steam engine and Automaton use their own project definitions and models. For the first Steam engine, the Industrial coke furnace casts the cylinders and flywheels, and existing manual metalworking supplies the Steel parts and Steel sheets. The Steam press comes after the first engine.
 The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
+
+### Sea net fishing
+
+A crafting bench weaves 20 Nettle fish line into one Nettle fish net. The tool rack accepts the net and makes it available as a tool.
+A player seated in an upright rowboat at sea sets the equipped net within four metres, in water that `FishSchools.WaterAt` and `FishSchools.SchoolAt` identify as a sea fish school.
+The hull and net must both be short of `OffshoreWater.IsDangerous` at `BoatHullPlan.RoughWaterLimit`.
+The ordinary round trip from a finished Pier to the outer sea school and back stays inside that limit.
+
+`FishNets` records a fixed position and the world time at which the net finishes filling, one in-game hour after setting it.
+A successful cast starts from the bench. The caster braces both boots on the rowboat floor, shifts their weight, and sweeps the net out sideways with both hands.
+The low hand gives the weighted rim momentum while the high hand keeps the line. The trailing parts lag behind and the fine mesh fans out into a wide, uneven shape before settling.
+The weighted rim touches down in sections. Each contact throws up a little spray and sends a broken band of foam and a ripple across the water as the spread net sinks below the surface.
+The low cork float stays on the surface and rolls with the water. Its painted band starts orange and turns green when the net has filled.
+The rider pulls up the center of the net, then the wet rim draws in beneath it as the net and fish clear the boat's side.
+Other players see the cast and haul. Loading a save starts with the net in its saved state.
+Either seat can lift a ready net within reach when a school occupies its spot. The server gives four Raw fish and returns the net only when both fit in the backpack.
+The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
+Deployed nets are saved in version 44. An older build refuses the save even when every net has been set and the backpack no longer holds one.
+To bring a version-43 save from main forward by hand, set its top-level `Version` to 44. A save with no `FishNets` field starts with no deployed nets.
+
+School depletion and replenishment are open. The net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
 ### Pier and dry dock
 
