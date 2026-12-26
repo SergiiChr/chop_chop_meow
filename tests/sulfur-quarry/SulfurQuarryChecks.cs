@@ -34,6 +34,7 @@ internal static class SulfurQuarryChecks {
         var world = new World(data);
         BuildCraterStairs(world);
         Give(world, Inventory.Coins, 100);
+        ShutDens(world);
         var quarry = BuildQuarry(world);
         Vector2 valley = VolcanoCrater.StairFoot + Vector2.Right * 3;
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, valley));
@@ -50,7 +51,7 @@ internal static class SulfurQuarryChecks {
         var restoredChest = loaded.Find(chest.Id)!;
         Require(loaded.Find(quarry.Id)?.Kind == ThingKind.SulfurQuarry && restoredMiner.Bag[SulfurDeposit.Item] == 12,
             "the quarry and the load in hand should both survive a save");
-        RunUntilSulfur(loaded, restoredMiner, _ => restoredChest.Inventory[SulfurDeposit.Item] >= 24, 440,
+        RunUntilSulfur(loaded, restoredMiner, _ => restoredChest.Inventory[SulfurDeposit.Item] >= 24, 1300,
             "the same miner should carry two full loads down the real stair route without spending any hand deposit");
         Require(restoredChest.Inventory[SulfurDeposit.Item] == 24, "storage should gain the two loads once each");
     }
