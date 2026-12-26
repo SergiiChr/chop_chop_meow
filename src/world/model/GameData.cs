@@ -573,6 +573,7 @@ public sealed partial class GameData {
             ThingKind.Tree => "Tree",
             ThingKind.FallenTrunk => "Fallen trunk",
             ThingKind.Log => "Log",
+            ThingKind.LoosePlanks => Name(HandheldSaw.Planks),
             ThingKind.SteelBeam => "Steel beam",
             ThingKind.Hole => "Hole",
             ThingKind.LeafSpot => "Leaf spot",

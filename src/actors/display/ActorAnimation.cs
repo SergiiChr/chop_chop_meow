@@ -72,7 +72,8 @@ public enum ActorAction {
     /// <summary>Standing or stepping any way with a shotgun held at the shoulder, or lowered across the body in a sprint.</summary>
     Aim,
     /// <summary>Leaning on a weapon station's press lever to hold it down, and letting it up between shells.</summary>
-    PressLever
+    PressLever,
+    SawLog
 }
 
 /// <summary>
@@ -169,6 +170,7 @@ public static class ActorAnimation {
         ActorAction.CutStoneBricks => .8f,
         ActorAction.Dig => 1.1f,
         ActorAction.Rake => RakeStroke.Seconds,
+        ActorAction.SawLog => SawStroke.Seconds,
         ActorAction.Glassblow => 1.45f,
         ActorAction.Hop => Ferries.HopSeconds,
         ActorAction.Aim => 3,
@@ -241,6 +243,7 @@ public static class ActorAnimation {
         ActorAction.Grind => "mortar",
         ActorAction.Dig => "steel_shovel",
         ActorAction.Rake => "rake",
+        ActorAction.SawLog => HandheldSaw.Item,
         ActorAction.NetSwing => "bug_net",
         _ => WeaponSwing.Of(action)?.Item
     };
@@ -751,6 +754,8 @@ public static class ActorAnimation {
                 return AxeSwingPose(p);
             case ActorAction.Rake:
                 return RakeStroke.PoseAt(p, aim?.Mark);
+            case ActorAction.SawLog:
+                return SawStroke.Pose(p);
             case ActorAction.Gather:
                 return Keys(p, GatherKeys);
             case ActorAction.PickUp:
@@ -979,7 +984,7 @@ public static class ActorAnimation {
         ActorAction.Chop or ActorAction.SteelChop or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep
             or ActorAction.Mine or ActorAction.SteelMine or ActorAction.CutGroundedWood or ActorAction.Pump or ActorAction.PumpWater or ActorAction.Hammer or ActorAction.CutStoneBricks or ActorAction.Pack or ActorAction.Grind
             or ActorAction.Attack or ActorAction.Kindle or ActorAction.TorchSwing or ActorAction.Knock or ActorAction.Rake or ActorAction.NetSwing or ActorAction.TwistRope
-            or ActorAction.Glassblow or ActorAction.PressLever => StanceFeet,
+            or ActorAction.Glassblow or ActorAction.PressLever or ActorAction.SawLog => StanceFeet,
         ActorAction.Gather => SquatFeet,
         ActorAction.Craft or ActorAction.KindleFuse => CraftFeet,
         ActorAction.Perch => PerchFeet,
@@ -1600,13 +1605,15 @@ public static class ActorAnimation {
         Inventory backpack,
         bool sprinting = false,
         RecipeDef? crafting = null,
-        bool fitting = false) {
+        bool fitting = false,
+        string? selected = null) {
         if (moving && Barrel.FilledIn(backpack) != null) return ActorAction.Walk;
         if (moving) return sprinting ? ActorAction.Run : ActorAction.Jog;
         if (!gathering || resourceKind == null) return crafting == null ? ActorAction.Idle : crafting.Tool == "mortar" ? ActorAction.Grind : ActorAction.Craft;
 
         return resourceKind switch {
             ThingKind.Tree => backpack["steel_axe"] > 0 ? ActorAction.SteelChop : ActorAction.Gather,
+            ThingKind.Log when selected == HandheldSaw.Item && backpack[HandheldSaw.Item] > 0 => ActorAction.SawLog,
             ThingKind.Log or ThingKind.FallenTrunk => backpack["steel_axe"] > 0 ? ActorAction.CutGroundedWood : ActorAction.Idle,
             ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter => backpack["steel_pick"] > 0 ? ActorAction.SteelMine : ActorAction.Gather,
             ThingKind.LeafSpot when backpack["rake"] > 0 => ActorAction.Rake,

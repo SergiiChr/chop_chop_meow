@@ -73,6 +73,7 @@ public partial class IconRender : Node {
         "rake" or "steel_shovel" => new Basis(Vector3.Right, Mathf.DegToRad(135)) * new Basis(Vector3.Up, Mathf.DegToRad(90)),
         // These tools point along +Z, so they turn to lie across the icon with the tip at the upper right.
         Shotguns.Item or FishingRod.Item => new Basis(Vector3.Up, Mathf.DegToRad(110)) * new Basis(Vector3.Right, Mathf.DegToRad(-32)),
+        HandheldSaw.Item => new Basis(Vector3.Up, Mathf.DegToRad(110)) * new Basis(Vector3.Right, Mathf.DegToRad(-31)),
         // The torch is built along +Z toward its flame.
         "torch" => new Basis(Vector3.Right, Mathf.DegToRad(-135)),
         Bucket.Item => new Basis(Vector3.Up, Mathf.DegToRad(30)),
@@ -89,6 +90,7 @@ public partial class IconRender : Node {
             PageShape.Icon => Direction(89, 0),
             // Fallen leaves lie flat, so they are seen from higher up.
             "leaves" => Direction(60, 45),
+            HandheldSaw.Item => Direction(15, 15),
             _ => Direction(GamePitch, 45),
         };
         camera.Basis = Basis.LookingAt(-back, Vector3.Up);
