@@ -5,6 +5,10 @@ namespace ChopChopMeow;
 /// <summary>A real oven batch with staged supplies and a known first loading outcome for review.</summary>
 internal static class CokeOvenReview {
     internal static void Stage(World world, WorldView view, SidePanel panel, Control ui, string mode) {
+        if (mode == "metalworking") {
+            StageMetalworking(world, view);
+            return;
+        }
         Vector2 at = Terrain.Spawn + new Vector2(1, -3);
         world.S.Things.RemoveAll(t => t.Pos.DistanceSquaredTo(at) < 36);
         world.S.Time = world.Data.DaySeconds * .22f;
@@ -45,5 +49,19 @@ internal static class CokeOvenReview {
         view.Zoom = Launch.Number("--zoom", 3.2f);
         if (mode == "player" || Launch.Has("--panel")) panel.Select(oven);
         if (Launch.Has("--hide-ui")) ui.Hide();
+    }
+
+    /// <summary>Starts at the newly revealed goal with spending money and a post served by Town.</summary>
+    private static void StageMetalworking(World world, WorldView view) {
+        Vector2 at = Terrain.Point(Terrain.Waterline(0) - 10, 0);
+        world.S.Things.RemoveAll(t => t.Pos.DistanceSquaredTo(at) < 25 && t.Kind != ThingKind.Water);
+        world.S.Time = world.Data.DaySeconds * .22f;
+        world.Add(ThingKind.Signpost, at);
+        world.Player = at - Terrain.Seaward * 1.3f;
+        world.S.Backpack.Add(Inventory.Coins, 100);
+        world.Schematics.ReachTimberLimit();
+        world.Look();
+        view.CameraOn = at;
+        view.Zoom = Launch.Number("--zoom", 1.8f);
     }
 }

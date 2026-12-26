@@ -11,6 +11,7 @@ internal static class CokeOvenChecks {
         Test(CheckOvenModelStaysWithinTheBuildingTriangleCeiling);
         Test(CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksThePlan, data);
         Test(CheckOvenPlanNeedsItsSchematicAndLeavesRoomAtAllFourRotations, data);
+        Test(CheckAnExistingSettlementLoadsWithoutOvenState, data);
         Test(CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence, data);
         Test(CheckOrdinaryWorkersCanLoadTheHatchOrFall, data);
         Test(CheckASkilledWorkerLoadsSafelyEvenOnTheFatalDraw, data);
@@ -69,6 +70,23 @@ internal static class CokeOvenChecks {
         }
     }
 
+    private static void CheckAnExistingSettlementLoadsWithoutOvenState(GameData data) {
+        var world = EmptyWorld(data);
+        var chest = world.Add(ThingKind.Chest, OvenSite);
+        chest.Inventory.Add("coal", 4);
+        var worker = AddWorker(world, OvenSite + Vector2.Right * 2, WorkerTier.Motivated);
+        world.SetDuty(worker, chest, JobKind.Haul, true);
+
+        // An oven-free settlement writes the same save fields that main wrote before this feature.
+        string save = world.Serialize();
+        Require(!save.Contains("\"CokeOvenLoading\""), "An oven-free save should omit the new loading field.");
+        world.Deserialize(save);
+        var loaded = world.Workers.Single(w => w.Id == worker.Id);
+        Require(world.Find(chest.Id)?.Inventory["coal"] == 4 && loaded.Tier == WorkerTier.Motivated
+            && World.HasDuty(loaded, chest.Id, JobKind.Haul), "Existing items, worker tiers and jobs should survive the read.");
+        Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden, "Existing saves should start with Metalworking locked.");
+    }
+
     private static void CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence(GameData data) {
         var world = EmptyWorld(data);
         var oven = Oven(world);
@@ -112,7 +130,7 @@ internal static class CokeOvenChecks {
 
         world.SetDuty(surviving, oven, JobKind.LoadCokeOven, false);
         LoadCoal(world, oven);
-        var falling = Loader(world, oven, WorkerTier.Faster, fall: true);
+        var falling = Loader(world, oven, WorkerTier.Motivated, fall: true);
         WorkerSafetyIncident? shown = null;
         world.WorkerSafety.Incident += incident => shown = incident;
         SafeTick(world, 9, until: () => shown != null);
