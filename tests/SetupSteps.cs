@@ -226,6 +226,15 @@ internal static class SetupSteps {
             });
     }
 
+    /// <summary>Provides a lone visitor for the final multiplayer hunt even if earlier nights left carcasses on its route.</summary>
+    public static ValleyDeer PlaceLoneDeer(World world) {
+        world.S.ValleyDeer.Clear();
+        world.S.NextDeerVisit = world.Time + world.Data.HourSeconds;
+        var deer = new ValleyDeer { Id = 1, Route = 0, Antlers = true };
+        world.S.ValleyDeer.Add(deer);
+        return deer;
+    }
+
     /// <summary>Takes wolves away, which the game does only at dawn or on a respawn.</summary>
     public static void RemoveWolves(World world, Predicate<Wolf> match) => world.S.Wolves.RemoveAll(match);
 
