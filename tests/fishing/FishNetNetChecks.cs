@@ -19,11 +19,15 @@ public partial class Game {
         await Until(() => guest.BoatStep == BoatStep.None, "the guest taking their seat");
         Hosted.As(guest, () => SkipVoyage(Hosted, boat));
         Signal("guest-near-sea-school");
+        await HoldFishNetHandling(guest, collecting: false);
         await Signaled("guest-saw-fish-net");
+        guest.FishNetHandling = null;
         Require(Hosted.FishNets.Deployed.Count == 1 && guest.Backpack[FishNets.Item] == 0,
             "the host should store the deployed net and spend it from the guest's backpack");
         SkipClock(Hosted, Hosted.Data.HourSeconds);
+        await HoldFishNetHandling(guest, collecting: true);
         await Signaled("guest-saw-fish-catch");
+        guest.FishNetHandling = null;
         Require(Hosted.FishNets.Deployed.Count == 0 && guest.Backpack[FishingRod.RawFish] == 4 && guest.Backpack[FishNets.Item] == 1,
             "the host should remove the float and put the net and catch in the guest's backpack");
         boat.Pos = Hosted.Boats.DockPoint(pier, 2);
@@ -36,6 +40,15 @@ public partial class Game {
         });
         RemoveThings(Hosted, t => t == boat || t == pier || t == chest);
         Warp(guest, guestStart);
+    }
+
+    /// <summary>
+    /// Keeps a throw or haul at its start.
+    /// Either lasts about a second, so a guest that stalls would only see the net after it.
+    /// </summary>
+    private async Task HoldFishNetHandling(PlayerState guest, bool collecting) {
+        await Until(() => guest.FishNetHandling?.Collecting == collecting, collecting ? "the guest hauling the net in" : "the guest throwing the net");
+        guest.FishNetHandling = guest.FishNetHandling!.Value with { StartedAt = Hosted.Time + Hosted.Data.HourSeconds };
     }
 
     private async Task GuestSetsAndRetrievesFishNet() {
