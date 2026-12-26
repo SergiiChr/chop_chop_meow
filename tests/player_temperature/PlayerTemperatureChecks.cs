@@ -112,15 +112,16 @@ public static class PlayerTemperatureChecks {
     }
 
     private static void CheckAMovingShadowRecoversACollapsedPlayer(GameData data) {
-        var world = BeforePeakSun(data, MountainShadow);
+        var world = BeforePeakSun(data, MovingCabinShadow);
+        world.Add(ThingKind.Hut, CabinSite);
         SafeTick(world, data.HourSeconds * 3, step: .25f);
         Require(world.Temperature is { Collapse: TemperatureCollapseCause.Heat, SunExposure: SunExposure.DirectSun },
-            $"the mountain spot should still be open at collapse, got {world.Temperature}");
+            $"the spot beside the cabin should still be open at collapse, got {world.Temperature}");
         SafeTick(world, data.HourSeconds, step: .25f, until: () => world.Dead || world.Temperature.Recovering);
-        Require(world.Player == MountainShadow && world.Temperature is { Recovering: true, SunExposure: SunExposure.Shade, Trend: TemperatureTrend.Cooling },
-            $"the mountain's moving shadow should reach the unconscious player before they die, got {world.Temperature} at {world.Hour:0.00}");
+        Require(world.Player == MovingCabinShadow && world.Temperature is { Recovering: true, SunExposure: SunExposure.Shade, Trend: TemperatureTrend.Cooling },
+            $"the cabin's moving shadow should reach the unconscious player before they die, got {world.Temperature} at {world.Hour:0.00}");
         SafeTick(world, data.HourSeconds * 3.1f, step: .25f, until: () => !world.Downed);
-        Require(!world.Downed && world.Player == MountainShadow, "the player should regain consciousness without being moved");
+        Require(!world.Downed && world.Player == MovingCabinShadow, "the player should regain consciousness without being moved");
     }
 
     private static void CheckAutumnSunLetsAReturningPlayerRecover(GameData data) {
