@@ -16,6 +16,8 @@ public static class PlayerTemperatureChecks {
         Test(CheckOneMoreHourOfSunKillsAfterRepeatedLoads, data);
         Test(CheckAMovingShadowRecoversACollapsedPlayer, data);
         Test(CheckAutumnSunLetsAReturningPlayerRecover, data);
+        Test(CheckTemperatureLoadsWithoutCollapseFields, data);
+        Test(CheckCollapseTravelsInTheTemperatureUpdate, data);
         Test(CheckDangerousColdRecoversBesideABurningFire, data);
         Test(CheckDangerousColdRecoversInsideACabin, data);
         Test(CheckHostAndGuestKeepTheirOwnTemperatureAfterLoading, data);
@@ -134,6 +136,37 @@ public static class PlayerTemperatureChecks {
         world.Tick(.25f);
         Require(returned.TemperatureReading is { SunExposure: SunExposure.DirectSun, Recovering: true },
             "the player should still be down after rejoining and the autumn sun should let them cool");
+    }
+
+    private static void CheckTemperatureLoadsWithoutCollapseFields(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = CabinShadow;
+        SkipClock(world, 90 * data.DaySeconds + data.HourSeconds * 5 - world.Time);
+        world.Tick(data.HourSeconds / 4);
+        var winter = world.Temperature;
+        string save = world.Serialize();
+        Require(!save.Contains("\"TemperatureCollapse\"") && !save.Contains("\"UninterruptedTemperatureExposure\"") && !save.Contains("\"TemperatureExposureAfterCollapse\""),
+            "a standing player without continuous exposure should save in the format that predates collapse");
+        world.Deserialize(EmptyWorld(data).Serialize());
+        world.Deserialize(save);
+        Require(world.Player == CabinShadow && world.Temperature == winter && !world.Downed,
+            "loading a save without collapse fields should keep the player's existing temperature and position");
+    }
+
+    private static void CheckCollapseTravelsInTheTemperatureUpdate(GameData data) {
+        var world = BeforePeakSun(data, CabinShadow);
+        SafeTick(world, data.HourSeconds * 3.5f, step: .25f);
+        var updates = new WorldUpdates();
+        var entries = updates.Capture(world);
+        int id = world.Me.Id;
+        var player = WorldUpdates.Read<PlayerState>(entries[new EntryKey(EntryKey.Player, id)]);
+        var temperature = WorldUpdates.Read<PlayerTemperature>(entries[new EntryKey(EntryKey.Temperature, id)]);
+        Require(temperature == world.Temperature && temperature.Collapse == TemperatureCollapseCause.Heat,
+            "the separate temperature update should tell the guest the player collapsed from heat");
+        Require(player.TemperatureReading == default && player.TemperatureExposureAfterCollapse == 0,
+            "the player update should carry neither the temperature reading nor the server's exposure clock");
+        SafeTick(world, data.HourSeconds * .51f, step: .25f);
+        Require(world.Dead, "sending updates should preserve the server's remaining exposure time");
     }
 
     private static void CheckDangerousColdRecoversBesideABurningFire(GameData data) {
