@@ -29,6 +29,10 @@ internal static class VolcanoCraterReview {
         if (scene == "quarry") {
             panel.Close();
             StageQuarry(world, panel);
+            if (Launch.Has("--hide-ui") && !Launch.Has("--quarry-haul") && !Launch.Has("--quarry-delivery")) {
+                view.CameraOn = VolcanoCrater.Center.Round();
+                view.CameraPitch = 68;
+            }
         }
         world.Look();
         view.Zoom = Launch.Number("--zoom", scene == "built" ? .119f : 1);
@@ -92,6 +96,7 @@ internal static class VolcanoCraterReview {
 
     /// <summary>Sets up a crew and an empty settlement chest. The miners produce and deliver the Sulfur during the review.</summary>
     private static void StageQuarry(World world, SidePanel panel) {
+        world.Player = VolcanoCrater.Center.Round() + new Vector2(2.85f, 1.45f);
         var quarry = world.Construction.Build(ThingKind.SulfurQuarry, VolcanoCrater.Center.Round())
             ?? throw new InvalidOperationException("The crater floor could not take the Sulfur quarry.");
         var valley = VolcanoCrater.StairFoot + Vector2.Right * 3;
@@ -103,7 +108,7 @@ internal static class VolcanoCraterReview {
             var worker = new Worker {
                 Id = world.S.NextId++,
                 Name = $"Quarry worker {i + 1}",
-                Pos = solo ? valley : quarry.Pos + new Vector2(1 - i, 1.9f + i * .22f),
+                Pos = solo ? valley : quarry.Pos + new Vector2((i - 1) * .45f, 2.35f + i * .25f),
                 Tool = "steel_pick",
             };
             world.S.Workers.Add(worker);

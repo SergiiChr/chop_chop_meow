@@ -12,7 +12,7 @@ public partial class Game {
     private async Task HostRunsGuestQuarry(PlayerState guest) {
         var center = SulfurQuarrySteps.CraterFloor;
         var home = guest.Pos;
-        Warp(guest, center + Vector2.Right * 2);
+        Warp(guest, center + Vector2.Right * 3.25f);
         Signal("sulfur-quarry-site");
         await Until(() => Hosted.ThingsOf(ThingKind.SulfurQuarry).Count == 1, "the guest placing the quarry on the host");
         var quarry = Hosted.ThingsOf(ThingKind.SulfurQuarry)[0];
@@ -31,13 +31,18 @@ public partial class Game {
         await CloseWithEsc();
         await Signaled("sulfur-quarry-site");
         var center = SulfurQuarrySteps.CraterFloor;
-        await Until(() => world.Player.DistanceTo(center + Vector2.Right * 2) < .04f, "the guest reaching the quarry site");
+        await Until(() => world.Player.DistanceTo(center + Vector2.Right * 3.25f) < .04f, "the guest reaching the quarry site");
         int siteWarp = world.Me.Warp;
         await KeyStroke(Key.B);
         await DoubleClick("build_sulfur_quarry");
+        float uncut = world.WalkingHeight(center);
         await Click(view.Screen(center, world.WalkingHeight(center)));
         await Until(() => world.ThingsOf(ThingKind.SulfurQuarry).Count == 1, "the guest receiving the completed quarry");
         var quarry = world.ThingsOf(ThingKind.SulfurQuarry)[0];
+        Require(world.WalkingHeight(center) < uncut - .8f && world.CanStand(center) && !world.CanStand(center + Vector2.Right * 2),
+            "the guest should enter the lower working floor and stop at the terraced wall");
+        Require(view.TryGroundPoint(view.Screen(center, world.WalkingHeight(center)), out var hit) && hit.DistanceTo(center) < .02f,
+            "the pointer should reach the bottom of the cut");
         await Until(() => Named("output_sulfur") != null, "the quarry output slot appearing after placement");
         await Until(() => world.Workers.Any(w => w.Assignment == quarry.Id && w.WorkState == WorkerWorkState.Digging && w.Timer > 0),
             "the guest receiving the breaking movement and its time");

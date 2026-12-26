@@ -150,6 +150,11 @@ internal sealed class WalkSearch(World world) {
                     foreach (var post in Tent.PostOffsets) AddObstacle(thing, thing.Pos + post, Tent.PostRadius);
                     continue;
                 }
+                if (kind == ThingKind.SulfurQuarry) {
+                    foreach (var rock in SulfurQuarry.RockCenters) AddObstacle(thing, thing.ToWorld(rock), SulfurQuarry.RockRadius);
+                    AddObstacle(thing, thing.ToWorld(SulfurQuarry.Bin), SulfurQuarry.BinRadius);
+                    continue;
+                }
                 AddObstacle(thing, thing.Pos, radius);
                 if (kind == ThingKind.Reinforced)
                     AddObstacle(thing, thing.ToWorld(World.BellowsFootprintOffset), World.BellowsFootprintRadius);

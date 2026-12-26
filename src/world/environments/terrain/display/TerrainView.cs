@@ -217,9 +217,10 @@ internal sealed class TerrainView {
 
     private readonly List<MountainStairSegment> mountainStairCuts = new();
     private readonly HashSet<Vector2I> changedMountainTiles = new();
+    private Vector2? quarryCenter;
 
-    /// <summary>Cuts the rock beneath carved segments, and restores samples from a previous settlement when it is replaced.</summary>
-    internal void MountainStairCuts(ListView<Thing> sites) {
+    /// <summary>Cuts the mountain under the stairs and quarry, restoring the old ground when either disappears.</summary>
+    internal void MountainCuts(ListView<Thing> sites, Vector2? quarry) {
         int matches = 0;
         foreach (var site in sites) {
             if (site.MountainStairStage == MountainStairStage.Marked) continue;
@@ -229,9 +230,14 @@ internal sealed class TerrainView {
         }
         int cuts = 0;
         foreach (var site in sites) if (site.MountainStairStage != MountainStairStage.Marked) cuts++;
-        if (matches == cuts && matches == mountainStairCuts.Count) return;
+        if (matches == cuts && matches == mountainStairCuts.Count && quarry == quarryCenter) return;
 
         changedMountainTiles.Clear();
+        if (quarryCenter != quarry) {
+            if (quarryCenter is Vector2 old) MarkQuarryTiles(old);
+            if (quarry is Vector2 next) MarkQuarryTiles(next);
+            quarryCenter = quarry;
+        }
         for (int i = matches; i < mountainStairCuts.Count; i++) MarkMountainTiles(mountainStairCuts[i]);
         mountainStairCuts.RemoveRange(matches, mountainStairCuts.Count - matches);
         foreach (var site in sites) {
@@ -243,9 +249,17 @@ internal sealed class TerrainView {
         }
         foreach (var tile in changedMountainTiles) {
             float rock = ValleyGround.StairCutHeight(tile, ValleyGround.Sample(tile.X, tile.Y), mountainStairCuts);
+            if (quarry is Vector2 center) rock = SulfurQuarry.CutHeight(tile, center, rock);
             data.Call("set_height", To3(tile), rock);
         }
         data.Call("update_maps", HeightMaps);
+    }
+
+    private void MarkQuarryTiles(Vector2 center) {
+        int reach = Mathf.CeilToInt(SulfurQuarry.Rim);
+        var middle = (Vector2I)center.Floor();
+        for (int z = -reach; z <= reach; z++)
+            for (int x = -reach; x <= reach; x++) changedMountainTiles.Add(middle + new Vector2I(x, z));
     }
 
     private void MarkMountainTiles(MountainStairSegment segment) {

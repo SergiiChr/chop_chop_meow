@@ -8,6 +8,8 @@ using static WorldSteps;
 
 internal static class SulfurQuarryChecks {
     internal static void Run(GameData data) {
+        Test(CheckTheStockedQuarryFitsTheModelBudget);
+        Test(CheckTheRoundCutHasAWorkingFloorAndAnOpenEntrance, data);
         Test(CheckTheQuarryNeedsAnOpenSiteAndAnEquippedCrew, data);
         Test(CheckEachMinerWorksASeparateFaceAndCarriesToTheBin, data);
         Test(CheckTheCrewBringsRepeatedLoadsDownTheStairsAfterReloading, data, slow: true);
@@ -15,11 +17,39 @@ internal static class SulfurQuarryChecks {
         Test(CheckSteadyQuarryWorkAllocatesNothing, data);
     }
 
+    private static void CheckTheStockedQuarryFitsTheModelBudget() {
+        var quarry = new SulfurQuarryProp();
+        quarry.ShowStock(Worker.BagStack);
+        int triangles = ModelSteps.Triangles(quarry.Root, visibleOnly: true);
+        quarry.Root.Free();
+        Require(triangles is > 0 and <= 2500, $"the quarry with a full bin should fit the building triangle ceiling, got {triangles}");
+    }
+
+    private static void CheckTheRoundCutHasAWorkingFloorAndAnOpenEntrance(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = CraterFloor + Vector2.Right * 3.25f;
+        float original = world.WalkingHeight(CraterFloor);
+        var quarry = BuildQuarry(world, Mathf.Pi / 2);
+        Require(world.WalkingHeight(quarry.Pos) < original - .8f, "the working floor should be cut below the crater");
+        var entrance = quarry.ToWorld(new Vector2(0, 3.3f));
+        Require(world.CanStand(quarry.Pos) && world.CanStand(entrance), "the floor and the entrance beside the bin should be open");
+        var step = (quarry.Pos - entrance).Normalized() * .15f;
+        for (int i = 0; i < 22; i++) entrance = world.Slide(entrance, step);
+        Require(entrance.DistanceTo(quarry.Pos) < .02f, "a player should be able to walk in through the opening");
+        foreach (var rock in new Vector2[] { new(-2, 0), new(2, 0), new(0, -2) })
+            Require(!world.CanStand(quarry.ToWorld(rock)), "the terraces should block walking on both sides and along the back");
+        var insideRock = quarry.ToWorld(new Vector2(0, -1.7f));
+        var clear = world.Slide(insideRock, (quarry.Pos - insideRock).Normalized() * .08f);
+        Require(clear.DistanceTo(quarry.Pos) < insideRock.DistanceTo(quarry.Pos), "a player saved at the rock edge should be able to step out");
+        Require(world.Construction.Dismantle(quarry) && Mathf.IsEqualApprox(world.WalkingHeight(CraterFloor), original),
+            "taking the quarry down should restore the crater floor");
+    }
+
     private static void CheckTheQuarryNeedsAnOpenSiteAndAnEquippedCrew(GameData data) {
         var world = EmptyWorld(data);
         Require(world.Construction.Build(ThingKind.SulfurQuarry, Terrain.Spawn + new Vector2(2, 0)) == null,
             "the quarry should be refused on the valley floor");
-        world.Player = CraterFloor + Vector2.Right * 2;
+        world.Player = CraterFloor + Vector2.Right * 3.25f;
         var quarry = BuildQuarry(world);
         Require(world.Construction.Build(ThingKind.SulfurQuarry, CraterFloor + Vector2.Up * 2) == null,
             "the crater should have room for one quarry plan");
@@ -33,9 +63,9 @@ internal static class SulfurQuarryChecks {
 
     private static void CheckEachMinerWorksASeparateFaceAndCarriesToTheBin(GameData data) {
         var world = EmptyWorld(data);
-        world.Player = CraterFloor + Vector2.Right * 2;
+        world.Player = CraterFloor + Vector2.Right * 3.25f;
         var quarry = BuildQuarry(world);
-        var crew = Enumerable.Range(0, 3).Select(i => AddWorker(world, quarry.Pos + new Vector2((i - 1) * .85f, 1.8f))).ToArray();
+        var crew = Enumerable.Range(0, 3).Select(i => AddWorker(world, quarry.Pos + new Vector2((i - 1) * .44f, 2.45f))).ToArray();
         foreach (var miner in crew) {
             miner.Tool = "steel_pick";
             world.SetDuty(miner, quarry, JobKind.Mine, true);
@@ -87,9 +117,9 @@ internal static class SulfurQuarryChecks {
 
     private static void CheckAHaulerTakesSulfurBeforeTheQuarryOutputFills(GameData data) {
         var world = EmptyWorld(data);
-        world.Player = CraterFloor + Vector2.Right * 2;
+        world.Player = CraterFloor + Vector2.Right * 3.25f;
         var quarry = BuildQuarry(world);
-        var chest = TakeEverything(world, world.Add(ThingKind.Chest, CraterFloor + Vector2.Right * 3));
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, CraterFloor + Vector2.Down * 4));
         var miner = AddWorker(world, CraterFloor + Vector2.Down * 1.6f);
         miner.Tool = "steel_pick";
         world.SetDuty(miner, quarry, JobKind.Mine, true);
@@ -103,7 +133,7 @@ internal static class SulfurQuarryChecks {
 
     private static void CheckSteadyQuarryWorkAllocatesNothing(GameData data) {
         var world = EmptyWorld(data);
-        world.Player = CraterFloor + Vector2.Right * 2;
+        world.Player = CraterFloor + Vector2.Right * 3.25f;
         var quarry = BuildQuarry(world);
         var miner = AddWorker(world, CraterFloor + Vector2.Down * 1.6f);
         miner.Tool = "steel_pick";

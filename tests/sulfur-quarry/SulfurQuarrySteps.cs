@@ -18,12 +18,12 @@ internal static class SulfurQuarrySteps {
             SupplyAndFit(world, stairs);
             WalkPlayerTo(world, segment.Landing);
         }
-        WalkPlayerTo(world, CraterFloor + VolcanoCrater.TowardValley * 2);
+        WalkPlayerTo(world, CraterFloor + VolcanoCrater.TowardValley * 3.25f);
     }
 
-    internal static Thing BuildQuarry(World world) {
-        var quarry = world.Construction.Build(ThingKind.SulfurQuarry, CraterFloor);
-        Require(quarry != null, $"the Sulfur quarry should build from the crater floor: {world.Construction.PlacementBlock(ThingKind.SulfurQuarry, CraterFloor)}");
+    internal static Thing BuildQuarry(World world, float rotation = 0) {
+        var quarry = world.Construction.Build(ThingKind.SulfurQuarry, CraterFloor, rotation);
+        Require(quarry != null, $"the Sulfur quarry should build from the crater floor: {world.Construction.PlacementBlock(ThingKind.SulfurQuarry, CraterFloor, rotation: rotation)}");
         return quarry;
     }
 

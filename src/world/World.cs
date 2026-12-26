@@ -576,7 +576,7 @@ public sealed partial class World {
         SulfurQuarry = new SulfurQuarry(this);
         LandClaims = new LandClaims(this);
         MountainStairs = new MountainStairs(this);
-        WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs); WalkingSurfaces.Add(new VolcanoCrater());
+        WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs); WalkingSurfaces.Add(new VolcanoCrater(SulfurQuarry));
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SeasonChanged += Farms.ApplySeason;
         SteelPipes = new SteelPipes(this);
@@ -1029,11 +1029,11 @@ public sealed partial class World {
     /// <summary>Ground to stand on out of the lake's shallows, as the spots a building is worked from need.</summary>
     public bool CanStandDry(Vector2 p) => CanStand(p) && !Terrain.InLake(p) && !BadlandsTerrain.InWater(p);
 
-    internal bool CanStand(Vector2 p, Thing? except, Vector2? leavingBellows = null) {
+    internal bool CanStand(Vector2 p, Thing? except, Vector2? leaving = null) {
         if (!GroundOpen(p)) return false;
         foreach (var kind in Blockers)
             foreach (var t in S.Things.Of(kind))
-                if (t.CaveFloor == null && t != except && Blocks(t, p, leavingBellows) && !WalkingSurfaces.BelongsTo(t, p)) return false;
+                if (t.CaveFloor == null && t != except && Blocks(t, p, leaving) && !WalkingSurfaces.BelongsTo(t, p)) return false;
         return true;
     }
     internal bool GroundOpen(Vector2 p) => !Tunnel.RubbleBlocks(p)
@@ -1080,16 +1080,17 @@ public sealed partial class World {
     private static readonly ThingKind[] Blockers = Array.FindAll(Structures, kind => !Construction.IsZone(kind) && kind != ThingKind.Boat && kind is not (ThingKind.Campfire or ThingKind.StrawBed or ThingKind.Grave or ThingKind.Signpost or ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.Hole or ThingKind.Lantern or ThingKind.MountainStairs));
     internal static ReadOnlySpan<ThingKind> WalkBlockers => Blockers;
     /// <summary>Whether a thing of one of the <see cref="Blockers"/> kinds stands on a spot.</summary>
-    private static bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
+    private static bool Blocks(Thing t, Vector2 p, Vector2? leaving) {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
         if (t.Kind == ThingKind.Tent) return Tent.NearPost(p - t.Pos);
+        if (t.Kind == ThingKind.SulfurQuarry) return ChopChopMeow.SulfurQuarry.Blocks(t, p, leaving);
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
         var center = t.ToWorld(BellowsFootprintOffset);
         float distance = center.DistanceSquaredTo(p);
         // Someone saved inside the bellows can step farther from their center until they are out.
         return distance < BellowsFootprintRadius * BellowsFootprintRadius
-            && (leavingBellows is not Vector2 from || center.DistanceSquaredTo(from) >= distance);
+            && (leaving is not Vector2 from || center.DistanceSquaredTo(from) >= distance);
     }
     public const int TreeWood = 42;
     public const int TreeSpecies = 3;

@@ -53,7 +53,9 @@ internal sealed class TerrainShade(World world) {
     private float Height(int x, int z, bool badlands) {
         if (badlands) return BadlandsTerrain.Sample(x, z).Height;
         float ground = hollowed.Count != 0 && hollowed.TryGetValue(new Vector2I(x, z), out float bowl) ? bowl : ValleyGround.Sample(x, z);
-        return ValleyGround.StairCutHeight(new Vector2(x, z), ground, stairCuts);
+        var at = new Vector2(x, z);
+        float rock = ValleyGround.StairCutHeight(at, ground, stairCuts);
+        return world.SulfurQuarry.Center is Vector2 center ? SulfurQuarry.CutHeight(at, center, rock) : rock;
     }
 
     private void HollowDens(int densDestroyed) {

@@ -306,10 +306,8 @@ public partial class WorldView : Node3D {
         return MountainFloor(t.Pos) is float height ? To3(t.Pos, height) : StandsAt(t.Pos);
     }
 
-    private float? MountainFloor(Vector2 at) {
-        var stair = World.MountainStairs.FloorAt(at, out _);
-        return VolcanoCrater.FloorAt(at) is float crater ? Math.Max(crater, stair ?? crater) : stair;
-    }
+    private float? MountainFloor(Vector2 at) => VolcanoCrater.FloorAt(at).HasValue
+        ? World.WalkingHeight(at) : World.MountainStairs.FloorAt(at, out _);
 
     // Some actions put down the whole rig themselves, including pouring water.
     private void PlaceSpecialPose(ActorRig rig, ActorState state) {
@@ -827,7 +825,7 @@ public partial class WorldView : Node3D {
             at = at.Round();
             return true;
         }
-        if (height == null && PickingCraterFloor && VolcanoCrater.RayFloor(origin, direction, out at)) return true;
+        if (height == null && PickingCraterFloor && VolcanoCrater.RayFloor(origin, direction, World.SulfurQuarry.Center, out at)) return true;
         return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : 0), out at);
     }
 
@@ -891,6 +889,18 @@ public partial class WorldView : Node3D {
             var crust = foot + local;
             if (RayCylinder(origin, direction, new Vector2(crust.X, crust.Z), new Hit(.36f, crust.Y - .08f, crust.Y + .14f), out float hit))
                 distance = Math.Min(distance, hit);
+        }
+        return distance < float.MaxValue;
+    }
+
+    private bool RayQuarry(Vector3 origin, Vector3 direction, Thing quarry, out float distance) {
+        origin -= Vector3.Up * RestsAt(quarry).Y;
+        var bin = new Hit(SulfurQuarry.BinRadius, 0, SulfurQuarry.BinHeight);
+        RayCylinder(origin, direction, quarry.ToWorld(SulfurQuarry.Bin), bin, out distance);
+        foreach (var rock in SulfurQuarry.RockCenters) {
+            float scale = SulfurQuarryProp.BankScale(Mathf.RadToDeg(Vector2.Up.AngleTo(rock)));
+            var bank = new Hit(SulfurQuarry.RockRadius, 0, SulfurQuarryProp.CutHeight * scale);
+            if (RayCylinder(origin, direction, quarry.ToWorld(rock), bank, out float hit)) distance = Math.Min(distance, hit);
         }
         return distance < float.MaxValue;
     }
@@ -1083,6 +1093,7 @@ public partial class WorldView : Node3D {
                         ? RayMangroveCut(origin, direction, stumpRoots, out d)
                     : PropOf(drawn.Id) is HeavyCarryProp load ? load.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is SulfurDepositProp sulfur ? RaySulfur(origin, direction, sulfur, out d)
+                    : drawn.Kind == ThingKind.SulfurQuarry ? RayQuarry(origin, direction, drawn, out d)
                     : PropOf(drawn.Id) is FallenTrunkProp fallen ? fallen.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is LooseProp { PickBounds: Aabb bounds } loose ? RayLoose(origin, direction, loose, bounds, out d)
                     : PropOf(drawn.Id) is TentProp tent ? tent.Pick(origin, direction, out d)
@@ -3525,7 +3536,7 @@ public partial class WorldView : Node3D {
                 stairGhostSegment = segment;
                 shown.Tint = null;
             }
-        } else if (PickingCraterFloor && VolcanoCrater.FloorAt(at) is float craterFloor) floor = craterFloor;
+        } else if (PickingCraterFloor && VolcanoCrater.FloorAt(at).HasValue) floor = World.WalkingHeight(at);
         var surface = kind == ThingKind.GravelPath && sandIsland.Visible
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {
@@ -3704,7 +3715,7 @@ public partial class WorldView : Node3D {
         tunnelView.Update(World, World.Player, cameraBack, tunnelCut, belowShown || mineShown.HasValue);
         terrainView.TunnelOpening(tunnelView.MountainOpening(project, false));
         if (!CoveredView) SyncMineEntrances();
-        terrainView.MountainStairCuts(World.ThingsOf(ThingKind.MountainStairs));
+        terrainView.MountainCuts(World.ThingsOf(ThingKind.MountainStairs), World.SulfurQuarry.Center);
         badlands.TunnelOpening(tunnelView.MountainOpening(project, true));
         bool steppe = !belowShown && (tunnelShown ? TunnelTerrain.Along(World.Player) > TunnelTerrain.Length * .5f : BadlandsTerrain.Contains(World.Player));
         if (steppe != badlandsShown) {
@@ -3846,7 +3857,7 @@ public partial class WorldView : Node3D {
                 : PointerAnchor(hovered);
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
             string title = hovered.Kind == ThingKind.Pile && InSight(hovered) ? World.PileTitle(hovered) : WorldModels.Label(World.Data, hovered);
-            float ground = hovered.Kind == ThingKind.SulfurDeposit ? RestsAt(hovered).Y : hovered.CaveFloor ?? 0;
+            float ground = hovered.Kind is ThingKind.SulfurDeposit or ThingKind.SulfurQuarry ? RestsAt(hovered).Y : hovered.CaveFloor ?? 0;
             Tag(Screen(at, ground + top + .2f) - new Vector2(0, 8), title);
         }
         foreach (var w in World.Workers) {

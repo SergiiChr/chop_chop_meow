@@ -4,9 +4,9 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>A terraced cut through the volcanic layers with a slatted output bin on the loading side.</summary>
+/// <summary>Round terraces through the volcanic layers, with an opening beside the slatted output bin.</summary>
 internal sealed class SulfurQuarryProp : Prop {
-    internal const float CutHeight = 1.5f;
+    internal const float CutHeight = 1.54f;
     private static readonly Material Rock = Vertex(Surface.Stone, .96f);
     private static ArrayMesh? bank;
     private readonly Node3D stock;
@@ -14,76 +14,105 @@ internal sealed class SulfurQuarryProp : Prop {
 
     internal SulfurQuarryProp() {
         Add(Body, bank ??= CutBank(), Rock, Vector3.Zero);
-        for (int i = 0; i < 13; i++) {
-            float x = (i - 6) * .195f, turn = Thing.Variation(i + 10, 2) * 360;
-            float z = .56f + FaceOffset(x) + Thing.Variation(i + 8, 1) * .19f;
-            float scale = .17f + .33f * Thing.Variation(i + 13, 3);
-            Add(Body, NatureShape.Pebble(i % NatureShape.Variants, detail: 0), Stone(i % 3 == 0 ? "a19279" : "67594d"),
-                new Vector3(x, .012f, z), new Vector3(0, turn, 0)).Scale = new Vector3(scale, scale * .48f, scale);
-            if (i % 3 == 0) Add(Body, SulfurDepositProp.Piece, SulfurDepositProp.Sulfur,
-                new Vector3(x + .05f, .025f, z + .08f), new Vector3(0, turn, 0)).Scale = Vector3.One * .26f;
-        }
         var bin = WorldView.To3(SulfurQuarry.Bin);
         Add(Body, CrateShape.Body, CrateShape.Timber, bin).Scale = new Vector3(1.23f, .69f, .78f);
         stock = Pivot(Body, bin + Vector3.Up * .1f);
-        for (int i = -2; i <= 2; i++)
-            Add(stock, SulfurDepositProp.Piece, SulfurDepositProp.Sulfur, new Vector3(i * .112f, 0, 0),
-                new Vector3(0, i * 33, 0)).Scale = Vector3.One * .54f;
+        for (int i = -1; i <= 1; i++)
+            Add(stock, SulfurDepositProp.Piece, SulfurDepositProp.Sulfur, new Vector3(i * .17f, 0, 0),
+                new Vector3(0, i * 33, 0)).Scale = Vector3.One * .58f;
     }
 
-    private static float FaceOffset(float x) => -.15f * MathF.Cos(x / .86f * MathF.PI) - .08f * x;
+    internal static float BankScale(float degrees) => 1 - .58f * Mathf.SmoothStep(85, SulfurQuarry.BankSweep, Mathf.Abs(degrees));
 
-    /// <summary>Uneven faces cut across layered rock. The wide strips between faces are the benches.</summary>
+    /// <summary>One continuous cut. The wide strips between faces are the benches, with a bank of spoil outside the rim.</summary>
     private static ArrayMesh CutBank() {
         using var mesh = new SurfaceTool();
         mesh.Begin(Mesh.PrimitiveType.Triangles);
-        ReadOnlySpan<(float Height, float Edge, string Tint)> profile = [
-            (-.20f, .69f, "675446"), (.12f, .61f, "76604e"), (.26f, .58f, "9d825f"),
-            (.35f, .56f, "725748"), (.43f, .54f, "a78437"), (.52f, .51f, "7a6958"),
-            (.57f, .49f, "b6a78a"), (.60f, .14f, "625557"), (.74f, .12f, "79635c"),
-            (.83f, .10f, "a27b57"), (.98f, .06f, "a69580"), (1.01f, -.29f, "62535b"),
-            (1.16f, -.32f, "806d64"), (1.26f, -.36f, "b29c79"), (1.40f, -.39f, "a08c76"),
-            (1.46f, -.56f, "544a48"), (1.18f, -.72f, "544a48"), (-.22f, -.67f, "544a48")
+        ReadOnlySpan<(float Height, float Radius, string Tint)> profile = [
+            (-.18f, 1.40f, "70584a"), (.18f, 1.49f, "a17d57"), (.29f, 1.54f, "745448"),
+            (.37f, SulfurQuarry.StrikeRadius, "dca931"), (.54f, SulfurQuarry.StrikeRadius, "796054"),
+            (.59f, 1.61f, "baa789"), (.63f, 1.94f, "665351"), (.76f, 1.97f, "886552"),
+            (.86f, 1.99f, "b78958"), (.98f, 2.04f, "ac987c"), (1.01f, 2.33f, "5d5050"),
+            (1.14f, 2.37f, "927866"), (1.24f, 2.40f, "ae9779"), (1.32f, 2.59f, "887260"),
+            (1.18f, 2.78f, "786453"), (.61f, 3.10f, "66554b")
         ];
-        const int cuts = 16;
+        const int cuts = 32;
         var last = new Vector3[profile.Length];
         var next = new Vector3[profile.Length];
         for (int column = 0; column <= cuts; column++) {
-            float x = Mathf.Lerp(-1.24f, 1.24f, column / (float)cuts);
-            float face = FaceOffset(x), shoulder = Mathf.SmoothStep(.92f, 1.24f, Mathf.Abs(x));
-            float bed = (Thing.Variation(column + 5, 1) - .5f) * .09f + .045f * Mathf.Sin(x * 3.7f);
+            float angle = Mathf.Lerp(-SulfurQuarry.BankSweep, SulfurQuarry.BankSweep, column / (float)cuts);
+            var along = SulfurQuarry.AroundBank(angle);
+            float radians = Mathf.DegToRad(angle), scale = BankScale(angle);
+            float bed = .05f * Mathf.Sin(radians * 5) + .06f * (Thing.Variation(column, 2) - .5f);
+            float erosion = .09f * Mathf.Sin(radians * 4 + .7f) + .06f * Mathf.Sin(radians * 9);
+            float crest = .16f * Mathf.Sin(radians * 3 + .4f) + .22f * (Thing.Variation(column, 3) - .5f);
             for (int row = 0; row < profile.Length; row++) {
-                var (height, edge, _) = profile[row];
-                float fracture = (Thing.Variation(column + 11, row + 6) - .5f) * .073f;
-                float width = x * (1 - .045f * Math.Max(0, height));
-                float y = height + bed - shoulder * Math.Max(0, height) * .56f;
-                next[row] = new Vector3(width, y, edge + fracture + face * Mathf.SmoothStep(-.70f, .46f, edge));
+                var (height, radius, _) = profile[row];
+                float fracture = Thing.Variation(column + 11, row + 6) - .5f;
+                float upper = Mathf.SmoothStep(.52f, 1.3f, height);
+                float y = height + bed + upper * crest + fracture * .055f;
+                next[row] = WorldView.To3(along * (radius + erosion * (.4f + upper) + fracture * .09f), y * scale);
             }
             if (column > 0) {
                 for (int row = 0; row < profile.Length - 1; row++) {
                     var tint = new Color(profile[row].Tint);
-                    if (row == 4 && column % 5 is 1 or 2) tint = new Color(column % 2 == 0 ? "c6a444" : "b69239");
-                    tint = tint.Lerp(new Color("332c30"), Thing.Variation(column, row + 27) * .23f);
+                    float mineral = Thing.Variation(column, 7);
+                    if (row == 3) tint = new Color(mineral < .28f ? "956b39" : mineral < .64f ? "ecc03f" : "ffdb52");
+                    if (row == 8 && mineral > .77f) tint = new Color("d7a235");
+                    tint = tint.Lerp(new Color("332c30"), Thing.Variation(column, row + 27) * .22f);
                     Quad(last[row], next[row], next[row + 1], last[row + 1], tint);
                 }
             }
             if (column is 0 or cuts) {
-                // The sections at the ends expose the same strata as the face, down to the bank's buried foot.
+                var inside = WorldView.To3(along * SulfurQuarry.BankRadius, -.23f);
                 for (int row = 0; row < profile.Length - 1; row++) {
                     var a = next[row]; var b = next[row + 1];
                     var tint = new Color(profile[row].Tint).Lerp(new Color("3a3033"), .28f);
-                    var inside = new Vector3(x + (column == 0 ? .08f : -.08f), -.22f, -.51f);
                     if (column == 0) Triangle(b, a, inside, tint); else Triangle(a, b, inside, tint);
                 }
+            }
+            // Crusts along the seam, broken stone on the benches and loose fragments at the foot.
+            if (column is > 1 and < cuts - 1) {
+                var outward = WorldView.To3(along);
+                if (Thing.Variation(column, 7) > .4f)
+                    Shard(next[3].Lerp(next[4], .55f), -outward, .11f + .1f * Thing.Variation(column, 3), column, "ffda45");
+                float ledge = .2f + .6f * Thing.Variation(column, 4);
+                var bench = Thing.Variation(column, 5) < .55f ? next[5].Lerp(next[6], ledge) : next[9].Lerp(next[10], ledge);
+                Shard(bench, Vector3.Up, .05f + .15f * Thing.Variation(column, 8), column, column % 4 == 0 ? "e1b338" : "806b58");
+                Shard(outward * (1.3f + .18f * Thing.Variation(column, 9)), Vector3.Up, .09f + .16f * Thing.Variation(column, 10),
+                    column, column % 3 == 0 ? "ecc23f" : "82715a");
+                if (Thing.Variation(column, 11) > .45f)
+                    Shard(next[13], Vector3.Up, .1f + .26f * Thing.Variation(column, 13), column, "897462");
             }
             (last, next) = (next, last);
         }
         return mesh.Commit();
 
+        void Shard(Vector3 center, Vector3 normal, float size, int seed, string tint) {
+            var across = normal == Vector3.Up ? Vector3.Right : normal.Cross(Vector3.Up);
+            var along = across.Cross(normal);
+            var a = center - across * size - along * size * .46f;
+            var b = center + across * size * .67f - along * size * .65f;
+            var c = center + across * size + along * size * .37f;
+            var d = center - across * size * .48f + along * size * .72f;
+            var top = center + normal * size * (.45f + Thing.Variation(seed, 12) * .54f) + across * size * .15f;
+            var color = new Color(tint);
+            Triangle(a, b, top, color);
+            Triangle(b, c, top, color.Darkened(.08f));
+            Triangle(c, d, top, color.Lightened(.14f));
+            Triangle(d, a, top, color);
+            var basePoint = center - normal * size * .65f;
+            Triangle(b, a, basePoint, color);
+            Triangle(c, b, basePoint, color);
+            Triangle(d, c, basePoint, color);
+            Triangle(a, d, basePoint, color);
+        }
+
         void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tint) {
             Triangle(a, c, b, tint);
             Triangle(a, d, c, tint.Lightened(.035f));
         }
+
         void Triangle(Vector3 a, Vector3 b, Vector3 c, Color tint) {
             mesh.SetNormal((c - a).Cross(b - a).Normalized());
             mesh.SetColor(tint);
