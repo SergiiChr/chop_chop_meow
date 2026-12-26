@@ -143,8 +143,14 @@ internal sealed class DeerReview(World world, WorldView view) {
         world.Player = at + Vector2.Down * 1.35f;
         world.S.Time = world.Data.DaySeconds - 5;
         for (int route = 0; route < DeerHabitat.RouteCount; route++)
-            world.S.ValleyDeer.Add(new ValleyDeer { Id = route + 1, Route = route, Antlers = route % 3 == 0,
-                Pos = at + Vector2.Right * (route * 2.15f), Health = 0, Activity = DeerActivity.Downed });
+            world.S.ValleyDeer.Add(new ValleyDeer {
+                Id = route + 1,
+                Route = route,
+                Antlers = route % 3 == 0,
+                Pos = at + Vector2.Right * (route * 2.15f),
+                Health = 0,
+                Activity = DeerActivity.Downed,
+            });
         // The review loads its own world with the fields an already downed deer has in the shipped save.
         string scratchSave = world.Serialize();
         if (Launch.Value("--deer-scratch-save") is string path) System.IO.File.WriteAllText(path, scratchSave);

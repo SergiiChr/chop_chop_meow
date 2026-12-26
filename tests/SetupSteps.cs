@@ -216,8 +216,14 @@ internal static class SetupSteps {
     public static void OccupyEveryDeerRoute(World world, Vector2 clearing) {
         world.S.ValleyDeer.Clear();
         for (int route = 0; route < DeerHabitat.RouteCount; route++)
-            world.S.ValleyDeer.Add(new ValleyDeer { Id = route + 1, Route = route, Antlers = route % 3 == 0,
-                Pos = clearing + Vector2.Right * (route * 3), Health = 0, Activity = DeerActivity.Downed });
+            world.S.ValleyDeer.Add(new ValleyDeer {
+                Id = route + 1,
+                Route = route,
+                Antlers = route % 3 == 0,
+                Pos = clearing + Vector2.Right * (route * 3),
+                Health = 0,
+                Activity = DeerActivity.Downed,
+            });
     }
 
     /// <summary>Takes wolves away, which the game does only at dawn or on a respawn.</summary>
