@@ -7,6 +7,8 @@ namespace ChopChopMeow;
 /// <summary>The sea surface, wet sand and bare soil left behind by a shovel.</summary>
 internal sealed class CoastView {
     private static readonly StringName Tide = "coastal_tide", LowShift = "low_tide_shift";
+    private static readonly StringName NetRipples = "net_ripples", NetRippleAges = "net_ripple_ages",
+        NetRippleCount = "net_ripple_count", NetRippleBounds = "net_ripple_bounds";
     // The first corner is at (-0.5, -0.5), half a tile before the first tile centre.
     private const int CornerMapSize = Terrain.Size + 1;
     private readonly ShaderMaterial bank, waves;
@@ -19,6 +21,7 @@ internal sealed class CoastView {
     private MeshInstance3D? islandSoil;
     private readonly HashSet<int> stripped = [];
     private int gravelRevision = -1;
+    private int shownNetRipples;
     private float lastTide = -1;
     internal FishSchoolView Fish { get; }
 
@@ -68,6 +71,25 @@ internal sealed class CoastView {
     }
 
     internal static float LevelAtTide(float tide) => Beach.LevelAtTide(tide);
+
+    /// <summary>Passes momentary rim contacts to the sea shader, where they bend and foam with the water.</summary>
+    internal void ShowNetRipples(Vector4[] ripples, Vector2[] ages, int count) {
+        if (count != shownNetRipples) waves.SetShaderParameter(NetRippleCount, count);
+        shownNetRipples = count;
+        if (count == 0) return;
+        var min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
+        var max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+        for (int i = 0; i < count; i++) {
+            var start = new Vector2(ripples[i].X, ripples[i].Y);
+            var end = new Vector2(ripples[i].Z, ripples[i].W);
+            min = min.Min(start).Min(end);
+            max = max.Max(start).Max(end);
+        }
+        const float reach = .83f;
+        waves.SetShaderParameter(NetRipples, ripples);
+        waves.SetShaderParameter(NetRippleAges, ages);
+        waves.SetShaderParameter(NetRippleBounds, new Vector4(min.X - reach, min.Y - reach, max.X + reach, max.Y + reach));
+    }
 
     internal void Update(Beach beach, GravelPaths paths, TerrainView terrain) {
         float tide = beach.Tide;

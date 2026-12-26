@@ -16,7 +16,7 @@ A reusable bottle takes one steel sheet and one wood part at a bench with a stee
 An empty lantern takes one glass jar, one steel sheet and one wood part at a bench with a steel hammer.
 Up to ten caught firebugs fit inside.
 Town sells a Fishing rod for 25 coins. At the crafting bench, one Nettle rope makes five Nettle fish line.
-Restringing uses one Nettle fish line.
+Restringing uses one Nettle fish line. The crafting bench weaves a Nettle fish net from 20 Nettle fish line without a tool.
 
 A weapon station costs ten planks, two steel sheets and four steel parts.
 The Workshop costs 32 Wood and 24 Stone. Its plan is available from the start.
