@@ -169,7 +169,10 @@ Simulation and data:
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
 | `src/world/environments/weather/Weather.cs`, `src/world/environments/weather/model/Precipitation.cs` | Daily rain, ground exposure and the time exposed campfires stay lit in heavy rain |
-| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground |
+| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground and outside tent roofs |
+| `src/buildings/tent/Tent.cs`, `src/buildings/tent/display/TentProp.cs` | The 4 × 4 m roof, walkable area between the posts, model and roof cutaway |
+| `src/buildings/tent/TentReview.cs` | The Tent's rain comparison and the isolated Repair duty fixture |
+| `src/jobs/repair/Repairs.cs`, `src/jobs/repair/model/RepairWork.cs` | Repair duty, and the work left on a damaged target |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/land_claims/LandClaims.cs`, `src/land_claims/model/LandClaim.cs` | Surface claim bounds, prices, settlement ownership and the building footprint check |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
@@ -335,6 +338,7 @@ UI and input:
 | `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's page, with their hands and tool slot |
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
+| `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs`, `src/farms/display/FarmValveHandle.cs` | A farm plot's stages and cleanup view, input column, harvest row, soil water bar and quarter-turn irrigation valve |
@@ -1207,10 +1211,21 @@ The start time is chosen from the hours that let the shower finish by the next d
 The saved settlement seed and world clock give the server, a reloaded save and every connected player the same rain.
 `Weather.RainAt` gives the rain reaching a point or a thing at ground level.
 It uses the same roof check as `Weather.IsExposed`, which also works in clear weather.
-Caves, the tunnel between its mouths and cabin roofs keep rain off the ground they cover. The surface above a cave remains exposed.
+Caves, the tunnel between its mouths, cabin roofs and Tents keep rain off the ground they cover. The surface above a cave remains exposed.
+A Tent covers the whole 4 × 4 m square within its eaves and blocks walking only at its posts.
+Building a Tent leaves room for usable stations under it. A new station must leave the posts and any fixed work spots clear.
+A Tent's roof must also clear the current width of any standing tree trunk. Placement and growing trunks use the same overlap test for the roof.
+The whole Tent can fit on the dry crater floor clear of the mountain stairs.
+The overhead view lifts the roof when the player goes under it. Rain still stays outside the roof at its rendered height.
 
 An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
 Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
+
+A place with repair work offers **Repair** in the Worker assignment window, including places that offer no other jobs.
+An assigned worker gets a hammer from a tool station, walks to the place and works until its remaining work reaches zero. Motivated workers make 25% more progress per second.
+The assignment stays on their list and waits for more work. The place saves its outstanding work alongside the worker's saved job list.
+Each damage producer supplies the work its target needs and owns the conditions for using that target.
+The showcase's damaged Anvil supplies repair work directly for reviewing the duty.
 
 ### Night and wolves
 
@@ -1430,7 +1445,7 @@ A miss shows the swing as before, with no impact. Wolf blows and reactions use t
 damage through the same impact path.
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
-leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
+leaves their bag contents and tool in a recovery box (`World.HurtByPlayer`).
 Workers with minor injuries heal at dawn. Workers missing at least 10 percentage points of health recover on [medical leave](#medical-leave).
 
 #### Torch
@@ -1507,7 +1522,7 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `BadlandsBoars.Hit`, `World.HurtByPlayer` or `World.HurtWorker`.
+  `BadlandsBoars.Hit` or `World.HurtByPlayer`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
@@ -1946,7 +1961,8 @@ The Craft button is a muted green rectangle with rounded corners and a dark hamm
 It shows the waiting count and has the shortcuts to make or undo one, five or ten batches. The enlarged details show recipe information and the Recipe map shortcut.
 The C menu shows progress for the selected recipe when it is the one being made.
 `RecipeDetails` closes on its button, on Esc and on a left or right press anywhere else, which still goes on to what is there, so a press on another card shows that card's details.
-`ThingPage.Producing` fills the top of the Worker assignment window with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+`ThingPage.Producing` fills the Worker assignment window above its jobs with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+At a risky station the safety warning sits above that line and all job buttons.
 The dropdown shows a pick at once and goes back to `Keep` if the server has not taken it after `Net.AnswerSeconds`.
 The board lists recipe cards under Materials, Tools, Containers and Food using `GameData.RecipeGroups`. `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
@@ -2512,6 +2528,30 @@ At dawn on the return day the worker goes back to full health and can board the 
 Their normal daily wage is due throughout. The worker keeps their jobs in order and takes them up again after coming ashore.
 They can neither work nor start a price errand while on medical leave. A runner who has gone for prices brings them back after recovering.
 The crew card and the worker page show the expected day back. `Worker.MedicalLeaveReturnDay` travels with the worker in saves and network updates.
+
+#### Worker safety
+
+A machine calls `WorkerSafety.RegisterWarning` when its world is set up, including in each window's copy.
+Its `WorkerSafetyWarning` gives two short sentences, one naming the risk and one saying what a Skilled operator prevents.
+`ThingPage` shows that warning at the top of the Worker assignment window as soon as the player uses the hard hat button.
+`JobRow` labels the risky station's production job Work on the assignment window, crew card and worker page.
+
+The machine decides when an incident happens, checking the operator's tier before applying its specific risk.
+It calls `WorkerSafety.Report` once on the server with the cause as a sentence, the point where it happened, its operator when there is one, the machine's animation cue and positional sound, and any `WorkerSafetyInjury` entries.
+Include one injury per affected worker, whether they are operating the machine or passing by.
+Use `Recoil` for a blow without blood or `Blood` for a bloody impact with an optional fatal wound.
+Use `WorkerSafetyInjury.Lost` when a worker dies where a body cannot be recovered.
+Other fatal injuries leave the body with any belongings in a recovery box beside it.
+A worker killed during another worker's job skips their turn even if they were in the crew at the start of that tick.
+Surviving injuries change worker health and follow the ordinary medical leave rules.
+An incident can also report a fault with nobody hurt, such as a defective product. The machine owns its product, player hazards and lasting changes to the station.
+
+Every connected window gets a reliable, one-off message. The sound plays from the incident's position and fades by distance.
+A machine's view can handle `WorldView.WorkerSafetyIncidentShown` to show its own motion or particles within surface sight.
+Match the station kind and cue, and use the event's position and operator ID if the world update showing the injury or death has yet to arrive.
+Use the ordinary world updates for any lasting mark or machine state that a later guest should see.
+The one-off feedback stays out of saves. Health, medical leave, bodies and recovery boxes use the existing save and update paths.
+The staged Anvil fault belongs to the Worker safety showcase.
 
 ### Trading and economy
 

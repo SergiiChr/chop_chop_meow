@@ -16,11 +16,11 @@ public partial class Game {
     private static readonly Vector2 NetOre = Terrain.Spawn + new Vector2(2.5f, 2), NetCoal = Terrain.Spawn + new Vector2(-1.5f, 3.5f), NetChest = Terrain.Spawn + new Vector2(.5f, 3), NetAnvil = Terrain.Spawn + new Vector2(1.2f, -.6f);
     /// <summary>The session's scenes in the order both sides play them: a feature adds its own here.</summary>
     private NetScene[] NetScenes => [
-        DeerNetScene, DeerHuntingNetScene, HiringNetScene, MedicalLeaveNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
+        DeerNetScene, DeerHuntingNetScene, HiringNetScene, MedicalLeaveNetScene, WorkerSafetyNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
         BoatNetScene, BoatRecoveryNetScene, FishNetNetScene, PierNetScene, WorkshopNetScene, FishSchoolNetScene, FishingRodNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, VolcanoCraterNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
-        DiaryNetScene, TunnelNetScene, MineNetScene, LandClaimNetScene, IrrigationNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, PlayerTemperatureNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, OwlNetScene, RainNetScene,
+        DiaryNetScene, TunnelNetScene, MineNetScene, LandClaimNetScene, IrrigationNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, PlayerTemperatureNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, OwlNetScene, RainNetScene, TentNetScene,
         WinterFoodGoalNetScene, WinterEffectsNetScene,
     ];
 

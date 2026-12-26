@@ -14,6 +14,7 @@ public partial class WorkerWindow : MovableWindow {
     private const float Overlap = 120;
     /// <summary>How far below the panel's top the window opens.</summary>
     private const float Drop = 200;
+    private static readonly StyleBoxFlat WarningPlate = Style.Flat(Style.SlotFill, 10, 10, Style.Brick, 2);
     private readonly SidePanel panel;
     // Whether the window has its place for the page that fills it.
     private bool placed;
@@ -38,6 +39,18 @@ public partial class WorkerWindow : MovableWindow {
         var title = Style.Heading("Worker assignment", 20); title.SizeFlagsHorizontal = SizeFlags.ExpandFill; title.MouseFilter = MouseFilterEnum.Pass; header.AddChild(title);
         header.AddChild(kit.HeaderButton("close", "Close", () => Close?.Invoke(), Style.CloseRound, "worker_window_close"));
         Content = new VBoxContainer(); Content.AddThemeConstantOverride("separation", 10); column.AddChild(Content);
+    }
+
+    /// <summary>Shows the station's risk before the production controls and job buttons.</summary>
+    internal void ShowSafetyWarning(WorkerSafetyWarning warning) {
+        var plate = new PanelContainer { Name = "worker_safety_warning", MouseFilter = MouseFilterEnum.Pass };
+        plate.AddThemeStyleboxOverride("panel", WarningPlate);
+        var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Pass };
+        lines.AddChild(Style.Text("Safety warning", 17, Style.Ink, Style.Head));
+        lines.AddChild(Style.Wrapped(warning.Risk, 15, Style.Ink));
+        lines.AddChild(Style.Wrapped(warning.SkilledPrevents, 15, Style.Ink));
+        plate.AddChild(lines);
+        Content.AddChild(plate);
     }
 
     /// <summary>Gives the worker list the height that the rest of the window leaves on screen.</summary>

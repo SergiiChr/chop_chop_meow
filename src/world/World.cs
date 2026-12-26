@@ -105,6 +105,8 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double PipeFeedCredit { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double PipeBalanceCredit { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PipeBalanceTarget { get; set; }
+    /// <summary>The work remaining on a thing that offers Repair duty.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RepairWork? Repair { get; set; }
     public float Burn { get; set; }
     /// <summary>World time when continuous exposed heavy rain puts this campfire out. Zero while no exposure is being timed.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float RainDousesAt { get; set; }
@@ -257,7 +259,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
         writer.WriteEndArray();
     }
 }
-public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping }
+public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing }
 
 public sealed class Worker : ITraveller {
     internal CrossingMotion SurfaceCrossing;
@@ -575,6 +577,7 @@ public sealed partial class World {
         Beach = new Beach(this);
         FishSchools = new FishSchools(this);
         Weather = new Weather(this);
+        Repairs = new Repairs(this);
         FishingRod = new FishingRod(this);
         FishNets = new FishNets(this);
         Trees = new TreePlanting(this); Replaced += Trees.Reset;
@@ -590,6 +593,7 @@ public sealed partial class World {
         Goals = new Goals(this); glassBlowing = new GlassBlowing(this);
         breakSeats = new BreakSeats(this); Replaced += breakSeats.Reset; Replaced += CampfireMusic.Reset;
         medicalLeave = new MedicalLeave(this);
+        WorkerSafety = new WorkerSafety(this);
         walkSearch = new WalkSearch(this);
         barrels = new Barrels(this); plumbing = new Plumbing(this, barrels); tunnelJobs = new TunnelJobs(this);
         barrelHaul = new BarrelHaul(this, barrels); BedtimeWater = new BedtimeWater(this); Sleep = new SleepCycle(this); FoodEffects = new FoodEffects(this);
@@ -618,6 +622,7 @@ public sealed partial class World {
     internal WolfMeals WolfMeals { get; }
     public Farms Farms { get; }
     public Weather Weather { get; }
+    internal Repairs Repairs { get; }
     public GroundHoles Holes { get; }
     public BucketPouring BucketPours { get; }
     public TreePlanting Trees { get; }
@@ -658,6 +663,7 @@ public sealed partial class World {
     public FoodEffects FoodEffects { get; }
     private readonly BreakSeats breakSeats;
     private readonly MedicalLeave medicalLeave;
+    internal WorkerSafety WorkerSafety { get; }
     /// <summary>Gravel path tiles: laying them, taking them up and how much faster walkers are on them.</summary>
     public GravelPaths GravelPaths { get; }
     /// <summary>Beach sand, shovel work on sand, and the tide that refills stripped squares.</summary>
@@ -1065,6 +1071,7 @@ public sealed partial class World {
     /// <summary>Whether a thing of one of the <see cref="Blockers"/> kinds stands on a spot.</summary>
     private static bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
+        if (t.Kind == ThingKind.Tent) return Tent.NearPost(p - t.Pos);
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
         var center = t.ToWorld(BellowsFootprintOffset);
@@ -1085,7 +1092,7 @@ public sealed partial class World {
     internal const float BellowsFootprintRadius = .52f;
     /// <summary>Where a packer stands: behind the packing table, facing the camera, between the open crate and the heap of goods.</summary>
     public static readonly Vector2 PackStand = new(-.3f, -.8f);
-    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
+    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Tent => Tent.HalfSize, ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
     /// <summary>A word with "a" or "an" before it, built once.</summary>
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
@@ -1994,14 +2001,14 @@ public sealed partial class World {
 
     /// <summary>Reports only damage actually taken, before a reaction moves or removes the target.</summary>
     internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
-        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None, bool boarCharge = false) {
+        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None, bool boarCharge = false, bool blood = true) {
         float loss = Math.Max(0, before) - Math.Max(0, after);
         if (loss <= 0) return;
         hitStops.Add((at, HitStopSeconds));
         if (CombatImpacted == null) return;
         float height = (floor ?? WalkingHeight(at)) + aboveFeet;
         bool fatal = canKill && after <= 0;
-        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None, boarCharge));
+        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None, boarCharge, blood));
     }
 
     private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
@@ -2645,17 +2652,24 @@ public sealed partial class World {
         Say($"{w.Name} has left. Carried items were left in a recovery box.");
     }
 
-    /// <summary>Damages a worker and leaves what they carried in a recovery box if they die.</summary>
-    internal void HurtWorker(Worker w, float damage, Wound wound = Wound.None) {
+    /// <summary>Damages a worker struck by a player and reports a fatal hit as friendly fire.</summary>
+    internal void HurtByPlayer(Worker w, float damage, Wound wound = Wound.None) {
+        DamageWorker(w, damage, Player, true, wound);
+        if (w.Health <= 0) SayToAll($"{w.Name} was killed by friendly fire.");
+    }
+
+    /// <summary>Damages a worker and leaves a body and their belongings on a fatal injury.</summary>
+    internal void DamageWorker(Worker w, float damage, Vector2 from, bool blood, Wound wound) {
+        // The two-hand wound is the player's shotgun misfire pose.
+        if (wound == Wound.BothHands) wound = Wound.None;
         float health = w.Health;
         w.HealthLost = Math.Min(Worker.FullHealth, w.HealthLost + damage);
         float height = w.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? .76f : 1.07f;
-        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, Player, health, w.Health, wound: wound);
+        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, from, health, w.Health, wound: wound, blood: blood);
         if (w.Health > 0) return;
-        var corpse = CombatCorpses.Leave(w, FallAway(Player, w.Pos), wound);
+        var corpse = CombatCorpses.Leave(w, FallAway(from, w.Pos), wound);
         RemoveWorker(w, leavesItems: true, corpseId: corpse.Id);
         ToolsChanged();
-        SayToAll($"{w.Name} was killed by friendly fire.");
     }
 
     private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {
@@ -3181,11 +3195,12 @@ public sealed partial class World {
         return closest;
     }
     /// <summary>Takes the best tool of a kind from the nearest tool station holding one; without one, the worker says once what they need and waits.</summary>
-    private void FetchTool(Worker w, string kind, Thing target, float dt, int tier = 0) {
+    private void FetchTool(Worker w, string kind, Thing? target, string? task, float dt, int tier) {
         if (ToolStationWith(kind, w.Pos, tier) is not (Thing station, string item)) {
             string missing = tier > 0 && kind == "hammer" ? "steel hammer" : kind;
-            w.Status = Phrase("Needs ", A(missing), " to ", Task(target));
-            if (w.Missing != missing) { w.Missing = missing; Say($"{w.Name} needs {A(missing)} to {Task(target)}. Put one in a tool station."); }
+            task ??= Task(target!);
+            w.Status = Phrase("Needs ", A(missing), " to ", task);
+            if (w.Missing != missing) { w.Missing = missing; Say($"{w.Name} needs {A(missing)} to {task}. Put one in a tool station."); }
             return;
         }
         w.Missing = "";
@@ -3405,7 +3420,8 @@ public sealed partial class World {
         CampfireMusic.Begin();
         HeavyCarry.Tick(dt);
         crew.Clear(); crew.AddRange(S.Workers);
-        foreach (var w in crew) WorkerTick(w, dt);
+        // An incident in one job can kill a worker whose turn in this copy of the crew is still ahead.
+        foreach (var w in crew) if (w.Health > 0) WorkerTick(w, dt);
         CampfireMusic.Finish(S.Time);
         Piers.ReleaseIdleWorkers();
         for (int i = 0; i < S.Workers.Count; i++) for (int j = i + 1; j < S.Workers.Count; j++) {
@@ -3698,6 +3714,7 @@ public sealed partial class World {
             if (!(t.Pressure >= 0 && t.Pressure <= 100 && t.PumpStrokeLeft >= 0 && t.PumpStrokeLeft <= WaterPumps.StrokeSeconds)
                 || t.Kind != ThingKind.Pump && (t.Pressure != 0 || t.PumpStrokeLeft != 0)) return false;
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
+            if (t.Repair is { } repair && (!repair.Valid || !Data.Buildings.ContainsKey(t.Kind))) return false;
             if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
             // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
             if (!Enum.IsDefined(t.Wound) || t.Wound == Wound.BothHands || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;

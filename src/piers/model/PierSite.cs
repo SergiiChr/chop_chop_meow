@@ -40,7 +40,7 @@ public static class PierSite {
             return RectOverlaps(anchor, rotation, Site, WorkshopSite.OnMap(at, structureRotation, WorkshopSite.Floor))
                 || RectOverlaps(anchor, rotation, Site, WorkshopSite.OnMap(at, structureRotation, WorkshopSite.Apron));
         float extent = World.Footprint(kind);
-        if (Construction.IsZone(kind)) return SquareOverlaps(anchor, rotation, Site, at, extent);
+        if (Construction.IsZone(kind) || kind == ThingKind.Tent) return SquareOverlaps(anchor, rotation, Site, at, extent);
         if (Site.Grow(extent).HasPoint((at - anchor).Rotated(-rotation))) return true;
         if (kind != ThingKind.Reinforced) return false;
         var bellows = at + World.BellowsFootprintOffset.Rotated(structureRotation);

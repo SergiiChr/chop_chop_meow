@@ -15,7 +15,8 @@ public sealed class Construction(World world) {
     /// <summary>Ground the middle of a building or a yard, or a cabin's door, can go on: open, and <see cref="ShoreRoom"/> back from the lake's shore.</summary>
     /// <summary>For a player underground it is open cave floor on their level, where they could stand upright.</summary>
     internal bool DryOpen(Vector2 p) => world.Caves.Underground ? world.Caves.Open(p) : DryGround(p) && !world.Piers.Walkable(p) && !world.MountainStairs.Reserved(p, 0);
-    private bool DryGround(Vector2 p) => world.CanStand(p) && !Terrain.Sea(p) && !Terrain.InLake(p, ShoreRoom) && !BadlandsTerrain.InWater(p);
+    private bool DryGround(Vector2 p) => world.CanStand(p) && AwayFromWater(p);
+    private static bool AwayFromWater(Vector2 p) => !Terrain.Sea(p) && !Terrain.InLake(p, ShoreRoom) && !BadlandsTerrain.InWater(p);
     /// <summary>
     /// The spots each kind of building is worked from, relative to it as placed unturned, each with what refuses a placement that leaves it off dry, open ground:
     /// only walking reaches into the lake's shallows.
@@ -66,7 +67,7 @@ public sealed class Construction(World world) {
     /// </summary>
     public string? PlacementBlock(ThingKind kind, Vector2 p, string? item = null, float rotation = 0, PipeShape pipeShape = PipeShape.Straight) {
         bool portable = kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge;
-        bool digging = kind == ThingKind.Hole, sand = digging && Beach.IsSand(p);
+        bool tent = kind == ThingKind.Tent, digging = kind == ThingKind.Hole, sand = digging && Beach.IsSand(p);
         if (!portable && !digging && !world.Data.Buildings.ContainsKey(kind)) return "Unknown building.";
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
         if (world.Occupied) return "You are busy.";
@@ -87,7 +88,7 @@ public sealed class Construction(World world) {
         // A charge may go by a den's mouth: its blast brings the den down.
         if (!below && kind != ThingKind.ExplosiveCharge && world.WolfPatrols.NearStandingDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
         if (kind == ThingKind.MountainStairs) return world.MountainStairs.PlacementBlock(p, rotation);
-        if (!below && world.MountainStairs.Reserved(p, World.Footprint(kind))) return "Leave the mountain stairs clear.";
+        if (!below && world.MountainStairs.Reserved(p, tent ? Tent.HalfSize * Mathf.Sqrt2 : World.Footprint(kind))) return "Leave the mountain stairs clear.";
         if (kind == ThingKind.Tunnel) return world.Tunnel.PlacementBlock(p);
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p)
@@ -99,7 +100,7 @@ public sealed class Construction(World world) {
                 if (PierSite.OverlapsSite(pier.Pos, pier.Rotation, p, kind, rotation)) return "Leave the Pier site and its steps clear.";
         if (IsZone(kind)) return ZoneBlock(kind, p);
         if (!digging && TooFar(p) is string far) return far;
-        if (Terrain.Spawn.DistanceTo(p) < 1.2f || !digging && world.Player.DistanceTo(p) < 1.2f)
+        if (!tent && (Terrain.Spawn.DistanceTo(p) < 1.2f || !digging && world.Player.DistanceTo(p) < 1.2f))
             return "Leave your feet and the arrival point clear.";
         if (kind == ThingKind.Reinforced) {
             var bellows = p + World.BellowsFootprintOffset.Rotated(rotation);
@@ -121,7 +122,9 @@ public sealed class Construction(World world) {
                     return "Leave room for everyone to step clear of the Workshop.";
         }
         if (digging && !sand && world.Piers.CoversTile(p)) return "Leave the Pier deck and steps clear.";
-        if (kind == ThingKind.Pump) {
+        if (tent) {
+            if (TentGroundBlock(p) is string block) return block;
+        } else if (kind == ThingKind.Pump) {
             if (!Terrain.InLake(p)) return "Place the intake in the freshwater lake’s shallows.";
         } else if (below ? !world.Caves.Fits(kind, p, rotation) : !(sand ? DryGround(p) || SandIsland.Dry(p) && world.CanStand(p) : DryOpen(p))) return !below ? "Choose dry, open ground." : kind == ThingKind.ExplosiveCharge ? Caves.NoFloorBelow : Caves.NoRoomBelow;
         if (kind == ThingKind.StrawBed && !StrawBed.Fits(world, p, rotation)) return "Choose dry, open ground for the whole bed.";
@@ -157,6 +160,7 @@ public sealed class Construction(World world) {
         };
     }
     private bool LandBlocks(ThingKind kind, Vector2 at, float rotation) {
+        if (kind == ThingKind.Tent) return !world.LandClaims.OwnsFootprint(Tent.RoofAt(at));
         if (LandClaims.At(at) is not LandClaim claim) return false;
         if (kind == ThingKind.Pier) return !world.LandClaims.Owns(claim);
         if (kind == ThingKind.Workshop)
@@ -184,13 +188,46 @@ public sealed class Construction(World world) {
 
     private static bool NearApproach(ThingKind kind, Vector2 at, float rotation, Vector2 approach) =>
         kind == ThingKind.Workshop ? WorkshopSite.Reserves(at, rotation, approach, ApproachRoom)
+        : kind == ThingKind.Tent ? Tent.NearPost(approach - at, ApproachRoom)
         : at.DistanceTo(approach) < World.Footprint(kind) + ApproachRoom || kind == ThingKind.Reinforced
             && (at + World.BellowsFootprintOffset.Rotated(rotation)).DistanceTo(approach) < World.BellowsFootprintRadius + ApproachRoom;
+
+    private string? TentGroundBlock(Vector2 center) {
+        for (float x = -Tent.HalfSize; x <= Tent.HalfSize; x++)
+            for (float y = -Tent.HalfSize; y <= Tent.HalfSize; y++) {
+                var at = center + new Vector2(x, y);
+                if (!(World.Open(at) || VolcanoCrater.FloorAt(at).HasValue) || world.Tunnel.RubbleBlocks(at) || !AwayFromWater(at))
+                    return "Choose dry, open ground for the whole tent.";
+            }
+        if (Tent.NearPost(Terrain.Spawn - center, CaveMap.BodyRadius)) return "Leave the arrival point clear of the tent posts.";
+        foreach (var player in world.Players)
+            if (player.CaveFloor == null && Tent.NearPost(player.Pos - center, CaveMap.BodyRadius)) return "Leave room around players at the tent posts.";
+        foreach (var worker in world.Workers)
+            if (Tent.NearPost(worker.Pos - center, CaveMap.BodyRadius)) return "Leave room around workers at the tent posts.";
+        return null;
+    }
+
+    private static bool TentOverlap(Vector2 tent, ThingKind kind, Vector2 at, float rotation, float resourceRoom = 0) {
+        var offset = at - tent;
+        float extent = World.Footprint(kind);
+        if (kind is ThingKind.Hut or ThingKind.Mine or ThingKind.Tree or ThingKind.Tent)
+            return Tent.InsideRoof(offset, extent + ApproachRoom);
+        if (Tent.NearPost(offset, extent + resourceRoom + ApproachRoom, square: IsZone(kind))) return true;
+        if (kind == ThingKind.Reinforced && Tent.NearPost(offset + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius + ApproachRoom))
+            return true;
+        if (WorkSpots.TryGetValue(kind, out var spots))
+            foreach (var (spot, _) in spots)
+                if (Tent.NearPost(offset + spot.Rotated(rotation), ApproachRoom)) return true;
+        return false;
+    }
 
     private static bool TooClose(Thing t, ThingKind kind, Vector2 at, float rotation) {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, at, rotation);
         if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, t)
             || t.Kind == ThingKind.Tree && WorkshopSite.Reserves(at, rotation, t.Pos, TreePlanting.TrunkRadius(t.Id, t.TreeStage));
+        if (kind == ThingKind.Tent) return TentOverlap(at, t.Kind, t.Pos, t.Rotation, t.IsResource ? YardResourceRoom : 0)
+            || t.Kind == ThingKind.Tree && TrunkOverlaps(at - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage));
+        if (t.Kind == ThingKind.Tent) return TentOverlap(t.Pos, kind, at, rotation);
         if (t.Kind == ThingKind.Tree && TrunkOverlaps(at - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage))) return true;
         float margin = World.Footprint(kind) + (t.IsResource ? ResourceRoom : World.Footprint(t.Kind) + .45f);
         var delta = t.Pos - at;
@@ -250,6 +287,10 @@ public sealed class Construction(World world) {
             if (!IsZone(t.Kind) && t.IsResource && t.Kind != ThingKind.Tree && t.Remaining <= 0 || World.BuiltOver(t.Kind) || !t.TakesGround) continue;
             if (t.Kind == ThingKind.Workshop) {
                 if (WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, p, 0)) return "Leave the Workshop and its exit clear.";
+                continue;
+            }
+            if (t.Kind == ThingKind.Tent) {
+                if (TentOverlap(t.Pos, kind, p, 0)) return "Leave the tent posts clear.";
                 continue;
             }
             if (t.Kind == ThingKind.Tree && TrunkOverlaps(p - t.Pos, kind, TreePlanting.TrunkRadius(t.Id, t.TreeStage)))
@@ -361,7 +402,7 @@ public sealed class Construction(World world) {
 
     private static bool TrunkOverlaps(Vector2 offset, ThingKind kind, float radius) {
         float footprint = World.Footprint(kind);
-        if (IsZone(kind)) offset = (offset.Abs() - Vector2.One * footprint).Max(Vector2.Zero);
+        if (IsZone(kind) || kind == ThingKind.Tent) offset = (offset.Abs() - Vector2.One * footprint).Max(Vector2.Zero);
         else radius += footprint;
         return offset.LengthSquared() < radius * radius;
     }
