@@ -2133,6 +2133,7 @@ A Sulfur quarry fits on the crater floor with three clear working positions. Eac
 A round has a strike and a separate lift and drop into the output bin. It yields one Sulfur regardless of the two hand deposits' stock.
 The normal mine job carries a load when the bin fills, and the Haul job can pick up smaller quantities.
 Both deliver through the ordinary hauling rules for accepting stations and storage.
+Quarry workers approaching from the valley enter the first stair from its apron to stay clear of the steep cut beside the treads.
 The quarry, its bin, the crew's orders and any Sulfur already in hand are saved with other world objects and workers.
 The Black powder recipe draws Sulfur from the same item stack whether it came from a hand deposit or the quarry.
 

@@ -12,6 +12,7 @@ internal sealed class SulfurQuarry(World world) {
     private static readonly Vector2 BinApproach = new(0, -1.45f);
     internal const float LaneSpacing = .86f;
     private const float StandAhead = 1.4f, StrikeAhead = .38f, FragmentAhead = .82f;
+    private const float ApronRadius = 3.5f, FirstTreads = 2.05f, StairApproachReach = .12f;
     private static readonly Vector2[] Corners = [new(-Footprint, -Footprint), new(-Footprint, Footprint), new(Footprint, -Footprint), new(Footprint, Footprint)];
     private static readonly float[] Lanes = [-LaneSpacing, LaneSpacing, 0];
 
@@ -59,6 +60,23 @@ internal sealed class SulfurQuarry(World world) {
     internal static bool AtWork(Worker worker, Thing quarry) => worker.Assignment == quarry.Id
         && worker.WorkState is WorkerWorkState.Digging or WorkerWorkState.QuarryCollecting;
 
+    internal bool WalkTo(Worker worker, Vector2 destination, float dt, float reach) {
+        var first = VolcanoCrater.Approach[0];
+        var offset = worker.Pos - first.Base;
+        if (offset.LengthSquared() < ApronRadius * ApronRadius && offset.Dot(first.Up) < FirstTreads - .15f) {
+            foreach (var stairs in world.ThingsOf(ThingKind.MountainStairs)) {
+                if (stairs.Pos != first.Base || stairs.Rotation != first.Rotation || stairs.MountainStairStage != MountainStairStage.Built) continue;
+                // Approach the center of the treads from the apron. The cut beside the first stair is too steep to enter from the side.
+                float across = MathF.Abs(offset.Dot(first.Up.Orthogonal()));
+                var next = across > MountainStairSegment.HalfWidth / 2 ? first.At(-1) : first.At(FirstTreads);
+                if (!world.CanStand(next)) break;
+                world.Walk(worker, next, dt, StairApproachReach, exact: true);
+                return false;
+            }
+        }
+        return world.Walk(worker, destination, dt, reach, exact: true);
+    }
+
     internal bool Mine(Worker worker, Thing quarry, float dt) {
         var output = quarry.Output!;
         if (Full(quarry)) {
@@ -66,7 +84,7 @@ internal sealed class SulfurQuarry(World world) {
             var destination = world.DepositFor(SulfurDeposit.Item, quarry.Pos, quarry.Id);
             if (destination == null) { worker.Status = "Sulfur needs accepting storage"; return false; }
             worker.Status = "Picking up Sulfur at the quarry";
-            if (world.Walk(worker, Pickup(quarry), dt, .18f, exact: true)) {
+            if (WalkTo(worker, Pickup(quarry), dt, .18f)) {
                 int count = Hauling.Takes(world, destination, SulfurDeposit.Item, Worker.BagStack, null);
                 if (output.TransferTo(worker.Bag, SulfurDeposit.Item, count, true) > 0) worker.Destination = destination.Id;
             }
@@ -83,7 +101,7 @@ internal sealed class SulfurQuarry(World world) {
         }
         var stand = Stand(quarry, lane);
         worker.Status = "Walking to the Sulfur quarry";
-        if (!world.Walk(worker, stand, dt, .12f, exact: true)) return true;
+        if (!WalkTo(worker, stand, dt, .12f)) return true;
         bool breaking = worker.Timer < BreakSeconds;
         worker.Status = breaking ? "Breaking Sulfur" : "Collecting Sulfur";
         worker.WorkState = breaking ? WorkerWorkState.Digging : WorkerWorkState.QuarryCollecting;

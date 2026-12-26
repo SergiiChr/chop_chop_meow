@@ -30,7 +30,7 @@ internal static class SulfurQuarrySteps {
     internal static void RunUntilSulfur(World world, Worker worker, Func<Worker, bool> done, int seconds, string expectation) {
         for (int i = 0; i < seconds * 10 && !done(worker); i++) {
             Nourished(world);
-            world.Tick(.1f);
+            world.Tick(.1f, sleeping: true);
         }
         Require(done(worker), $"{expectation}, but {worker.Name} was at {worker.Pos} and said {worker.Status}");
     }
