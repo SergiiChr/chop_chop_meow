@@ -28,6 +28,8 @@ public partial class Game {
             "the server assigning the load to the guest who used the hatch");
         await Signaled("coke-oven-guest-loaded");
         Warp(guest, guestStart);
+        await Until(() => guest.LoadingCokeOvenId == 0 && oven.CokeOvenLoading == null,
+            "the server clearing the manual load when the guest leaves the steps");
         RemoveThings(Hosted, t => t == oven);
 
         oven = Hosted.Add(ThingKind.BeehiveCokeOven, guestStart + new Vector2(-2.5f, -2.5f));
