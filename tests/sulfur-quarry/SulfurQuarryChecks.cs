@@ -34,7 +34,7 @@ internal static class SulfurQuarryChecks {
         var world = new World(data);
         BuildCraterStairs(world);
         // Leave enough daylight for the same worker to make two round trips.
-        world.S.Time = 12;
+        SkipClock(world, 12 - world.Time);
         var quarry = BuildQuarry(world);
         Vector2 valley = VolcanoCrater.StairFoot + Vector2.Right * 3;
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, valley));
