@@ -34,10 +34,12 @@ public static class DeerChecks {
         world.Player = Terrain.Point(125, 0);
         RunUntilDusk(world);
         SafeTick(world, 12);
-        Require(world.Wolves.Count == 5 && world.Deer.Herd.Count is 1 or 2,
-            $"with five wolves out, one or two deer should visit. Wolves {world.Wolves.Count}, deer {world.Deer.Herd.Count}.");
+        int visiting = world.Deer.Herd.Count(deer => deer.Activity != DeerActivity.Downed);
+        Require(world.Wolves.Count == 5 && visiting is 1 or 2,
+            $"with five wolves out, one or two live deer should visit. Wolves {world.Wolves.Count}, live deer {visiting}.");
 
-        RunUntilDawn(world);
+        // Start with clear routes to observe the effect of fewer wolves after the first patrol may have left a carcass.
+        world = EmptyWorld(data);
         // Bring down four dens using the same charges that permanently reduce the valley's wolf population in play.
         for (int i = 0; i < 4; i++) {
             var den = WolfPatrols.Dens[i];

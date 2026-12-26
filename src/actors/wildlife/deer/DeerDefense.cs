@@ -22,11 +22,10 @@ internal sealed class DeerDefense(World world) {
     }
 
     /// <summary>The inspection line and the decision use the same nearby herd.</summary>
-    internal string Inspect(ValleyDeer deer) => deer.Activity == DeerActivity.Downed ? "Downed deer."
-        : Aggression(deer) == DeerAggression.High ? "Aggression: High · Another deer is nearby."
+    internal string Inspect(ValleyDeer deer) => Aggression(deer) == DeerAggression.High ? "Aggression: High · Another deer is nearby."
         : "Aggression: Low · Alone.";
 
-    internal void Strike(ValleyDeer deer, float damage, Vector2 from) {
+    internal void Strike(ValleyDeer deer, float damage, Vector2 from, bool byWolf) {
         if (deer.Activity == DeerActivity.Downed) return;
         float before = deer.Health;
         deer.Health = Math.Max(0, before - damage);
@@ -34,7 +33,8 @@ internal sealed class DeerDefense(World world) {
         world.ReportCombatImpact(CombatantKind.Deer, deer.Id, deer.Pos, chest, null, from, before, deer.Health);
         if (deer.Health <= 0) {
             Start(deer, DeerActivity.Downed, FallSeconds);
-            world.Say("The deer falls.");
+            deer.DownedByWolf = byWolf;
+            if (!byWolf) world.Say("The deer falls.");
         } else if (deer.Activity != DeerActivity.Impaling) {
             deer.Heading = (deer.Pos - from).Angle();
             Start(deer, DeerActivity.Fleeing, FleeSeconds);
@@ -74,6 +74,8 @@ internal sealed class DeerDefense(World world) {
                 var pursuer = Nearest(deer, FleeClearance);
                 if (pursuer != null)
                     facing = world.BodyOf(pursuer).DirectionTo(deer.Pos);
+                else if (world.WolfDeer.Pursuer(deer, FleeClearance) is Wolf hunting)
+                    facing = hunting.Pos.DirectionTo(deer.Pos);
                 else if (now >= deer.Until) {
                     deer.Activity = Terrain.FromMountains(deer.Pos) <= 0 ? DeerActivity.Leaving : DeerActivity.Returning;
                     return false;
@@ -81,7 +83,12 @@ internal sealed class DeerDefense(World world) {
                 Flee(deer, facing, dt);
                 return true;
         }
-        if (Nearest(deer, Notice) is not { } threat) return false;
+        if (Nearest(deer, Notice) is not { } threat) {
+            if (world.WolfDeer.Pursuer(deer, Notice) is not Wolf wolf) return false;
+            Start(deer, DeerActivity.Fleeing, FleeSeconds);
+            Flee(deer, wolf.Pos.DirectionTo(deer.Pos), dt);
+            return true;
+        }
         var from = world.BodyOf(threat);
         if (Aggression(deer) == DeerAggression.Low) {
             Start(deer, DeerActivity.Fleeing, FleeSeconds);

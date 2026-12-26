@@ -58,6 +58,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase` | Load a populated review fixture instead of a fresh game |
 | `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `hoofprints` to see the browsed bush the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --valley-deer hunt` | Try the loaded shotgun on a valley deer on open ground. Use `flee`, `kick`, `charge` or `impale` to approach a deer and see how it reacts. Add `--deer-auto` to start the encounter for a recording. Use `targeting` to inspect or swing at a deer in front of a worker in first person. |
+| `--showcase --valley-deer wolf-hunt` | Follow a wolf's last bite and the deer's fall. Use `wolf-feeding` or `wolf-guard` to watch a wolf feed on or defend a deer the player shot. Use `wolf-eaten` to inspect an empty carcass. |
+| `--showcase --valley-deer wolf-recovery --deer-auto` | Load a scratch settlement with five downed deer, recover meat from one carcass, and watch it clear at dawn. Add `--deer-follow-visitor` to follow the deer entering on the freed route. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -1823,7 +1825,8 @@ The hoofprints last through the following morning.
 Select a deer in the world to see its **Aggression** and the reason for it. A lone deer usually bounds away and can outrun you on open ground.
 With another deer nearby, it can stand its ground. Watch for the forelegs coming up before a kick. A stag warns you by lowering its antlers toward you and stamping one forehoof before it charges straight ahead.
 If a charge hits you at 50 health or below, the stag impales you, lifts you and shakes you off its antlers. Once your body settles on the ground, a recovery box with your belongings appears beside it.
-A weapon can wound or bring down a valley deer. A deer that falls remains on the ground.
+A weapon can wound or bring down a valley deer. Inspect a downed deer to see whether it has meat left and whether wolves are guarding it.
+Use the right mouse button on a downed, unguarded deer from within reach to recover its remaining raw meat.
 
 ## Wolves and night
 
@@ -2140,6 +2143,12 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 
 ### Wolf kills
 
+Patrolling wolves also chase valley deer. A deer can escape onto slopes a wolf cannot climb.
+Wolves eat deer they kill and deer the player brings down. They stop eating and attack a player who comes close to their carcass, then return to it once the player retreats.
+Wolves leave progressively less meat for the player to recover as they feed. When they finish, the wolves that were feeding go home and the carcass has no meat left.
+An empty deer carcass clears at dawn, freeing its mountain route for another visitor.
+A carcass that still has meat stays where it fell and keeps its route occupied until wolves or a player remove the rest.
+
 At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.
 If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
@@ -2210,6 +2219,8 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
+To bring a version 43 save from Deer Hunting forward, back it up and change only the top-level `Version` to `45` in the copy.
+Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 
 The launcher keeps its Godot user-data directory under `.tools/xdg-data`.
