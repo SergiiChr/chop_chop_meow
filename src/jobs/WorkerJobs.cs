@@ -125,19 +125,17 @@ public sealed partial class World {
         }
         if (dest == null || intake is not (Inventory into, int room)) return takeBack.Bring(w, dest, item, dt);
         w.Destination = dest.Id; w.Status = Phrase("Carrying ", NameIn(w.Bag, item), " → ", Data.Name(dest.Kind));
-        var stand = dest.Kind switch {
-            ThingKind.Pier => PierSite.Approach(dest),
-            ThingKind.Workshop => dest.ToWorld(WorkshopSite.IntakeStand),
-            ThingKind.TunnelSpot => dest.Pos - TunnelTerrain.Side * .65f,
-            _ => dest.Pos
+        bool arrived = dest.Kind switch {
+            ThingKind.Pier => Walk(w, PierSite.Approach(dest), dt),
+            ThingKind.Workshop => Walk(w, dest.ToWorld(WorkshopSite.IntakeStand), dt, .45f, exact: true),
+            ThingKind.TunnelSpot => Walk(w, dest.Pos - TunnelTerrain.Side * .65f, dt, .45f, exact: true),
+            ThingKind.MountainStairs => MountainStairs.WalkToWork(w, dest, dt),
+            _ => WalkToCarrySlot(w, dest, dt),
         };
-        bool wallSpot = dest.Kind == ThingKind.TunnelSpot;
-        bool preciseIntake = wallSpot || dest.Kind == ThingKind.Workshop;
-        if (dest.Kind == ThingKind.MountainStairs ? !MountainStairs.WalkToWork(w, dest, dt)
-            : !Walk(w, stand, dt, preciseIntake ? .45f : WalkReach, exact: preciseIntake)) return true;
+        if (!arrived) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
-        else if (wallSpot) Tunnel.PlantCharge(dest, w.Bag);
+        else if (dest.Kind == ThingKind.TunnelSpot) Tunnel.PlantCharge(dest, w.Bag);
         else if (dest.Kind == ThingKind.Tunnel) Tunnel.Deliver(dest, w.Bag, item, Math.Min(w.Bag[item], room));
         else if (FuelSplit(dest, item, w.Bag[item], unit) is (int fuel, int input)) {
             w.Bag.TransferTo(dest.Burner!, item, fuel, true);
@@ -153,6 +151,10 @@ public sealed partial class World {
         var store = dest != null && takeBack.Box(dest, Bucket.Item) != null ? dest : takeBack.Nearest(Bucket.Item, w.Pos);
         return store != null && takeBack.Bring(w, store, Bucket.Item, dt);
     }
+
+    /// <summary>Brings the worker within transfer reach, using the loading steps at an oven.</summary>
+    internal bool WalkToCarrySlot(Worker worker, Thing place, float dt) => place.Kind == ThingKind.BeehiveCokeOven
+        ? CokeOven.WalkToStand(worker, place, dt) : Walk(worker, place.Pos, dt);
 
     /// <summary>Empty hands end the round.</summary>
     internal static void Emptied(Worker w) { w.Fueling = false; w.InHand = null; w.DrainingLiquid = null; w.CanningHaulTarget = 0; }

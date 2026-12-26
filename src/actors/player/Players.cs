@@ -484,6 +484,7 @@ public sealed partial class World {
         GroundHoles.Clear(p); BucketPouring.Clear(p);
         p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;
         S.Players.Add(p);
+        CokeOven.ResumePlayerLoad(p);
         // A packed crate's own name is no item, so it leaves no mark.
         foreach (var pair in p.Backpack.Items) if (Data.Items.ContainsKey(pair.Key)) Got(pair.Key);
         if (S.Players.Count == 1) S.Actor = p;
@@ -500,6 +501,7 @@ public sealed partial class World {
     /// <summary>Server: a player has gone; they stay in the world's save, with everything they carry, until they come back.</summary>
     public void Depart(int id) {
         if (PlayerById(id) is not PlayerState p) return;
+        CokeOven.PausePlayerLoad(p);
         ReleaseFor(p);
         HeavyCarry.Release(p);
         SawingStation.Leave(p);
@@ -518,7 +520,7 @@ public sealed partial class World {
     /// <summary>Server: everyone leaves a world it has just made or loaded, to come back as each one joins.</summary>
     public void Vacate() {
         LocalId = 0;
-        foreach (var p in S.Players) S.Absent[p.Key] = p;
+        foreach (var p in S.Players) { CokeOven.PausePlayerLoad(p); S.Absent[p.Key] = p; }
         S.Players.Clear(); S.Actor = new PlayerState();
     }
 

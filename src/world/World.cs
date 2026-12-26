@@ -3998,6 +3998,7 @@ public sealed partial class World {
         if (loaded.Boars == null || loaded.Boars.Any(b => b == null || !b.Valid()) || loaded.Boars.Select(b => b.Id).Distinct().Count() != loaded.Boars.Count)
             throw new InvalidOperationException("This save holds an invalid Badlands boar.");
         if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p, loaded.Time) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId) || !BoatFishing.Valid(loaded) || !ChopChopMeow.LandClaims.ValidPurchases(loaded.PurchasedLandClaims)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        if (!BeehiveCokeOven.RestorePlayerLoads(loaded)) throw new InvalidOperationException("This save holds invalid oven operators.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Farms.ApplySeason(Season);
@@ -4019,6 +4020,7 @@ public sealed partial class World {
         var local = loaded.Actor;
         loaded.Absent.Remove(local.Key);
         local.Id = 1; local.SleepingAt = 0; Forget(local); loaded.Players.Add(local);
+        CokeOven.ResumePlayerLoad(local);
         emptied.Clear();
         toolsChanged = true;
         foreach (var t in S.Things.Of(ThingKind.Toolstation)) WatchTools(t);

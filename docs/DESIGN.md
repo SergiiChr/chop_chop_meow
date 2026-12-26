@@ -2165,7 +2165,10 @@ A smith stays with a running batch and fetches the next load once it is done.
 The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the steps is the recipe input and the oven has no separate fuel slot.
 At the loading stand, **Load hatch** starts the player's load. **Work** brings a worker to the same stand. **Haul** stocks the input and takes finished Coke.
 Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
-The saved and networked `CokeOvenLoading` identifies the loader and their progress on the steps.
+Haulers use the rotated loading stand when they bring Coal, collect Coke or return a load to the oven.
+The saved and networked `CokeOvenLoading` tracks progress and identifies the loader for animation.
+A manual load belongs to the saved player who started it, even when they return with a new network peer ID.
+Before the pour, an absent loader's progress waits for them. Starting a fresh load from the steps clears the paused attempt.
 Leaving before the pour leaves the Coal at the steps. Once tipped in, the batch no longer needs an operator.
 An ordinary worker has about a 1 in 500 chance per load. The draw is keyed to the oven and batch attempt, so a reload preserves it.
 A fall loses the worker and that load. The safety report shows the slip, impact and flare at the hatch.

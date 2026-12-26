@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text.Json.Nodes;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -28,6 +29,13 @@ internal static class CokeOvenSteps {
     internal static void LoadCoal(World world, Thing oven, int count = 4) {
         Give(world, "coal", count);
         Require(world.LoadInput(oven, "coal", count) == count, "A player in reach should be able to leave Coal at the steps.");
+    }
+
+    /// <summary>The first oven build saved only the loader's peer ID. Drops the newer player link to exercise that v45 save shape.</summary>
+    internal static string SaveWithoutPlayerLoadLink(World world, string key) {
+        var save = JsonNode.Parse(world.Serialize())!;
+        Require(save["Party"]?[key]?.AsObject().Remove("LoadingCokeOvenId") == true, "The current save should include the loader's oven link.");
+        return save.ToJsonString(GameData.Json);
     }
 
     internal static Worker Loader(World world, Thing oven, WorkerTier tier, bool fall) {

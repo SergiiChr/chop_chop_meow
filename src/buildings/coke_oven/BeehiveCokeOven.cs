@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace ChopChopMeow;
@@ -21,6 +22,7 @@ internal sealed class BeehiveCokeOven(World world) {
     internal static Vector2 Stand(Thing oven) => oven.ToWorld(LoadingStand);
     internal static bool AtStand(Thing oven, Vector2 at) => at.DistanceSquaredTo(Stand(oven)) <= StandReach * StandReach;
     internal bool PlayerAtStand(Thing oven) => world.Near(oven, StandReach, Stand(oven)) && !world.Occupied;
+    internal bool WalkToStand(Worker worker, Thing oven, float dt) => world.Walk(worker, Stand(oven), dt, StandReach / 2, exact: true);
 
     private bool Ready(Thing oven) => !oven.Processing && world.Stocked(oven) && world.Data.Recipes[Coke].OutputFits(oven.Inventory);
 
@@ -28,10 +30,11 @@ internal sealed class BeehiveCokeOven(World world) {
     internal void Load(Thing oven) {
         if (oven.Kind != ThingKind.BeehiveCokeOven || !PlayerAtStand(oven) || world.Busy()) return;
         if (world.Forwarded(Verb.LoadCokeOven, oven.Id)) return;
-        if (oven.CokeOvenLoading != null) { world.Say("Someone is loading the hatch."); return; }
-        foreach (var other in world.ThingsOf(ThingKind.BeehiveCokeOven))
-            if (other.CokeOvenLoading is { Worker: false } load && load.OperatorId == world.S.Actor.Id) return;
+        if (oven.CokeOvenLoading is { OperatorId: > 0 }) { world.Say("Someone is loading the hatch."); return; }
+        if (world.S.Actor.LoadingCokeOvenId != 0) return;
         if (!Ready(oven)) { world.Say(Status(oven)); return; }
+        CancelLoad(oven);
+        world.S.Actor.LoadingCokeOvenId = oven.Id;
         oven.CokeOvenLoading = new(world.S.Actor.Id, false, 0);
     }
 
@@ -45,7 +48,7 @@ internal sealed class BeehiveCokeOven(World world) {
         }
         if (!world.HandsFree(worker, dt)) return true;
         worker.Status = "Going to the loading steps";
-        if (!world.Walk(worker, Stand(oven), dt, StandReach / 2, exact: true)) return true;
+        if (!WalkToStand(worker, oven, dt)) return true;
         worker.Status = "Loading the hatch";
         worker.WorkState = WorkerWorkState.LoadingCokeOven;
         oven.CokeOvenLoading ??= new(worker.Id, true, 0);
@@ -54,6 +57,7 @@ internal sealed class BeehiveCokeOven(World world) {
 
     internal string Status(Thing oven) {
         if (oven.Processing) return "Making Coke";
+        if (oven.CokeOvenLoading is { OperatorId: 0 }) return "Waiting for the loader to return";
         if (oven.CokeOvenLoading != null) return "Loading the hatch";
         if (oven.Inventory[Coal] < CoalPerBatch) return "Needs Coal at the loading steps";
         return Ready(oven) ? "Ready to load" : "Clear the Coke output slot";
@@ -63,18 +67,70 @@ internal sealed class BeehiveCokeOven(World world) {
     internal void TickLoading(float dt) {
         foreach (var oven in world.ThingsOf(ThingKind.BeehiveCokeOven)) {
             if (oven.CokeOvenLoading is not { } load) continue;
+            bool tipped = load.Progress >= PourAt;
+            bool paused = !load.Worker && load.OperatorId == 0;
+            if (!tipped && !Ready(oven)) { CancelLoad(oven); continue; }
+            if (paused && !tipped) continue;
             Worker? worker = null;
             if (load.Worker) foreach (var candidate in world.Workers)
                 if (candidate.Id == load.OperatorId) { worker = candidate; break; }
             bool continuing = load.Worker ? worker?.WorkState == WorkerWorkState.LoadingCokeOven
                 && worker.Assignment == oven.Id && AtStand(oven, worker.Pos)
-                : world.PlayerById(load.OperatorId) is { } player && PlayerStillLoading(player, oven);
-            bool tipped = load.Progress >= PourAt;
-            if (!continuing || !tipped && !Ready(oven)) { oven.CokeOvenLoading = null; continue; }
+                : paused || world.PlayerById(load.OperatorId) is { } player &&
+                    player.LoadingCokeOvenId == oven.Id && PlayerStillLoading(player, oven);
+            if (!continuing) { CancelLoad(oven); continue; }
             float progress = load.Progress + dt * (worker?.WorkRate ?? 1) / LoadingSeconds;
             if (!tipped && progress >= PourAt && !Pour(oven, worker)) continue;
-            oven.CokeOvenLoading = progress >= 1 ? null : load with { Progress = progress };
+            if (progress >= 1) CancelLoad(oven);
+            else oven.CokeOvenLoading = load with { Progress = progress };
         }
+    }
+
+    /// <summary>Leaves a saved player's progress at the hatch while there is no peer to show on the steps.</summary>
+    internal void PausePlayerLoad(PlayerState player) {
+        if (world.Find(player.LoadingCokeOvenId) is { CokeOvenLoading: { Worker: false } load } oven && load.OperatorId == player.Id)
+            oven.CokeOvenLoading = load with { OperatorId = 0 };
+    }
+
+    /// <summary>Shows the returning saved player on the steps using their current peer ID.</summary>
+    internal void ResumePlayerLoad(PlayerState player) {
+        if (world.Find(player.LoadingCokeOvenId) is not { CokeOvenLoading: { Worker: false, OperatorId: 0 } load } oven) return;
+        if (PlayerStillLoading(player, oven)) oven.CokeOvenLoading = load with { OperatorId = player.Id };
+        else CancelLoad(oven);
+    }
+
+    /// <summary>Clears the loader's link when loading ends or someone starts a fresh load.</summary>
+    internal void CancelLoad(Thing oven) {
+        if (oven.CokeOvenLoading is not { } load) return;
+        oven.CokeOvenLoading = null;
+        if (load.Worker) return;
+        foreach (var player in world.S.Players) if (player.LoadingCokeOvenId == oven.Id) player.LoadingCokeOvenId = 0;
+        foreach (var player in world.S.Absent.Values) if (player.LoadingCokeOvenId == oven.Id) player.LoadingCokeOvenId = 0;
+    }
+
+    /// <summary>Links manual loads to saved players before any of those players receive new peer IDs.</summary>
+    internal static bool RestorePlayerLoads(SaveState save) {
+        var owners = new Dictionary<int, PlayerState>();
+        foreach (var player in save.Absent.Values) {
+            if (player.LoadingCokeOvenId < 0) return false;
+            if (player.LoadingCokeOvenId > 0 && !owners.TryAdd(player.LoadingCokeOvenId, player)) return false;
+        }
+        foreach (var oven in save.Things.Of(ThingKind.BeehiveCokeOven)) {
+            if (oven.CokeOvenLoading is not { Worker: false } load) continue;
+            if (!owners.Remove(oven.Id, out var owner)) {
+                if (load.OperatorId == 0) return false;
+                // Early oven saves held only the peer ID. Reuse it only when it identifies a single player at the steps.
+                foreach (var player in save.Absent.Values) {
+                    if (player.Id != load.OperatorId || player.LoadingCokeOvenId != 0 || player.CaveFloor != null ||
+                        player.Sheltered != 0 || player.BoatId != 0 || !AtStand(oven, player.Pos)) continue;
+                    if (owner != null) { owner = null; break; }
+                    owner = player;
+                }
+            }
+            if (owner != null) owner.LoadingCokeOvenId = oven.Id;
+            oven.CokeOvenLoading = owner == null ? null : load with { OperatorId = 0 };
+        }
+        return owners.Count == 0;
     }
 
     /// <summary>Tips one load in. A worker who slips loses the load and never makes Coke.</summary>
@@ -105,6 +161,7 @@ internal sealed class BeehiveCokeOven(World world) {
         if (oven.Kind != ThingKind.BeehiveCokeOven) return oven.CokeOvenLoading == null;
         return oven.Keep == Coke && oven.Batches == 0 && oven.BatchNumber >= 0 && oven.Progress is >= 0 and <= BatchSeconds
             && (oven.Processing ? oven.Making == Coke : oven.Making == "" && oven.Progress == 0)
-            && (oven.CokeOvenLoading is not { } load || load.OperatorId > 0 && load.Progress is >= 0 and < 1 && oven.Processing == (load.Progress >= PourAt));
+            && (oven.CokeOvenLoading is not { } load || load.OperatorId >= (load.Worker ? 1 : 0)
+                && load.Progress is >= 0 and < 1 && oven.Processing == (load.Progress >= PourAt));
     }
 }

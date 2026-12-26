@@ -14,6 +14,11 @@ internal static class CokeOvenChecks {
         Test(CheckLargeStructuresLeaveTheOvenLoadingStandClear);
         Test(CheckAnExistingSettlementLoadsWithoutOvenState, data);
         Test(CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence, data);
+        Test(CheckAWorkerHaulsCoalAndCokeAtEveryOvenRotation, data);
+        Test(CheckASavedLoadResumesForTheSamePlayerOnANewPeer, data);
+        Test(CheckAResumedPourSpendsCoalOnlyOnce, data);
+        Test(CheckTheFirstOvenSavesStillResumeAnIdentifiableLoader, data);
+        Test(CheckStartingANewLoadDiscardsAnAbsentPlayersProgress, data);
         Test(CheckOrdinaryWorkersCanLoadTheHatchOrFall, data);
         Test(CheckASkilledWorkerLoadsSafelyEvenOnTheFatalDraw, data);
     }
@@ -129,6 +134,124 @@ internal static class CokeOvenChecks {
         world.Player = BeehiveCokeOven.Stand(oven);
         world.Collect(oven);
         Require(world.Backpack["coke"] == 3 && oven.Inventory["coke"] == 0, "The player should be able to collect the finished Coke.");
+    }
+
+    private static void CheckAWorkerHaulsCoalAndCokeAtEveryOvenRotation(GameData data) {
+        for (int turn = 0; turn < 4; turn++) {
+            var world = EmptyWorld(data);
+            var oven = Oven(world, turn * (Mathf.Pi / 2));
+            var stand = BeehiveCokeOven.Stand(oven);
+            var outward = (stand - oven.Pos).Normalized();
+            var chest = TakeEverything(world, world.Add(ThingKind.Chest, stand + outward * 3));
+            chest.Inventory.Add("coal", 4);
+            var hauler = AddWorker(world, chest.Pos + outward);
+            world.SetDuty(hauler, oven, JobKind.Haul, true);
+
+            SafeTick(world, 15, until: () => oven.Inventory["coal"] == 4);
+            Require(oven.Inventory["coal"] == 4 && chest.Inventory["coal"] == 0,
+                $"A hauler should bring four Coal to the oven at rotation {turn}. Worker status: {hauler.Status}.");
+            world.Player = stand;
+            world.CokeOven.Load(oven);
+            SafeTick(world, 42, until: () => chest.Inventory["coke"] == 3);
+            Require(chest.Inventory["coke"] == 3 && oven.Inventory["coke"] == 0,
+                $"A hauler should carry all three Coke from the oven at rotation {turn}. Worker status: {hauler.Status}.");
+        }
+    }
+
+    private static void CheckASavedLoadResumesForTheSamePlayerOnANewPeer(GameData data) {
+        var world = EmptyWorld(data);
+        world.Vacate();
+        world.Claim("owner");
+        world.Arrive("owner", 21);
+        var oven = Oven(world);
+        var stand = BeehiveCokeOven.Stand(oven);
+        world.Player = stand;
+        LoadCoal(world, oven);
+        world.CokeOven.Load(oven);
+        WaitForLoading(world, oven);
+        float progress = oven.CokeOvenLoading!.Value.Progress;
+        Require(progress < BeehiveCokeOven.PourAt, "Save the loader before the Coal is tipped.");
+
+        world.Deserialize(world.Serialize());
+        world.Vacate();
+        world.Claim("owner");
+        oven = world.Find(oven.Id)!;
+        var neighbor = world.Arrive("neighbor", 21);
+        world.Player = stand;
+        SafeTick(world, .5f);
+        Require(oven.CokeOvenLoading?.Progress == progress && oven.Inventory["coal"] == 4,
+            "A neighbor using the old peer ID at the stand must not advance the owner's saved load.");
+        world.Depart(neighbor.Id);
+        var owner = world.Arrive("owner", 42);
+        Require(owner.Pos == stand, "The saved loader should return to the loading steps.");
+        SafeTick(world, .25f);
+        Require(oven.CokeOvenLoading is { OperatorId: 42 } load && load.Progress > progress,
+            "The loader on a new peer ID should continue their saved progress.");
+        WaitForCoke(world, oven);
+        Require(oven.BatchNumber == 1 && oven.Inventory["coal"] == 0, "A resumed load should spend Coal once.");
+    }
+
+    private static void CheckAResumedPourSpendsCoalOnlyOnce(GameData data) {
+        var world = EmptyWorld(data);
+        world.Vacate();
+        world.Claim("owner");
+        world.Arrive("owner", 21);
+        var oven = Oven(world);
+        world.Player = BeehiveCokeOven.Stand(oven);
+        LoadCoal(world, oven, 8);
+        world.CokeOven.Load(oven);
+        SafeTick(world, 3, until: () => oven.Processing);
+        Require(oven.CokeOvenLoading is { Progress: >= BeehiveCokeOven.PourAt } && oven.Inventory["coal"] == 4,
+            "Save after one load has tipped through the hatch.");
+
+        world.Deserialize(world.Serialize());
+        world.Vacate();
+        world.Claim("owner");
+        world.Arrive("owner", 42);
+        oven = world.Find(oven.Id)!;
+        SafeTick(world, .25f);
+        Require(oven.CokeOvenLoading is { OperatorId: 42 }, "The same loader should finish stepping back from the hatch.");
+        WaitForCoke(world, oven);
+        Require(oven.BatchNumber == 1 && oven.Inventory["coal"] == 4, "Resuming after the pour must leave the second load untouched.");
+    }
+
+    private static void CheckTheFirstOvenSavesStillResumeAnIdentifiableLoader(GameData data) {
+        var world = EmptyWorld(data);
+        world.Vacate();
+        world.Arrive("owner", 21);
+        var oven = Oven(world);
+        world.Player = BeehiveCokeOven.Stand(oven);
+        LoadCoal(world, oven);
+        world.CokeOven.Load(oven);
+        WaitForLoading(world, oven);
+        world.Deserialize(SaveWithoutPlayerLoadLink(world, "owner"));
+        world.Vacate();
+        world.Arrive("owner", 42);
+        oven = world.Find(oven.Id)!;
+        SafeTick(world, .25f);
+        Require(oven.CokeOvenLoading is { OperatorId: 42 }, "A legacy save should resume its uniquely identifiable loader.");
+    }
+
+    private static void CheckStartingANewLoadDiscardsAnAbsentPlayersProgress(GameData data) {
+        var world = EmptyWorld(data);
+        world.Vacate();
+        world.Arrive("owner", 21);
+        var oven = Oven(world);
+        var stand = BeehiveCokeOven.Stand(oven);
+        world.Player = stand;
+        LoadCoal(world, oven);
+        world.CokeOven.Load(oven);
+        WaitForLoading(world, oven);
+        world.Depart(21);
+
+        var neighbor = world.Arrive("neighbor", 21);
+        world.Player = stand;
+        world.CokeOven.Load(oven);
+        Require(oven.CokeOvenLoading is { OperatorId: 21, Progress: 0 } && oven.Inventory["coal"] == 4,
+            "An explicit new load should start over, without spending Coal or using the absent player's progress.");
+        world.Arrive("owner", 42);
+        WaitForCoke(world, oven);
+        Require(world.PlayerById(neighbor.Id)?.LoadingCokeOvenId == 0 && oven.BatchNumber == 1, "The fresh load should finish once.");
     }
 
     private static void CheckOrdinaryWorkersCanLoadTheHatchOrFall(GameData data) {

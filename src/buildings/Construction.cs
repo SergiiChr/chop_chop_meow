@@ -446,7 +446,7 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Tunnel) return "The tunnel is part of the cliff.";
         if (t.Kind == ThingKind.MountainStairs && t.MountainStairStage != MountainStairStage.Marked) return "The mountain stairs are part of the rock face.";
         if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
-        if (t.CokeOvenLoading != null) return "Wait until the hatch is clear.";
+        if (t.CokeOvenLoading is { OperatorId: > 0 }) return "Wait until the hatch is clear.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
         if (world.GeologicalSurveys.Visit.Cabin == t.Id) return "The geologist is staying here until morning.";
@@ -528,6 +528,7 @@ public sealed class Construction(World world) {
         world.Sleep.WakeIn(t, "Your sleeping place was blown up.");
         foreach (var box in World.Boxes(t)) if (box != null) world.ReleaseIn(box);
         world.S.Orders.RemoveAll(order => order.Signpost == t.Id);
+        world.CokeOven.CancelLoad(t);
         world.S.Things.Remove(t);
         if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.CabinRemoved(t.Id);
         if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
@@ -535,6 +536,7 @@ public sealed class Construction(World world) {
 
     private void RemoveBuilding(Thing t) {
         if (t.Kind == ThingKind.SawingStation) world.SawingStation.Salvage(t);
+        world.CokeOven.CancelLoad(t);
         world.S.Things.Remove(t);
         if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.CabinRemoved(t.Id);
         world.Play("take_down_building", t.Pos);

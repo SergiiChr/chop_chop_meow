@@ -35,7 +35,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         w.Status = CarryStatus(c, place);
         var from = c.From!;
         if (from.Kind == ThingKind.SulfurQuarry ? !world.SulfurQuarry.WalkTo(w, SulfurQuarry.Pickup(from), dt, SulfurQuarry.PickupReach)
-            : !world.Walk(w, from.Pos, dt)) return true;
+            : !world.WalkToCarrySlot(w, from, dt)) return true;
         w.Plan = default;
         int canningHaulTarget = 0;
         if (c.Fill is var (source, liquid) && source != place) {

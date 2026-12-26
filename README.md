@@ -1033,12 +1033,14 @@ Leave dry ground around the brick dome and at its loading steps. Bring four Coal
 Once the Coal is in the hatch, the oven makes three Coke on its own in 24 seconds.
 
 Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps and take finished Coke to storage.
+If you leave the game before tipping the Coal, your progress waits for you at the hatch. Another player can choose **Start new load** to begin from the start.
 The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
 Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
 
 The mine-support update will reveal **Metalworking** when the steel-support goal opens at a mine's timber limit.
 Once revealed, follow the goal to **Schematics** at the Trading post. Order the book from Town and take it from the mailbox when the cart returns.
 Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement the Beehive coke oven and Industrial coke furnace plans as those buildings become available.
+A schematic building’s name and build cost appear in the Recipe map after the settlement learns its plan.
 
 ### Other furnaces
 

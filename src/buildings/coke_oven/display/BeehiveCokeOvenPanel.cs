@@ -24,7 +24,10 @@ internal sealed partial class BeehiveCokeOvenPanel(PageTools tools, Thing oven) 
         status.Name = "coke_oven_status";
         AddChild(status);
         live.Watch(() => world.CokeOven.Status(thing), text => status.Text = text);
-        live.Watch(() => thing.Processing || thing.CokeOvenLoading != null, occupied => load.Disabled = occupied);
+        live.Watch(() => (thing.Processing, thing.CokeOvenLoading?.OperatorId), state => {
+            load.Disabled = state.Processing || state.OperatorId > 0;
+            load.Text = state.OperatorId == 0 && !state.Processing ? "Start new load" : "Load hatch";
+        });
         BagGridWithPlumbingSlot(id => world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id)),
             "Shift: bring a stack to the steps · Ctrl: all of it", wanted: id => id == BeehiveCokeOven.Coal);
         JobButtons();

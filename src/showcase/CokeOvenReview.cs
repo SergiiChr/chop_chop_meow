@@ -13,13 +13,20 @@ internal static class CokeOvenReview {
         world.S.Things.RemoveAll(t => t.Pos.DistanceSquaredTo(at) < 36);
         world.S.Time = world.Data.DaySeconds * .22f;
         world.Player = at + new Vector2(2.9f, 2.5f);
+        if (mode == "map") {
+            GiveMetalworkingBook(world);
+            world.S.Backpack.Add("stone_brick", 1);
+            world.Got("stone_brick");
+            world.Look();
+            view.CameraOn = at;
+            panel.Open(Page.Backpack);
+            return;
+        }
         bool fall = mode is "fall" or "skilled";
         // Set up a real attempt whose draw would cause a fall for an ordinary worker.
         while (BeehiveCokeOven.Falls(world.S.NextId, 0) != fall) world.S.NextId++;
         if (mode == "placement") {
-            world.Schematics.ReachTimberLimit();
-            world.Got(Schematics.MetalworkingBook);
-            world.S.Backpack.Add(Schematics.MetalworkingBook, 1);
+            GiveMetalworkingBook(world);
             world.Schematics.Read(Schematics.MetalworkingBook);
             foreach (var (item, amount) in world.Data.Buildings[ThingKind.BeehiveCokeOven].Cost) world.S.Backpack.Add(item, amount);
             world.Look();
@@ -29,8 +36,10 @@ internal static class CokeOvenReview {
             return;
         }
         var oven = world.Add(ThingKind.BeehiveCokeOven, at);
-        world.Player = mode == "player" ? BeehiveCokeOven.Stand(oven) : world.Player;
+        world.Player = mode is "player" or "resume" ? BeehiveCokeOven.Stand(oven) : world.Player;
         if (mode == "player") world.S.Backpack.Add(BeehiveCokeOven.Coal, BeehiveCokeOven.CoalPerBatch);
+        else if (mode == "haul") StageHauling(world, view, oven);
+        else if (mode == "resume") StageResume(world, view, panel, oven);
         else if (mode is "ordinary" or "skilled" or "fall") {
             var worker = new Worker {
                 Id = world.S.NextId++,
@@ -47,8 +56,49 @@ internal static class CokeOvenReview {
         world.Look();
         view.CameraOn = at + new Vector2(0, .16f);
         view.Zoom = Launch.Number("--zoom", 3.2f);
-        if (mode == "player" || Launch.Has("--panel")) panel.Select(oven);
+        if (mode is "player" or "resume" || Launch.Has("--panel")) panel.Select(oven);
         if (Launch.Has("--hide-ui")) ui.Hide();
+    }
+
+    private static void GiveMetalworkingBook(World world) {
+        world.Schematics.ReachTimberLimit();
+        world.Got(Schematics.MetalworkingBook);
+        world.S.Backpack.Add(Schematics.MetalworkingBook, 1);
+    }
+
+    /// <summary>Starts with Coal in storage so the same worker hauls, loads and takes the Coke out.</summary>
+    private static void StageHauling(World world, WorldView view, Thing oven) {
+        var chest = world.Add(ThingKind.Chest, oven.Pos + new Vector2(0, 4.4f));
+        world.SetFilter(chest, Inventory.Everything, false, true);
+        chest.Inventory.Add(BeehiveCokeOven.Coal, BeehiveCokeOven.CoalPerBatch);
+        var worker = new Worker { Id = world.S.NextId++, Name = "Marta", Pos = chest.Pos - Vector2.One * .8f };
+        world.S.Workers.Add(worker);
+        world.S.Milestones.Add("assigned");
+        if (Launch.Has("--panel")) return;
+        view.GetTree().CreateTimer(1).Timeout += () => {
+            world.SetDuty(worker, oven, JobKind.LoadCokeOven, true);
+            world.SetDuty(worker, oven, JobKind.Haul, true);
+        };
+    }
+
+    /// <summary>Saves one manual load on the steps and returns the same player on a new peer before the pour.</summary>
+    private static void StageResume(World world, WorldView view, SidePanel panel, Thing oven) {
+        const string owner = "oven-review";
+        world.Vacate();
+        world.Claim(owner);
+        world.Arrive(owner, 21);
+        oven.Inventory.Add(BeehiveCokeOven.Coal, BeehiveCokeOven.CoalPerBatch);
+        view.GetTree().CreateTimer(.8).Timeout += () => world.CokeOven.Load(oven);
+        view.GetTree().CreateTimer(1.9).Timeout += () => {
+            world.Deserialize(world.Serialize());
+            world.Vacate();
+            world.Claim(owner);
+            world.Arrive(owner, 42);
+            if (world.Find(oven.Id) is not { CokeOvenLoading: { OperatorId: 42 } } resumed)
+                throw new System.InvalidOperationException("The saved player should resume the load on the new peer.");
+            panel.Select(resumed);
+            world.Say("Saved load resumed after rejoining.");
+        };
     }
 
     /// <summary>Starts at the newly revealed goal with spending money and a post served by Town.</summary>

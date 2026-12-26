@@ -42,6 +42,9 @@ public partial class Game {
     }
     private async Task CheckMetalworkingShowsTheListingThenLetsThePlayerReadTheDeliveredBook() {
         const string book = Schematics.MetalworkingBook;
+        var forgetMaterials = TemporarilyDiscover(Hosted, "stone_brick", "iron_bar");
+        Settle();
+        await CheckOvenPlanInRecipeMap(known: false);
         var post = Hosted.Add(ThingKind.Signpost, world.Player + Vector2.Right * 1.4f);
         Hosted.Schematics.ReachTimberLimit();
         Settle();
@@ -71,7 +74,26 @@ public partial class Game {
             "The Goal Log should keep the checked reading step and show the first build.");
         await KeyStroke(Key.Escape);
         await KeyStroke(Key.Escape);
+        await CheckOvenPlanInRecipeMap(known: true);
+        forgetMaterials();
         RemoveThings(Hosted, t => t == post);
+    }
+
+    private async Task CheckOvenPlanInRecipeMap(bool known) {
+        string oven = ThingKind.BeehiveCokeOven.Id();
+        await OpenRecipeMap();
+        await Click(RecipeMapCard("stone_brick"), alt: true);
+        await ItemTreeShows("stone_brick");
+        Require(ItemTreeCard(oven) is MapItemLink plan && plan.Shown == known,
+            "The Stone brick item tree must show the oven's name and icon only once Metalworking is read.");
+        await Click(ItemTreeCard(oven)!);
+        var details = recipeMap.FindChild("map_details", true, false);
+        Require(recipeMap.Chosen == oven && (known
+            ? HasLabel(details, "Beehive coke oven") && HasLabel(details, "Not built yet")
+                && HasLabel(details, "24 Stone brick") && HasLabel(details, "4 Iron bar")
+            : HasLabel(details, "Discover this item to see its details.") && !HasLabel(details, "Not built yet")),
+            "The map should hide the locked plan's details and show the complete build cost after reading.");
+        await KeyStroke(Key.Escape);
     }
 
 }
