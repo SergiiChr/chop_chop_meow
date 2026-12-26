@@ -1495,7 +1495,11 @@ public partial class WorldView : Node3D {
                 ? FinishLogSwing(-worker.Id, worker.Pos, ref work, ref facing, ref assignment) : null;
             var workerAt = workerSplit?.StandAt(worker.Pos) ?? worker.Pos;
             bool quarryWork = assignment?.Kind == ThingKind.SulfurQuarry && work is ActorAction.SteelMine or ActorAction.PickUp;
-            if (quarryWork) facing = SulfurQuarry.Strike(assignment!, worker.Pos);
+            bool quarryDrop = quarryWork && SulfurQuarry.DroppingAtBin(worker);
+            bool quarryCarry = assignment?.Kind == ThingKind.SulfurQuarry && SulfurQuarry.CarryingToBin(worker) && work == ActorAction.Carry;
+            int sulfurLoad = work == ActorAction.Carry ? worker.Bag[SulfurDeposit.Item] : 0;
+            if (quarryCarry) facing = worker.Pos;
+            if (quarryWork) facing = quarryDrop ? assignment!.ToWorld(SulfurQuarry.Bin) : SulfurQuarry.Strike(assignment!, worker.Pos);
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
             state.Update(workerAt, work, facing, dt, backing: carried != null || aboard || atRubble || workerSplit != null, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
@@ -1508,11 +1512,12 @@ public partial class WorldView : Node3D {
             float collection = 0;
             if (quarryWork) {
                 float seconds = worker.Timer;
-                collection = Math.Clamp((seconds - SulfurQuarry.BreakSeconds) / SulfurQuarry.CollectSeconds, 0, 1);
+                collection = quarryDrop ? Math.Clamp((seconds - SulfurQuarry.CarryStart) / SulfurQuarry.DropSeconds, 0, 1)
+                    : Math.Clamp((seconds - SulfurQuarry.BreakSeconds) / SulfurQuarry.CollectSeconds, 0, 1);
                 state.Time = work == ActorAction.PickUp ? collection * ActorAnimation.Duration(work) : Math.Clamp(seconds, 0, SulfurQuarry.BreakSeconds);
             }
             state.Mark = workerSplit == null ? Mark(assignment, state, work) : LogSplitMark(state, workerSplit);
-            if (work != ActorAction.PickUp || !quarryWork) entry.Quarry.Hide();
+            if (!(quarryWork && work == ActorAction.PickUp) && !quarryCarry && sulfurLoad == 0) entry.Quarry.Hide();
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
             var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
             string? vessel = waterTool ? Vessels.LookOf(World.Data, worker.Tool, toolUnit) : null;
@@ -1523,7 +1528,8 @@ public partial class WorldView : Node3D {
                 entry.Tunnel.ShowWork(World, worker, assignment!, state, dt, Sounds);
                 state.Surface = default;
             } else if (quarryWork && work == ActorAction.PickUp) {
-                entry.Quarry.Collect(World, assignment!, state, collection);
+                if (quarryDrop) entry.Quarry.Drop(World, assignment!, state, collection);
+                else entry.Quarry.Collect(World, assignment!, state, collection);
                 state.Surface = default;
             } else if (waterTarget != null && vessel != null && waterTool) {
                 var point = waterTarget.Kind switch {
@@ -1560,6 +1566,10 @@ public partial class WorldView : Node3D {
                 if (slotted != null) swung.Add(assignment!.Id);
             }
             if (deck is Vector3 onDeck) entry.Rig.Root.Position = onDeck; else if (!atRubble && !(quarryWork && work == ActorAction.PickUp)) PlaceSpecialPose(entry.Rig, state);
+            if (quarryCarry || sulfurLoad > 0) {
+                if (state.Surface.StowsProps) entry.Quarry.Hide();
+                else entry.Quarry.Carry(sulfurLoad);
+            }
             if (!atRubble) entry.Tunnel.Carry(worker.TunnelStone && work == ActorAction.Carry && !state.Surface.StowsProps);
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker);

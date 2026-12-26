@@ -9,6 +9,7 @@ using static WorldSteps;
 internal static class SulfurQuarryChecks {
     internal static void Run(GameData data) {
         Test(CheckTheQuarryNeedsAnOpenSiteAndAnEquippedCrew, data);
+        Test(CheckEachMinerWorksASeparateFaceAndCarriesToTheBin, data);
         Test(CheckTheCrewBringsRepeatedLoadsDownTheStairsAfterReloading, data, slow: true);
         Test(CheckAHaulerTakesSulfurBeforeTheQuarryOutputFills, data);
         Test(CheckSteadyQuarryWorkAllocatesNothing, data);
@@ -30,10 +31,35 @@ internal static class SulfurQuarryChecks {
         Require(quarry.Output![SulfurDeposit.Item] == 0, "an untooled crew should produce no Sulfur");
     }
 
+    private static void CheckEachMinerWorksASeparateFaceAndCarriesToTheBin(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = CraterFloor + Vector2.Right * 2;
+        var quarry = BuildQuarry(world);
+        var crew = Enumerable.Range(0, 3).Select(i => AddWorker(world, quarry.Pos + new Vector2((i - 1) * .85f, 1.8f))).ToArray();
+        foreach (var miner in crew) {
+            miner.Tool = "steel_pick";
+            world.SetDuty(miner, quarry, JobKind.Mine, true);
+        }
+        var faces = new Vector2?[crew.Length];
+        var carried = new bool[crew.Length];
+        for (int step = 0; step < 120 && (quarry.Output![SulfurDeposit.Item] < 3 || !carried.All(value => value)); step++) {
+            world.Tick(.1f, sleeping: true);
+            for (int i = 0; i < crew.Length; i++) {
+                var miner = crew[i];
+                if (miner.WorkState == WorkerWorkState.Digging) faces[i] ??= miner.Pos;
+                if (miner.Status == "Carrying Sulfur to the bin" && faces[i] is Vector2 face && miner.Pos.DistanceTo(face) > .5f) carried[i] = true;
+            }
+        }
+        Require(faces.All(point => point.HasValue) && faces.Select(point => Mathf.Round(point!.Value.X * 2)).Distinct().Count() == 3,
+            "the three miners should strike from separate positions along the quarry face");
+        Require(carried.All(value => value) && quarry.Output![SulfurDeposit.Item] >= 3,
+            "every miner should walk with Sulfur between the face and the output bin");
+    }
+
     private static void CheckTheCrewBringsRepeatedLoadsDownTheStairsAfterReloading(GameData data) {
         var world = new World(data);
         BuildCraterStairs(world);
-        // Leave enough daylight for the same worker to make two round trips.
+        // Start early and pay the crew if the second load runs into another shift.
         SkipClock(world, 12 - world.Time);
         var quarry = BuildQuarry(world);
         Vector2 valley = VolcanoCrater.StairFoot + Vector2.Right * 3;
@@ -47,11 +73,12 @@ internal static class SulfurQuarryChecks {
 
         var loaded = EmptyWorld(data);
         loaded.Deserialize(world.Serialize());
+        Give(loaded, Inventory.Coins, 60);
         var restoredMiner = loaded.Workers.Single();
         var restoredChest = loaded.Find(chest.Id)!;
         Require(loaded.Find(quarry.Id)?.Kind == ThingKind.SulfurQuarry && restoredMiner.Bag[SulfurDeposit.Item] == 12,
             "the quarry and the load in hand should both survive a save");
-        RunUntilSulfur(loaded, restoredMiner, _ => restoredChest.Inventory[SulfurDeposit.Item] >= 24, 465,
+        RunUntilSulfur(loaded, restoredMiner, _ => restoredChest.Inventory[SulfurDeposit.Item] >= 24, 1250,
             "the same miner should carry two full loads down the real stair route without spending any hand deposit");
         Require(restoredChest.Inventory[SulfurDeposit.Item] == 24, "storage should gain the two loads once each");
         Require(loaded.ThingsOf(ThingKind.SulfurDeposit).All(deposit => deposit.Remaining == SulfurDeposit.Stock),
@@ -83,6 +110,6 @@ internal static class SulfurQuarryChecks {
         world.SetDuty(miner, quarry, JobKind.Mine, true);
         RunUntilSulfur(world, miner, _ => quarry.Output![SulfurDeposit.Item] == 1, 6, "the miner should have worked one round");
         AllocationChecks.Check("tick: Sulfur quarry breaking and collecting", () => { world.Tick(1 / 60f); Nourished(world); });
-        Require(quarry.Output![SulfurDeposit.Item] > 5, "more Sulfur should reach the bin during the measured ticks");
+        Require(quarry.Output![SulfurDeposit.Item] > 1, "more Sulfur should reach the bin during the measured ticks");
     }
 }

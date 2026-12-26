@@ -1469,7 +1469,7 @@ Their Sulfur runs out as you gather it.
 ## Sulfur quarry
 
 Choose **Sulfur quarry** in Building plans once you are on the crater floor. Leave open ground in front of the rock for the crew.
-Up to three miners use pickaxes to break out pieces of Sulfur, lift them and drop them into the bin.
+Up to three miners work separate parts of the stepped rock face. Each breaks Sulfur out of the exposed layers, then carries the pieces to the bin.
 The quarry continues producing after the two hand deposits run out.
 
 Take Sulfur from the quarry's output or assign a worker to **Haul** it to storage that accepts Sulfur.

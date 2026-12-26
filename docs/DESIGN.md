@@ -2130,7 +2130,7 @@ Two deposits where the inner walls meet the floor hold 12 Sulfur each. Players g
 The host owns the remaining stock.
 
 A Sulfur quarry fits on the crater floor with three clear working positions. Each miner equips a pickaxe through the tool station rules and works in the open.
-A round has a strike and a separate lift and drop into the output bin. It yields one Sulfur regardless of the two hand deposits' stock.
+A round has a strike, a lift and a walk to the output bin with the Sulfur in hand. The bin receives one Sulfur after the worker unloads, regardless of the two hand deposits' stock.
 The normal mine job carries a load when the bin fills, and the Haul job can pick up smaller quantities.
 Both deliver through the ordinary hauling rules for accepting stations and storage.
 Quarry workers approaching from the valley enter the first stair from its apron to stay clear of the steep cut beside the treads.

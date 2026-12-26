@@ -3734,7 +3734,7 @@ public sealed partial class World {
             // A building has the boxes its kind is made with.
             if (SlotRules(t.Kind).Length > 0 && t.Tools == null || Burns(t.Kind) && t.Burner == null || t.Kind == ThingKind.Signpost && t.Wages == null
                 || t.Kind is ThingKind.Signpost or ThingKind.Farm or ThingKind.Packer or ThingKind.Mine or ThingKind.SulfurQuarry && t.Output == null) return false;
-            if (t.Kind == ThingKind.SulfurQuarry && (t.CaveFloor != null || !ChopChopMeow.SulfurQuarry.OnFloor(t.Pos, t.Rotation)
+            if (t.Kind == ThingKind.SulfurQuarry && (t.CaveFloor != null || !ChopChopMeow.SulfurQuarry.OnFloor(t.Pos)
                 || t.Output!.Slots != 1 || t.Output.StackSize != Worker.BagStack || t.Output.Count != t.Output[SulfurDeposit.Item])) return false;
             if (t.Keep != "" && !Makes(t, t.Keep) || t.Making != "" && !Makes(t, t.Making)) return false;
             if (t.PickedRecipe is string picked && (!Makes(t, picked) || t.Processing || t.Batches > 0)) return false;

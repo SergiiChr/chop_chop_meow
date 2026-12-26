@@ -5,43 +5,51 @@ namespace ChopChopMeow;
 
 /// <summary>The open work face and repeatable Sulfur output of a staffed quarry on the volcano crater floor.</summary>
 internal sealed class SulfurQuarry(World world) {
-    internal const float Footprint = 1.18f, BreakSeconds = .8f, CollectSeconds = .8f;
-    internal const float StrikeHeight = .48f, FragmentHeight = .23f, BinHeight = .28f;
+    internal const float Footprint = 1.18f, BreakSeconds = .8f, CollectSeconds = .8f, DropSeconds = .55f;
+    internal const float CarryStart = BreakSeconds + CollectSeconds;
+    internal const float StrikeHeight = .47f, FragmentHeight = .22f, BinHeight = .34f;
+    internal const float PickupReach = .30f;
     internal const int Workers = 3;
-    internal static readonly Vector2 Bin = new(0, -.72f);
-    private static readonly Vector2 BinApproach = new(0, -1.45f);
-    internal const float LaneSpacing = .86f;
-    private const float StandAhead = 1.4f, StrikeAhead = .38f, FragmentAhead = .82f;
+    internal static readonly Vector2 Bin = new(.63f, .76f);
+    private static readonly Vector2 BinApproach = new(.73f, 1.42f);
     private const float ApronRadius = 3.5f, FirstTreads = 2.05f, StairApproachReach = .12f;
     private static readonly Vector2[] Corners = [new(-Footprint, -Footprint), new(-Footprint, Footprint), new(Footprint, -Footprint), new(Footprint, Footprint)];
-    private static readonly float[] Lanes = [-LaneSpacing, LaneSpacing, 0];
+    private readonly record struct Face(Vector2 Stand, Vector2 Strike, Vector2 Fragment, Vector2 Unload);
+    private static readonly Face[] Faces = [
+        new(new(-1.43f, .78f), new(-1.04f, .50f), new(-1.14f, .57f), new(-.06f, 1.40f)),
+        new(new(1.48f, .24f), new(1.02f, .33f), new(1.16f, .41f), new(1.40f, 1.15f)),
+        new(new(-.26f, 1.51f), new(-.25f, .47f), new(-.25f, .85f), new(.65f, 1.58f))
+    ];
 
     internal static Vector2 Pickup(Thing quarry) => quarry.ToWorld(BinApproach);
-    private static Vector2 Stand(Thing quarry, int lane) => quarry.ToWorld(new Vector2(Lanes[lane], StandAhead));
-    private static float Across(Thing quarry, Vector2 from) => (from - quarry.Pos).Rotated(-quarry.Rotation).X;
-    private static float LaneAt(Thing quarry, Vector2 from) => Math.Clamp(MathF.Round(Across(quarry, from) / LaneSpacing), -1, 1) * LaneSpacing;
-    internal static Vector2 Strike(Thing quarry, Vector2 from) => quarry.ToWorld(new Vector2(LaneAt(quarry, from), StrikeAhead));
-    internal static Vector2 Fragment(Thing quarry, Vector2 from) => quarry.ToWorld(new Vector2(LaneAt(quarry, from), FragmentAhead));
+    private static Vector2 Stand(Thing quarry, int lane) => quarry.ToWorld(Faces[lane].Stand);
+    private static Face FaceAt(Thing quarry, Vector2 from) => (from - quarry.Pos).Rotated(-quarry.Rotation).X switch {
+        < -.84f => Faces[0],
+        > .84f => Faces[1],
+        _ => Faces[2]
+    };
+    internal static Vector2 Strike(Thing quarry, Vector2 from) => quarry.ToWorld(FaceAt(quarry, from).Strike);
+    internal static Vector2 Fragment(Thing quarry, Vector2 from) => quarry.ToWorld(FaceAt(quarry, from).Fragment);
 
-    internal static bool OnFloor(Vector2 point, float rotation) {
+    internal static bool OnFloor(Vector2 point) {
         if (!VolcanoCrater.InBowl(point)) return false;
         foreach (var corner in Corners) if (!VolcanoCrater.InBowl(point + corner)) return false;
-        foreach (float lane in Lanes)
-            if (!VolcanoCrater.FloorAt(point + new Vector2(lane, StandAhead).Rotated(rotation)).HasValue) return false;
-        return VolcanoCrater.InBowl(point + BinApproach.Rotated(rotation));
+        return true;
     }
 
     internal string? PlacementBlock(Vector2 point, float rotation) {
-        if (!VolcanoCrater.FloorAt(world.Player).HasValue || !OnFloor(point, rotation)) return "Build the Sulfur quarry on the open crater floor.";
+        if (!VolcanoCrater.FloorAt(world.Player).HasValue || !OnFloor(point)) return "Build the Sulfur quarry on the open crater floor.";
         if (world.ThingsOf(ThingKind.SulfurQuarry).Count != 0) return "The crater already has a Sulfur quarry.";
-        if (!world.CanStand(point + BinApproach.Rotated(rotation))) return "Leave room to reach the Sulfur bin.";
+        if (!Open(point + BinApproach.Rotated(rotation))) return "Leave room to reach the Sulfur bin.";
         foreach (var deposit in world.ThingsOf(ThingKind.SulfurDeposit))
             if (point.DistanceTo(deposit.Pos) < Footprint + Construction.ResourceRoom) return "Leave the hand deposits clear.";
-        foreach (float lane in Lanes) {
-            var stand = point + new Vector2(lane, StandAhead).Rotated(rotation);
-            if (!world.CanStand(stand)) return "Leave room for the quarry crew in front of the rock.";
+        foreach (var face in Faces) {
+            var stand = point + face.Stand.Rotated(rotation);
+            if (!Open(stand) || !Open(point + face.Unload.Rotated(rotation))) return "Leave room for the quarry crew in front of the rock.";
         }
         return null;
+
+        bool Open(Vector2 at) => VolcanoCrater.FloorAt(at).HasValue && world.CanStand(at);
     }
 
     internal bool ClearsWork(ThingKind kind, Vector2 point) {
@@ -49,8 +57,9 @@ internal sealed class SulfurQuarry(World world) {
         float clearance = World.Footprint(kind) + .25f;
         foreach (var quarry in world.ThingsOf(ThingKind.SulfurQuarry)) {
             if (point.DistanceSquaredTo(Pickup(quarry)) < clearance * clearance) return false;
-            for (int lane = 0; lane < Workers; lane++)
-                if (point.DistanceSquaredTo(Stand(quarry, lane)) < clearance * clearance) return false;
+            foreach (var face in Faces)
+                if (point.DistanceSquaredTo(quarry.ToWorld(face.Stand)) < clearance * clearance
+                    || point.DistanceSquaredTo(quarry.ToWorld(face.Unload)) < clearance * clearance) return false;
         }
         return true;
     }
@@ -59,6 +68,8 @@ internal sealed class SulfurQuarry(World world) {
 
     internal static bool AtWork(Worker worker, Thing quarry) => worker.Assignment == quarry.Id
         && worker.WorkState is WorkerWorkState.Digging or WorkerWorkState.QuarryCollecting;
+    internal static bool CarryingToBin(Worker worker) => worker.WorkState == WorkerWorkState.QuarryCollecting && worker.Timer == CarryStart;
+    internal static bool DroppingAtBin(Worker worker) => worker.WorkState == WorkerWorkState.QuarryCollecting && worker.Timer > CarryStart;
 
     internal bool WalkTo(Worker worker, Vector2 destination, float dt, float reach) {
         var first = VolcanoCrater.Approach[0];
@@ -84,7 +95,7 @@ internal sealed class SulfurQuarry(World world) {
             var destination = world.DepositFor(SulfurDeposit.Item, quarry.Pos, quarry.Id);
             if (destination == null) { worker.Status = "Sulfur needs accepting storage"; return false; }
             worker.Status = "Picking up Sulfur at the quarry";
-            if (WalkTo(worker, Pickup(quarry), dt, .18f)) {
+            if (WalkTo(worker, Pickup(quarry), dt, PickupReach)) {
                 int count = Hauling.Takes(world, destination, SulfurDeposit.Item, Worker.BagStack, null);
                 if (output.TransferTo(worker.Bag, SulfurDeposit.Item, count, true) > 0) worker.Destination = destination.Id;
             }
@@ -99,17 +110,29 @@ internal sealed class SulfurQuarry(World world) {
             if (other == worker) break;
             if (World.HasDuty(other, quarry.Id, JobKind.Mine)) lane++;
         }
+        if (worker.Timer >= CarryStart) return BringToBin(worker, quarry, Faces[lane], dt);
         var stand = Stand(quarry, lane);
         worker.Status = "Walking to the Sulfur quarry";
         if (!WalkTo(worker, stand, dt, .12f)) return true;
         bool breaking = worker.Timer < BreakSeconds;
         worker.Status = breaking ? "Breaking Sulfur" : "Collecting Sulfur";
         worker.WorkState = breaking ? WorkerWorkState.Digging : WorkerWorkState.QuarryCollecting;
+        worker.Timer = Math.Min(CarryStart, worker.Timer + dt);
+        return true;
+    }
+
+    private bool BringToBin(Worker worker, Thing quarry, Face face, float dt) {
+        worker.WorkState = WorkerWorkState.QuarryCollecting;
+        if (worker.Timer == CarryStart) {
+            worker.Status = "Carrying Sulfur to the bin";
+            if (!WalkTo(worker, quarry.ToWorld(face.Unload), dt, PickupReach)) return true;
+        }
+        worker.Status = "Unloading Sulfur at the quarry";
         worker.Timer += dt;
-        if (worker.Timer < BreakSeconds + CollectSeconds) return true;
+        if (worker.Timer < CarryStart + DropSeconds) return true;
         worker.Timer = 0;
-        worker.WorkState = WorkerWorkState.Digging;
-        output.Add(SulfurDeposit.Item, 1);
+        worker.WorkState = WorkerWorkState.Idle;
+        quarry.Output!.Add(SulfurDeposit.Item, 1);
         quarry.Rounds++;
         world.Got(SulfurDeposit.Item);
         return true;

@@ -419,7 +419,7 @@ public static class WorldModels {
         ThingKind.Iron or ThingKind.Coal or ThingKind.Tin => new[] { new Hit(.8f, 0, 1) },
         ThingKind.Saltpeter => [new Hit(.55f, 0, 1.1f)],
         ThingKind.SulfurDeposit => [new Hit(.86f, 0, .57f)],
-        ThingKind.SulfurQuarry => [new Hit(SulfurQuarry.Footprint, 0, .68f)],
+        ThingKind.SulfurQuarry => [new Hit(SulfurQuarry.Footprint, 0, SulfurQuarryProp.CutHeight)],
         ThingKind.LooseCoal or ThingKind.LooseStone or ThingKind.IronChip or ThingKind.TinChip or ThingKind.LooseSaltpeter => new[] { new Hit(.45f, 0, .35f) },
         ThingKind.ExplosiveCharge => [new Hit(.3f, 0, .3f)],
         ThingKind.MountainStairs => [new Hit(.49f, 0, .92f)],

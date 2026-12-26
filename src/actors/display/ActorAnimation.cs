@@ -1677,6 +1677,7 @@ public static class ActorAnimation {
         if (worker.Bag.Count > 0) return ActorAction.Carry;
         if (assignment?.Kind == ThingKind.SulfurQuarry) {
             if (worker.WorkState == WorkerWorkState.Digging) return ActorAction.SteelMine;
+            if (SulfurQuarry.CarryingToBin(worker)) return ActorAction.Carry;
             if (worker.WorkState == WorkerWorkState.QuarryCollecting) return ActorAction.PickUp;
         }
         if (moving) return ActorAction.Walk;
