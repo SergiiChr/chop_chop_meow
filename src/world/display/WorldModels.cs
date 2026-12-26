@@ -1027,7 +1027,7 @@ public static class WorldModels {
             }
             var saw = HandheldSawShape.Build();
             saw.Position = new Vector3(x, 1.29f, .075f);
-            saw.RotationDegrees = new Vector3(90, 0, 0);
+            saw.RotationDegrees = new Vector3(90, 90, 0);
             saw.Scale = Vector3.One * .66f;
             saw.Visible = false;
             body.AddChild(saw);
