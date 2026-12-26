@@ -360,9 +360,9 @@ public sealed class Worker : ITraveller {
     [JsonIgnore] public float RouteRetry { get; set; }
     [JsonIgnore] public WorkerWorkState WorkState { get; set; }
     /// <summary>Whether the worker's assigned jobs are blocked on their shift.</summary>
-    internal bool JobsBlocked { get; set; }
+    [JsonIgnore] internal bool JobsBlocked { get; set; }
     /// <summary>The live work update carries the pose, using its bitwise complement when jobs are blocked.</summary>
-    internal int WorkUpdate {
+    [JsonIgnore] internal int WorkUpdate {
         get => JobsBlocked ? ~(int)WorkState : (int)WorkState;
         set {
             JobsBlocked = value < 0;
@@ -3002,9 +3002,9 @@ public sealed partial class World {
         exact ? at == waypoint : at.DistanceSquaredTo(waypoint) < WalkSearch.WaypointReach * WalkSearch.WaypointReach;
 
     private void WorkerTick(Worker w, float dt) {
+        w.JobsBlocked = false;
         if (w.HeavyCarryId != 0) return;
         w.WorkState = WorkerWorkState.Idle;
-        w.JobsBlocked = false;
         w.LunchHeading = 0;
         if (w.SurfaceCrossing.Crossing != null) {
             w.Pos = w.SurfaceCrossing.Advance(this, w.Pos, w.Pos, dt, SurfaceCrossing.LedgesFor(w.Bag),
