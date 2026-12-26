@@ -7,6 +7,13 @@ using static SetupSteps;
 internal static class ExplosiveSteps {
     private const float Pace = .1f;
 
+    /// <summary>The game tables from when a Black powder batch did not require Sulfur.</summary>
+    internal static GameData BeforeBlackPowderNeededSulfur() {
+        var earlier = GameData.Create();
+        earlier.Recipes[Explosives.Powder].Inputs.Remove(SulfurDeposit.Item);
+        return earlier;
+    }
+
     /// <summary>
     /// The player stands a step and a half from a spot on the surface and puts a charge from their backpack down on it.
     /// Underground they put it down from where they already stand.

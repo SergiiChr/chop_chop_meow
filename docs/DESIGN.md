@@ -2136,6 +2136,9 @@ Both deliver through the ordinary hauling rules for accepting stations and stora
 Quarry workers approaching from the valley enter the first stair from its apron to stay clear of the steep cut beside the treads.
 The quarry, its bin, the crew's orders and any Sulfur already in hand are saved with other world objects and workers.
 The Black powder recipe draws Sulfur from the same item stack whether it came from a hand deposit or the quarry.
+`Queued.SulfurPaidBatches` counts the waiting hand batches of Black powder that paid for Sulfur. An earlier queue has zero.
+Hand work starts the oldest batch first. Canceling removes the newest waiting batches first and returns Sulfur for the ones that paid for it.
+A bench charges its ingredients when a batch starts, so earlier work can finish and waiting orders check their slots for Sulfur.
 
 ### Gravel paths
 

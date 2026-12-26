@@ -14,6 +14,8 @@ public static class ExplosiveChecks {
 
     public static void Run(GameData data) {
         Test(CheckBlackPowderIsGroundWithAMortarAndTheChargeMadeByHand, data);
+        Test(CheckBlackPowderHandBatchesRefundWhatWasPaidAcrossSaves, data);
+        Test(CheckAnOldBenchBatchFinishesAndWaitingBatchesNeedSulfur, data);
         Test(CheckAChargeIsPutDownAndPickedUp, data);
         Test(CheckAFuseIsStruckAlightWithoutATorch, data);
         Test(CheckALitChargeCannotBePickedUpAndGoesOffAfterTenSeconds, data);
@@ -51,6 +53,66 @@ public static class ExplosiveChecks {
         var bench = data.Recipes[Explosives.Item];
         Require(bench.Station == ThingKind.Bench && bench.Tool == "" && data.Recipes[Explosives.Powder] is { Station: ThingKind.Bench, Tool: "mortar" },
             "both should also be made at a crafting bench, the powder with a mortar and the charge with no tool");
+    }
+
+    private static void CheckBlackPowderHandBatchesRefundWhatWasPaidAcrossSaves(GameData data) {
+        string powder = Explosives.Powder, sulfur = SulfurDeposit.Item;
+        var earlier = EmptyWorld(BeforeBlackPowderNeededSulfur());
+        Give(earlier, "coal", 4); Give(earlier, Saltpeter.Item, 4); Give(earlier, "mortar");
+        Require(earlier.Craft(powder, 4), "the earlier recipe should let the player pay for four batches without Sulfur");
+        SafeTick(earlier, 3);
+        Require(earlier.Making == powder && earlier.CraftTime > 0 && earlier.Waiting(null, powder) == 3,
+            "the earlier save should contain one active batch and three waiting");
+
+        var world = EmptyWorld(data);
+        world.Deserialize(earlier.Serialize());
+        Require(world.Making == powder && world.CraftTime == earlier.CraftTime, "loading should preserve the batch in progress");
+        world.CancelCraft(powder, 2);
+        Require(world.Backpack["coal"] == 2 && world.Backpack[Saltpeter.Item] == 2 && world.Backpack[sulfur] == 0
+            && world.Waiting(null, powder) == 1, "canceling two old batches should refund only what was paid and keep one waiting");
+
+        Give(world, sulfur, 2);
+        Require(world.Craft(powder, 2) && world.Backpack[sulfur] == 0 && world.Waiting(null, powder) == 3,
+            "the two new batches should pay for Sulfur and wait behind the earlier batch");
+        world.Deserialize(world.Serialize());
+        world.CancelCraft(powder);
+        Require(world.Backpack[sulfur] == 1 && world.Waiting(null, powder) == 2,
+            "after another load, canceling the newest batch should return its Sulfur");
+        SafeTick(world, 10, until: () => world.Backpack[powder] == 1 && world.Making == powder && world.Waiting(null, powder) == 1);
+        Require(world.Backpack[powder] == 1 && world.Making == powder && world.Waiting(null, powder) == 1,
+            "the saved active batch should finish and the earliest waiting batch should start");
+        world.CancelCraft(powder);
+        Require(world.Backpack["coal"] == 2 && world.Backpack[Saltpeter.Item] == 2 && world.Backpack[sulfur] == 2,
+            "starting the earlier batch should preserve the Sulfur paid by the last waiting batch");
+        SafeTick(world, 11);
+        Require(world.Backpack[powder] == 2 && world.Making == "" && world.Waiting(null, powder) == 0,
+            "the two uncanceled batches from the earlier recipe should finish exactly once");
+    }
+
+    private static void CheckAnOldBenchBatchFinishesAndWaitingBatchesNeedSulfur(GameData data) {
+        string powder = Explosives.Powder, sulfur = SulfurDeposit.Item;
+        var earlier = EmptyWorld(BeforeBlackPowderNeededSulfur());
+        earlier.Player = Terrain.Spawn;
+        var bench = earlier.Add(ThingKind.Bench, earlier.Player + Vector2.Right);
+        Give(earlier, "coal", 3); Give(earlier, Saltpeter.Item, 3); Give(earlier, "mortar");
+        earlier.QueueBatch(bench, powder, 3);
+        SafeTick(earlier, 1);
+        Require(bench.Processing && bench.Progress > 0 && earlier.Waiting(bench, powder) == 2,
+            "the earlier bench save should contain one active batch and two waiting orders");
+
+        var world = EmptyWorld(data);
+        world.Deserialize(earlier.Serialize());
+        var restored = world.Find(bench.Id)!;
+        Require(restored.Processing && restored.Progress == bench.Progress, "the earlier bench should keep its progress when loaded");
+        SafeTick(world, 10);
+        Require(!restored.Processing && restored.Inventory[powder] == 1 && world.Waiting(restored, powder) == 2
+            && restored.Inventory["coal"] == 2 && restored.Inventory[Saltpeter.Item] == 2,
+            "the started batch should finish while the waiting orders keep their staged ingredients");
+        Give(world, sulfur, 1);
+        Require(world.Transfer(world.Backpack, restored.Inventory, sulfur, 1) == 1, "the bench should accept Sulfur for its waiting orders");
+        SafeTick(world, 10);
+        Require(restored.Inventory[powder] == 2 && restored.Inventory[sulfur] == 0 && world.Waiting(restored, powder) == 1,
+            "one waiting bench order should start and consume the supplied Sulfur");
     }
 
     private static void CheckAChargeIsPutDownAndPickedUp(GameData data) {

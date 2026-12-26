@@ -1474,6 +1474,8 @@ The quarry continues producing after the two hand deposits run out.
 
 Take Sulfur from the quarry's output or assign a worker to **Haul** it to storage that accepts Sulfur.
 When the bin fills, a miner can take a load down the stairs to accepting storage. Once there's room in the bin, the crew can keep working.
+Black powder now requires Sulfur. Hand crafting already paid for under the earlier recipe keeps its place in the queue, and canceling a waiting batch returns what you paid.
+A bench batch already underway can finish. Waiting bench orders need Sulfur in their input slots before they can start.
 
 ## Gravel paths
 
