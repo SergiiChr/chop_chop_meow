@@ -33,8 +33,8 @@ internal static class SulfurQuarryChecks {
     private static void CheckTheCrewBringsRepeatedLoadsDownTheStairsAfterReloading(GameData data) {
         var world = new World(data);
         BuildCraterStairs(world);
-        Give(world, Inventory.Coins, 100);
-        ShutDens(world);
+        // Leave enough daylight for the same worker to make two round trips.
+        world.S.Time = 12;
         var quarry = BuildQuarry(world);
         Vector2 valley = VolcanoCrater.StairFoot + Vector2.Right * 3;
         var chest = TakeEverything(world, world.Add(ThingKind.Chest, valley));
@@ -51,9 +51,11 @@ internal static class SulfurQuarryChecks {
         var restoredChest = loaded.Find(chest.Id)!;
         Require(loaded.Find(quarry.Id)?.Kind == ThingKind.SulfurQuarry && restoredMiner.Bag[SulfurDeposit.Item] == 12,
             "the quarry and the load in hand should both survive a save");
-        RunUntilSulfur(loaded, restoredMiner, _ => restoredChest.Inventory[SulfurDeposit.Item] >= 24, 1300,
+        RunUntilSulfur(loaded, restoredMiner, _ => restoredChest.Inventory[SulfurDeposit.Item] >= 24, 465,
             "the same miner should carry two full loads down the real stair route without spending any hand deposit");
         Require(restoredChest.Inventory[SulfurDeposit.Item] == 24, "storage should gain the two loads once each");
+        Require(loaded.ThingsOf(ThingKind.SulfurDeposit).All(deposit => deposit.Remaining == SulfurDeposit.Stock),
+            "working the quarry should leave both hand deposits full");
     }
 
     private static void CheckAHaulerTakesSulfurBeforeTheQuarryOutputFills(GameData data) {

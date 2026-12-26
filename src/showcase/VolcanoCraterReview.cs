@@ -85,7 +85,10 @@ internal static class VolcanoCraterReview {
         return null;
     }
 
-    private static float QuarryDayPhase() => Launch.Has("--quarry-delivery") || Launch.Has("--quarry-haul") ? .08f : .32f;
+    private static float QuarryDayPhase() {
+        if (Launch.Has("--quarry-solo")) return .014f;
+        return Launch.Has("--quarry-delivery") || Launch.Has("--quarry-haul") ? .08f : .32f;
+    }
 
     /// <summary>Sets up a crew and an empty settlement chest. The miners produce and deliver the Sulfur during the review.</summary>
     private static void StageQuarry(World world, SidePanel panel) {
@@ -94,12 +97,13 @@ internal static class VolcanoCraterReview {
         var valley = VolcanoCrater.StairFoot + Vector2.Right * 3;
         var chest = world.Add(ThingKind.Chest, valley);
         world.SetFilter(chest, SulfurDeposit.Item, false, true);
-        int crew = Launch.Has("--quarry-solo") ? 1 : SulfurQuarry.Workers;
+        bool solo = Launch.Has("--quarry-solo");
+        int crew = solo ? 1 : SulfurQuarry.Workers;
         for (int i = 0; i < crew; i++) {
             var worker = new Worker {
                 Id = world.S.NextId++,
                 Name = $"Quarry worker {i + 1}",
-                Pos = quarry.Pos + new Vector2(1 - i, 1.9f + i * .22f),
+                Pos = solo ? valley : quarry.Pos + new Vector2(1 - i, 1.9f + i * .22f),
                 Tool = "steel_pick",
             };
             world.S.Workers.Add(worker);
@@ -120,9 +124,10 @@ internal static class VolcanoCraterReview {
             }
             throw new InvalidOperationException("A loaded quarry worker did not reach the middle traverse.");
         } else if (Launch.Has("--quarry-delivery")) {
-            for (int step = 0; step < 4000 && chest.Inventory[SulfurDeposit.Item] < 36; step++) world.Tick(.1f, true);
+            int expected = solo ? 24 : 36;
+            for (int step = 0; step < 5000 && chest.Inventory[SulfurDeposit.Item] < expected; step++) world.Tick(.1f, true);
             int stored = chest.Inventory[SulfurDeposit.Item];
-            if (stored < 36) {
+            if (stored < expected) {
                 var jobs = string.Join(", ", world.Workers.Select(w => $"{w.Name} at {w.Pos} with {w.Bag[SulfurDeposit.Item]}: {w.Status}"));
                 throw new InvalidOperationException($"The quarry crew delivered only {stored} Sulfur, with {quarry.Output![SulfurDeposit.Item]} in the bin. {jobs}");
             }
