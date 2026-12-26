@@ -13,7 +13,7 @@ internal static class FishNetChecks {
         Test(CheckOnlyASeatedPlayerInSafeSeaWaterCanSetInASchool, data);
         Test(CheckReturnTripBringsHomeAndUnloadsABatchFromASavedNet, data);
         Test(CheckTheNetAndWholeCatchNeedSpaceTogether, data);
-        Test(CheckDeployedNetSurvivesSavingWhenWadingScattersItsSchool, data);
+        Test(CheckDeployedNetCanBeLiftedAfterWadingScattersItsSchool, data);
         Test(CheckDeployedNetsAndLogSplitsTravelTogether, data);
         Test(CheckNetModelsFitTheirTriangleCeilings, data);
         Test(CheckNetLeadsWithOneEdgeAndGathersBelowTheLine);
@@ -131,7 +131,7 @@ internal static class FishNetChecks {
             "a refusal for lack of room should leave the net and the catch in the sea");
     }
 
-    private static void CheckDeployedNetSurvivesSavingWhenWadingScattersItsSchool(GameData data) {
+    private static void CheckDeployedNetCanBeLiftedAfterWadingScattersItsSchool(GameData data) {
         var world = EmptyWorld(data);
         var boat = DockBoat(world, PlaceFinishedPier(world));
         Give(world, FishNets.Item);
@@ -150,6 +150,10 @@ internal static class FishNetChecks {
         world.Deserialize(world.Serialize());
         Require(world.FishNets.Deployed.Count == 1 && world.FishNets.Deployed[0] == net,
             "the deployed net and its fill time should survive saving while the school is away");
+        SafeTick(world, data.HourSeconds);
+        Require(world.FishSchools.SchoolAt(FishingWater.Sea, coastal) == null, "the school should still be away once the net is full");
+        Require(world.FishNets.Retrieve(net.Id) && world.Backpack[FishNets.Item] == 1 && world.Backpack[FishingRod.RawFish] == 4,
+            "a full net should come up with its catch after the school has left");
     }
 
     private static void CheckDeployedNetsAndLogSplitsTravelTogether(GameData data) {

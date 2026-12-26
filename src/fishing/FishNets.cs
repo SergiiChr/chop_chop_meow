@@ -17,6 +17,10 @@ public sealed class FishNets(World world) {
         if (!position.IsFinite()) return false;
         if (world.Forwarded(Verb.SetFishNet, at: position)) return true;
         if (!CanHandle(position)) return false;
+        if (world.FishSchools.WaterAt(position) != FishingWater.Sea || world.FishSchools.SchoolAt(FishingWater.Sea, position) == null) {
+            world.Say("Set the Nettle fish net inside a sea fish school.");
+            return false;
+        }
         if (world.S.FishNets.Exists(net => net.Position == position)) return false;
         if (world.SelectedItem != Item) { world.Say("Equip a Nettle fish net first."); return false; }
         var bag = world.S.Backpack;
@@ -77,12 +81,8 @@ public sealed class FishNets(World world) {
             world.Say("The water is too rough to handle a Nettle fish net.");
             return false;
         }
-        if (world.FishSchools.WaterAt(position) != FishingWater.Sea || world.FishSchools.SchoolAt(FishingWater.Sea, position) == null) {
-            world.Say("Use the Nettle fish net inside a sea fish school.");
-            return false;
-        }
         if (world.Player.DistanceSquaredTo(position) > Reach * Reach) {
-            world.Say("Row closer to the fish school.");
+            world.Say("Row closer.");
             return false;
         }
         return true;
