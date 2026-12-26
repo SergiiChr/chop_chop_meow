@@ -11,6 +11,7 @@ internal static class CokeOvenChecks {
         Test(CheckOvenModelStaysWithinTheBuildingTriangleCeiling);
         Test(CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksThePlan, data);
         Test(CheckOvenPlanNeedsItsSchematicAndLeavesRoomAtAllFourRotations, data);
+        Test(CheckLargeStructuresLeaveTheOvenLoadingStandClear);
         Test(CheckAnExistingSettlementLoadsWithoutOvenState, data);
         Test(CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence, data);
         Test(CheckOrdinaryWorkersCanLoadTheHatchOrFall, data);
@@ -68,6 +69,18 @@ internal static class CokeOvenChecks {
             Require(world.Construction.PlacementBlock(ThingKind.Chest, blocking) != null,
                 "A new solid building should not block the oven’s loading approach.");
         }
+    }
+
+    private static void CheckLargeStructuresLeaveTheOvenLoadingStandClear() {
+        const ThingKind kind = ThingKind.BeehiveCokeOven;
+        var workshop = new Vector2(0, -WorkshopSite.HalfLength - 1.6f);
+        var pier = new Vector2(0, -3.7f);
+        Require(WorkshopSite.Overlaps(Vector2.Zero, 0, kind, workshop, 0)
+            && !WorkshopSite.Overlaps(Vector2.Zero, 0, kind, workshop, Mathf.Pi),
+            "A Workshop must leave room for the loading stand as well as the dome.");
+        Require(PierSite.OverlapsSite(Vector2.Zero, 0, pier, kind, 0)
+            && !PierSite.OverlapsSite(Vector2.Zero, 0, pier, kind, Mathf.Pi),
+            "A Pier must leave room for the loading stand as well as the dome.");
     }
 
     private static void CheckAnExistingSettlementLoadsWithoutOvenState(GameData data) {

@@ -96,6 +96,8 @@ public static class WorkshopSite {
         if (kind == ThingKind.Pier) return PierSite.OverlapsSite(other, otherRotation, at, ThingKind.Workshop, rotation);
         float room = resource ? Construction.ResourceRoom : World.Footprint(kind);
         if (Reserves(at, rotation, other, room)) return true;
+        if (kind == ThingKind.BeehiveCokeOven)
+            return Reserves(at, rotation, other + BeehiveCokeOven.LoadingStand.Rotated(otherRotation), CaveMap.BodyRadius);
         if (kind != ThingKind.Reinforced) return false;
         return Reserves(at, rotation, other + World.BellowsFootprintOffset.Rotated(otherRotation), World.BellowsFootprintRadius)
             || Reserves(at, rotation, other + World.BellowsStand.Rotated(otherRotation), CaveMap.BodyRadius)
