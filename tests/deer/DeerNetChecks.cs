@@ -65,8 +65,16 @@ public partial class Game {
         int posted = messages.Posted;
         await Click(view.Screen(DeerHuntingGround, DeerBody.ChestHeight));
         await Until(() => messages.Posted > posted && messages.Last == "Aggression: Low · Alone.", "the clicked deer showing its Aggression and reason");
-        await RightClick(DeerHuntingGround, DeerBody.ChestHeight);
-        await Until(() => world.Deer.Find(id) is { Activity: DeerActivity.Downed, Health: 0 }, "the guest seeing that same deer downed", 10);
+        bool sawFatalImpact = false;
+        void SawImpact(CombatImpact hit) {
+            if (hit.Kind == CombatantKind.Deer && hit.Id == id && hit.Fatal && hit.Blood) sawFatalImpact = true;
+        }
+        net.CombatImpacted += SawImpact;
+        try {
+            await RightClick(DeerHuntingGround, DeerBody.ChestHeight);
+            await Until(() => world.Deer.Find(id) is { Activity: DeerActivity.Downed, Health: 0 }, "the guest seeing that same deer downed", 10);
+            await Until(() => sawFatalImpact, "the guest receiving the fatal deer impact", 4);
+        } finally { net.CombatImpacted -= SawImpact; }
         Signal("deer-hunting-down");
         var home = GD.StrToVar(await Signaled("deer-hunting-home")).AsVector2();
         await Until(() => world.Player.DistanceTo(home) < .05f && player.ArmedWith == null,
