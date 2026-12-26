@@ -41,6 +41,11 @@ public partial class Game {
         await Signaled("guest-saw-cabin");
         SafeTick(Hosted, 3.1f * Hosted.Data.HourSeconds, step: .25f);
         await Signaled("guest-saw-recovery");
+        Hosted.As(guest, Hosted.Doorways.Leave);
+        await Until(() => guest.Sheltered == 0 && guest.Door == Doorway.None, "the recovered guest leaving the cabin");
+        Warp(Hosted, sunny);
+        Warp(guest, CabinShadow);
+        await Signaled("guest-saw-shade-again");
     }
 
     private async Task GuestSeesTheirOwnTemperature() {
@@ -62,5 +67,8 @@ public partial class Game {
         await Until(() => !world.Downed && world.Temperature.Collapse == TemperatureCollapseCause.None && deathLabel.Text == "",
             "the guest seeing recovery and the collapse text removed");
         Signal("guest-saw-recovery");
+        await Until(() => world.Sheltered == 0 && world.Door == Doorway.None && world.Player.DistanceTo(CabinShadow) < .1f,
+            "the recovered guest back at the outdoor position for the next scene");
+        Signal("guest-saw-shade-again");
     }
 }
