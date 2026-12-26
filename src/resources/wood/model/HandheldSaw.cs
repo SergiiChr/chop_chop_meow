@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 internal static class HandheldSaw {
     internal const string Item = "handheld_saw";
     internal const string Planks = "planks";
+    internal const string NoDryEnd = "There is no dry space to saw at either end of this Log.";
     internal const float Seconds = 8;
     private const int FullLogPlanks = 20;
     private const int FullLogWood = World.TreeWood / 2;
@@ -29,14 +30,19 @@ internal static class HandheldSaw {
         var along = Along(log, from);
         var offset = -along * (HeavyLoad.Of(ThingKind.Log)!.Value.HalfLength + BeyondEnd) + along.Orthogonal() * ToLeft;
         var near = log.Pos + offset;
-        if (world.CanStandDry(near)) return near;
+        if (DryFooting(world, near) && world.CanStandDry(near)) return near;
         var far = log.Pos - offset;
-        return world.CanStandDry(far) ? far : null;
+        return DryFooting(world, far) && world.CanStandDry(far) ? far : null;
     }
+
+    internal static bool DryFooting(World world, Vector2 at) => world.WaterDepth(at) <= .04f;
+
+    internal static bool AtStand(World world, Thing log, Vector2 stand, float reach) =>
+        world.Near(log, reach, stand) && DryFooting(world, world.Player);
 
     internal static void Work(World world, Thing log, float dt) {
         var player = world.S.Actor;
-        if (Stand(world, log, world.Player) is not Vector2 at || !world.Near(log, ServerReach, at)) {
+        if (Stand(world, log, world.Player) is not Vector2 at || !AtStand(world, log, at, ServerReach)) {
             player.Sawing = default;
             return;
         }

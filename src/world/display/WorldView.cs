@@ -1681,7 +1681,8 @@ public partial class WorldView : Node3D {
                 : p.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var target = World.Find(p.GatherTarget) ?? GroundHoles.AnimationTarget(p);
             bool gathering = target != null && (HandheldSaw.Selected(target, p.Selected)
-                ? target is { HeavyOrderBy: 0, HeavyCarried: false } && HandheldSaw.Stand(World, target, p.Pos) is Vector2 stand && p.Pos.DistanceTo(stand) <= HandheldSaw.ServerReach
+                ? target is { HeavyOrderBy: 0, HeavyCarried: false } && HandheldSaw.DryFooting(World, p.Pos)
+                    && HandheldSaw.Stand(World, target, p.Pos) is Vector2 stand && p.Pos.DistanceTo(stand) <= HandheldSaw.ServerReach
                 : p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f);
             var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target), p.Selected);
             var subject = gathering ? target : null;

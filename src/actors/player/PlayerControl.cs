@@ -236,12 +236,12 @@ public sealed class PlayerControl {
         workSpotPull.Tick(busy, dt);
         var own = world.Door == Doorway.None ? heldDirection : Vector2.Zero;
         var direction = cabinApproach.Active ? cabinApproach.Direction() : interactionApproach.Direction(own, panel.Selection.Thing);
-        direction = Gather(direction, right, dt);
+        direction = Gather(direction, right, dt, out var sawStand);
         direction = DigGround(direction, right);
         direction = PourBucket(direction, right);
         direction = Lift(direction, right, dt);
         // Only the player's own keys have a run's weight: a walk the game makes for them goes and stops exactly.
-        Walk(direction, right, dt, led: direction != own);
+        Walk(direction, right, dt, led: direction != own, sawStand);
     }
 
     /// <summary>Shows the dig outline again once a temporary action ends, unless the player put it away.</summary>
@@ -332,7 +332,8 @@ public sealed class PlayerControl {
     public static Vector2 KeyDirection(float x, float y) => new Vector2(x + y * 2, y * 2 - x).Normalized();
 
     /// <summary>Carries on a gather; a loose piece or a page needs only one click: the player keeps walking to it after the button is released.</summary>
-    private Vector2 Gather(Vector2 direction, bool right, float dt) {
+    private Vector2 Gather(Vector2 direction, bool right, float dt, out Vector2? sawStand) {
+        sawStand = null;
         // What was being worked on can go: a tree falls and leaves its stump, and a stump or a bush comes out of the ground.
         if (gathering != null && world.Find(gathering.Id) == null) { panel.Deselect(gathering.Id); gathering = null; }
         if (gathering == null || !right && !gathering.TakenWhole || direction != Vector2.Zero || cabinApproach.Active || interactionApproach.Active) {
@@ -374,11 +375,12 @@ public sealed class PlayerControl {
         if (HandheldSaw.Selected(gathering, world.Me.Selected)) {
             string? refusal = world.GatherBlock(gathering);
             if (refusal != null || HandheldSaw.Stand(world, gathering, world.Player) is not Vector2 stand) {
-                kit.Notify(refusal ?? "There is no room to saw at either end of this Log.");
+                kit.Notify(refusal ?? HandheldSaw.NoDryEnd);
                 world.ResetGather(); gathering = null; return direction;
             }
-            if (!world.Near(gathering, HandheldSaw.StandReach, stand)) {
+            if (!HandheldSaw.AtStand(world, gathering, stand, HandheldSaw.StandReach)) {
                 world.ResetGather();
+                sawStand = stand;
                 return world.Player.DirectionTo(stand);
             }
         } else if (!world.Near(gathering, reach)) {
@@ -516,7 +518,7 @@ public sealed class PlayerControl {
     /// <summary>The server refused the swing asked for, so the player is free to walk on.</summary>
     internal void SwingRefused(int order) => asked = 0;
 
-    private void Walk(Vector2 direction, bool right, float dt, bool led) {
+    private void Walk(Vector2 direction, bool right, float dt, bool led, Vector2? sawStand = null) {
         bool wasSprinting = world.Me.Sprinting;
         // A walk at a worker's pace never sprints.
         world.Me.Sprinting = world.Me.SurfaceCrossing.Crossing == null && !interactionApproach.Slow && Sprints(direction != Vector2.Zero);
@@ -547,6 +549,7 @@ public sealed class PlayerControl {
         world.Me.Step = momentum.Step;
         var move = step * dt * world.PlayerSpeed;
         if (followingTunnelFace) move = move.LimitLength(world.Player.DistanceTo(world.Tunnel.DigStand));
+        if (sawStand is Vector2 stand) move = move.LimitLength(world.Player.DistanceTo(stand));
         // A player on a ledge carries on over it, whatever knocks them.
         if (world.Me.SurfaceCrossing.Crossing != null) world.MovePlayer(direction * (dt * world.PlayerSpeed), dt);
         else if (knocked != Vector2.Zero) world.MovePlayer(knocked, dt);

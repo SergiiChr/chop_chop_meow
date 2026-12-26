@@ -1185,7 +1185,7 @@ Felling a tree with an axe leaves its fallen trunk and stump. Hold the right mou
 The final cut needs enough clear, dry ground for both carriers at each Log. If the ground is blocked, the trunk keeps its cuts and its Wood until there is room.
 One person can hold the same button on a grounded Log with an axe to split it into Wood on the spot. The chopped pieces go into the backpack and fuel campfires or go into the usual Wood recipes. A woodcutter fells trees, cuts their fallen trunks and splits the Logs, hauling the Wood as their hands fill.
 The finishing axe strike breaks the Log into short pieces that scatter across the ground.
-To make Wood planks, buy a handheld saw from the Trading post and take it from the delivery box. Put it on the hotbar and select it, then hold the right mouse button on a grounded Log. The player walks to an end and saws along the grain. Pick up the boards where the Log lay. A full Log from an adult tree gives 20 Wood planks. Smaller or partly split Logs give fewer.
+To make Wood planks, buy a handheld saw from the Trading post and take it from the delivery box. Put it on the hotbar and select it, then hold the right mouse button on a grounded Log. The player walks to a dry spot at either end and saws along the grain. If the tide floods both ends, wait for the water to recede or move the Log onto dry ground when it can be carried. Pick up the boards where the Log lay. A full Log from an adult tree gives 20 Wood planks. Smaller or partly split Logs give fewer.
 
 ### Heavy carrying
 

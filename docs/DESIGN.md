@@ -990,7 +990,7 @@ There are no iron tools; iron bars only go into buildings and steel.
 
 Felling with an axe leaves a stump and `ThingKind.FallenTrunk`. The fallen trunk keeps the tree's Wood yield in `Thing.Remaining`. Successive axe strokes cut it into one or two grounded `ThingKind.Log` loads, which together keep the same yield. The server gives Wood to the player or worker who splits a grounded Log with an axe.
 The final stroke uses the same clearance check as lifting a Log. When no tested direction has room, the trunk keeps its Wood and its progress until the ground clears.
-With a handheld saw selected and carried, holding a gather on a grounded Log works from either accessible end. The server counts the uninterrupted hold for each player and checks the currently selected tool, the working distance and whether a carry has been ordered. One completed cut replaces the Log with `ThingKind.LoosePlanks` at the same position and rotation. The result saves and travels as a loose resource. An interrupted cut leaves the Log on the ground.
+With a handheld saw selected and carried, holding a gather on a grounded Log works from either accessible dry end. The server counts the uninterrupted hold for each player and checks the currently selected tool, the working distance, whether a carry has been ordered, and the water depth at the player's feet and the working spot. One completed cut replaces the Log with `ThingKind.LoosePlanks` at the same position and rotation. The result saves and travels as a loose resource. An interrupted cut leaves the Log on the ground.
 
 A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
 

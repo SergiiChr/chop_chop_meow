@@ -5,11 +5,14 @@ using static Checks;
 using static SetupSteps;
 using static WorldSteps;
 using static GatheringSteps;
+using static WadingSteps;
 
 internal static class HandheldSawChecks {
     internal static void Run(GameData data) {
         Test(CheckBuyingASawAndSawingAFelledLog, data);
         Test(CheckSawWaitsForCarriersAndUsesTheRemainingWood, data);
+        Test(CheckTheRisingTideStopsSawingUntilTheStanceIsDry, data);
+        Test(CheckTheSawUsesTheDryEndAndRequiresDryFeetWithinReach, data);
     }
 
     private static void CheckBuyingASawAndSawingAFelledLog(GameData data) {
@@ -77,5 +80,54 @@ internal static class HandheldSawChecks {
         var boards = world.ThingsOf(ThingKind.LoosePlanks).Single();
         Require(world.Find(log.Id) == null && boards.Remaining == 13 && world.Backpack["wood"] == 8,
             "the saw should convert just the unsplit share of the Log after the carry is cancelled");
+    }
+
+    private static void CheckTheRisingTideStopsSawingUntilTheStanceIsDry(GameData data) {
+        var world = EmptyWorld(data);
+        HoldTide(world, 0);
+        var at = LowTideEdge(0) - Terrain.Seaward * 1.1f;
+        var log = world.Add(ThingKind.Log, at, 21, Terrain.Sideways.Angle());
+        Give(world, HandheldSaw.Item);
+        world.Me.Selected = HandheldSaw.Item;
+        world.Player = HandheldSaw.Stand(world, log, at - Terrain.Sideways * 2)!.Value;
+        Require(world.WaterDepth(world.Player) == 0, "the Log's working stance should start on dry beach at low tide");
+        world.Gather(log, 4);
+
+        HoldTide(world, 1);
+        Require(world.WaterDepth(world.Player) >= .45f, "high tide should cover the player's feet in knee-deep water");
+        world.Gather(log, 9);
+        Require(world.Find(log.Id) == log && world.ThingsOf(ThingKind.LoosePlanks).Count == 0, "a flooded Log with no dry end must stay whole");
+
+        HoldTide(world, 0);
+        world.Gather(log, 4.5f);
+        Require(world.Find(log.Id) == log, "the rising water should have interrupted the earlier cutting time");
+        world.Gather(log, 3.6f);
+        Require(world.ThingsOf(ThingKind.LoosePlanks).Single().Remaining == 20, "the player should finish the Log from the dry beach at low tide");
+    }
+
+    private static void CheckTheSawUsesTheDryEndAndRequiresDryFeetWithinReach(GameData data) {
+        var world = EmptyWorld(data);
+        HoldTide(world, 0);
+        var dry = Terrain.Point(Terrain.Waterline(0) - Beach.HighTideShift(0) + .24f, 0);
+        var log = world.Add(ThingKind.Log, dry + Terrain.Seaward * 1.75f, 21, Terrain.Seaward.Angle());
+        log.Pos += dry - HandheldSaw.Stand(world, log, dry)!.Value;
+        Give(world, HandheldSaw.Item);
+        world.Me.Selected = HandheldSaw.Item;
+
+        HoldTide(world, 1);
+        world.Player = dry + Terrain.Seaward * .22f;
+        Require(world.WaterDepth(dry) <= .04f && world.WaterDepth(world.Player) > .04f,
+            "the player's feet should be wet even though the dry end is within server reach");
+        world.Gather(log, 9);
+        Require(world.Find(log.Id) == log && world.ThingsOf(ThingKind.LoosePlanks).Count == 0,
+            "being within reach of a dry end must not let the player work while their feet are in water");
+
+        var wetEnd = log.Pos + Terrain.Seaward * 2;
+        Require(world.WaterDepth(wetEnd) > .3f, "the seaward end should be underwater");
+        Require(HandheldSaw.Stand(world, log, wetEnd) is Vector2 stand && stand.DistanceTo(dry) < .01f,
+            "approaching from the flooded end should choose the dry end farther away");
+        world.Player = dry;
+        world.Gather(log, 8.1f);
+        Require(world.ThingsOf(ThingKind.LoosePlanks).Single().Remaining == 20, "the Log should still be cuttable from its dry end");
     }
 }
