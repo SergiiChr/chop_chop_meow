@@ -99,6 +99,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
+| `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -479,8 +480,11 @@ Each slot holds a single stack of 64.
 The round hard hat button in a building's page header, left of its close button, opens the Worker assignment window over the page.
 It closes with its own close button, with the hard hat button again or with the page, and you can drag it by an empty spot.
 Any place with repair work has a hard hat button. Use **Repair** there to assign a worker. They fetch a hammer, and Motivated workers repair 25% faster.
-At a station and at an open Pier its top line, **Currently producing**, picks what workers make there.
-Under it is a job button for each kind of work there, with how many workers do it:
+At a risky station the **Safety warning** appears at the top, before you choose a job.
+It says what can go wrong and what a Skilled operator prevents.
+The risky station's production job is called **Work**.
+At a station and at an open Pier, **Currently producing** picks what workers make there.
+Under these controls is a job button for each kind of work there, with how many workers do it:
 
 | Place | Jobs |
 | --- | --- |
@@ -1667,6 +1671,8 @@ A worker at 70% health takes three full days off. Minor injuries under 10 percen
 They recover in Town, receive their full daily wage, and take the morning ferry back at full health to pick up their jobs in the same order.
 Their card in **Your crew** and their worker page show **Medical leave** and the expected return day.
 If they reach Town after dawn, the full days of recovery start the next morning and the expected return moves back.
+When a workplace incident happens, a message names the station, the cause and the workers hurt or killed.
+Nearby, you can see the incident and hear it from the station. A surviving worker's injuries count toward medical leave as usual.
 
 An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wages stop growing until the strike is settled.
 

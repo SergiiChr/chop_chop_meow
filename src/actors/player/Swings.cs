@@ -336,7 +336,7 @@ public sealed class Swings(World world) {
             if (!Touches(worker.Pos, world.Footing.Of(worker), TopOf(worker))) continue;
             hits.Add(worker);
             if (weapon?.IsBucket == true) world.Play("bucket_hit", worker.Pos);
-            world.HurtWorker(worker, Damage(swing, friendlyRolls));
+            world.HurtByPlayer(worker, Damage(swing, friendlyRolls));
         }
     }
 
