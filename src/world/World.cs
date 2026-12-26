@@ -362,7 +362,8 @@ public sealed class Worker : ITraveller {
     /// <summary>Whether the worker's assigned jobs are blocked on their shift.</summary>
     [JsonIgnore] internal bool JobsBlocked { get; set; }
     /// <summary>The live work update carries the pose, using its bitwise complement when jobs are blocked.</summary>
-    [JsonIgnore] internal int WorkUpdate {
+    [JsonIgnore]
+    internal int WorkUpdate {
         get => JobsBlocked ? ~(int)WorkState : (int)WorkState;
         set {
             JobsBlocked = value < 0;
