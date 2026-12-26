@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 
 namespace ChopChopMeow;
 
@@ -12,7 +13,7 @@ public readonly record struct PlayerTemperature(double Level, SunExposure SunExp
     public const double ColdEnd = -1, Comfortable = 0, HotEnd = 1;
     /// <summary>Hours of uninterrupted peak summer sun to go from comfortable to the hot end of the gauge.</summary>
     public const float PeakHeatHours = 3;
-    public bool Recovering => Collapse != TemperatureCollapseCause.None && Exposure == TemperatureExposure.Comfortable;
+    [JsonIgnore] public bool Recovering => Collapse != TemperatureCollapseCause.None && Exposure == TemperatureExposure.Comfortable;
 
     internal bool Valid => Level is >= ColdEnd and <= HotEnd
         && Enum.IsDefined(SunExposure) && Enum.IsDefined(Exposure) && Enum.IsDefined(Trend) && Enum.IsDefined(Collapse);
