@@ -2,33 +2,56 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Follows the piece from the broken seam, into the miner's hands and down into the Sulfur bin.</summary>
+/// <summary>Follows the Sulfur from the seam into the worker's hands and down into the bin.</summary>
 internal sealed class SulfurQuarryCrewView {
-    private const float Grasp = .33f, Release = .79f;
+    private const float Grasp = .33f, Release = .63f;
     private readonly ActorRig rig;
     private readonly MeshInstance3D fragment;
 
     internal SulfurQuarryCrewView(ActorRig rig) {
         this.rig = rig;
         fragment = ModelKit.Add(rig.Root, SulfurDepositProp.Piece, SulfurDepositProp.Sulfur, Vector3.Zero);
-        fragment.Scale = Vector3.One * .64f;
         fragment.Hide();
     }
 
     internal void Collect(World world, Thing quarry, ActorState state, float phase) {
-        var origin = WorldView.To3(state.Position, world.WalkingHeight(state.Position));
-        rig.Root.Transform = new Transform3D(new Basis(Vector3.Up, state.Yaw), origin);
-        var inverse = rig.Root.Transform.AffineInverse();
+        var inverse = AtGround(world, state);
         var at = SulfurQuarry.Fragment(quarry, state.Position);
         var start = inverse * WorldView.To3(at, world.WalkingHeight(at) + SulfurQuarry.FragmentHeight);
+        rig.Show(state.AtWork(ActorAnimation.LiftRock(phase, start, Grasp)), null, false);
+        Show(phase < Grasp ? start : Grip(), .77f);
+    }
+
+    internal void Drop(World world, Thing quarry, ActorState state, float phase) {
+        var inverse = AtGround(world, state);
         var bin = quarry.ToWorld(SulfurQuarry.Bin);
         var end = inverse * WorldView.To3(bin, world.WalkingHeight(quarry.Pos) + SulfurQuarry.BinHeight);
-        var pose = ActorAnimation.LiftRock(Mathf.Clamp(phase / Release, 0, 1), start, Grasp / Release);
-        rig.Show(state.AtWork(pose), null, false);
-        var grip = (rig.Fist(true) + rig.Fist(false)) * .5f;
-        float air = Mathf.Clamp((phase - Release) / (1 - Release), 0, 1);
-        fragment.Position = phase < Grasp ? start : grip.Lerp(end, air) + Vector3.Up * (.44f * air * (1 - air));
-        fragment.Rotation = new Vector3(air * 3, air * 2, 0);
+        rig.Show(state.AtWork(ActorAnimation.LiftRock(phase, end, Release)), null, false);
+        float fall = Mathf.SmoothStep(Release, .93f, phase);
+        Show(Grip().Lerp(end, fall), .77f);
+    }
+
+    internal void Carry(int load) {
+        if (load > 0) {
+            // The ordinary carrying pose already holds the crate at the right height.
+            Show(Grip() + new Vector3(0, .19f, .12f), .9f);
+        } else {
+            rig.HideCrate();
+            Show(Grip(), .77f);
+        }
+    }
+
+    private Transform3D AtGround(World world, ActorState state) {
+        var origin = WorldView.To3(state.Position, world.WalkingHeight(state.Position));
+        rig.Root.Transform = new Transform3D(new Basis(Vector3.Up, state.Yaw), origin);
+        return rig.Root.Transform.AffineInverse();
+    }
+
+    private Vector3 Grip() => (rig.Fist(true) + rig.Fist(false)) * .5f + Vector3.Up * .04f;
+
+    private void Show(Vector3 at, float scale) {
+        fragment.Position = at;
+        fragment.Scale = Vector3.One * scale;
         fragment.Show();
     }
 

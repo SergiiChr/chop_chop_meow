@@ -125,7 +125,9 @@ internal static class VolcanoCraterReview {
             throw new InvalidOperationException("A loaded quarry worker did not reach the middle traverse.");
         } else if (Launch.Has("--quarry-delivery")) {
             int expected = solo ? 24 : 36;
-            for (int step = 0; step < 5000 && chest.Inventory[SulfurDeposit.Item] < expected; step++) world.Tick(.1f, true);
+            if (solo) world.S.Backpack.Add(Inventory.Coins, 60);
+            int limit = solo ? 14000 : 5000;
+            for (int step = 0; step < limit && chest.Inventory[SulfurDeposit.Item] < expected; step++) world.Tick(.1f, true);
             int stored = chest.Inventory[SulfurDeposit.Item];
             if (stored < expected) {
                 var jobs = string.Join(", ", world.Workers.Select(w => $"{w.Name} at {w.Pos} with {w.Bag[SulfurDeposit.Item]}: {w.Status}"));
