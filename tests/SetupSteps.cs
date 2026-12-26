@@ -206,6 +206,35 @@ internal static class SetupSteps {
     /// <summary>Keeps every den shut tonight, at dusk and through every hour after, so a check meets only the wolves it places.</summary>
     public static void ShutDens(World world) { world.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1; world.S.DenHours = 24; }
 
+    /// <summary>Keeps deer off the valley floor for a den timing check so a fed wolf cannot go home before the count.</summary>
+    public static void KeepDeerInMountains(World world) {
+        world.S.ValleyDeer.Clear();
+        world.S.NextDeerVisit = world.Time + world.Data.DaySeconds;
+    }
+
+    /// <summary>Places an already downed deer for each occupied route to reproduce a valley whose visits have stopped.</summary>
+    public static void OccupyEveryDeerRoute(World world, Vector2 clearing) {
+        world.S.ValleyDeer.Clear();
+        for (int route = 0; route < DeerHabitat.RouteCount; route++)
+            world.S.ValleyDeer.Add(new ValleyDeer {
+                Id = route + 1,
+                Route = route,
+                Antlers = route % 3 == 0,
+                Pos = clearing + Vector2.Right * (route * 3),
+                Health = 0,
+                Activity = DeerActivity.Downed,
+            });
+    }
+
+    /// <summary>Provides a lone visitor for the final multiplayer hunt even if earlier nights left carcasses on its route.</summary>
+    public static ValleyDeer PlaceLoneDeer(World world) {
+        world.S.ValleyDeer.Clear();
+        world.S.NextDeerVisit = world.Time + world.Data.HourSeconds;
+        var deer = new ValleyDeer { Id = 1, Route = 0, Antlers = true };
+        world.S.ValleyDeer.Add(deer);
+        return deer;
+    }
+
     /// <summary>Takes wolves away, which the game does only at dawn or on a respawn.</summary>
     public static void RemoveWolves(World world, Predicate<Wolf> match) => world.S.Wolves.RemoveAll(match);
 
@@ -305,8 +334,8 @@ internal static class SetupSteps {
     }
 
     /// <summary>Adds a worker directly at a spot: hiring needs a signpost and coins, starts them at the post and counts as the hiring goal.</summary>
-    public static Worker AddWorker(World world, Vector2 position) {
-        var worker = new Worker { Id = world.S.NextId++, Name = $"Worker {world.Workers.Count + 1}", Pos = position };
+    public static Worker AddWorker(World world, Vector2 position, WorkerTier tier = WorkerTier.Base) {
+        var worker = new Worker { Id = world.S.NextId++, Name = $"Worker {world.Workers.Count + 1}", Pos = position, Tier = tier };
         world.S.Workers.Add(worker);
         return worker;
     }

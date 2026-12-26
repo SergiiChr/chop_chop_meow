@@ -32,7 +32,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
             button.TooltipText = Hint(job);
             var inner = new HBoxContainer { Alignment = AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore }; inner.AddThemeConstantOverride("separation", 8);
             inner.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); button.AddChild(inner);
-            inner.AddChild(Style.Text(JobTitle(job, t), 16, Style.Rim, Style.Head));
+            inner.AddChild(Style.Text(JobTitle(world, job, t), 16, Style.Rim, Style.Head));
             var count = Style.Pill("0", Style.BeigePill, Style.Line, 13); count.CustomMinimumSize = new Vector2(24, 24); inner.AddChild(count);
             // The label sits on the button rather than in it, so the button is widened to fit it.
             button.CustomMinimumSize = new Vector2(inner.GetCombinedMinimumSize().X + 32, 48);
@@ -60,8 +60,9 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         job == JobKind.Build && at is { Kind: ThingKind.Pier, PierStage: PierStage.Open };
 
     /// <summary>What a job is called at its place, on both the place and the worker.</summary>
-    internal static string JobTitle(JobKind job, Thing? at) => BuildsBoats(job, at) ? "Build boats"
-        : job == JobKind.TunnelWork && at?.TunnelStage == TunnelStage.ClearRubble ? "Clear" : World.Def(job).Title;
+    internal static string JobTitle(World world, JobKind job, Thing? at) => BuildsBoats(job, at) ? "Build boats"
+        : job == JobKind.TunnelWork && at?.TunnelStage == TunnelStage.ClearRubble ? "Clear"
+        : job == JobKind.Produce && at != null && world.WorkerSafety.WarningFor(at) != null ? "Work" : World.Def(job).Title;
 
     /// <summary>The job's colour: its place in the site's job list, so a mine keeps its colours once Build is gone.</summary>
     internal static Color JobColor(World world, Thing at, JobKind job) {
@@ -168,7 +169,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         circle.CustomMinimumSize = new Vector2(22, 22); circle.MouseFilter = MouseFilterEnum.Pass;
         circle.TooltipText = string.Join("\n", elsewhere.Select(duty => {
             var at = world.DutyPlace(worker, duty.Thing);
-            return $"{(at == null ? "?" : world.Data.Name(at.Kind))} · {JobTitle(duty.Job, at).ToLowerInvariant()}";
+            return $"{(at == null ? "?" : world.Data.Name(at.Kind))} · {JobTitle(world, duty.Job, at).ToLowerInvariant()}";
         }));
         line.AddChild(circle);
         return line;

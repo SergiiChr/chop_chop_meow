@@ -88,6 +88,7 @@ public static class WorkshopSite {
             var apron = OnMap(other, otherRotation, Apron);
             return Overlaps(at, rotation, floor) || Overlaps(at, rotation, apron);
         }
+        if (kind == ThingKind.Tent) return Overlaps(at, rotation, Tent.RoofAt(other));
         if (Construction.IsZone(kind)) {
             var half = Vector2.One * World.Footprint(kind);
             return Overlaps(at, rotation, new Rect2(other - half, 2 * half));

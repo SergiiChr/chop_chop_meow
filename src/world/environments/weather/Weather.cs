@@ -70,6 +70,8 @@ public sealed class Weather(World world) {
         if (caveFloor.HasValue || world.Tunnel.HasRoofAt(at)) return false;
         foreach (var cabin in world.ThingsOf(ThingKind.Hut))
             if (CabinRoof.Covers(cabin, at)) return false;
+        foreach (var tent in world.ThingsOf(ThingKind.Tent))
+            if (Tent.Covers(tent, at)) return false;
         return true;
     }
 

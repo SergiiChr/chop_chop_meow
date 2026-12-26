@@ -4,8 +4,8 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>What a wolf that hunts nobody is doing.</summary>
-public enum WolfMode { Patrol, Called, Home, Eat }
+/// <summary>What a wolf is doing in the valley, alongside any player it is fighting.</summary>
+public enum WolfMode { Patrol, Called, Home, Eat, HuntDeer, EatDeer }
 
 /// <summary>A wolf: where it is and what it is doing, saved with the world.</summary>
 public sealed class Wolf : IWalker {
@@ -36,7 +36,7 @@ public sealed class Wolf : IWalker {
     [JsonIgnore] public float SnapStretch { get; set; }
     /// <summary>Seconds left in the approach and flight of a throat leap, or zero.</summary>
     public float Leap { get; set; }
-    /// <summary>True once the wolf has reached the downed player or the body it eats and is feeding.</summary>
+    /// <summary>True once the wolf has reached a downed player or a carcass and is feeding.</summary>
     public bool Feeding { get; set; }
     /// <summary>The wolf whose leap landed; it holds the player's throat.</summary>
     public bool Pinning { get; set; }
@@ -111,6 +111,10 @@ public sealed class Wolf : IWalker {
     public WolfMode Mode { get; set; }
     /// <summary>Id of the body a wolf in <see cref="WolfMode.Eat"/> eats, or zero.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Meal { get; set; }
+    /// <summary>The valley deer this wolf is hunting or whose carcass it claimed.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int DeerId { get; set; }
+    /// <summary>The wolf's place at that carcass, counted from one, or zero while hunting.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int DeerSeat { get; set; }
     /// <summary>
     /// The way the wolf means to face, in radians: the way a patrolling wolf walks, which it keeps until the ground ahead is
     /// impassable, and for one hunting a player the way it runs, or the way to them while it stands, creeps or backs off.

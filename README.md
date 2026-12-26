@@ -58,6 +58,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase` | Load a populated review fixture instead of a fresh game |
 | `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `hoofprints` to see the browsed bush the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --valley-deer hunt` | Try the loaded shotgun on a valley deer on open ground. Use `flee`, `kick`, `charge` or `impale` to approach a deer and see how it reacts. Add `--deer-auto` to start the encounter for a recording. Use `targeting` to inspect or swing at a deer in front of a worker in first person. |
+| `--showcase --valley-deer wolf-hunt` | Follow a wolf's last bite and the deer's fall. Use `wolf-feeding` or `wolf-guard` to watch a wolf feed on or defend a deer the player shot. Use `wolf-eaten` to inspect an empty carcass. |
+| `--showcase --valley-deer wolf-recovery --deer-auto` | Load a scratch settlement with five downed deer, recover meat from one carcass, and watch it clear at dawn. Add `--deer-follow-visitor` to follow the deer entering on the freed route. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -98,6 +100,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
+| `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
+| `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -477,8 +481,12 @@ Each slot holds a single stack of 64.
 
 The round hard hat button in a building's page header, left of its close button, opens the Worker assignment window over the page.
 It closes with its own close button, with the hard hat button again or with the page, and you can drag it by an empty spot.
-At a station and at an open Pier its top line, **Currently producing**, picks what workers make there.
-Under it is a job button for each kind of work there, with how many workers do it:
+Any place with repair work has a hard hat button. Use **Repair** there to assign a worker. They fetch a hammer, and Motivated workers repair 25% faster.
+At a risky station the **Safety warning** appears at the top, before you choose a job.
+It says what can go wrong and what a Skilled operator prevents.
+The risky station's production job is called **Work**.
+At a station and at an open Pier, **Currently producing** picks what workers make there.
+Under these controls is a job button for each kind of work there, with how many workers do it:
 
 | Place | Jobs |
 | --- | --- |
@@ -658,6 +666,13 @@ The lake and sea give the same Raw fish.
 A larger fish sometimes takes the lure. After you reel it in, it pulls hard and snaps the starter line.
 Make Nettle fish line at a crafting bench, five from one Nettle rope. With the rod equipped and the line in your backpack, press **R** to restring it using one length.
 
+### Sea net fishing
+
+Make a Nettle fish net from 20 Nettle fish line at the crafting bench. You can hang it in a tool rack and take it back out for a trip.
+Board a rowboat, equip the net, and use right mouse on a nearby sea fish school to throw it. The orange float marks where the net lands.
+Give it one game hour to fill. When the float turns green, row back and use right mouse on it in a sea fish school to haul the net and four Raw fish into your backpack.
+Leave room for both. Use the schools between the mainland and the sand island, inside the rowboat's safe range.
+
 ### Nettles and firebugs
 
 Three nettles come up each night where nobody is looking, until ten stand in the valley.
@@ -730,12 +745,17 @@ The placement preview stays visible over the shoreline, water and existing build
 A building, yard or crate goes up over stumps and plain bushes and clears them away, giving nothing for them.
 A cabin needs dry, open ground at its door and at the foot of its ladder.
 Those spots stay clear of other buildings.
+The Tent has a 4 × 4 m timber-and-leaf roof supported by four corner posts.
+Put one over small stations already on the ground, or build the stations under it. Leave the posts and station work spots clear.
+The whole roof needs dry ground, including on the crater floor. Leave standing tree trunks and mountain stairs clear.
+The overhead camera lifts the roof while you stand under it so you can see and select the stations.
 
 | Building | Cost |
 | --- | --- |
 | Storage chest | 8 wood |
 | Campfire | 6 wood, 4 stone |
 | Cabin | 20 wood, 8 stone |
+| Tent | 8 wood, 12 leaves |
 | Pile | 12 planks |
 | Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
@@ -1662,6 +1682,8 @@ A worker at 70% health takes three full days off. Minor injuries under 10 percen
 They recover in Town, receive their full daily wage, and take the morning ferry back at full health to pick up their jobs in the same order.
 Their card in **Your crew** and their worker page show **Medical leave** and the expected return day.
 If they reach Town after dawn, the full days of recovery start the next morning and the expected return moves back.
+When a workplace incident happens, a message names the station, the cause and the workers hurt or killed.
+Nearby, you can see the incident and hear it from the station. A surviving worker's injuries count toward medical leave as usual.
 
 An unpaid worker strikes, standing with a "No pay - no work" sign, and owed wages stop growing until the strike is settled.
 
@@ -1805,7 +1827,8 @@ The hoofprints last through the following morning.
 Select a deer in the world to see its **Aggression** and the reason for it. A lone deer usually bounds away and can outrun you on open ground.
 With another deer nearby, it can stand its ground. Watch for the forelegs coming up before a kick. A stag warns you by lowering its antlers toward you and stamping one forehoof before it charges straight ahead.
 If a charge hits you at 50 health or below, the stag impales you, lifts you and shakes you off its antlers. Once your body settles on the ground, a recovery box with your belongings appears beside it.
-A weapon can wound or bring down a valley deer. A deer that falls remains on the ground.
+A weapon can wound or bring down a valley deer. Inspect a downed deer to see whether it has meat left and whether wolves are guarding it.
+Use the right mouse button on a downed, unguarded deer from within reach to recover its remaining raw meat.
 
 ## Wolves and night
 
@@ -1912,7 +1935,7 @@ One log burns about 4 in-game hours.
 A campfire with no wood left burns anyway while workers sit at it.
 Heavy rain puts out an exposed campfire after 15 continuous in-game minutes.
 It stays out until the heavy rain lets up, then stored wood or seated workers can relight it.
-Campfires inside caves stay dry.
+Campfires under a Tent or inside a cave stay dry.
 Cabin windows glow but do not deter wolves; a campfire whose light reaches a cabin's door keeps them off the door.
 
 ### Torch
@@ -2122,6 +2145,12 @@ A player left inside goes on seeing the other one dragged out for a moment befor
 
 ### Wolf kills
 
+Patrolling wolves also chase valley deer. A deer can escape onto slopes a wolf cannot climb.
+Wolves eat deer they kill and deer the player brings down. They stop eating and attack a player who comes close to their carcass, then return to it once the player retreats.
+Wolves leave progressively less meat for the player to recover as they feed. When they finish, the wolves that were feeding go home and the carcass has no meat left.
+An empty deer carcass clears at dawn, freeing its mountain route for another visitor.
+A carcass that still has meat stays where it fell and keeps its route occupied until wolves or a player remove the rest.
+
 At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.
 If it catches you, the wolf pins you, the pack rushes in to feed and you die within seconds.
@@ -2192,6 +2221,8 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
+To bring a version 43 save from Deer Hunting forward, back it up and change only the top-level `Version` to `45` in the copy.
+Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 
 The launcher keeps its Godot user-data directory under `.tools/xdg-data`.

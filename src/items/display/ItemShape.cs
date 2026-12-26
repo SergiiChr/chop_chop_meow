@@ -68,6 +68,7 @@ internal static class ItemShape {
         ["bug_net"] = Held("bug_net"),
         [HandheldSaw.Item] = Held(HandheldSaw.Item, new Basis(Vector3.Back, MathF.PI / 2)),
         ["firebug"] = new(f => Firebug(f, true), Glossy, .2f, Lay.Loose, .7f, Piece: f => Firebug(f, false)),
+        [FishNets.Item] = new(f => Lighter(f, FishNetShape.Folded(detailed: false), new Basis(Vector3.Right, Mathf.Pi / 2)), Plain, .45f, Lay.Rows),
         [FishingRod.Item] = new(f => Lighter(f, FishingRodShape.Build(), Basis.Identity), Plain, Lay: Lay.Rows),
         [FishingRod.RawFish] = new(f => Lighter(f, FishingGoodsShape.Fish(), new Basis(Vector3.Right, Mathf.Pi / 2)), Glossy, .48f, Lay.Loose),
         [FishingRod.Worm] = new(f => Lighter(f, FishingGoodsShape.Worm(), Basis.Identity), Plain, .24f, Lay.Loose,

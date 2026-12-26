@@ -82,6 +82,7 @@ public partial class WorldView : Node3D {
     internal bool ReviewPlayerHidden;
     public float? CameraPitch;
     private Camera3D camera = null!;
+    private FishNetView fishNets = null!;
     internal OverheadCameraTurn OverheadCamera { get; } = new();
 
     /// <summary>Turns the overhead camera without changing the first-person view.</summary>
@@ -295,7 +296,7 @@ public partial class WorldView : Node3D {
     /// A corpse rests at the walking height, including on a deck.
     /// A page floats on the water instead, a firebug flies above it and a pump's intake is built into it.
     /// </summary>
-    private Vector3 RestsAt(Thing t) {
+    internal Vector3 RestsAt(Thing t) {
         if (t.CaveFloor is float floor) return To3(t.Pos, floor);
         if (t.Kind == ThingKind.MountainStairs) return To3(t.Pos, t.MountainStairBaseHeight);
         if (t.Kind == ThingKind.HumanCorpse) return To3(t.Pos, World.WalkingHeight(t.Pos));
@@ -429,6 +430,9 @@ public partial class WorldView : Node3D {
         ShotgunView.Warm(warmStage);
         rain = new RainView(scene, warmStage);
         FishingRodView.Warm(warmStage);
+        FishNetHandlingView.Warm(warmStage);
+        FishNetView.Warm(warmStage);
+        fishNets = new FishNetView(this, NetSplash);
         WoundView.Warm(warmStage);
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
@@ -504,6 +508,7 @@ public partial class WorldView : Node3D {
         combatReactions.Hit(hit, Elapsed);
         hitStops.Add((hit.At, Elapsed + World.HitStopSeconds));
         if (hit.BoarCharge) Sounds?.Play("wolf_hit", hit.Id == World.Me.Id ? null : hit.At, pitch: .78f);
+        if (!hit.Blood) return;
         var away = To3(hit.Direction);
         var contact = To3(hit.At, hit.Height) - away * .16f;
         float ground = hit.CaveFloor ?? World.WalkingHeight(hit.At);
@@ -514,6 +519,14 @@ public partial class WorldView : Node3D {
         if (hit.Wound == Wound.None) return;
         Burst(contact, ImpactBlood, 26, 5.2f, .8f, 10, .07f, floor: ground, push: away * 1.6f);
         Burst(contact, WoundView.Flesh, 7, 4.2f, .9f, 12, .05f, floor: ground, push: away * 1.3f);
+    }
+
+    /// <summary>Machine views can play their own animation when the incident happens within surface sight.</summary>
+    internal event Action<WorkerSafetyIncident>? WorkerSafetyIncidentShown;
+
+    internal void ShowWorkerSafetyIncident(WorkerSafetyIncident incident) {
+        if (World.Caves.Underground || World.Player.DistanceSquaredTo(incident.At) > World.Data.SightRadius * World.Data.SightRadius) return;
+        WorkerSafetyIncidentShown?.Invoke(incident);
     }
 
     // Made once: passing a plain string converts it to a new StringName on every call.
@@ -776,6 +789,11 @@ public partial class WorldView : Node3D {
     public Vector2 ToWorld(Vector2 screen, float? height = null) {
         TryGroundPoint(screen, out var at, height);
         return at;
+    }
+
+    internal int PickFishNet(Vector2 screen) {
+        SyncCamera();
+        return fishNets.Pick(camera, screen);
     }
 
     /// <summary>The point on the water surface seen under the pointer, using the sea's current tide.</summary>
@@ -1067,6 +1085,7 @@ public partial class WorldView : Node3D {
                     : PropOf(drawn.Id) is SulfurDepositProp sulfur ? RaySulfur(origin, direction, sulfur, out d)
                     : PropOf(drawn.Id) is FallenTrunkProp fallen ? fallen.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is LooseProp { PickBounds: Aabb bounds } loose ? RayLoose(origin, direction, loose, bounds, out d)
+                    : PropOf(drawn.Id) is TentProp tent ? tent.Pick(origin, direction, out d)
                     : PropOf(drawn.Id) is BoatProp boat ? RayBoat(origin, direction, boat, out d)
                     : PropOf(drawn.Id) is CaveBlockageProp blockage ? RayBlockage(origin, direction, blockage, out d)
                     : (t.Kind is ThingKind.Tunnel or ThingKind.TunnelSpot) && PropOf(drawn.Id) is TunnelMarkerProp marker
@@ -1117,7 +1136,10 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>Overhead clicks prefer workers. From eye level the closest animal, worker or scenery takes the click.</summary>
-    internal (Worker? Worker, ValleyDeer? Deer) PickWorkerOrDeer(Vector2 screen, float thingDistance, bool livingOnly = false) {
+    internal (Worker? Worker, ValleyDeer? Deer) PickWorkerOrDeer(Vector2 screen, float thingDistance, bool livingOnly = false) =>
+        PickWorkerOrDeer(screen, ref thingDistance, livingOnly);
+
+    internal (Worker? Worker, ValleyDeer? Deer) PickWorkerOrDeer(Vector2 screen, ref float thingDistance, bool livingOnly = false) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen);
         var direction = camera.ProjectRayNormal(screen);
@@ -1127,7 +1149,9 @@ public partial class WorldView : Node3D {
         if (!firstPerson && worker != null) return (worker, null);
         if (!firstPerson) nearest = thingDistance;
         var deer = PickDeer(origin, direction, ref nearest, livingOnly);
-        return deer == null ? (worker, null) : (null, deer);
+        if (deer == null) return (worker, null);
+        thingDistance = nearest;
+        return (null, deer);
     }
 
     private Worker? PickWorker(Vector3 origin, Vector3 direction, ref float nearest) {
@@ -1146,10 +1170,10 @@ public partial class WorldView : Node3D {
     private const float PointerOnWolf = .06f;
 
     /// <summary>The wolf whose drawn body the pointer is over (<see cref="WolfBodies.GapTo"/>), the nearest to the camera when it is over several.</summary>
-    public Wolf? PickWolf(Vector2 screen) {
+    public Wolf? PickWolf(Vector2 screen, float nearest = float.MaxValue) {
         SyncCamera();
         var origin = camera.ProjectRayOrigin(screen); var direction = camera.ProjectRayNormal(screen);
-        Wolf? best = null; float nearest = float.MaxValue;
+        Wolf? best = null;
         foreach (var wolf in World.Wolves) {
             if (!Shotguns.Level(World.Me.CaveFloor, wolf.CaveFloor) || wolf.CaveFloor == null && !World.Sees(wolf.Pos)) continue;
             float ground = World.Footing.Of(wolf);
@@ -1254,6 +1278,7 @@ public partial class WorldView : Node3D {
         }
         ShowCaves(dt);
         SyncSeason();
+        if (worldReplaced) fishNets.ResetLandings();
         SyncThings(dt);
         if (moved) {
             ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
@@ -1262,7 +1287,7 @@ public partial class WorldView : Node3D {
         if (moved) ShowHeavyCarryHands(dt);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
-            To3(player.Position, player.Ground), Elapsed);
+            To3(player.Position, player.Ground), Elapsed, this);
         if (moved) { SyncWolves(dt); SyncCarts(dt); }
         SyncInsideDoorPOV();
         playerRig.Lanterns?.FollowHand(playerRig, player);
@@ -1277,6 +1302,7 @@ public partial class WorldView : Node3D {
         UpdateEffects(dt);
         UpdateMarkers();
         coast.Update(World.Beach, World.GravelPaths, terrainView);
+        fishNets.Update(World, Layer == Layer.Surface, EnvironmentReview, coast);
         if (Layer == Layer.Underground) {
             surfacePeople.Clear();
             AddFooting(playerRig);
@@ -1350,9 +1376,11 @@ public partial class WorldView : Node3D {
         float oarsOut = rower == null ? 0 : rower.BoatStep == BoatStep.None ||
             rower.BoatStep == BoatStep.Leaving && passenger?.BoatStep == BoatStep.None ? 1 :
             Mathf.SmoothStep(.72f, .99f, Boats.SeatShare(rower, time));
-        bool rowerFishing = rower is { BoatStep: BoatStep.None } && boat.Boat is { Thrust: 0, Helm: 0 }
+        var rowerHandling = rower == null ? null : World.FishNets.Handling(rower);
+        bool rowerFishing = rowerHandling == null && rower is { BoatStep: BoatStep.None } && boat.Boat is { Thrust: 0, Helm: 0 }
             && FishingRodView.HoldsRod(rower, rower == World.Me ? SelectedTool : rower.Selected);
-        if (rowerFishing) oarsOut = 0;
+        float rowerHandsFree = rowerHandling is { } working ? FishNetHandlingView.HandsFree(working, time) : rowerFishing ? 1 : 0;
+        oarsOut *= 1 - rowerHandsFree;
         bool occupied = rower != null || passenger != null;
         float? recovery = rower is { BoatStep: BoatStep.Recovering } ? Boats.SeatShare(rower, time) : null;
         model.Sync(boat, time, oarsOut, CoastView.LevelAtTide(World.Beach.Tide), EnvironmentReview, recovery);
@@ -1361,8 +1389,14 @@ public partial class WorldView : Node3D {
             if (player.BoatId != boat.Id || RigOf(player.Id) is not ActorRig rig || !rig.Root.Visible) continue;
             float floor = player.BoatStep == BoatStep.None ? 0 : World.Boats.StepStartHeight(player, LakeAppearance.WaveTime(EnvironmentReview));
             float atOars = player.BoatSeat == 0 ? 1 : player.BoatStep == BoatStep.None ? Boats.HandoffShare(rower, time) : player.BoatHandoff;
-            model.Hull.ShowRider(rig, atOars, player, time, floor, freeHands: player == rower && rowerFishing);
-            rig.Fishing?.Sync(World, player, player == World.Me ? SelectedTool : player.Selected, rig, usingOars: player == rower && !rowerFishing);
+            var handling = player == rower ? rowerHandling : World.FishNets.Handling(player);
+            if (handling == null) rig.NetHandling?.Hide();
+            var netWater = handling is { } net ? FishNetView.FloatPose(World, net.Position, EnvironmentReview) : Transform3D.Identity;
+            model.Hull.ShowRider(rig, atOars, player, time, floor, player == rower ? rowerHandsFree : 0, handling, netWater);
+            if (Layer == Layer.Surface && !World.Caves.Underground && handling is { Collecting: false } cast && rig.NetHandling?.Flight is { } flight)
+                fishNets.ObserveCast(cast, flight, World, EnvironmentReview);
+            rig.Fishing?.Sync(World, player, player == World.Me ? SelectedTool : player.Selected, rig,
+                usingOars: handling.HasValue || player == rower && !rowerFishing);
         }
     }
 
@@ -1446,7 +1480,10 @@ public partial class WorldView : Node3D {
         if (player.Action == ActorAction.PourWater) ShowPour(playerRig, player, World.Me);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
         playerRig.Root.Visible = !ReviewPlayerHidden && (!World.Dead || World.Mauled) && World.Sheltered == 0;
-        if (World.Me.BoatId == 0) playerRig.Fishing?.Sync(World, World.Me, SelectedTool, playerRig);
+        if (World.Me.BoatId == 0) {
+            playerRig.Fishing?.Sync(World, World.Me, SelectedTool, playerRig);
+            playerRig.NetHandling?.Hide();
+        }
         if (FootLanded(player, playerGait)) Sounds?.Play(Footsteps.Sound(World, World.Player));
         Torch(playerRig, player, World.Me, null);
         FuseSparks(player, pulseTarget, null);
@@ -1474,7 +1511,7 @@ public partial class WorldView : Node3D {
             if (blowing.TryGetValue(-worker.Id, out var glassForge)) {
                 work = ActorAction.Glassblow; assignment = glassForge;
             }
-            if (work is ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs)) work = ActorAction.Idle;
+            if (worker.WorkState != WorkerWorkState.Repairing && work is (ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope) && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs)) work = ActorAction.Idle;
             var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
             var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
@@ -1747,7 +1784,10 @@ public partial class WorldView : Node3D {
             // A player in the caves is seen only from the caves, and one outside only from outside.
             bool sameSide = p.CaveFloor != null ? World.Caves.Underground && p.Pos.DistanceTo(World.Player) <= World.Data.SightRadius : DrawsAt(p.Pos);
             other.Rig.Root.Visible = (p.RespawnIn <= 0 || p.Mauled) && p.Sheltered == 0 && sameSide;
-            if (p.BoatId == 0) other.Rig.Fishing?.Sync(World, p, p.Selected, other.Rig);
+            if (p.BoatId == 0) {
+                other.Rig.Fishing?.Sync(World, p, p.Selected, other.Rig);
+                other.Rig.NetHandling?.Hide();
+            }
             if (FootLanded(state, other.Gait)) Sounds?.Play(Footsteps.Sound(World, p.Pos), p.Pos);
             Torch(other.Rig, state, p, p.Pos);
             FuseSparks(state, other.PulseTarget, p.Pos);
@@ -2288,6 +2328,7 @@ public partial class WorldView : Node3D {
             bool watched = live && prop.Seen && prop.Look.Live;
             // Preview distant shapes and positions without replacing the small details the overhead view remembers.
             bool closeDetails = live && (!firstPerson || World.Sees(t.Pos));
+            if (prop is TentProp tent) tent.OpenRoof(!FirstPerson && !belowShown && Tent.Covers(t, World.Player));
             Animate(prop, t, live ? dt : SettleSeconds, closeDetails, watched && closeDetails);
             prop.Look = look;
         }
@@ -3360,6 +3401,8 @@ public partial class WorldView : Node3D {
         Sounds?.Play("footsteps_water", at);
     }
 
+    private void NetSplash(Vector3 at) => Burst(at, Splash, 4, 1.65f, .29f, 8.5f, .039f, floor: at.Y - .022f);
+
     private void SyncCarts(float dt) {
         // Carts whose trip ended go back to the pool first, so an order starting the same frame finds one.
         foreach (var (order, cart) in carts)
@@ -3456,7 +3499,8 @@ public partial class WorldView : Node3D {
             ? SandIslandView.TileSurface(at) : new Transform3D(Basis.Identity, To3(at, floor));
         if (placeTile.Visible) {
             placeTile.Transform = surface.Translated(Vector3.Up * (sand && SandIsland.Dry(at) ? SandIsland.Height(at) + .04f : sand ? .023f : .02f));
-            if (sand) placeTile.Scale = new Vector3(1 / PlacementSize, 1, 1 / PlacementSize);
+            float size = sand ? 1 : kind == ThingKind.Tent ? Tent.Size : PlacementSize;
+            placeTile.Scale = new Vector3(size / PlacementSize, 1, size / PlacementSize);
             placeTile.MaterialOverride = valid ? GhostValid : GhostBlocked;
         }
         if (shown == null) return;

@@ -172,7 +172,7 @@ public sealed class Shotguns(World world) {
             for (int i = workers.Count - 1; i >= 0; i--) {
                 var worker = workers[i];
                 if (!world.Ferries.Hides(worker) && InMisfireReach(from, worker.Pos))
-                    world.HurtWorker(worker, Worker.FullHealth * MisfireDamageShare);
+                    world.HurtByPlayer(worker, Worker.FullHealth * MisfireDamageShare);
             }
         }
         foreach (var player in world.Players) {
@@ -306,7 +306,7 @@ public sealed class Shotguns(World world) {
             case BadlandsBoar boar: world.BadlandsBoars.Hit(boar, damage, from); break;
             case ValleyDeer deer: world.Deer.Strike(deer, damage, from); break;
             case PlayerState player: world.HurtByPlayer(player, damage, Rolled(player.Pos)); break;
-            case Worker worker: world.HurtWorker(worker, damage, Rolled(worker.Pos)); break;
+            case Worker worker: world.HurtByPlayer(worker, damage, Rolled(worker.Pos)); break;
         }
     }
 

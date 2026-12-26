@@ -78,6 +78,7 @@ public partial class Net : Node {
     internal event Action<int, ActorAction, Vector2>? WindupConfirmed;
     internal event Action<int>? WindupRejected;
     internal event Action<CombatImpact>? CombatImpacted;
+    internal event Action<WorkerSafetyIncident>? WorkerSafetyIncidentSeen;
     /// <summary>A player's shotgun went off on the server.</summary>
     public event Action<Shot>? ShotSeen;
     public event Action<bool>? Joined;
@@ -657,22 +658,46 @@ public partial class Net : Node {
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Unreliable, TransferChannel = StreamChannel)]
     private void See(int player, int action, Vector2 at) { if (welcomed) Acted?.Invoke(player, (ActorAction)action, at); }
 
+    [Flags]
+    private enum ImpactFlags { Fatal = 1, BoarCharge = 2, Blood = 4 }
+
     /// <summary>Host: sends the hit to every window, including the player who was hit.</summary>
     internal void Echo(CombatImpact impact) {
-        if (Hosting) Rpc(MethodName.SeeImpact, (int)impact.Kind, impact.Id, impact.At, impact.Height,
-            impact.CaveFloor ?? float.NaN, impact.Direction, impact.Damage, impact.Fatal, (int)impact.Wound, impact.BoarCharge);
+        if (!Hosting) return;
+        var flags = (impact.Fatal ? ImpactFlags.Fatal : 0) | (impact.BoarCharge ? ImpactFlags.BoarCharge : 0) | (impact.Blood ? ImpactFlags.Blood : 0);
+        Rpc(MethodName.SeeImpact, (int)impact.Kind, impact.Id, impact.At, impact.Height,
+            impact.CaveFloor ?? float.NaN, impact.Direction, impact.Damage, (int)impact.Wound, (int)flags);
     }
 
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
     private void SeeImpact(int kind, int id, Vector2 at, float height, float caveFloor,
-        Vector2 direction, float damage, bool fatal, int wound, bool boarCharge) {
+        Vector2 direction, float damage, int wound, int flags) {
         if (!welcomed || kind < (int)CombatantKind.Player || kind > (int)CombatantKind.Deer || id < 0 ||
             !at.IsFinite() || !float.IsFinite(height) || float.IsInfinity(caveFloor) || !direction.IsFinite() ||
-            !float.IsFinite(damage) || damage <= 0 || !Enum.IsDefined((Wound)wound)) return;
+            !float.IsFinite(damage) || damage <= 0 || !Enum.IsDefined((Wound)wound) ||
+            (flags & ~(int)(ImpactFlags.Fatal | ImpactFlags.BoarCharge | ImpactFlags.Blood)) != 0) return;
+        var impact = (ImpactFlags)flags;
+        bool fatal = impact.HasFlag(ImpactFlags.Fatal);
         var recipient = (CombatantKind)kind;
         if (id == 0 && recipient is CombatantKind.Player or CombatantKind.Worker or CombatantKind.Deer || (Wound)wound == Wound.BothHands && (!fatal || recipient != CombatantKind.Player)) return;
         CombatImpacted?.Invoke(new CombatImpact(recipient, id, at, height,
-            float.IsNaN(caveFloor) ? null : caveFloor, direction, damage, fatal, (Wound)wound, boarCharge));
+            float.IsNaN(caveFloor) ? null : caveFloor, direction, damage, fatal, (Wound)wound,
+            impact.HasFlag(ImpactFlags.BoarCharge), impact.HasFlag(ImpactFlags.Blood)));
+    }
+
+    /// <summary>Host: reports a one-off workplace incident even if an update misses the moment it happened.</summary>
+    internal void Echo(WorkerSafetyIncident incident) {
+        if (!Hosting) return;
+        if (incident.Sound.Length > 0) echoes++;
+        Rpc(MethodName.SeeWorkerSafetyIncident, (int)incident.Kind, incident.StationId, incident.At,
+            incident.OperatorId, incident.Cue, incident.Sound, incident.Message);
+    }
+
+    [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
+    private void SeeWorkerSafetyIncident(int kind, int station, Vector2 at, int workerOperator, string cue, string sound, string message) {
+        if (!welcomed || kind < 0 || kind >= Kinds.All.Length || station <= 0 || workerOperator < 0 || !at.IsFinite() ||
+            string.IsNullOrWhiteSpace(cue) || string.IsNullOrWhiteSpace(message)) return;
+        WorkerSafetyIncidentSeen?.Invoke(new((ThingKind)kind, station, at, workerOperator, cue, sound, message));
     }
 
     /// <summary>Host: sends a shot to every window, so each draws its flash, smoke and pellets.</summary>
@@ -775,12 +800,14 @@ public partial class Net : Node {
         biteTargets.Clear();
         Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null, null);
         Sync(s.ValleyDeer, EntryKey.Deer, static deer => deer.Id, entries, false, null, null);
-        foreach (var deer in s.ValleyDeer) if (!deer.Valid) throw new JsonException("Invalid deer.");
+        if (s.LastDeerFeedingNight < 0 || s.LastDeerFeedingNight > World.Day) throw new JsonException("Invalid deer feeding night.");
+        foreach (var deer in s.ValleyDeer) if (!deer.Valid || deer.MeatDepletedDay > World.Day) throw new JsonException("Invalid deer.");
         Sync(s.RatBurrows, EntryKey.RatBurrow, static b => b.Id, entries, false, null, null);
         foreach (var burrow in s.RatBurrows) if (!burrow.Valid()) throw new JsonException("Invalid rat burrow.");
         Sync(s.Owls, EntryKey.Owl, static owl => owl.Id, entries, false, null, null);
         foreach (var owl in s.Owls) if (!owl.Valid()) throw new JsonException("Invalid owl flight.");
-        foreach (var wolf in s.Wolves) if (wolf.Jump is { Valid: false }) throw new JsonException("Invalid wolf jump.");
+        foreach (var wolf in s.Wolves)
+            if (wolf.Jump is { Valid: false } || !WolfDeer.Valid(wolf)) throw new JsonException("Invalid wolf movement.");
         Sync(s.Boars, EntryKey.Boar, static boar => boar.Id, entries, true, null, null);
         foreach (var boar in s.Boars) if (!boar.Valid()) throw new JsonException("Invalid Badlands boar.");
         Sync(s.Orders, EntryKey.Order, static o => o.Id, entries, true, null, null);
@@ -790,6 +817,11 @@ public partial class Net : Node {
             var playing = WorldUpdates.Read<CampfireMusicState>(campfireMusic);
             if (!playing.Valid()) throw new JsonException("Invalid campfire music.");
             World.CampfireMusic.State = playing;
+        }
+        if (Changed(entries, new EntryKey(EntryKey.FishNets, 0)) is byte[] nets) {
+            var deployed = WorldUpdates.Read<List<FishNet>>(nets);
+            if (!FishNets.Valid(deployed, s.NextId)) throw new JsonException("Invalid Nettle fish nets.");
+            s.FishNets = deployed;
         }
         if (Changed(entries, new EntryKey(EntryKey.Paths, 0)) is byte[] paths) s.GravelPaths = WorldUpdates.Read<List<int>>(paths);
         if (Changed(entries, new EntryKey(EntryKey.Sand, 0)) is byte[] sand) {

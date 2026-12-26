@@ -186,6 +186,8 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FishingCast? FishingCast { get; set; }
     /// <summary>The fish this player is bringing in, shared with the other players.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FishingCatch? FishingCatch { get; set; }
+    /// <summary>The Nettle fish net this player is throwing or collecting, shared with the other players.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FishNetHandling? FishNetHandling { get; set; }
     /// <summary>Counts moves the simulation made, such as a respawn; a guest only takes its own position from the host when it changes.</summary>
     public int Warp { get; set; }
     /// <summary>Which shirt colour tells this player apart: the first one no other player wears when they join.</summary>

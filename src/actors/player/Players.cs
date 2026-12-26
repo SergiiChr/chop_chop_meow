@@ -140,6 +140,7 @@ public sealed partial class World {
             case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
+            case Verb.RecoverDeerMeat: Deer.RecoverMeat(c.Target); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;
             case Verb.FinishDig: Holes.Finish(c.Count); break;
             case Verb.BeginPour: BucketPours.Begin(c.Target, c.At, c.Count); break;
@@ -173,6 +174,8 @@ public sealed partial class World {
                 if (c.Target > 0 && c.Other is 0 or 1)
                     Preferring(S.Backpack, (int)c.At.X, () => FishingRod.MoveLure(Item.KeyOf(ChopChopMeow.FishingRod.Item, c.Target), c.Item, c.Count, c.Other == 1));
                 break;
+            case Verb.SetFishNet: FishNets.Set(c.At); break;
+            case Verb.RetrieveFishNet: FishNets.Retrieve(c.Target); break;
             case Verb.LeavePier: Piers.Leave(); break;
             case Verb.Leave: Doorways.Leave(); break;
             case Verb.TurnKey: Doorways.TurnKey(); break;
@@ -462,7 +465,7 @@ public sealed partial class World {
         p.Mauled = false; p.GatherTarget = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
         p.Sawing = default;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
-        p.FishingCast = null; p.FishingCatch = null;
+        p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;
         S.Players.Add(p);
         // A packed crate's own name is no item, so it leaves no mark.
         foreach (var pair in p.Backpack.Items) if (Data.Items.ContainsKey(pair.Key)) Got(pair.Key);
@@ -485,7 +488,7 @@ public sealed partial class World {
         Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
-        p.FishingCast = null; p.FishingCatch = null;
+        p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;
         Boats.Disconnect(p);
         S.Players.Remove(p); S.Absent[p.Key] = p;
         Doorways.UnlockEmpty(p.Sheltered);

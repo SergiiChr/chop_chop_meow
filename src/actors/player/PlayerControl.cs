@@ -683,6 +683,16 @@ public sealed class PlayerControl {
             world.Shotguns.Shoot(way, pitch, gun);
             return;
         }
+        if (Mode is ClickMode.Normal && view.PickFishNet(at) is int fishNet and > 0) {
+            Stop(); lifting = null;
+            world.FishNets.Retrieve(fishNet);
+            return;
+        }
+        if (Mode is ClickMode.Normal && hotbar.ActiveItem() == FishNets.Item && world.Backpack[FishNets.Item] > 0) {
+            Stop(); lifting = null;
+            if (view.TryFishingPoint(at, out var water)) world.FishNets.Set(water);
+            return;
+        }
         var t = view.Pick(at, out float thingDistance);
         Thing? mineFace = null;
         if (Mode is ClickMode.Normal) {
@@ -690,12 +700,20 @@ public sealed class PlayerControl {
             if (t is not { MineDepositOf: > 0 } || faceDistance <= thingDistance) t = mineFace ?? t;
             var tunnelFace = view.PickTunnelFace(at);
             t = tunnelFace ?? t;
+            float deerDistance = thingDistance;
             if (tunnelFace == null && mineFace == null && world.BucketPours.SelectedBucket == null &&
-                hotbar.ActiveWeapon() is string weapon && world.ToolKind(weapon) is not ("net" or "shovel") &&
-                view.PickWorkerOrDeer(at, thingDistance, livingOnly: true).Deer is { } deer) {
-                gathering = null; lifting = null;
-                UseSelected(deer.Pos);
-                return;
+                view.PickWorkerOrDeer(at, ref deerDistance).Deer is { } deer) {
+                if (deer.Activity == DeerActivity.Downed) {
+                    gathering = null; lifting = null;
+                    if (hotbar.ActiveWeapon() != null && view.PickWolf(at, deerDistance) is Wolf wolf) UseSelected(wolf.Pos);
+                    else world.Deer.RecoverMeat(deer.Id);
+                    return;
+                }
+                if (hotbar.ActiveWeapon() is string weapon && world.ToolKind(weapon) is not ("net" or "shovel")) {
+                    gathering = null; lifting = null;
+                    UseSelected(deer.Pos);
+                    return;
+                }
             }
         }
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }

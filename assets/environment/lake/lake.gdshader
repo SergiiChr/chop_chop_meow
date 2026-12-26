@@ -76,6 +76,12 @@ uniform vec4 chop_wave;
 uniform float crest_sharpness;
 global uniform vec3 offshore_wave_phases;
 
+// The cast rim's contact segments, each with two world positions and their ages in seconds.
+uniform vec4 net_ripples[24];
+uniform vec2 net_ripple_ages[24];
+uniform int net_ripple_count;
+uniform vec4 net_ripple_bounds;
+
 varying vec2 surface_uv; // Where the surface's maps are read, from its world position
 varying vec2 rest_position; // World x and z of the surface where the waves leave it, which the coast's cut follows
 varying float offshore_crest;
@@ -96,6 +102,34 @@ vec4 offshore_wave(vec2 at, vec4 parameter, float phase, float sharpness) {
 vec3 ground_at(vec2 screen, mat4 inverse_projection) {
 	vec4 ground = inverse_projection * vec4(screen * 2.0 - 1.0, texture(depth_texture, screen).r, 1.0);
 	return ground.xyz / ground.w;
+}
+
+// The disturbance spreads from the strands of the weighted rim as they slap down.
+vec3 net_entry(vec2 at, float pattern) {
+	if (net_ripple_count == 0 || any(lessThan(at, net_ripple_bounds.xy)) || any(greaterThan(at, net_ripple_bounds.zw))) return vec3(0.0);
+	vec3 response = vec3(0.0);
+	float churn = pattern + 0.19 * sin(dot(at, vec2(28.3, 33.8))) + 0.13 * sin(dot(at, vec2(-46.2, 25.4)));
+	for (int i = 0; i < net_ripple_count; i++) {
+		vec4 path = net_ripples[i];
+		vec2 along = path.zw - path.xy;
+		float share = clamp(dot(at - path.xy, along) / max(dot(along, along), 0.001), 0.0, 1.0);
+		vec2 offset = at - (path.xy + along * share);
+		vec2 ages = net_ripple_ages[i];
+		float age = mix(ages.x, ages.y, share);
+		float reach = 0.025 + age * (0.7 + 0.12 * pattern);
+		float distance_sq = dot(offset, offset);
+		if (distance_sq > (reach + 0.10) * (reach + 0.10)) continue;
+		float distance_to_rim = sqrt(distance_sq);
+		float crest = distance_to_rim - reach + 0.047 * (churn - 0.5);
+		float edge = 1.0 - smoothstep(0.015, 0.068, abs(crest));
+		float life = 1.0 - smoothstep(0.09, 0.72, age);
+		float bubbles = 1.0 - smoothstep(0.024, 0.13, distance_to_rim);
+		bubbles *= 1.0 - smoothstep(0.025, 0.35, age);
+		float fragments = smoothstep(0.33, 0.82, churn);
+		response.xy += (offset / max(distance_to_rim, 0.02)) * sin(40.0 * crest) * edge * life * 0.18;
+		response.z = max(response.z, life * fragments * max(0.56 * bubbles, 0.36 * edge));
+	}
+	return response;
 }
 
 void vertex() {
@@ -154,12 +188,15 @@ void fragment() {
 	// Normalmap:
 	vec3 normalmap = texture(normalmap_a_sampler, uv - uv_offset * 2.0).rgb * 0.75; // 75 % sampler A
 	normalmap += texture(normalmap_b_sampler, uv + uv_offset).rgb * 0.25; // 25 % sampler B
+	float foam_pattern = texture(foam_sampler, (uv * 4.0) - uv_offset).r;
+	vec3 rim_contact = net_entry(surface_uv / sampler_scale, foam_pattern);
 
 	// Refraction UV:
 	bool orthogonal = PROJECTION_MATRIX[3][3] == 1.0;
 	float view_span = orthogonal ? 1.0 / PROJECTION_MATRIX[1][1] : -VERTEX.z;
 	vec3 ref_normalmap = normalmap * 2.0 - 1.0;
 	ref_normalmap = normalize(TANGENT * ref_normalmap.x + BINORMAL * ref_normalmap.y + NORMAL * ref_normalmap.z);
+	ref_normalmap += (VIEW_MATRIX * vec4(rim_contact.x, 0.0, rim_contact.y, 0.0)).xyz;
 	vec2 ref_uv = SCREEN_UV + ((ref_normalmap - NORMAL).xy * refraction) / view_span;
 
 	// Where the ground under the water is; a bent read landing on something in front of the water reads straight
@@ -195,11 +232,10 @@ void fragment() {
 	color *= 1.0 - fish_school_shadow(at, time);
 
 	// Foam:
-	float foam_pattern = texture(foam_sampler, (uv * 4.0) - uv_offset).r;
 	float foam_noise = clamp(pow(foam_pattern, 10.0) * 40.0, 0.0, 0.2);
 	float foam_mix = clamp(pow((1.0 - thickness + foam_noise), 8.0) * foam_noise * 0.4, 0.0, 1.0) * foam;
 	foam_mix = max(foam_mix, offshore_crest * smoothstep(0.38, 0.70, foam_pattern) * 0.32);
-	color = mix(color, vec3(1.0), foam_mix);
+	color = mix(color, vec3(1.0), max(foam_mix, rim_contact.z));
 
 	ALBEDO = color;
 	METALLIC = 0.1;

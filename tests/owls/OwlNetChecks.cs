@@ -13,19 +13,23 @@ public partial class Game {
     private async Task HostWatchesTheOwlHunt(PlayerState guest) {
         bool quiet = Hosted.QuietNights;
         Hosted.QuietNights = true;
-        // RatNetScene leaves fed rats by the starting camp.
-        var foodAt = Terrain.Point(124, -12);
-        var home = Hosted.RatBurrows.Establish(foodAt + new Vector2(0, 3.5f));
+        // RatNetScene leaves fed rats by the starting camp. With no food here, the rat stays out searching.
+        var home = Hosted.RatBurrows.Establish(Terrain.Point(124, -12));
         var trees = PlantOwlHabitat(Hosted, home.Pos);
-        var pile = Hosted.Add(ThingKind.Pile, foodAt);
-        pile.Inventory.Add("berries", 24);
         StartRatNight(Hosted);
         ShutDens(Hosted);
         NourishEveryone(Hosted);
         Signal("owl-prey", home.Id.ToString());
+        var owl = (await Until(() => Hosted.Owls.Flights.FirstOrDefault(owl => owl.TargetBurrow == home.Id), owl => owl != null, "the server's owl launching", 10))!;
+        // The hunt lasts about a second, so a guest that stalls would only see the rat gone.
+        // The owl dives from far up until the guest has seen it, then finishes from its tree's height.
+        float launchHeight = owl.Height;
+        owl.Height += 200;
+        await Signaled("owl-guest-sees-flight");
+        owl.Height = launchHeight;
         await Until(() => home.Rat == null, "the server's owl taking the rat", 10);
         await Signaled("owl-guest-sees-hunt");
-        RemoveThings(Hosted, t => t == pile || trees.Contains(t));
+        RemoveThings(Hosted, trees.Contains);
         EndRatNight(Hosted);
         Hosted.QuietNights = quiet;
     }
@@ -36,6 +40,7 @@ public partial class Game {
             && world.RatBurrows.Burrows.Any(burrow => burrow.Id == home && burrow.Rat is { AboveGround: true }),
             "the guest receiving the moving owl and its exposed prey", 10);
         int tracked = world.Owls.Flights.First(owl => owl.TargetBurrow == home).Id;
+        Signal("owl-guest-sees-flight");
         await Until(() => world.RatBurrows.Burrows.Any(burrow => burrow.Id == home && burrow.Rat == null)
             && world.Owls.Flights.All(owl => owl.Id != tracked), "the empty burrow and the owl leaving the guest's world", 10);
         Signal("owl-guest-sees-hunt");

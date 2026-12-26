@@ -79,6 +79,7 @@ public enum ThingKind {
     Workshop,
     FallenTrunk,
     SulfurDeposit,
+    Tent,
     LoosePlanks,
 }
 
