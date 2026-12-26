@@ -223,6 +223,7 @@ Simulation and data:
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
+| `src/resources/wood/model/HandheldSaw.cs`, `src/resources/wood/display/HandheldSawShape.cs`, `src/resources/wood/display/SawStroke.cs` | Sawing a grounded Log from one end, and the saw, grip and stroke the player shows |
 | `src/resources/wood/display/FallenTrunkProp.cs` | The fallen trunk's tapered bark, branch stubs and axe contact |
 | `src/resources/wood/model/LogSplit.cs`, `src/resources/wood/display/LogSplitMotion.cs` | Which cutter finished a Log, and how the axe strike scatters its pieces |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
@@ -861,6 +862,7 @@ Felling a tree (`Chop`, `SteelChop`) is a stroke from the side: the axe is wound
 The shoulders turn through the stroke, the grip turns the blade to cut sideways (`Pose.Grip`, which `ActorRig` applies at the right fist), and the left fist is put on the handle just past the right (`ActorAnimation.TwoHanded`).
 Cutting a fallen trunk or splitting a Log (`CutGroundedWood`) brings the axe down onto the top of the wood.
 The host sends the cutter and the spent Log together. A window already showing the Log finishes the cutter’s axe stroke and scatters short pieces of Wood at contact.
+Sawing (`SawLog`) plants the player at the end of a grounded Log, with the left hand on its bark and the right hand pushing the blade along the grain. Sawdust comes from the line of the cut during the push.
 An axe swung in the air with Space or a click takes turns between two strokes.
 The first (`AxeSwing`, `SteelAxeSwing`) goes up overhead and comes straight down in front; the second (`AxeSweep`, `SteelAxeSweep`, `ActorAnimation.SweepKeys`) is wound far round behind the left shoulder and swept wide across the front at chest height and on round to the right, in one stroke.
 A torch is swung bent over at the waist with the knees giving (`ActorAnimation.TorchSwingKeys`), so its flame passes low enough to reach a wolf.
@@ -988,6 +990,7 @@ There are no iron tools; iron bars only go into buildings and steel.
 
 Felling with an axe leaves a stump and `ThingKind.FallenTrunk`. The fallen trunk keeps the tree's Wood yield in `Thing.Remaining`. Successive axe strokes cut it into one or two grounded `ThingKind.Log` loads, which together keep the same yield. The server gives Wood to the player or worker who splits a grounded Log with an axe.
 The final stroke uses the same clearance check as lifting a Log. When no tested direction has room, the trunk keeps its Wood and its progress until the ground clears.
+With a handheld saw selected and carried, holding a gather on a grounded Log works from either accessible dry end. The server counts the uninterrupted hold for each player and checks the currently selected tool, the working distance, whether a carry has been ordered, and the water depth at the player's feet and the working spot. One completed cut replaces the Log with `ThingKind.LoosePlanks` at the same position and rotation. The result saves and travels as a loose resource. An interrupted cut leaves the Log on the ground.
 
 A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
 

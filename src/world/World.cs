@@ -1189,7 +1189,7 @@ public sealed partial class World {
         if (worker && TreePlanting.IsYoung(t)) return "Woodcutters wait for adult trees.";
         if (t.Kind == ThingKind.Tree && t.TreeStage == 1)
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
-        if (t.Kind == ThingKind.Log && t.HeavyOrderBy != 0) return "Put the Log down before splitting it.";
+        if (t.Kind == ThingKind.Log && (t.HeavyOrderBy != 0 || t.HeavyCarried)) return "Put the Log down before working it.";
         if (!t.IsResource) return "Select a natural resource.";
         if (t.Remaining <= 0) return t.Kind switch {
             ThingKind.Berries when !BerriesCanRegrow => "Picked clean. Berries grow again in spring.",
@@ -1199,10 +1199,11 @@ public sealed partial class World {
         };
         // Workers fetch their tools from a tool station instead of needing them carried, and carry off whatever they dig up.
         if (!worker) {
+            if (HandheldSaw.Selected(t, S.Actor.Selected)) return S.Backpack[HandheldSaw.Item] == 0 ? "A handheld saw is required to saw a Log." : null;
             if (GatherRules.Of(t.Kind)?.Needs is string kind && BestTool(kind) == null) return kind switch {
                 "axe" => t.Kind switch {
                     ThingKind.FallenTrunk => "An axe is required to cut a fallen trunk.",
-                    ThingKind.Log => "An axe is required to split a Log.",
+                    ThingKind.Log => S.Backpack[HandheldSaw.Item] > 0 ? "Select the handheld saw on the hotbar to saw this Log." : "Use an axe to split this Log, or select a handheld saw to saw it.",
                     _ => "An axe is required to chop a tree."
                 },
                 "shovel" => Phrase("A shovel is required to dig up the ", Lower(Data.Name(t.Kind)), "."),
@@ -1231,10 +1232,17 @@ public sealed partial class World {
         if (Find(t.Id) != t) { ResetGather(); return; }
         S.Actor.GatherTarget = t.Id;
         playerBusy = true;
-        if (!Near(t)) { gatherClock = 0; return; }
+        bool sawing = HandheldSaw.Selected(t, S.Actor.Selected);
+        if (!sawing) S.Actor.Sawing = default;
+        if (!sawing && !Near(t)) { gatherClock = 0; return; }
         if (t.IsPage) { Diary.PickUp(t); return; }
         var blocked = GatherBlock(t);
-        if (blocked != null) { gatherClock = 0; return; }
+        if (blocked != null) { gatherClock = 0; S.Actor.Sawing = default; return; }
+        if (sawing) {
+            gatherClock = 0;
+            HandheldSaw.Work(this, t, dt);
+            return;
+        }
         if (t.IsLoose) { PickUp(t); return; }
         if (t.Kind == ThingKind.MountainStairs) { MountainStairs.Work(t, dt); return; }
         if (t.Kind == ThingKind.Mine) { Mines.Work(t, dt); return; }
@@ -1294,6 +1302,7 @@ public sealed partial class World {
     /// <summary>Stops the acting player's gather; only the host clears their sting, which a guest's copy shows as the host sends it.</summary>
     public void ResetGather() {
         gatherClock = 0; S.Actor.GatherTarget = 0;
+        S.Actor.Sawing = default;
         if (!Remote) S.Actor.Stung = false;
     }
     /// <summary>The player hammers an anvil while standing by it with nothing else to do.</summary>
@@ -3524,7 +3533,7 @@ public sealed partial class World {
         if (S.Actor.Id != LocalId) {
             // A guest's window sends the gather they hold until word that they are busy, such as with a find's pop-up, reaches it: until then it stops without a word.
             if (!Occupied && Find(S.Actor.GatherTarget) is { IsLoose: false } held) Gather(held, dt);
-            else S.Actor.Stung = false;
+            else { S.Actor.Stung = false; S.Actor.Sawing = default; }
         }
         Holes.Work(dt);
         BucketPours.Work(dt);
@@ -3758,7 +3767,7 @@ public sealed partial class World {
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HandheldSaw.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk or ThingKind.LoosePlanks) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
         if (loaded.RatBurrows == null || loaded.RatNight < 0 || loaded.RatNight > (int)(loaded.Time / Data.DaySeconds) + 1
             || loaded.RatBurrows.Any(b => b == null || !b.Valid() || b.Id >= loaded.NextId)
