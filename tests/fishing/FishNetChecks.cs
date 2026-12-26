@@ -213,6 +213,15 @@ internal static class FishNetChecks {
             var open = net.StrandBounds();
             Require(open.Size.X > 2.9f && open.Size.X > 1.25f * open.Size.Z && open.Position.Y < -.03f && open.Size.Y < .19f,
                 "the net should spread wide and oblong as the leading rim starts to sink");
+            net.Cast(1, radius);
+            var entering = net.StrandBounds();
+            var water = new Vector3(35, 2, 72);
+            var touch = FishNetLandingView.SinkPose(water, 0, 0) * entering;
+            var under = FishNetLandingView.SinkPose(water, 0, .20f) * entering;
+            var deep = FishNetLandingView.SinkPose(water, 0, .55f) * entering;
+            Require(touch.End.Y >= water.Y - .01f && touch.Position.Y < water.Y - .15f && under.End.Y < water.Y - .20f &&
+                deep.End.Y < water.Y - 1.5f && under.Size.X > 2.8f,
+                "the rim should be below the surface first and the spread net should descend continuously under the float");
             net.Haul(1, 0);
             var gathered = net.StrandBounds();
             Require(gathered.Size.X < .4f && gathered.Position.Y < -.45f && gathered.End.Y < .02f,

@@ -432,7 +432,7 @@ public partial class WorldView : Node3D {
         FishingRodView.Warm(warmStage);
         FishNetHandlingView.Warm(warmStage);
         FishNetView.Warm(warmStage);
-        fishNets = new FishNetView(this);
+        fishNets = new FishNetView(this, NetSplash);
         WoundView.Warm(warmStage);
         PileShape.Warm(World.Data);
         DoorCheckView.Warm();
@@ -1257,6 +1257,7 @@ public partial class WorldView : Node3D {
         }
         ShowCaves(dt);
         SyncSeason();
+        if (worldReplaced) fishNets.ResetLandings();
         SyncThings(dt);
         if (moved) {
             ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
@@ -1280,7 +1281,7 @@ public partial class WorldView : Node3D {
         UpdateEffects(dt);
         UpdateMarkers();
         coast.Update(World.Beach, World.GravelPaths, terrainView);
-        fishNets.Update(World, Layer == Layer.Surface, EnvironmentReview);
+        fishNets.Update(World, Layer == Layer.Surface, EnvironmentReview, coast);
         if (Layer == Layer.Underground) {
             surfacePeople.Clear();
             AddFooting(playerRig);
@@ -1371,6 +1372,8 @@ public partial class WorldView : Node3D {
             if (handling == null) rig.NetHandling?.Hide();
             var netWater = handling is { } net ? FishNetView.FloatPose(World, net.Position, EnvironmentReview) : Transform3D.Identity;
             model.Hull.ShowRider(rig, atOars, player, time, floor, player == rower ? rowerHandsFree : 0, handling, netWater);
+            if (Layer == Layer.Surface && !World.Caves.Underground && handling is { Collecting: false } cast && rig.NetHandling?.Flight is { } flight)
+                fishNets.ObserveCast(cast, flight, World, EnvironmentReview);
             rig.Fishing?.Sync(World, player, player == World.Me ? SelectedTool : player.Selected, rig,
                 usingOars: handling.HasValue || player == rower && !rowerFishing);
         }
@@ -3352,6 +3355,8 @@ public partial class WorldView : Node3D {
         Burst(StandsAt(at) with { Y = CoastView.LevelAtTide(World.Beach.Tide) + .05f }, Splash, 9, 2.2f, .5f, 7, .05f);
         Sounds?.Play("footsteps_water", at);
     }
+
+    private void NetSplash(Vector3 at) => Burst(at, Splash, 4, 1.65f, .29f, 8.5f, .039f, floor: at.Y - .022f);
 
     private void SyncCarts(float dt) {
         // Carts whose trip ended go back to the pool first, so an order starting the same frame finds one.

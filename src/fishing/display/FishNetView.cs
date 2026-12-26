@@ -1,13 +1,26 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
 namespace ChopChopMeow;
 
 /// <summary>Shows the nets in sight, with floats that rise with the sea and turn green when the catch is ready.</summary>
-internal sealed class FishNetView(Node3D parent) {
+internal sealed class FishNetView {
+    private readonly Node3D parent;
+    private readonly Action<Vector3> splash;
     private readonly List<FloatView> floats = new();
     private readonly HashSet<int> airborne = new();
+    private readonly List<FishNetLandingView> landings = new();
+    // Six segments per rim, with room for one throw per player. Matches the sea shader's arrays.
+    private readonly Vector4[] ripples = new Vector4[24];
+    private readonly Vector2[] rippleAges = new Vector2[24];
     private int shown;
+
+    internal FishNetView(Node3D parent, Action<Vector3> splash) {
+        this.parent = parent;
+        this.splash = splash;
+        for (int i = 0; i < 4; i++) landings.Add(new FishNetLandingView(parent));
+    }
 
     private sealed class FloatView {
         internal readonly Node3D Root = new();
@@ -32,9 +45,29 @@ internal sealed class FishNetView(Node3D parent) {
         new FloatView(stage).SetReady(true);
     }
 
-    internal void Update(World world, bool surface, bool still) {
+    internal void ObserveCast(FishNetHandling cast, FishNetHandlingView.CastFlight flight, World world, bool still) {
+        if (!world.Sees(cast.Position)) return;
+        FishNetLandingView? spot = null, spare = null;
+        foreach (var landing in landings) {
+            if (landing.NetId == cast.NetId) { spot = landing; break; }
+            if (landing.NetId == 0) spare ??= landing;
+        }
+        if (spot == null) {
+            spot = spare ?? new FishNetLandingView(parent);
+            if (spare == null) landings.Add(spot);
+            spot.Start(cast);
+        }
+        spot.Sample(flight, world.Time, Beach.LevelAtTide(world.Beach.Tide), LakeAppearance.WaveTime(still), splash);
+    }
+
+    internal void ResetLandings() {
+        foreach (var landing in landings) landing.Clear();
+    }
+
+    internal void Update(World world, bool surface, bool still, CoastView coast) {
         int count = 0;
-        if (surface && !world.Caves.Underground) {
+        bool visible = surface && !world.Caves.Underground;
+        if (visible) {
             airborne.Clear();
             foreach (var player in world.Players)
                 if (world.FishNets.Handling(player) is { Collecting: false } throwing) airborne.Add(throwing.NetId);
@@ -51,6 +84,18 @@ internal sealed class FishNetView(Node3D parent) {
         }
         for (int i = count; i < shown; i++) floats[i].Root.Visible = false;
         shown = count;
+
+        int rippleCount = 0;
+        double waveTime = LakeAppearance.WaveTime(still);
+        float seaLevel = Beach.LevelAtTide(world.Beach.Tide);
+        foreach (var landing in landings) {
+            if (landing.NetId == 0) continue;
+            bool seen = visible && world.Sees(landing.Position);
+            landing.Draw(world.Time, seaLevel, waveTime, seen, splash);
+            if (seen && landing.NetId != 0)
+                rippleCount += landing.Ripples(ripples.AsSpan(rippleCount), rippleAges.AsSpan(rippleCount), world.Time);
+        }
+        coast.ShowNetRipples(ripples, rippleAges, rippleCount);
     }
 
     internal static Transform3D FloatPose(World world, Vector2 at, bool still) {

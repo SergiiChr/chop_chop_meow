@@ -16,6 +16,8 @@ internal sealed class FishNetHandlingView {
     private Vector3 releasedRim, rimMomentum;
     private float releasedWidth, releaseSampleAt, castBearing;
     private bool left;
+    internal readonly record struct CastFlight(FishNetMesh Mesh, float Radius, float LandingYaw);
+    internal CastFlight? Flight { get; private set; }
 
     internal FishNetHandlingView(Node3D parent) {
         folded = FishNetShape.Folded(detailed: false);
@@ -49,6 +51,7 @@ internal sealed class FishNetHandlingView {
         floatBody.Hide();
         line.Hide();
         castLine.Hide();
+        Flight = null;
         last = null;
     }
 
@@ -60,6 +63,7 @@ internal sealed class FishNetHandlingView {
     }
 
     internal void Show(ActorRig rig, Pose seated, Vector3 restLeft, Vector3 restRight, float atOars, FishNetHandling handling, Transform3D floating, float time) {
+        Flight = null;
         var root = rig.Root.GlobalTransform;
         var water = floating.Origin;
         var toward = (root.AffineInverse() * water) with { Y = 0 };
@@ -158,7 +162,9 @@ internal sealed class FishNetHandlingView {
         var lateral = new Basis(Vector3.Up, yaw).X;
         var center = from.Lerp(water, progress) + (Vector3.Up * loft + lateral * (.22f * side)) * arc;
         mesh.Root.GlobalTransform = new Transform3D(new Basis(Vector3.Up, yaw + side * .36f * progress), center);
-        mesh.Cast(progress, FishNetMesh.RadiusAt(distance), releasedRim, releasedWidth, rimMomentum);
+        float radius = FishNetMesh.RadiusAt(distance);
+        mesh.Cast(progress, radius, releasedRim, releasedWidth, rimMomentum);
+        Flight = new CastFlight(mesh, radius, yaw + side * .36f);
         var floatTilt = new Basis(Vector3.Up, yaw) * new Basis(Vector3.Back, side * .64f * arc);
         var settle = Mathf.SmoothStep(.56f, 1, progress);
         floatBody.GlobalTransform = new Transform3D(floatTilt.Slerp(floating.Basis, settle), center);

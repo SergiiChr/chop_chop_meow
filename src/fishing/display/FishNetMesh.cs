@@ -8,6 +8,7 @@ namespace ChopChopMeow;
 internal sealed class FishNetMesh {
     private const int Sectors = 18, Rings = 5;
     private const float OpenRadius = 1.56f;
+    internal const int ContactPoints = 6;
     private readonly record struct Strand(int From, int To);
     private readonly Strand[] twine = new Strand[Sectors * (2 * Rings - 1)];
     private readonly Strand[] rim = new Strand[Sectors];
@@ -100,6 +101,8 @@ internal sealed class FishNetMesh {
     }
 
     internal static float RadiusAt(float distance) => Mathf.Clamp(.46f + .48f * distance, .46f, OpenRadius);
+
+    internal Vector3 RimPoint(int contact) => Root.GlobalTransform * knots[Knot(Rings - 1, contact * Sectors / ContactPoints)];
 
     /// <summary>The current strand ribbon vertices before upload, at the dimensions the renderer uses.</summary>
     internal Aabb StrandBounds() {

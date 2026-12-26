@@ -478,8 +478,9 @@ Rendering and sound:
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
-| `src/fishing/display/FishNetHandlingView.cs`, `src/fishing/display/FishNetCastPose.cs`, `src/fishing/display/FishNetView.cs` | The rowboat cast and haul, and the deployed Nettle fish net's float |
-| `src/fishing/display/FishNetShape.cs`, `src/fishing/display/FishNetView.cs` | The folded net and the float that marks a deployed net |
+| `src/fishing/display/FishNetHandlingView.cs`, `src/fishing/display/FishNetCastPose.cs` | The rowboat cast and haul |
+| `src/fishing/display/FishNetLandingView.cs`, `src/fishing/display/FishNetView.cs` | The net entering the sea, its spray and foam, and the float that marks the deployed net |
+| `src/fishing/display/FishNetShape.cs` | The folded Nettle fish net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
@@ -2774,7 +2775,8 @@ The ordinary round trip from a finished Pier to the outer sea school and back st
 `FishNets` records a fixed position and the world time at which the net finishes filling, one in-game hour after setting it.
 A successful cast starts from the bench. The caster braces both boots on the rowboat floor, shifts their weight, and sweeps the net out sideways with both hands.
 The low hand gives the weighted rim momentum while the high hand keeps the line. The trailing parts lag behind and the fine mesh fans out into a wide, uneven shape before settling.
-The low cork float rolls with the water. Its painted band starts orange and turns green when the net has filled.
+The weighted rim touches down in sections. Each contact throws up a little spray and sends a broken band of foam and a ripple across the water as the spread net sinks below the surface.
+The low cork float stays on the surface and rolls with the water. Its painted band starts orange and turns green when the net has filled.
 The rider pulls up the center of the net, then the wet rim draws in beneath it as the net and fish clear the boat's side.
 Other players see the cast and haul. Loading a save starts with the net in its saved state.
 Either seat can lift a ready net within reach when a school occupies its spot. The server gives four Raw fish and returns the net only when both fit in the backpack.
