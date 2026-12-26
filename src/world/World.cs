@@ -3679,7 +3679,7 @@ public sealed partial class World {
     /// </summary>
     private bool ValidSettlement(SaveState save) {
         if (!WolfPatrols.Valid(save.DensDestroyed) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
-            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save, (int)(save.Time / Data.DaySeconds) + 1)) return false;
+            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save, DayAt(save.Time))) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || !float.IsFinite(t.RainDousesAt) || t.RainDousesAt < 0 || t.Kind != ThingKind.Campfire && t.RainDousesAt != 0

@@ -83,12 +83,12 @@ internal sealed class DeerDefense(World world) {
                 Flee(deer, facing, dt);
                 return true;
         }
-        if (world.WolfDeer.Pursuer(deer, Notice) is Wolf wolf) {
+        if (Nearest(deer, Notice) is not { } threat) {
+            if (world.WolfDeer.Pursuer(deer, Notice) is not Wolf wolf) return false;
             Start(deer, DeerActivity.Fleeing, FleeSeconds);
             Flee(deer, wolf.Pos.DirectionTo(deer.Pos), dt);
             return true;
         }
-        if (Nearest(deer, Notice) is not { } threat) return false;
         var from = world.BodyOf(threat);
         if (Aggression(deer) == DeerAggression.Low) {
             Start(deer, DeerActivity.Fleeing, FleeSeconds);

@@ -26,7 +26,8 @@ internal sealed class WolfDeer(World world) {
             int place = 0;
             if (deer.Activity == DeerActivity.Downed) {
                 if (deer.MeatLeft == 0 || (place = FreeSeat(wolf, deer)) == 0) continue;
-            } else if (distance > world.Data.WolfSightRange * world.Data.WolfSightRange || !world.Deer.Open(deer.Pos, mountain: false)) continue;
+            } else if (deer.Activity == DeerActivity.Impaling || distance > world.Data.WolfSightRange * world.Data.WolfSightRange ||
+                !world.Deer.Open(deer.Pos, mountain: false)) continue;
             (nearest, best, seat) = (deer, distance, place);
         }
         if (nearest == null) return;
@@ -48,7 +49,7 @@ internal sealed class WolfDeer(World world) {
     }
 
     internal void Hunt(Wolf wolf, float dt) {
-        if (world.Deer.Find(wolf.DeerId) is not { } deer ||
+        if (world.Deer.Find(wolf.DeerId) is not { } deer || deer.Activity == DeerActivity.Impaling ||
             !world.Deer.Open(deer.Pos, mountain: false) || wolf.Pos.DistanceSquaredTo(deer.Pos) > world.Data.SmellRadius * world.Data.SmellRadius) {
             WolfPatrols.Patrol(wolf, wolf.Heading);
             return;

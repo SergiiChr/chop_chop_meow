@@ -212,6 +212,14 @@ internal static class SetupSteps {
         world.S.NextDeerVisit = world.Time + world.Data.DaySeconds;
     }
 
+    /// <summary>Places an already downed deer for each occupied route to reproduce a valley whose visits have stopped.</summary>
+    public static void OccupyEveryDeerRoute(World world, Vector2 clearing) {
+        world.S.ValleyDeer.Clear();
+        for (int route = 0; route < DeerHabitat.RouteCount; route++)
+            world.S.ValleyDeer.Add(new ValleyDeer { Id = route + 1, Route = route, Antlers = route % 3 == 0,
+                Pos = clearing + Vector2.Right * (route * 3), Health = 0, Activity = DeerActivity.Downed });
+    }
+
     /// <summary>Takes wolves away, which the game does only at dawn or on a respawn.</summary>
     public static void RemoveWolves(World world, Predicate<Wolf> match) => world.S.Wolves.RemoveAll(match);
 

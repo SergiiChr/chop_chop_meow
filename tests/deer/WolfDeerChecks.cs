@@ -13,6 +13,7 @@ internal static class WolfDeerChecks {
         Test(CheckAFeedingWolfDefendsAPlayersKillAndReturnsAfterTheyRetreat, data);
         Test(CheckTheSavedNightRecordsActualFeedingAndAnEatenDeerYieldsNoMeat, data);
         Test(CheckAPlayerCanRecoverTheMeatFromAnUnguardedDeer, data);
+        Test(CheckClearingOneOfFiveSavedCarcassesLetsADeerVisitAtDawn, data);
     }
 
     private static void CheckAPatrollingWolfCanBringDownAValleyDeer(GameData data) {
@@ -80,5 +81,30 @@ internal static class WolfDeerChecks {
         world.Deer.RecoverMeat(deer.Id);
         Require(world.Backpack["raw_meat"] == 4 && deer.MeatLeft == 0 && world.WolfPatrols.LastDeerFeedingNight == 0,
             "the player should get the carcass's meat once, and a player recovering meat should never count as a wolf meal");
+    }
+
+    private static void CheckClearingOneOfFiveSavedCarcassesLetsADeerVisitAtDawn(GameData data) {
+        var world = EmptyWorld(data);
+        OccupyEveryDeerRoute(world, Field);
+        var scratchSave = world.Serialize();
+        Require(!scratchSave.Contains("MeatRemoved") && !scratchSave.Contains("MeatDepletedDay"),
+            "a save of freshly downed deer should use the same fields as the original deer hunting save");
+        world.Deserialize(scratchSave);
+        RunUntilDawn(world);
+        Require(world.Deer.Herd.Count == 5 && world.Deer.Herd.All(deer => deer is { Activity: DeerActivity.Downed, MeatLeft: 4 }),
+            "all five saved carcasses should still occupy their routes after dawn while their meat remains");
+
+        world.Player = Field + Vector2.Down;
+        world.Deer.RecoverMeat(1);
+        Require(world.Backpack["raw_meat"] == 4 && world.Deer.Find(1) is { Activity: DeerActivity.Downed, MeatLeft: 0 },
+            "recovering the meat should leave the empty body visible until dawn");
+        var untouched = world.Deer.Find(2)!;
+        var position = untouched.Pos;
+        RunUntilDawn(world);
+        Require(world.Deer.Find(1) is { Activity: DeerActivity.Entering, Health: > 0 } visitor && visitor.Pos.DistanceTo(Field) > 5,
+            "a new visitor should enter by the route whose carcass cleared at dawn");
+        Require(world.Deer.Find(2) == untouched && untouched.Pos == position && untouched.MeatLeft == 4 &&
+            world.Deer.Herd.Count(deer => deer.Activity == DeerActivity.Downed) == 4,
+            "each untouched carcass should stay where it fell and keep its own route occupied");
     }
 }

@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 /// <summary>Frames actual deer visits and hoofprints in the release build.</summary>
 internal sealed class DeerReview(World world, WorldView view) {
     public void Show(string scene) {
+        if (scene == "wolf-recovery") { ShowCarcassRecovery(); return; }
         if (scene is "wolf-hunt" or "wolf-kill" or "wolf-feeding" or "wolf-guard" or "wolf-eaten") { ShowWolfDeer(scene); return; }
         if (scene is "flee" or "kick" or "charge" or "impale" or "hunt" or "targeting") { ShowHunt(scene); return; }
         var at = Terrain.Spawn - Terrain.Sideways * 10;
@@ -110,6 +111,7 @@ internal sealed class DeerReview(World world, WorldView view) {
         if (scene == "wolf-eaten") {
             // Light the already empty carcass so it can be inspected in the dark.
             world.Add(ThingKind.Campfire, spot + Vector2.Up * 3.3f).Burn = world.Data.HourSeconds;
+            if (Launch.Has("--deer-auto")) view.GetTree().CreateTimer(1.6).Timeout += () => PointAt(deer, MouseButton.Right, .26f);
         }
         float watchFrom = scene switch { "wolf-guard" => 2.7f, "wolf-eaten" => 1.4f, "wolf-hunt" => 17, _ => 8 };
         world.Player = spot + toward.Orthogonal() * watchFrom;
@@ -121,6 +123,9 @@ internal sealed class DeerReview(World world, WorldView view) {
         if (scene != "wolf-hunt") return;
         var tree = view.GetTree();
         tree.ProcessFrame += FollowDeer;
+        if (Launch.Has("--deer-auto")) tree.CreateTimer(2.15).Timeout += () => {
+            if (deer.Activity == DeerActivity.Downed) PointAt(deer, MouseButton.Left, .26f);
+        };
         tree.CreateTimer(2.4).Timeout += () => {
             tree.ProcessFrame -= FollowDeer;
             GD.Print($"Deer review after the bite: {deer.Activity}, wolf kill {deer.DownedByWolf}, wolf {wolf.Mode}.");
@@ -130,6 +135,60 @@ internal sealed class DeerReview(World world, WorldView view) {
             world.Player = deer.Pos + toward.Orthogonal() * watchFrom;
             view.CameraOn = deer.Pos.Lerp(wolf.Pos, .35f);
         }
+    }
+
+    private void ShowCarcassRecovery() {
+        var at = Terrain.Point(105, 0);
+        world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Kind != ThingKind.Water && t.Pos.DistanceSquaredTo(at) < 12 * 12);
+        world.Player = at + Vector2.Down * 1.35f;
+        world.S.Time = world.Data.DaySeconds - 5;
+        for (int route = 0; route < DeerHabitat.RouteCount; route++)
+            world.S.ValleyDeer.Add(new ValleyDeer { Id = route + 1, Route = route, Antlers = route % 3 == 0,
+                Pos = at + Vector2.Right * (route * 2.15f), Health = 0, Activity = DeerActivity.Downed });
+        // The review loads its own world with the fields an already downed deer has in the shipped save.
+        string scratchSave = world.Serialize();
+        if (Launch.Value("--deer-scratch-save") is string path) System.IO.File.WriteAllText(path, scratchSave);
+        world.Deserialize(scratchSave);
+        var carcass = world.Deer.Find(1)!;
+        int before = world.Backpack["raw_meat"];
+        int day = world.Day;
+        view.LitAt = world.Data.DaySeconds * .25f;
+        view.CameraOn = at + Vector2.Right * 3.6f;
+        view.Zoom = Launch.Number("--zoom", 1.7f);
+        view.CameraPitch = Launch.Number("--camera-pitch", 47);
+        view.CameraTurn = Launch.Number("--camera-turn", -45);
+        if (!Launch.Has("--deer-auto")) return;
+        var tree = view.GetTree();
+        tree.CreateTimer(.9).Timeout += () => PointAt(carcass, MouseButton.Left, .26f);
+        tree.CreateTimer(2).Timeout += () => PointAt(carcass, MouseButton.Right, .26f);
+        tree.CreateTimer(3.25).Timeout += () => {
+            if (world.Backpack["raw_meat"] != before + 4 || carcass.MeatLeft != 0 || world.Day != day)
+                GD.PushError("The review should recover meat and keep the empty deer on the ground until dawn.");
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Tab, Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Tab, Pressed = false });
+        };
+        tree.CreateTimer(5.7).Timeout += () => {
+            if (world.Deer.Find(1) is not { Activity: DeerActivity.Entering } visitor ||
+                world.Deer.Herd.Count(d => d is { Activity: DeerActivity.Downed, MeatLeft: 4 }) != 4) {
+                GD.PushError("At dawn the route should have a new visitor beside four untouched carcasses.");
+                return;
+            }
+            if (!Launch.Has("--deer-follow-visitor")) return;
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Tab, Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Tab, Pressed = false });
+            float towardValley = -MathF.Sign(Terrain.Across(visitor.Pos));
+            view.CameraTurn = towardValley * 88;
+            view.CameraPitch = 32;
+            view.Zoom = 2.25f;
+            tree.ProcessFrame += FollowVisitor;
+            tree.CreateTimer(3).Timeout += () => tree.ProcessFrame -= FollowVisitor;
+
+            void FollowVisitor() {
+                view.CameraOn = visitor.Pos + towardValley * Terrain.Sideways * 1.7f;
+                view.ReviewCameraLift = ValleyGround.CliffHeight(visitor.Pos) + .45f;
+                world.Player = visitor.Pos + towardValley * Terrain.Sideways * 14;
+            }
+        };
     }
 
     private void ShowHunt(string scene) {

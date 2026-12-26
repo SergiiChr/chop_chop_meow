@@ -58,6 +58,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase` | Load a populated review fixture instead of a fresh game |
 | `--showcase --valley-deer browse` | Watch a deer browse a berry bush near camp. Use `slope` to see a deer descend, `climb` to see one climb back up, `hoofprints` to see the browsed bush the next morning, or `wolves` and `fewer-wolves` for the two wolf populations. |
 | `--showcase --valley-deer hunt` | Try the loaded shotgun on a valley deer on open ground. Use `flee`, `kick`, `charge` or `impale` to approach a deer and see how it reacts. Add `--deer-auto` to start the encounter for a recording. Use `targeting` to inspect or swing at a deer in front of a worker in first person. |
+| `--showcase --valley-deer wolf-hunt` | Follow a wolf's last bite and the deer's fall. Use `wolf-feeding` or `wolf-guard` to watch a wolf feed on or defend a deer the player shot. Use `wolf-eaten` to inspect an empty carcass. |
+| `--showcase --valley-deer wolf-recovery --deer-auto` | Load a scratch settlement with five downed deer, recover meat from one carcass, and watch it clear at dawn. Add `--deer-follow-visitor` to follow the deer entering on the freed route. |
 | `--showcase --wolves` | Add a night ambush to that fixture |
 | `--showcase --food-effects` | Show all four food effects under the needs plate, with second laps on health and hunger |
 | `--showcase --lunch` | Show the crew at lunch with the worker overview open |
@@ -2125,6 +2127,7 @@ Patrolling wolves also chase valley deer. A deer can escape onto slopes a wolf c
 Wolves eat deer they kill and deer the player brings down. They stop eating and attack a player who comes close to their carcass, then return to it once the player retreats.
 Wolves leave progressively less meat for the player to recover as they feed. When they finish, the wolves that were feeding go home and the carcass has no meat left.
 An empty deer carcass clears at dawn, freeing its mountain route for another visitor.
+A carcass that still has meat stays where it fell and keeps its route occupied until wolves or a player remove the rest.
 
 At half health or less, away from fire and shelter, a nearby wolf takes a running leap at your throat.
 A sharp turn across the leap during a Shift sprint can dodge it too.
