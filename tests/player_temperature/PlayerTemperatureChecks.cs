@@ -130,7 +130,7 @@ public static class PlayerTemperatureChecks {
         SafeTick(world, data.HourSeconds * 3, step: .25f);
         Require(world.Temperature is { Collapse: TemperatureCollapseCause.Heat, SunExposure: SunExposure.DirectSun },
             "the player should collapse before the Tent is pitched");
-        world.Add(ThingKind.Tent, CabinShadow);
+        world.Add(ThingKind.Tent, CabinShadow - new Vector2(1.5f, .5f));
         world.Tick(.25f);
         Require(world.Temperature is { Recovering: true, SunExposure: SunExposure.Shade, Trend: TemperatureTrend.Cooling },
             "the Tent's actual roof shadow should cool the player");
