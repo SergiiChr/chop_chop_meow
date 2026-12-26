@@ -3612,6 +3612,7 @@ public sealed partial class World {
         BucketPouring.Clear(p);
         p.FishingCast = null;
         p.FishingCatch = null;
+        p.FishNetHandling = null;
         if (p.HeavyCarryId != 0) HeavyCarry.Release(p);
         Piers.Release(p);
         p.Pos = at;

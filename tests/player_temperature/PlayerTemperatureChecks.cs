@@ -15,6 +15,7 @@ public static class PlayerTemperatureChecks {
         Test(CheckShadeBreaksUninterruptedExposure, data);
         Test(CheckOneMoreHourOfSunKillsAfterRepeatedLoads, data);
         Test(CheckAMovingShadowRecoversACollapsedPlayer, data);
+        Test(CheckTentShadeRecoversACollapsedPlayer, data);
         Test(CheckAutumnSunLetsAReturningPlayerRecover, data);
         Test(CheckTemperatureLoadsWithoutCollapseFields, data);
         Test(CheckCollapseTravelsInTheTemperatureUpdate, data);
@@ -124,6 +125,19 @@ public static class PlayerTemperatureChecks {
         Require(!world.Downed && world.Player == MovingCabinShadow, "the player should regain consciousness without being moved");
     }
 
+    private static void CheckTentShadeRecoversACollapsedPlayer(GameData data) {
+        var world = BeforePeakSun(data, CabinShadow);
+        SafeTick(world, data.HourSeconds * 3, step: .25f);
+        Require(world.Temperature is { Collapse: TemperatureCollapseCause.Heat, SunExposure: SunExposure.DirectSun },
+            "the player should collapse before the Tent is pitched");
+        world.Add(ThingKind.Tent, CabinShadow);
+        world.Tick(.25f);
+        Require(world.Temperature is { Recovering: true, SunExposure: SunExposure.Shade, Trend: TemperatureTrend.Cooling },
+            "the Tent's actual roof shadow should cool the player");
+        SafeTick(world, data.HourSeconds * 3.1f, step: .25f, until: () => !world.Downed);
+        Require(!world.Downed && world.Player == CabinShadow, "the player should wake in the Tent's shade");
+    }
+
     private static void CheckAutumnSunLetsAReturningPlayerRecover(GameData data) {
         var world = BeforePeakSun(data, CabinShadow);
         world.Vacate();
@@ -168,13 +182,22 @@ public static class PlayerTemperatureChecks {
             "the player update should carry neither the temperature reading nor the server's exposure clock");
         SafeTick(world, data.HourSeconds * .51f, step: .25f);
         Require(world.Dead, "sending updates should preserve the server's remaining exposure time");
+        var deathEntries = updates.Capture(world);
+        var dead = WorldUpdates.Read<PlayerState>(deathEntries[new EntryKey(EntryKey.Player, id)]);
+        var afterDeath = WorldUpdates.Read<PlayerTemperature>(deathEntries[new EntryKey(EntryKey.Temperature, id)]);
+        Require(dead.Health == 0 && dead.RespawnIn > 0 && dead.TemperatureReading == default && afterDeath.Collapse == TemperatureCollapseCause.None,
+            "death should change the player entry and clear collapse in the separate temperature entry");
+        Require(Snapshot.Same(deathEntries[new EntryKey(EntryKey.FishNets, 0)], entries[new EntryKey(EntryKey.FishNets, 0)]),
+            "a temperature death should leave the separate sea nets entry unchanged");
     }
 
     private static void CheckDangerousColdRecoversBesideABurningFire(GameData data) {
         var world = WithDangerousCold(data);
+        world.Add(ThingKind.Tent, world.Player);
         var fire = world.Add(ThingKind.Campfire, world.Player + Vector2.Right * 2);
         SafeTick(world, data.HourSeconds * .3f, step: .25f);
-        Require(world.Temperature is { Collapse: TemperatureCollapseCause.Cold, Recovering: false }, "an unlit fire should leave the player unconscious");
+        Require(world.Temperature is { Collapse: TemperatureCollapseCause.Cold, Recovering: false },
+            "a Tent and unlit fire should leave the player unconscious from cold");
         var neighbor = world.Arrive("fire-tender", 2);
         world.As(neighbor, () => {
             world.Player = fire.Pos + Vector2.Right;
