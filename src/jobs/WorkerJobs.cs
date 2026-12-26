@@ -103,7 +103,11 @@ public sealed partial class World {
         // A stack a player holds on the cursor stays in hand; the rest goes on its way.
         string? item = null;
         foreach (var (held, _) in w.Bag.Items) if (w.Bag.Free(held) > 0) { item = held; break; }
-        if (item == null) { w.Status = "Waiting for the player to let go"; return true; }
+        if (item == null) {
+            w.Status = "Waiting for the player to let go";
+            w.JobsBlocked = w.Jobs.Count > 0;
+            return true;
+        }
         var dest = Find(w.Destination);
         if (dest is { Kind: ThingKind.TunnelSpot, Remaining: 1 } && item == Explosives.Item
             && Tunnel.Stage == TunnelStage.RigExplosives) dest = TunnelHaul.NextSpot(this, w, w.Pos);

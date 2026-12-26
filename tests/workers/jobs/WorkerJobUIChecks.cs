@@ -16,6 +16,7 @@ public partial class Game {
         await TestClean(CheckWorkerAssignmentSortsByTotalJobs);
         await TestClean(CheckWorkerAssignmentSearchFiltersByName);
         await TestClean(CheckBothWorkerListsFollowAvailability);
+        await TestClean(CheckBothWorkerListsFollowAHeldHaulLoad);
     }
 
     private async Task CheckWorkerAssignmentFitsAndScrollsToTheLastWorker() {
@@ -144,6 +145,57 @@ public partial class Game {
         } finally {
             await CloseWorkerAssignment(bench, crew);
             RemoveThings(Hosted, t => t == secondBench || t == anvil || t == post);
+            SkipClock(Hosted, before - Hosted.Time);
+            Settle();
+        }
+    }
+
+    private async Task CheckBothWorkerListsFollowAHeldHaulLoad() {
+        var at = Hosted.Player;
+        var anvil = Hosted.Add(ThingKind.Anvil, at + new Vector2(-2, 0));
+        anvil.Repair = new RepairWork { SecondsLeft = 60 };
+        var chest = Hosted.Add(ThingKind.Chest, at + new Vector2(5, 2));
+        Hosted.SetFilter(chest, "wood", false, true);
+        var repairer = AddWorker(Hosted, anvil.Pos + Vector2.Down);
+        repairer.Tool = "steel_hammer";
+        var hauler = AddWorker(Hosted, at + Vector2.One);
+        var idle = AddWorker(Hosted, at + Vector2.Down * 2);
+        Hosted.SetDuty(repairer, anvil, JobKind.Repair, true);
+        Hosted.SetDuty(hauler, anvil, JobKind.Haul, true);
+        float before = Hosted.Time;
+        SkipClock(Hosted, (.15f - Hosted.DayPhase) * Hosted.Data.DaySeconds);
+        try {
+            await KeyStroke(Key.H);
+            await Until(() => repairer.WorkState == WorkerWorkState.Repairing, "the first worker actively repairing", 3);
+            hauler.Bag.Add("wood", Worker.BagStack);
+            hauler.Destination = chest.Id;
+            Hosted.Hold(hauler.Bag, 0, Worker.BagStack);
+            await Until(() => world.Held is { Count: Worker.BagStack } && hauler.Status == "Waiting for the player to let go",
+                "the player holding all the hauler's Wood", 3);
+            await Until(() => WorkersInOrder("crew", idle, hauler, repairer), "Your crew placing the blocked hauler above the repairer", 3);
+            Hosted.Release();
+            await Until(() => WorkersInOrder("crew", idle, repairer, hauler), "Your crew returning the hauler to crew order while carrying the Wood", 3);
+            await Until(() => chest.Inventory["wood"] == Worker.BagStack, "the released Wood arriving in storage", 5);
+
+            await OpenWorkerAssignment(anvil, JobKind.Haul, hauler);
+            hauler.Pos = at + Vector2.One;
+            hauler.Bag.Add("wood", Worker.BagStack);
+            hauler.Destination = chest.Id;
+            Hosted.Hold(hauler.Bag, 0, Worker.BagStack);
+            await Until(() => world.Held is { Count: Worker.BagStack } && hauler.Status == "Waiting for the player to let go",
+                "the player holding the whole load with Haul open", 3);
+            await Until(() => WorkersInOrder("duty", idle, hauler, repairer), "the open Haul list placing the blocked hauler above the repairer", 3);
+            Hosted.Hold(hauler.Bag, 0, Worker.BagStack - 1);
+            await Until(() => world.Held is { Count: Worker.BagStack - 1 } && WorkersInOrder("duty", idle, repairer, hauler),
+                "the open Haul list returning the hauler to crew order while one unit is free to deliver", 3);
+            await Until(() => chest.Inventory["wood"] == Worker.BagStack + 1, "the hauler delivering the one free Wood", 5);
+            await Until(() => WorkersInOrder("duty", idle, hauler, repairer), "the open Haul list moving the hauler back up when the rest is held", 3);
+        } finally {
+            Hosted.Release();
+            repairer.Tool = "";
+            hauler.Bag.Remove("wood", Worker.BagStack);
+            await CloseWorkerAssignment(anvil, [repairer, hauler, idle]);
+            RemoveThings(Hosted, t => t == chest);
             SkipClock(Hosted, before - Hosted.Time);
             Settle();
         }

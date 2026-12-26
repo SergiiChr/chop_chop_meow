@@ -2443,7 +2443,7 @@ The job in hand is `Worker.Assignment` and `Worker.Doing`.
 A job with nothing to do sets the status to what it lacks.
 With none to do the worker sits at the nearest campfire as at lunch (`World.Idle`, `BreakSeats.Rest`), or with no campfire waits at the nearest trading post, shows the first job's status and reads the list again every `JobListSeconds`, or at once when the list changes.
 A tool none of their jobs uses goes back to a tool station first (`World.JobUses`).
-The simulation marks jobs blocked when a worker finds nothing to do, cannot reach their work or is on strike.
+The simulation marks jobs blocked when a worker finds nothing to do, cannot reach their work, is on strike or a player is holding their whole load.
 Lunch, ferry travel and medical leave are off-shift for the lists.
 The work update carries the blocked flag alongside the worker's pose. The simulation calculates it again after loading.
 

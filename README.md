@@ -515,6 +515,7 @@ Clicking a job lists the crew with a tick box each. The station uses the same av
 
 Ties stay in crew order, and a haul group counts as one job.
 Lunch, ferry travel and medical leave put workers with jobs in the third group.
+A worker waiting for a player to let go of their whole load is blocked. If any of the load is free, they can still deliver it.
 The order updates as work becomes available or blocked, and waits for a click in progress to finish.
 Type part of a name in **Search workers** to narrow the list. Clear the field to see everyone again.
 Scroll a long list to reach more workers. The window fits on screen and its job buttons stay in view.
