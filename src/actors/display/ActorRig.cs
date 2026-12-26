@@ -51,6 +51,7 @@ public sealed class ActorRig {
     internal static float TorchLightEnergy(float night) => .3f + night * 1.3f;
     internal LanternWear? Lanterns { get; }
     internal FishingRodView? Fishing { get; }
+    internal FishNetHandlingView? NetHandling { get; }
     /// <summary>The torso and head, for a film to dress and turn beyond what a <see cref="Pose"/> holds.</summary>
     public Node3D Torso => torso;
     /// <summary>
@@ -102,7 +103,10 @@ public sealed class ActorRig {
 
     internal ActorRig(ActorSkin skin, string? shirtColor, bool lostHands)
         : this(Dressed(skin, shirtColor), lostHands ? HumanShape.WithoutHands : HumanShape.Standard) {
-        if (skin == ActorSkin.Player) Fishing = new FishingRodView(Root);
+        if (skin == ActorSkin.Player) {
+            Fishing = new FishingRodView(Root);
+            NetHandling = new FishNetHandlingView(Root);
+        }
         if (skin is ActorSkin.Player or ActorSkin.Worker) {
             barrel = VesselShape.AddBarrel(torso, new Vector3(0, -.02f, .36f)).Vessel;
             barrel.Name = "CarriedBarrel";

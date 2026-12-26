@@ -169,7 +169,10 @@ Simulation and data:
 | `src/world/model/GameData.cs` | Time, pace and need values, the shapes of the game tables, and the check that they fit together |
 | `src/world/model/GameTables.cs` | Items, buildings, recipes, hiring deals, the market, the mine, the farm and the goals |
 | `src/world/environments/weather/Weather.cs`, `src/world/environments/weather/model/Precipitation.cs` | Daily rain, ground exposure and the time exposed campfires stay lit in heavy rain |
-| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground |
+| `src/world/environments/weather/display/RainView.cs` | Visible rain streaks above ground and outside tent roofs |
+| `src/buildings/tent/Tent.cs`, `src/buildings/tent/display/TentProp.cs` | The 4 × 4 m roof, walkable area between the posts, model and roof cutaway |
+| `src/buildings/tent/TentReview.cs` | The Tent's rain comparison and the isolated Repair duty fixture |
+| `src/jobs/repair/Repairs.cs`, `src/jobs/repair/model/RepairWork.cs` | Repair duty, and the work left on a damaged target |
 | `src/buildings/Construction.cs` | Putting buildings and yards up and taking buildings down: where a plan snaps to, why it or a crate cannot go somewhere, what it costs and what comes back |
 | `src/land_claims/LandClaims.cs`, `src/land_claims/model/LandClaim.cs` | Surface claim bounds, prices, settlement ownership and the building footprint check |
 | `src/buildings/model/Removal.cs` | A removal target: a building, gravel path tile or steel pipe tile |
@@ -335,6 +338,7 @@ UI and input:
 | `src/actors/workers/display/CrewPanel.cs` | The crew cards and a worker's page, with their hands and tool slot |
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
+| `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs`, `src/farms/display/FarmValveHandle.cs` | A farm plot's stages and cleanup view, input column, harvest row, soil water bar and quarter-turn irrigation valve |
@@ -478,6 +482,10 @@ Rendering and sound:
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
+| `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
+| `src/fishing/display/FishNetHandlingView.cs`, `src/fishing/display/FishNetCastPose.cs` | The rowboat cast and haul |
+| `src/fishing/display/FishNetLandingView.cs`, `src/fishing/display/FishNetView.cs` | The net entering the sea, its spray and foam, and the float that marks the deployed net |
+| `src/fishing/display/FishNetShape.cs` | The folded Nettle fish net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
@@ -1206,10 +1214,21 @@ The start time is chosen from the hours that let the shower finish by the next d
 The saved settlement seed and world clock give the server, a reloaded save and every connected player the same rain.
 `Weather.RainAt` gives the rain reaching a point or a thing at ground level.
 It uses the same roof check as `Weather.IsExposed`, which also works in clear weather.
-Caves, the tunnel between its mouths and cabin roofs keep rain off the ground they cover. The surface above a cave remains exposed.
+Caves, the tunnel between its mouths, cabin roofs and Tents keep rain off the ground they cover. The surface above a cave remains exposed.
+A Tent covers the whole 4 × 4 m square within its eaves and blocks walking only at its posts.
+Building a Tent leaves room for usable stations under it. A new station must leave the posts and any fixed work spots clear.
+A Tent's roof must also clear the current width of any standing tree trunk. Placement and growing trunks use the same overlap test for the roof.
+The whole Tent can fit on the dry crater floor clear of the mountain stairs.
+The overhead view lifts the roof when the player goes under it. Rain still stays outside the roof at its rendered height.
 
 An exposed campfire goes out after 15 uninterrupted in-game minutes of heavy rain.
 Its deadline is saved with the campfire. While heavy rain still reaches it, feeding it, stored wood and seated workers cannot relight it.
+
+A place with repair work offers **Repair** in the Worker assignment window, including places that offer no other jobs.
+An assigned worker gets a hammer from a tool station, walks to the place and works until its remaining work reaches zero. Motivated workers make 25% more progress per second.
+The assignment stays on their list and waits for more work. The place saves its outstanding work alongside the worker's saved job list.
+Each damage producer supplies the work its target needs and owns the conditions for using that target.
+The showcase's damaged Anvil supplies repair work directly for reviewing the duty.
 
 ### Night and wolves
 
@@ -1434,7 +1453,7 @@ A miss shows the swing as before, with no impact. Wolf blows and reactions use t
 damage through the same impact path.
 Players use their usual health and recovery rules (`World.HurtByPlayer`). Workers start at 100 health. Damage is saved
 and sent to other windows as `Worker.HealthLost`. At zero health the worker leaves the settlement permanently and
-leaves their bag contents and tool in a recovery box (`World.HurtWorker`).
+leaves their bag contents and tool in a recovery box (`World.HurtByPlayer`).
 Workers with minor injuries heal at dawn. Workers missing at least 10 percentage points of health recover on [medical leave](#medical-leave).
 
 #### Torch
@@ -1511,7 +1530,7 @@ which hold shells (`Shotguns.Shell`) and the spent casings of fired ones (`Shotg
   A player is met where their body is drawn, as a swing meets them: at a cabin's door, along a tug, and, lying pinned,
   at their feet, middle and head (`World.BodyPart`).
   Every body takes its pellets' damage (`Shotguns.PelletDamage` each) as one blow through `World.Strike`,
-  `BadlandsBoars.Hit`, `World.HurtByPlayer` or `World.HurtWorker`.
+  `BadlandsBoars.Hit` or `World.HurtByPlayer`.
 - **Wounds.** A kill from within `Shotguns.CloseRange` rolls a `Wound`: a limb, or `Shotguns.HolesInTen` times in ten
   a hole in the torso or the head. It goes into the `CombatImpact`, onto the wolf's carcass (`Thing.Wound`) and into a
   person's `HumanCorpse.Wound`, so it is saved and sent with the body.
@@ -1950,7 +1969,8 @@ The Craft button is a muted green rectangle with rounded corners and a dark hamm
 It shows the waiting count and has the shortcuts to make or undo one, five or ten batches. The enlarged details show recipe information and the Recipe map shortcut.
 The C menu shows progress for the selected recipe when it is the one being made.
 `RecipeDetails` closes on its button, on Esc and on a left or right press anywhere else, which still goes on to what is there, so a press on another card shows that card's details.
-`ThingPage.Producing` fills the top of the Worker assignment window with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+`ThingPage.Producing` fills the Worker assignment window above its jobs with a `ProduceLine`: Nothing, then the board's recipes under their group names; the Pier's open stage offers Nothing and Boat (`PierPanel.Producing`).
+At a risky station the safety warning sits above that line and all job buttons.
 The dropdown shows a pick at once and goes back to `Keep` if the server has not taken it after `Net.AnswerSeconds`.
 The board lists recipe cards under Materials, Tools, Containers and Food using `GameData.RecipeGroups`. `PageMemory.ClosedGroups` keeps the groups the player closed, for every board.
 Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and `SidePanel.Fit` gives it the room the rest of the page leaves.
@@ -2517,6 +2537,30 @@ Their normal daily wage is due throughout. The worker keeps their jobs in order 
 They can neither work nor start a price errand while on medical leave. A runner who has gone for prices brings them back after recovering.
 The crew card and the worker page show the expected day back. `Worker.MedicalLeaveReturnDay` travels with the worker in saves and network updates.
 
+#### Worker safety
+
+A machine calls `WorkerSafety.RegisterWarning` when its world is set up, including in each window's copy.
+Its `WorkerSafetyWarning` gives two short sentences, one naming the risk and one saying what a Skilled operator prevents.
+`ThingPage` shows that warning at the top of the Worker assignment window as soon as the player uses the hard hat button.
+`JobRow` labels the risky station's production job Work on the assignment window, crew card and worker page.
+
+The machine decides when an incident happens, checking the operator's tier before applying its specific risk.
+It calls `WorkerSafety.Report` once on the server with the cause as a sentence, the point where it happened, its operator when there is one, the machine's animation cue and positional sound, and any `WorkerSafetyInjury` entries.
+Include one injury per affected worker, whether they are operating the machine or passing by.
+Use `Recoil` for a blow without blood or `Blood` for a bloody impact with an optional fatal wound.
+Use `WorkerSafetyInjury.Lost` when a worker dies where a body cannot be recovered.
+Other fatal injuries leave the body with any belongings in a recovery box beside it.
+A worker killed during another worker's job skips their turn even if they were in the crew at the start of that tick.
+Surviving injuries change worker health and follow the ordinary medical leave rules.
+An incident can also report a fault with nobody hurt, such as a defective product. The machine owns its product, player hazards and lasting changes to the station.
+
+Every connected window gets a reliable, one-off message. The sound plays from the incident's position and fades by distance.
+A machine's view can handle `WorldView.WorkerSafetyIncidentShown` to show its own motion or particles within surface sight.
+Match the station kind and cue, and use the event's position and operator ID if the world update showing the injury or death has yet to arrive.
+Use the ordinary world updates for any lasting mark or machine state that a later guest should see.
+The one-off feedback stays out of saves. Health, medical leave, bodies and recovery boxes use the existing save and update paths.
+The staged Anvil fault belongs to the Worker safety showcase.
+
 ### Trading and economy
 
 Prices, wages and demand follow the rules in [ECONOMY.md](ECONOMY.md).
@@ -2768,6 +2812,27 @@ A refused handoff leaves the assembly available to retry.
 
 The mine cart, car, Steam engine and Automaton use their own project definitions and models. For the first Steam engine, the Industrial coke furnace casts the cylinders and flywheels, and existing manual metalworking supplies the Steel parts and Steel sheets. The Steam press comes after the first engine.
 The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
+
+### Sea net fishing
+
+A crafting bench weaves 20 Nettle fish line into one Nettle fish net. The tool rack accepts the net and makes it available as a tool.
+A player seated in an upright rowboat at sea sets the equipped net within four metres, in water that `FishSchools.WaterAt` and `FishSchools.SchoolAt` identify as a sea fish school.
+The hull and net must both be short of `OffshoreWater.IsDangerous` at `BoatHullPlan.RoughWaterLimit`.
+The ordinary round trip from a finished Pier to the outer sea school and back stays inside that limit.
+
+`FishNets` records a fixed position and the world time at which the net finishes filling, one in-game hour after setting it.
+A successful cast starts from the bench. The caster braces both boots on the rowboat floor, shifts their weight, and sweeps the net out sideways with both hands.
+The low hand gives the weighted rim momentum while the high hand keeps the line. The trailing parts lag behind and the fine mesh fans out into a wide, uneven shape before settling.
+The weighted rim touches down in sections. Each contact throws up a little spray and sends a broken band of foam and a ripple across the water as the spread net sinks below the surface.
+The low cork float stays on the surface and rolls with the water. Its painted band starts orange and turns green when the net has filled.
+The rider pulls up the center of the net, then the wet rim draws in beneath it as the net and fish clear the boat's side.
+Other players see the cast and haul. Loading a save starts with the net in its saved state.
+Either seat can lift a ready net within reach when a school occupies its spot. The server gives four Raw fish and returns the net only when both fit in the backpack.
+The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
+Deployed nets are saved in version 44. An older build refuses the save even when every net has been set and the backpack no longer holds one.
+To bring a version-43 save from main forward by hand, set its top-level `Version` to 45. A save with no `FishNets` field starts with no deployed nets.
+
+School depletion and replenishment are open. The net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
 ### Pier and dry dock
 

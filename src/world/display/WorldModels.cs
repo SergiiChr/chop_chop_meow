@@ -458,7 +458,7 @@ public static class WorldModels {
         ThingKind.Pile => new[] { new Hit(1.5f, 0, .5f) },
         ThingKind.Farm => new[] { new Hit(Farms.HalfSize, 0, .5f) },
         ThingKind.Pump => [new Hit(.52f, 0, 1.15f)],
-        ThingKind.SteelPiping or ThingKind.GravelPath => Array.Empty<Hit>(),
+        ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tent => Array.Empty<Hit>(),
         ThingKind.LeafSpot => [LeafSpotHit(t.TreeStage)],
         ThingKind.Grave => new[] { new Hit(.65f, 0, 1.5f) },
         ThingKind.Anvil => new[] { new Hit(.45f, 0, .85f) },
@@ -541,6 +541,7 @@ public static class WorldModels {
             case ThingKind.Farm: prop = Farm(t.Id); break;
             case ThingKind.Signpost: prop = Signpost(); break;
             case ThingKind.Campfire: prop = FirePit(); break;
+            case ThingKind.Tent: prop = new TentProp(); break;
             case ThingKind.StrawBed: prop = StrawBedModel.Build(); break;
             case ThingKind.Pier: prop = new PierProp(); break;
             case ThingKind.Workshop: prop = new WorkshopProp(); break;
@@ -595,6 +596,7 @@ public static class WorldModels {
             case Lanterns.Item: return LanternShape.Build(out _, out _);
             case Shotguns.Item: return new ShotgunShape().Root;
             case FishingRod.Item: return FishingRodShape.Build();
+            case FishNets.Item: return FishNetShape.Folded();
             case "rake": return Part(ThingKind.Toolstation, p => ((RackProp)p).Pegs[0]["rake"]);
             case "mortar": return Part(ThingKind.Cooktable, p => ((StoveProp)p).Mortar!);
             case "berries": { var heap = new Node3D(); Add(heap, NatureShape.BerryHeap, NatureShape.Glossy, Vector3.Zero); return heap; }
@@ -1015,6 +1017,12 @@ public static class WorldModels {
             var bottle = RackShape.AddBottle(body, slot);
             bottle.Visible = false;
             peg[Water.BottleTool] = bottle;
+            var net = FishNetShape.Folded(detailed: false);
+            body.AddChild(net);
+            net.Position = new(x, 1.36f, .12f);
+            net.Scale = Vector3.One * .8f;
+            net.Visible = false;
+            peg[FishNets.Item] = net;
         }
         return prop;
     }

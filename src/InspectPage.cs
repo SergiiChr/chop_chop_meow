@@ -16,6 +16,7 @@ public static class InspectPage {
             { Kind: ThingKind.Hole } t => new HolePanel(tools, t),
             { Kind: ThingKind.Log or ThingKind.SteelBeam } t => new HeavyCarryPanel(tools, t),
             { IsResource: true } t => new ResourcePanel(tools, t),
+            { Kind: ThingKind.Tent } tent => new TentPanel(tools, tent),
             { Kind: ThingKind.StrawBed } bed => new StrawBedPanel(tools, bed),
             { Kind: ThingKind.Hut } t => new CabinPanel(tools, t),
             { Kind: ThingKind.Signpost } t => new MarketPanel(tools, t),
@@ -58,6 +59,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     protected readonly Thing thing = subject;
     private readonly JobChoice job = new();
     private readonly FilterState filters = new();
+    private bool jobButtonsShown;
 
     /// <summary>The slots bound to this thing.</summary>
     protected StationSlots stationSlots => field ??= new StationSlots(kit, moves, live, thing);
@@ -69,9 +71,16 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
     protected virtual bool ShowsPlumbing => true;
 
     protected override void Build() {
+        jobButtonsShown = false;
         Headline();
         Reach();
+        if (thing.Repair != null) {
+            var status = Style.Text("Needs repair", 15, Style.Warn);
+            AddChild(status);
+            live.Watch(() => thing.Repair is { Needed: true }, needed => status.Visible = needed);
+        }
         Body();
+        if (thing.Repair != null) JobButtons();
         if (ShowsPlumbing && thing.PlumbingSlot is Inventory plumbingSlot) {
             var window = panel.ShowTools(190);
             window.AddChild(Style.Heading("Plumbing", 19));
@@ -89,7 +98,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
             live.Watch(() => plumbingSlot[Plumbing.InstallMaterial], count => label.Text =
                 count == Plumbing.InstallCost ? "Installed" : $"{count}/{Plumbing.InstallCost} pipes");
         }
-        RedrawOnChange(() => (thing.Packs, world.Selected(thing), thing.Compost, FilterCode()));
+        RedrawOnChange(() => (thing.Packs, world.Selected(thing), thing.Compost, thing.Repair != null, FilterCode()));
     }
 
     /// <summary>A number that changes with the filters' contents and their order.</summary>
@@ -171,10 +180,11 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
 
     /// <summary>
     /// The hard hat in the header, for a place that offers jobs, ringed while the Worker assignment window it opens is open.
-    /// The window holds what the place's workers produce, if it makes anything, over its jobs.
+    /// The window holds the safety warning and production controls where applicable, before its jobs.
     /// </summary>
     protected void JobButtons() {
-        if (world.Jobs(thing).Length == 0) return;
+        if (jobButtonsShown || world.Jobs(thing).Length == 0) return;
+        jobButtonsShown = true;
         void Toggle() { job.Open = !job.Open; job.Search = ""; Redraw(); }
         var button = kit.HeaderButton(Icons.Of("hardhat"), "Worker assignment", Toggle, Style.FilterRound, "workers", null);
         button.AddThemeConstantOverride("icon_max_width", 26);
@@ -182,6 +192,7 @@ public abstract partial class ThingPage(PageTools tools, Thing subject) : PagePa
         if (!job.Open) return;
         Style.Skin(button, Style.Round(Style.Mustard, 18).Item1, Style.FilterRound.Hover);
         var window = panel.ShowWorkers(Toggle);
+        if (world.WorkerSafety.WarningFor(thing) is { } warning) window.ShowSafetyWarning(warning);
         if (Producing() is Control producing) window.Content.AddChild(producing);
         window.Content.AddChild(new JobRow(world, live, window, thing, job, Redraw));
     }

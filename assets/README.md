@@ -22,6 +22,7 @@ Buildings are DIY:
 - a market post with a mailbox
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
+- an open timber Tent with rope lashings and a thick pitched roof of overlapping leaf bunches
 
 Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 
@@ -78,6 +79,8 @@ Models are assembled from code-built or baked Godot meshes.
   `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
 - `src/fishing/display/FishingRodShape.cs` and `src/fishing/display/FishingGoodsShape.cs` — the wooden rod with a steel reel, Raw fish, Worm, and the coils of Nettle fish line.
   `src/fishing/display/FishingRodView.cs` draws the rod from the player's grip and the bobber at the cast point, with the line between them.
+- `src/fishing/display/FishNetShape.cs` builds the folded Nettle fish net and its rounded cork float with rope lashing and a painted band.
+  `src/fishing/display/FishNetMesh.cs` draws the fine strands and the oblong weighted rim as the net opens and bunches.
 - `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
 - `src/explosives/display/BlastView.cs` — a torn wolf as lumps of fur, blood pools, and the loose-stone shapes that roll from a broken rock and fade away. A torn person is the game's own person model taken apart.
 - `src/world/environments/badlands/display/BadlandsWildlifeShape.cs`, `src/world/environments/badlands/display/BadlandsWildlifeView.cs` — a slim deer, with or without antlers, and a heavier boar, each walking a four-beat gait on jointed legs.
@@ -151,6 +154,7 @@ Models are assembled from code-built or baked Godot meshes.
   bushes by their own shader (`NatureShape.ScrubMaterials`). Skin, hair, fur, glass, leaf cards and flames stay flat.
   The surfaces' grain and bump textures and the scans' colour, bump and height maps are in `models/surfaces/`, packed
   by `tools/surface_textures.py`.
+- `src/buildings/tent/display/TentProp.cs` — the Tent assembled from four lashed timber posts, roof beams and a thick roof with curled leaves layered in uneven bunches. The overhead cutaway keeps the roof shadow when the player stands underneath.
 - `src/buildings/sleep/straw_bed/display/StrawBedModel.cs` — a shallow leaf bed with a folded-leaf rim. Its model and sleep pose references are in [straw_bed/references](models/straw_bed/references/).
 - `src/items/containers/bottles/display/BottleShape.cs` — refillable steel flask with a wood stopper. Icons, heaps, the tool rack and actors' hands use this model. The gauge uses blue for water and #9b2f4f for jam and stays dark when empty.
 - `src/items/containers/barrel/display/VesselShape.cs` — a ribbed 50 L steel barrel with a tap and a movable bung in its recessed lid,

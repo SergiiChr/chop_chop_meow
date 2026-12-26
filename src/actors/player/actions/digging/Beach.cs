@@ -80,7 +80,7 @@ public sealed class Beach(World world) {
     internal bool Covers(Vector2 at) => Covered(at, Tide);
 
     /// <summary>Whether the sea covers this point at the given tide.</summary>
-    private static bool Covered(Vector2 at, float tide) {
+    internal static bool Covered(Vector2 at, float tide) {
         if (SandIsland.NearShore(at)) return SandIsland.Height(at) <= LevelAtTide(tide);
         float across = Terrain.Across(at);
         return Terrain.Sea(at, across, Shift(across, tide));

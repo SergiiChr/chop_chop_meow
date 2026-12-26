@@ -4,6 +4,7 @@ namespace ChopChopMeow;
 
 /// <summary>Key caps and actions shown on the Controls screen.</summary>
 public partial class ControlsList : PanelContainer {
+    private const string FishNetControl = "Nettle fish net";
     private static readonly (string Key, string Action)[] Bindings = {
         ("WASD / Arrows", "Move."),
         ("Shift", "Sprint."),
@@ -15,6 +16,7 @@ public partial class ControlsList : PanelContainer {
         ("Space", "Pump a selected water pump or reinforced furnace once, walking to it if needed. Otherwise, swing or punch."),
         ("Shotgun selected", "You face the pointer, which becomes a red dot. RMB shoots at the spot under it, R reloads, Space hits with the butt. Sprinting lowers the gun."),
         ("Fishing rod selected", "Follow the prompts above the hotbar to cast and reel in. Press R to restring a snapped line."),
+        (FishNetControl, "Aboard a rowboat, set the equipped net in a sea fish school. Return to its green float to lift the catch."),
         ("1–9 / Click slot", "Select a hotbar slot, build from a plan, or place a container."),
         ("Assign to hotbar", "Pick up a building plan or backpack item, then click a hotbar slot."),
         ("B", "Building plans."), ("Tab", "Backpack."), ("C", "Crafting outside placement."), ("H", "Crew."),
@@ -61,6 +63,7 @@ public partial class ControlsList : PanelContainer {
             lead.AddChild(cap);
             row.AddChild(lead);
 
+            if (key == FishNetControl) row.AddChild(Style.Glyph("line_mouse", 20, Style.Rim));
             var text = Style.Text(action, 15, Style.Ink, wrap: true);
             text.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             text.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
