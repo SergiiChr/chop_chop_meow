@@ -176,9 +176,15 @@ internal sealed class DeerReview(World world, WorldView view) {
             if (!Launch.Has("--deer-follow-visitor")) return;
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Tab, Pressed = true });
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Tab, Pressed = false });
+            // Let the visitor cross the high rock steps before watching it reach the valley floor.
+            Advance(55, () => Terrain.FromMountains(visitor.Pos) > 2.5f);
+            if (Terrain.FromMountains(visitor.Pos) <= 2.5f) {
+                GD.PushError("The review visitor did not descend the freed route to the valley floor.");
+                return;
+            }
             float towardValley = -MathF.Sign(Terrain.Across(visitor.Pos));
-            view.CameraTurn = towardValley * 88;
-            view.CameraPitch = 32;
+            view.CameraTurn = towardValley * 55;
+            view.CameraPitch = 57;
             view.Zoom = 2.25f;
             tree.ProcessFrame += FollowVisitor;
             tree.CreateTimer(3).Timeout += () => tree.ProcessFrame -= FollowVisitor;
