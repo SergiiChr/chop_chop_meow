@@ -7,8 +7,9 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    private static readonly Vector2 ClaimApproach = BadlandsTerrain.Point(9, 35);
-    private static readonly Vector2 ClaimChest = BadlandsTerrain.Point(10, 33).Round();
+    // Keep the purchase site clear of the boars that use the bend and riverbank.
+    private static readonly Vector2 ClaimApproach = BadlandsTerrain.Point(32, 36);
+    private static readonly Vector2 ClaimChest = BadlandsTerrain.Point(33, 34).Round();
     private static readonly Vector2 ExploredBeforeJoining = BadlandsTerrain.Point(-44, 28);
     private static readonly LandClaim PurchasedClaim = LandClaims.At(ClaimChest)!;
 
