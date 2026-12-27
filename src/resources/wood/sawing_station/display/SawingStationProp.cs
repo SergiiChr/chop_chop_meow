@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>The joint saw and all four grips move together on the timber frame.</summary>
 internal sealed class SawingStationProp : Prop {
-    private const float LogHeight = .91f, GripEnd = 1.63f, GripWidth = .105f;
+    private const float LogHeight = .91f, GripWidth = .105f;
     private readonly HeavyCarryProp log = new(ThingKind.Log) { Kind = ThingKind.Log };
     private readonly Node3D rails = new();
     private readonly Node3D boards = WorldModels.LoosePlanks().Root;
@@ -64,7 +64,7 @@ internal sealed class SawingStationProp : Prop {
                 Vector3.Right * (i % 2 == 0 ? 40 : -40));
         foreach (float side in (ReadOnlySpan<float>)[-1, 1]) {
             Box(saw, new Vector3(.055f, .074f, .18f), new Vector3(0, .015f, side * 1.555f), metal);
-            Cylinder(saw, .035f, .035f, .30f, new Vector3(0, .015f, side * GripEnd), grip, new Vector3(0, 0, 90), 12);
+            Cylinder(saw, .035f, .035f, .30f, new Vector3(0, .015f, side * SawingStation.GripEnd), grip, new Vector3(0, 0, 90), 12);
         }
         saw.Position = Parked;
     }
@@ -258,6 +258,6 @@ internal sealed class SawingStationProp : Prop {
 
     internal Vector3 GripPoint(int end, bool left) {
         float side = end == 0 ? -1 : 1;
-        return saw.ToGlobal(new Vector3(side * (left ? -GripWidth : GripWidth), .015f, side * GripEnd));
+        return saw.ToGlobal(new Vector3(side * (left ? -GripWidth : GripWidth), .015f, side * SawingStation.GripEnd));
     }
 }

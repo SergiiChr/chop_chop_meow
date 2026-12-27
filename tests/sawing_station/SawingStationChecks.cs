@@ -76,6 +76,12 @@ internal static class SawingStationChecks {
             var station = PlaceSawingStation(world, Clearing, rotation);
             Require(world.CanStandDry(firstEnd) && world.CanStandDry(Clearing * 2 - firstEnd) && world.CanStandDry(delivery),
                 "both standing spots and the delivery area should be reachable beside the built frame");
+            for (int side = -1; side <= 1; side += 2) {
+                var grip = station.ToWorld(new Vector2(-.30f, side * 1.63f));
+                Require(!world.CanStand(grip), "walking away after a cut must take people around the parked saw handles");
+                var outwards = (Vector2.Down * (side * .08f)).Rotated(rotation);
+                Require(world.Slide(grip, outwards).IsEqualApprox(grip + outwards), "a player loaded inside a handle must be able to step out");
+            }
             Give(world, "wood", 20);
             var output = station.ToWorld(SawingStation.OutputOffset);
             Require(world.Construction.PlacementBlock(ThingKind.Chest, firstEnd) != null &&

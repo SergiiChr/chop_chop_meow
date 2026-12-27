@@ -9,15 +9,36 @@ public sealed class SawingStation(World world) {
     internal bool Preview { get; set; } = Launch.Has(PreviewFlag);
     internal const float Seconds = 1.8f, StrokeSeconds = .6f;
     internal const float StandDistance = 1.98f, StandReach = .19f;
-    internal const float FrameHalfWidth = .44f, FrameHalfLength = 1.18f;
+    internal const float FrameHalfWidth = .44f, FrameHalfLength = 1.18f, GripEnd = 1.63f;
+    internal static readonly Vector2 WalkHalfSize = new(FrameHalfWidth + .16f, GripEnd + .16f);
     internal static readonly Vector2 DeliveryOffset = new(2.05f, 0);
     internal static readonly Vector2 OutputOffset = new(-2.05f, 0);
 
     internal static Vector2 Stand(Thing station, int end) => station.ToWorld(Vector2.Down * (end == 0 ? -StandDistance : StandDistance));
     internal static Vector2 Drop(Thing station) => station.ToWorld(DeliveryOffset);
     internal static float LogAngle(float stationAngle) => stationAngle + Mathf.Pi / 2;
-    internal static bool Blocks(Thing station, Vector2 at) =>
-        (at - station.Pos).Rotated(-station.Rotation).Abs() is { X: < FrameHalfWidth + .16f, Y: < FrameHalfLength + .16f };
+
+    /// <summary>Leave room for the handles beyond the frame. A player already inside can step out.</summary>
+    internal static bool Blocks(Thing station, Vector2 at, Vector2? leaving) {
+        float depth = Depth(at);
+        return depth > 0 && (leaving is not Vector2 from || depth >= Depth(from));
+
+        float Depth(Vector2 spot) {
+            var local = (spot - station.Pos).Rotated(-station.Rotation).Abs();
+            return Math.Min(WalkHalfSize.X - local.X, WalkHalfSize.Y - local.Y);
+        }
+    }
+
+    /// <summary>A straight leg must clear the frame and both handles, even when its endpoints are open.</summary>
+    internal static bool BlocksSegment(Thing station, Vector2 from, Vector2 to) {
+        var a = (from - station.Pos).Rotated(-station.Rotation);
+        var b = (to - station.Pos).Rotated(-station.Rotation);
+        var normal = (b - a).Orthogonal();
+        var min = a.Min(b);
+        var max = a.Max(b);
+        return min.X < WalkHalfSize.X && max.X > -WalkHalfSize.X && min.Y < WalkHalfSize.Y && max.Y > -WalkHalfSize.Y &&
+            Math.Abs(a.Dot(normal)) < WalkHalfSize.Dot(normal.Abs());
+    }
 
     internal int OpenEnd(Thing station, Vector2 from) {
         var first = Stand(station, 0);

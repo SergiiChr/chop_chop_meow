@@ -1108,7 +1108,7 @@ public sealed partial class World {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
         if (t.Kind == ThingKind.Tent) return Tent.NearPost(p - t.Pos);
         if (t.Kind == ThingKind.SulfurQuarry) return ChopChopMeow.SulfurQuarry.Blocks(t, p, leaving);
-        if (t.Kind == ThingKind.SawingStation) return SawingStation.Blocks(t, p);
+        if (t.Kind == ThingKind.SawingStation) return SawingStation.Blocks(t, p, leaving);
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
         var center = t.ToWorld(BellowsFootprintOffset);

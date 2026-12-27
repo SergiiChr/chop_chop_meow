@@ -1043,6 +1043,7 @@ A cut advances once per tick when two people are at their ends. The mounted Log 
 The same state tells every window how far to draw the shared blade through the Log and where all four hands hold it.
 When a delivery is in view, the carriers guide the Log onto sliding supports. It rolls into the cradle from where their hands held it.
 The final stroke exposes the Wood planks on the frame. Both operators lift the blade, release the handles and step away.
+Walking and route searches leave room for the handles beyond both ends of the frame.
 The station puts loose Wood planks alongside its frame with the yield of the original Log.
 The first stack slides down to the pickup spot. If a stack is already there, it stays in place as the next boards join it.
 Loading or coming into view shows the current cut or finished stack directly.
