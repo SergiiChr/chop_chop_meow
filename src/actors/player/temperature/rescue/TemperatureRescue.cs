@@ -10,7 +10,7 @@ public sealed class TemperatureRescue(World world) {
     private const float LiftReach = 1.25f, Pace = 1.6f, IntentTimeout = .25f;
     private const int SearchRings = 16, RingDirections = 16;
     private readonly List<WorkerRescue> workers = new(4);
-    private readonly List<(float DistanceSquared, Thing Cabin)> cabins = [];
+    private readonly List<(float Distance, Thing Source)> warmth = [];
     private readonly WalkSearch routes = new(world);
 
     private sealed class WorkerRescue(Worker carrier, PlayerState patient) {
@@ -198,17 +198,18 @@ public sealed class TemperatureRescue(World world) {
     private bool FindSafety(WorkerRescue rescue) {
         var at = rescue.Carrier.Pos;
         var patient = rescue.Patient;
-        cabins.Clear();
-        if (patient.TemperatureCollapse == TemperatureCollapseCause.Cold) {
+        bool cold = patient.TemperatureCollapse == TemperatureCollapseCause.Cold;
+        warmth.Clear();
+        if (cold) {
             foreach (var cabin in world.ThingsOf(ThingKind.Hut))
-                if (CanUseCabin(cabin, patient)) cabins.Add((at.DistanceSquaredTo(Doorways.DoorPoint(cabin)), cabin));
-            cabins.Sort(static (a, b) => a.DistanceSquared.CompareTo(b.DistanceSquared));
+                if (CanUseCabin(cabin, patient)) warmth.Add((at.DistanceTo(Doorways.DoorPoint(cabin)), cabin));
+            warmth.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
         }
         rescue.Waypoint = 0;
-        int nextCabin = 0;
+        int nextSource = 0;
         for (int radius = 1; radius <= SearchRings; radius++) {
-            while (nextCabin < cabins.Count && cabins[nextCabin].DistanceSquared <= radius * radius) {
-                var cabin = cabins[nextCabin++].Cabin;
+            while (nextSource < warmth.Count && warmth[nextSource].Distance <= radius) {
+                var cabin = warmth[nextSource++].Source;
                 if (Plan(rescue, Doorways.DoorPoint(cabin), cabin.Id)) return true;
             }
             for (int direction = 0; direction < RingDirections; direction++) {
@@ -217,10 +218,32 @@ public sealed class TemperatureRescue(World world) {
                 if (Plan(rescue, point, 0)) return true;
             }
         }
-        for (; nextCabin < cabins.Count; nextCabin++) {
-            var cabin = cabins[nextCabin].Cabin;
-            if (Plan(rescue, Doorways.DoorPoint(cabin), cabin.Id)) return true;
+        if (!cold) return false;
+        warmth.RemoveRange(0, nextSource);
+        double carryReach = world.TemperatureCollapse.ExposureSecondsLeft(patient) * Pace;
+        foreach (var fire in world.ThingsOf(ThingKind.Campfire)) {
+            if (fire.Burn <= 0 || fire.CaveFloor != null) continue;
+            float distance = Math.Max(0, at.DistanceTo(fire.Pos) - World.FireReach);
+            if (distance <= carryReach) warmth.Add((distance, fire));
         }
+        warmth.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
+        foreach (var (_, source) in warmth)
+            if (PlanWarmth(rescue, source, carryReach)) return true;
+        return false;
+    }
+
+    private bool PlanWarmth(WorkerRescue rescue, Thing source, double carryReach) {
+        if (source.Kind == ThingKind.Hut) return Plan(rescue, Doorways.DoorPoint(source), source.Id);
+        var at = rescue.Carrier.Pos;
+        if (source.Pos.DistanceSquaredTo(at) < World.FireReach * World.FireReach && Plan(rescue, at, 0)) return true;
+        var towardCarrier = source.Pos.DirectionTo(at);
+        // Check the close edge first, then the rest of the fire's reach if the near side has blocked footing.
+        for (float radius = World.FireReach - WalkSearch.WaypointReach; radius > 0; radius -= World.FireReach * .5f)
+            for (int step = 0; step < RingDirections; step++) {
+                int turn = (step + 1) / 2 * (step % 2 == 0 ? -1 : 1);
+                var spot = source.Pos + towardCarrier.Rotated(turn * Mathf.Tau / RingDirections) * radius;
+                if (at.DistanceSquaredTo(spot) <= carryReach * carryReach && world.CanStand(spot) && Plan(rescue, spot, 0)) return true;
+            }
         return false;
     }
 

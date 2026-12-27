@@ -72,8 +72,16 @@ public sealed class TemperatureCollapse {
         _ => null
     };
 
+    private double? DeathHours(TemperatureCollapseCause cause) =>
+        cause == TemperatureCollapseCause.Heat ? HeatDeathHours : ColdTiming?.DeathHours;
+
+    /// <summary>The time this unconscious player has left in dangerous exposure.</summary>
+    internal double ExposureSecondsLeft(PlayerState player) => DeathHours(player.TemperatureCollapse) is double limit
+        ? Math.Max(0, limit * world.Data.HourSeconds - player.TemperatureExposureAfterCollapse)
+        : double.PositiveInfinity;
+
     private Change AfterCollapse(PlayerState player, double seconds) {
-        double? limit = player.TemperatureCollapse == TemperatureCollapseCause.Heat ? HeatDeathHours : ColdTiming?.DeathHours;
+        double? limit = DeathHours(player.TemperatureCollapse);
         if (limit == null) return Change.None;
         player.TemperatureExposureAfterCollapse += seconds;
         return player.TemperatureExposureAfterCollapse + EndTolerance >= limit * world.Data.HourSeconds ? Change.Died : Change.None;

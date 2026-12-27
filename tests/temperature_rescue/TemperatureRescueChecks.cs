@@ -9,6 +9,7 @@ public static class TemperatureRescueChecks {
     public static void Run(GameData data) {
         Test(CheckMedicalDutyCarriesTheSoloPlayerIntoMovingShade, data);
         Test(CheckMedicalDutyBringsAColdPlayerInside, data);
+        Test(CheckMedicalDutyFindsWarmthBeyondTheGroundSearch, data);
         Test(CheckAnotherPlayerCanSetDownAndCarryTheSamePlayerToWarmth, data);
         Test(CheckTheCarrierLeavingSetsThePlayerDown, data);
     }
@@ -47,6 +48,24 @@ public static class TemperatureRescueChecks {
         Require(world.Me.RescueCarrier == 0 && world.Sheltered == cabin.Id &&
             world.Temperature is { Collapse: TemperatureCollapseCause.Cold, Recovering: true },
             $"the worker should bring the unconscious player inside to warm up, got {worker.Status} and {world.Temperature}");
+    }
+
+    private static void CheckMedicalDutyFindsWarmthBeyondTheGroundSearch(GameData data) {
+        var world = WithDangerousCold(data);
+        var from = world.Player;
+        UseDryWeather(world);
+        var fire = world.Add(ThingKind.Campfire, from + Vector2.Right * 23);
+        fire.Burn = data.CampfireSeconds;
+        SafeTick(world, data.HourSeconds * .24f, step: .25f);
+        var worker = AddWorker(world, from);
+        world.Rescue.SetMedicalDuty(worker, true);
+        SafeTick(world, 2, step: .1f, until: () => world.Me.RescueCarrier == -worker.Id);
+        Require(world.Me.RescueCarrier == -worker.Id, "a worker should lift the unconscious player for a reachable fire beyond the local ground search");
+        SafeTick(world, 15, step: .1f, until: () => world.Me.RescueCarrier == 0);
+        world.Tick(.1f);
+        Require(world.Temperature is { Collapse: TemperatureCollapseCause.Cold, Recovering: true } &&
+            world.Me.RescueCarrier == 0 && world.FireLighting(world.Player) == fire,
+            "the worker should set the same unconscious player down within the actual fire warmth");
     }
 
     private static void CheckAnotherPlayerCanSetDownAndCarryTheSamePlayerToWarmth(GameData data) {
