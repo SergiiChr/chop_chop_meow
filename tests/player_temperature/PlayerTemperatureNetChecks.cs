@@ -55,16 +55,18 @@ public partial class Game {
             && world.Players.Any(p => p.Id != world.LocalId && p.TemperatureReading is { SunExposure: SunExposure.DirectSun, Level: > 0 }),
             "the guest seeing their own shade reading and a warming host in the same update");
         Signal("guest-saw-temperature");
-        await Until(() => world.Downed && world.Temperature.Collapse == TemperatureCollapseCause.Heat && deathLabel.Text.Contains("Collapsed from heat"),
-            "the guest seeing their own collapse in the world and the HUD");
+        await Until(() => world.Downed && world.Temperature.Collapse == TemperatureCollapseCause.Heat && heatCollapseMessage.Visible
+            && heatCollapseMessage.Text == "Collapsed from heat" && heatCollapseMessage.GetParent() == messages && deathLabel.Text == "",
+            "the guest seeing only the collapse status in the top messages");
         var downedAt = world.Player;
         await Holding(Key.W, () => Seconds(.5));
         Require(world.Player == downedAt && world.Downed, "walking input should leave the collapsed guest in place");
         Signal("guest-saw-collapse");
-        await Until(() => world.Sheltered != 0 && world.Player != downedAt && world.Temperature.Recovering && deathLabel.Text.Contains("Cooling down"),
-            "the guest seeing their rescue position and recovery status in the cabin");
+        await Until(() => world.Sheltered != 0 && world.Player != downedAt && world.Temperature.Recovering && heatCollapseMessage.Visible
+            && needsPlate.Temperature.TooltipText == "Temperature\nCooling",
+            "the guest seeing their rescue position and the gauge cooling in the cabin");
         Signal("guest-saw-cabin");
-        await Until(() => !world.Downed && world.Temperature.Collapse == TemperatureCollapseCause.None && deathLabel.Text == "",
+        await Until(() => !world.Downed && world.Temperature.Collapse == TemperatureCollapseCause.None && !heatCollapseMessage.Visible,
             "the guest seeing recovery and the collapse text removed");
         Signal("guest-saw-recovery");
         await Until(() => world.Sheltered == 0 && world.Door == Doorway.None && world.Player.DistanceTo(CabinShadow) < .1f,

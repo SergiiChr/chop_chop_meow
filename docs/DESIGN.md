@@ -121,6 +121,7 @@ The relative scale runs from −1 to 1 with 0 at comfort. `World.Temperature` gi
 `PlayerTemperature` includes the level, sun exposure, temperature exposure, trend and cause of temperature collapse.
 `TemperatureCollapse` counts continuous summer sunlight at the temperature gauge's rate, fastest during the three hours centred on solar noon. Shade resets the count before collapse.
 Three hours at the peak rate knock the player unconscious. One further hour of direct sun after collapse kills them through the ordinary death and recovery flow.
+The heat-collapse status appears with the messages at the top of the screen. An overheating death posts “You died from overheating.”
 The post-collapse exposure clock pauses in shade, shelter or night. Body temperature moves toward the middle of the gauge in safety, where the player wakes.
 Winter outdoor exposure cools the player. Cold collapse uses the same recovery, with a burning campfire or cabin as the source of warmth. The cold onset and lethal durations are only set in test fixtures.
 The save keeps the exposure times and collapse cause. The separate temperature update sends the collapse cause to the window. Movement, world actions and prediction stop while the player is unconscious.

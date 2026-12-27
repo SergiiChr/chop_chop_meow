@@ -106,10 +106,13 @@ public static class PlayerTemperatureChecks {
         SafeTick(world, data.HourSeconds * .49f, step: .25f);
         Require(world.Downed && !world.Dead, "just under one further hour in direct sun should leave the player alive");
         world.Deserialize(world.Serialize());
+        string? notice = null;
+        world.Notify = message => notice = message;
         SafeTick(world, data.HourSeconds * .02f, step: .25f);
         Require(world.Dead && world.Player == CabinShadow && world.Backpack["wood"] == 0
             && world.ThingsOf(ThingKind.Grave).Any(t => t.Inventory["wood"] == 2),
             "the remaining seconds should survive loading and death should drop belongings at the body");
+        Require(notice == "You died from overheating.", "heat death should post only its cause at the top of the screen");
     }
 
     private static void CheckAMovingShadowRecoversACollapsedPlayer(GameData data) {

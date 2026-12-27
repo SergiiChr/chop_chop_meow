@@ -27,6 +27,7 @@ public sealed class Deaths(World world) {
     internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None, int impalingStag = 0) {
         bool blown = cause == DeathCause.Blast;
         bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer;
+        bool overheated = cause == DeathCause.Temperature && S.Actor.TemperatureCollapse == TemperatureCollapseCause.Heat;
         bool prone = S.Mauled || S.Actor.TemperatureCollapsed || S.Actor.SleepingAt != 0 || S.Actor.FatalWolfBlow?.Prone == true
             || S.Actor.BoarHit is { Knockdown: true, Age: >= BoarHit.Land and < BoarHit.GetUp };
         S.Actor.BoarHit = null;
@@ -85,6 +86,7 @@ public sealed class Deaths(World world) {
             world.Say($"The stag impales you. Your recovery box will appear beside your body. Respawning in {world.Data.RespawnSeconds:0} seconds.");
             return;
         }
+        if (overheated) { world.Say("You died from overheating."); return; }
         string location = aboard ? "where you boarded the boat" : "where you fell";
         string causeText = cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
         world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");

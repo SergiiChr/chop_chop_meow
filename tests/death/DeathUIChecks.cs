@@ -48,6 +48,7 @@ public partial class Game {
             Hosted.Deaths.Die();
             await Until(() => recovery.Visible, "a downed player's Skip to morning prompt", 2);
             Require(recovery.Visible && recovery.FindChild("skip_morning", true, false) is Button { Disabled: false }, "A downed player without a cabin must see an enabled Skip to morning prompt.");
+            await Until(() => Mathf.IsEqualApprox(recovery.Size.Y, recovery.GetCombinedMinimumSize().Y), "the prompt fitting its contents without extra space below the buttons", 2);
             await SurvivalReviewShot("recovery-prompt");
             float previousDay = world.Day;
             await Click((Control)recovery.FindChild("skip_morning", true, false));

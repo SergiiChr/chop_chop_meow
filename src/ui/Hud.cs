@@ -133,7 +133,6 @@ public partial class DeathLabel : Label {
         shown = now;
         string cause = now.Impaled ? "The stag impaled you\n" : now.Drowned ? "You drowned\n" : now.Mauled ? "" : "You collapsed\n";
         Text = now.Dead ? (now.PlayingImpale ? "" : $"{cause}Respawning in {now.Seconds}s") : now.Collapse switch {
-            TemperatureCollapseCause.Heat => now.Recovering ? "Collapsed from heat\nCooling down" : "Collapsed from heat\nReach shade to recover",
             TemperatureCollapseCause.Cold => now.Recovering ? "Collapsed from cold\nWarming up" : "Collapsed from cold\nWarmth from a fire or cabin can help",
             _ => ""
         };

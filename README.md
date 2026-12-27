@@ -552,6 +552,7 @@ A cabin someone is in, or a trading post with a cart out, stays up until they co
 
 In summer, direct sun warms you and shade lets you cool toward comfort. Shadows from trees, buildings and mountain slopes move with the sun, so the exposure can change while you stand still.
 Three uninterrupted in-game hours of peak summer sun knock you unconscious. Weaker summer sun takes longer, and stepping into shade breaks the exposure.
+The top of the screen shows “Collapsed from heat” while you are unconscious from heat.
 While unconscious you stay where you fell, and about one more in-game hour in direct sun kills you. Shade stops that time from running, including when a moving shadow reaches you.
 The shadow cast by a Tent can cool you in summer.
 You wake when your temperature returns to the middle of the gauge. A cabin or nightfall can also give you a chance to cool.
