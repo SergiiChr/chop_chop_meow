@@ -293,6 +293,8 @@ UI and input:
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/actors/player/death/display/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
+| `src/buildings/sulfur_quarry/SulfurQuarry.cs`, `src/buildings/sulfur_quarry/SulfurQuarryHaul.cs` | Crater-floor placement, open-air mining and hauling Sulfur to settlement storage |
+| `src/buildings/sulfur_quarry/display/SulfurQuarryPanel.cs`, `src/buildings/sulfur_quarry/display/SulfurQuarryProp.cs`, `src/buildings/sulfur_quarry/display/SulfurQuarryCrewView.cs` | Quarry crew, pallet and visible handling of Sulfur |
 | `src/mines/display/MinePanel.cs` | The mine's building steps, miners and outputs |
 | `src/ui/WorkerHats.cs` | Hats showing open and assigned crew places at a mine or tunnel |
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
@@ -2157,6 +2159,20 @@ The overhead camera looks down more steeply around the approach and crater. A si
 Overhead clicks on the crater floor use its height for ground targeting and placement previews.
 Two deposits where the inner walls meet the floor hold 12 Sulfur each. Players gather the yellow crusts by hand, leaving exposed rock as the crusts are spent.
 The host owns the remaining stock.
+
+A Sulfur quarry cuts a lower working floor into the crater. The round terraces surround three working positions. Twin ramps rise between timber retaining walls to a pallet just outside the cut.
+The terrain and sunlight use the same cut. Footing and the overhead pointer follow the planks above the rock. Taking down the quarry restores the crater floor.
+Each miner equips a pickaxe through the tool station rules and works a separate part of the exposed inner face.
+A round has a strike, a lift and a walk up the ramps with the Sulfur in hand. The pallet receives one Sulfur after the worker unloads, regardless of the two hand deposits' stock.
+Miners collect a load when the pallet fills. Haulers can pick up smaller quantities from the same pile.
+Both deliver through the ordinary hauling rules for accepting stations and storage.
+Quarry workers approaching from the valley enter the first stair from its apron to stay clear of the steep cut beside the treads.
+The quarry, its stock, the crew's orders and any Sulfur already in hand are saved with other world objects and workers.
+Loading resumes a miner's unfinished round from the saved assignment and timer, including the walk from the face to the pallet.
+The Black powder recipe draws Sulfur from the same item stack whether it came from a hand deposit or the quarry.
+`Queued.SulfurPaidBatches` counts the waiting hand batches of Black powder that paid for Sulfur. An earlier queue has zero.
+Hand work starts the oldest batch first. Canceling removes the newest waiting batches first and returns Sulfur for the ones that paid for it.
+A bench charges its ingredients when a batch starts, so earlier work can finish and waiting orders check their slots for Sulfur.
 
 ### Gravel paths
 

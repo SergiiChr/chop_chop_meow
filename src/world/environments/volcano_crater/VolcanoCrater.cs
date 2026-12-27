@@ -4,7 +4,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>The rock above the valley's west face, with an opening in its crater rim at the top of the stairs.</summary>
-internal sealed class VolcanoCrater : IWalkingSurface {
+internal sealed class VolcanoCrater(SulfurQuarry quarry) : IWalkingSurface {
     internal static readonly Vector2 StairFoot = new(78, 142);
     private static readonly MountainStairSegment[] approach = BuildApproach();
     internal static ReadOnlySpan<MountainStairSegment> Approach => approach;
@@ -76,6 +76,8 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         return Mathf.Lerp(CenterHeight + shape, EntranceHeight, Mathf.SmoothStep(2.2f, 5.3f, offset.X));
     }
 
+    internal static bool InBowl(Vector2 at, float margin = 0) => at.DistanceSquaredTo(Center) <= (FloorRadius - margin) * (FloorRadius - margin);
+
     /// <summary>The tread-height notch and the dry interior are walkable. The steep, fractured rim is solid rock.</summary>
     internal static float? FloorAt(Vector2 at) {
         var offset = Offset(at);
@@ -85,16 +87,17 @@ internal sealed class VolcanoCrater : IWalkingSurface {
     }
 
     /// <summary>Finds where a downward overhead ray meets the crater's walkable floor.</summary>
-    internal static bool RayFloor(Vector3 origin, Vector3 direction, out Vector2 at) {
+    internal static bool RayFloor(Vector3 origin, Vector3 direction, Thing? cut, out Vector2 at) {
         at = default;
         if (direction.Y >= -1e-5f || origin.Y < EntranceHeight) return false;
         float near = (EntranceHeight - origin.Y) / direction.Y;
-        float far = (CenterHeight - FloorWaveHeight - FloorRippleHeight - origin.Y) / direction.Y;
+        float far = (CenterHeight - FloorWaveHeight - FloorRippleHeight - SulfurQuarry.Depth - origin.Y) / direction.Y;
         // Solve against the continuous floor before checking its edge, so a ray can enter the walkable area partway down.
         for (int i = 0; i < 8; i++) {
             float middle = (near + far) * .5f;
             var point = origin + direction * middle;
-            if (point.Y > Floor(Offset(new Vector2(point.X, point.Z)))) near = middle;
+            var sample = new Vector2(point.X, point.Z);
+            if (point.Y > Ground(sample, cut, Floor(Offset(sample)))) near = middle;
             else far = middle;
         }
         var hit = origin + direction * ((near + far) * .5f);
@@ -102,10 +105,13 @@ internal sealed class VolcanoCrater : IWalkingSurface {
         return FloorAt(at).HasValue;
     }
 
+    private static float Ground(Vector2 at, Thing? cut, float original) =>
+        cut != null ? SulfurQuarry.WalkHeight(at, cut, original) : original;
+
     float? IWalkingSurface.HeightAt(Vector2 at, out bool nearby) {
         var floor = FloorAt(at);
         nearby = floor.HasValue;
-        return floor;
+        return floor.HasValue ? Ground(at, quarry.Site, floor.Value) : null;
     }
 
     /// <summary>The natural rock surface. Only the player's carved segments cut treads into it.</summary>
