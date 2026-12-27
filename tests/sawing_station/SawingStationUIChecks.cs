@@ -24,7 +24,7 @@ public partial class Game {
         Require(!recipeMap.Visible, "the disabled plan should not open its Recipe map entry");
         await Click("map");
         Require(recipeMap.Visible && recipeMap.NodeOf(plan) == null, "the Recipe map should omit the disabled plan");
-        await CloseWithEsc();
+        await KeyStroke(Key.Escape);
 
         world.SawingStation.Preview = true;
         await KeyStroke(Key.B);
@@ -32,7 +32,7 @@ public partial class Game {
         await CloseWithEsc();
         await Click(hotbar.Buttons[slot], alt: true);
         Require(recipeMap.Visible && recipeMap.Chosen == plan, "the enabled plan should open its Recipe map entry");
-        await CloseWithEsc();
+        await KeyStroke(Key.Escape);
         await KeyStroke(Key.Key1 + slot);
         Require(player.Mode.Placing == ThingKind.SawingStation, "the preserved hotbar binding should start placing when the preview is enabled");
         await CloseWithEsc();
