@@ -62,6 +62,10 @@ public sealed class Construction(World world) {
     /// The room a building keeps from a resource's middle beyond its own footprint, and a yard beyond its own edge.
     /// </summary>
     internal const float ResourceRoom = .65f, YardResourceRoom = .3f;
+
+    /// <summary>Why the plan is unavailable before checking its site and materials.</summary>
+    internal string? PlanUnavailable(ThingKind kind) => kind == ThingKind.SawingStation && !world.SawingStation.Preview
+        ? "The Sawing station plan is unavailable." : null;
     /// <summary>
     /// Why a building, a container, or a hole cannot go here.
     /// </summary>
@@ -69,7 +73,7 @@ public sealed class Construction(World world) {
         bool portable = kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge;
         bool tent = kind == ThingKind.Tent, digging = kind == ThingKind.Hole, sand = digging && Beach.IsSand(p);
         if (!portable && !digging && !world.Data.Buildings.ContainsKey(kind)) return "Unknown building.";
-        if (kind == ThingKind.SawingStation && !world.SawingStation.Preview) return "The Sawing station plan is unavailable.";
+        if (PlanUnavailable(kind) is string unavailable) return unavailable;
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
         if (world.Occupied) return "You are busy.";
         if (world.S.Sheltered != 0) return "Leave the cabin first.";

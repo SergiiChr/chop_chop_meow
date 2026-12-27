@@ -89,7 +89,8 @@ public partial class Hotbar : PanelContainer {
     private ItemSlot HotbarButton(int slot) {
         var button = new ItemSlot { FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
         button.Controls = new SlotInput(cursor) {
-            Takes = held => held.Item is string id && (world.Data.HasItem(id) || world.Data.IsBuilding(id)),
+            Takes = held => held.Item is string id && (world.Data.HasItem(id)
+                || world.Data.TryBuilding(id, out var kind) && world.Construction.PlanUnavailable(kind) == null),
             // A held stack binds itself to the slot (World.BindHeld); a plan is only named there.
             Put = (held, _) => {
                 if (held.Stack is HeldStack stack) world.FromHeldStack(() => world.SetHotbar(slot, stack.Item));
@@ -139,7 +140,7 @@ public partial class Hotbar : PanelContainer {
     }
 
     // What each slot shows, so a slot is redrawn only when its item, count or selection changes: redrawing builds text and styles.
-    private readonly (string Id, int Count, bool Active, int Life, int Bugs, int PackedCount, bool Damaged, bool TorchLit, string? Liquid)?[] shownSlots = new (string, int, bool, int, int, int, bool, bool, string?)?[9];
+    private readonly (string Id, int Count, bool Active, int Life, int Bugs, int PackedCount, bool Damaged, bool TorchLit, string? Liquid, string? Unavailable)?[] shownSlots = new (string, int, bool, int, int, int, bool, bool, string?, string?)?[9];
     public void Refresh() {
         var me = world.Me;
         bool badgeShown = Diary.Started(me) && !(stampDiary && panel.ReadingSheet.Visible);
@@ -153,15 +154,16 @@ public partial class Hotbar : PanelContainer {
             string id = world.HotbarItem(slot);
             int count = world.HotbarCount(slot);
             bool active = world.InHand == "" && world.ActiveHotbar == slot;
+            bool building = world.Data.TryBuilding(id, out var kind);
+            string? unavailable = building ? world.Construction.PlanUnavailable(kind) : null;
             int life = id == Firebugs.Item && count > 0 ? world.Firebugs.AverageMinutes(world.S.Backpack, world.HotbarStack(slot)) : -1;
             bool lantern = Lanterns.IsItem(id);
             var unit = world.S.Backpack.Object(id);
             int bugs = count > 0 && lantern ? Lanterns.BugCount(unit) : -1;
-            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit) || unit?.LineSnapped == true, id == World.TorchItem && world.TorchLit, Vessels.LiquidIn(unit));
+            var shown = (id, count, active, life, bugs, Shotguns.Is(id) ? Shotguns.Loaded(unit) : unit?.Contents?.Count ?? 0, Shotguns.Damaged(unit) || unit?.LineSnapped == true, id == World.TorchItem && world.TorchLit, Vessels.LiquidIn(unit), unavailable);
             if (shownSlots[slot] == shown) continue;
             shownSlots[slot] = shown;
             button.Controls!.SetItem(world.Data, id);
-            bool building = world.Data.TryBuilding(id, out var kind);
             var badge = Counts[slot];
             if (building || count == 0) badge.SetCount("");
             else if (count == 1 && Barrel.Is(id)) badge.SetCount($"{Vessels.LitersIn(unit)}/{Barrel.Capacity} L");
@@ -170,10 +172,11 @@ public partial class Hotbar : PanelContainer {
             else if (count == 1 && Shotguns.Is(id)) badge.SetCount(Shotguns.Badge(unit));
             else badge.SetStack(count, bugs);
             button.Icon = string.IsNullOrEmpty(id) ? null : Icons.Of(Vessels.LookOf(world.Data, id, unit));
-            button.Disabled = !building && (string.IsNullOrEmpty(id) || count == 0);
+            button.Disabled = unavailable != null || !building && (string.IsNullOrEmpty(id) || count == 0);
             button.Popup = null;
             button.CurrentTooltip = null;
             if (id.Length == 0) button.TooltipText = $"Hotbar slot {slot + 1} · empty · put an item or plan here";
+            else if (unavailable != null) button.TooltipText = unavailable;
             else if (building) PlansPanel.SetPlanTooltip(button, world, kind, PlanShortcuts);
             else {
                 string status = life < 0 ? "" : PageText.FirebugLife(life);
@@ -280,11 +283,13 @@ public partial class Hotbar : PanelContainer {
     /// <summary>Selects a hotbar slot, putting building plans and containers into placement or another item into the player's hand.</summary>
     public void Select(int slot) {
         slot = Math.Clamp(slot, 0, 8);
-        world.SelectHotbar(slot);
         string id = world.HotbarItem(slot);
+        bool building = world.Data.TryBuilding(id, out var kind);
+        if (building && world.Construction.PlanUnavailable(kind) is string unavailable) { kit.Notify(unavailable); return; }
+        world.SelectHotbar(slot);
         panel.Player.Mode = new ClickMode.Normal();
         if (string.IsNullOrEmpty(id)) kit.Notify($"Hotbar slot {slot + 1} is empty. Assign it from Inventory.");
-        else if (world.Data.TryBuilding(id, out var kind)) { panel.Player.Mode = new ClickMode.Build(kind); panel.Close(); } else if (id is "crate" or Explosives.Item) panel.Player.PlaceContainer(id);
+        else if (building) { panel.Player.Mode = new ClickMode.Build(kind); panel.Close(); } else if (id is "crate" or Explosives.Item) panel.Player.PlaceContainer(id);
         else if (Barrel.Is(id) && world.HotbarStack(slot) is int barrelSlot and >= 0) panel.Player.PlaceContainer(id, barrelSlot);
         else if (world.ToolKind(id) == GroundHoles.Tool && world.HotbarCount(slot) > 0) SelectDigging();
         kit.Refresh();

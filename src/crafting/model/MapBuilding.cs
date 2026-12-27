@@ -13,5 +13,6 @@ internal readonly record struct MapBuilding(ThingKind Kind, IReadOnlyDictionary<
     public static MapBuilding Of(GameData data, ThingKind kind) =>
         new(kind, kind switch { ThingKind.Mine => data.Mine.Materials, ThingKind.Pier => data.PierMaterials, ThingKind.Tunnel => TunnelProject.Materials, _ => data.Buildings[kind].Cost });
 
-    public static IEnumerable<MapBuilding> All(GameData data) => data.Buildings.Keys.Select(kind => Of(data, kind));
+    public static IEnumerable<MapBuilding> Available(World world) => world.Data.Buildings.Keys
+        .Where(kind => world.Construction.PlanUnavailable(kind) == null).Select(kind => Of(world.Data, kind));
 }

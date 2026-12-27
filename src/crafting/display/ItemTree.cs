@@ -45,7 +45,7 @@ internal partial class ItemTree(UiKit kit, string item, Action back, Action clos
                 string role = group.Key.ToString();
                 AddBranch(role, group.SelectMany(use => use.Recipe.Products).Select(data.MapEntryOf).Distinct().Select(output => Card(output, role)));
             }
-            AddBranch("Buildings", MapBuilding.All(data).Where(building => building.MainMaterial == item)
+            AddBranch("Buildings", MapBuilding.Available(kit.World).Where(building => building.MainMaterial == item)
                 .Select(building => Card(building.Id, "Buildings")));
             AddBranch("Actions", ItemTreeActions.Of(kit.World, item).Select(ActionCard));
         }

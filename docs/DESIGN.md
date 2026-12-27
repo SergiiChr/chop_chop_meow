@@ -1030,6 +1030,7 @@ A producer can place a finished Steel beam with `World.Add` using `ThingKind.Ste
 #### Sawing station
 
 The Sawing station preview plan uses the regular construction controls. Both operators work on dry ground.
+Plan availability gates construction, Building plans, hotbar use and the Recipe map. Saved bindings and placed stations persist independently.
 Placement checks owned land, level standing spots, the Workshop checkout area and full-size carry clearance at the delivery area.
 A Log carry can target the Sawing station. The order reserves the frame, and the pair bring the Log alongside it parallel to the rollers.
 Canceling, a failed route or the station coming down leaves the original Log where the pair stopped.

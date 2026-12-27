@@ -59,8 +59,15 @@ internal static class SawingStationChecks {
         world.SetHotbar(7, ThingKind.SawingStation.Id());
         string save = world.Serialize();
         world.SetHotbar(7, "");
+        world.SawingStation.Preview = false;
         world.Deserialize(save);
-        Require(world.HotbarItem(7) == "sawing_station", "loading should keep the selected Sawing station plan on its hotbar slot");
+        Require(world.HotbarItem(7) == "sawing_station" && world.MapDiscovery.Of("sawing_station") == MapState.Undiscovered,
+            "loading with the preview off should retain the plan assignment and keep it out of the Recipe map");
+        string savedWithPreviewOff = world.Serialize();
+        world.SawingStation.Preview = true;
+        world.Deserialize(savedWithPreviewOff);
+        Require(world.HotbarItem(7) == "sawing_station" && world.MapDiscovery.Of("sawing_station") == MapState.NotMade,
+            "enabling the preview again should restore the saved plan and its Recipe map entry");
     }
 
     private static void CheckCanceledStationDeliveryReleasesTheLogAndFrame(GameData data) {
@@ -152,11 +159,14 @@ internal static class SawingStationChecks {
         world.Player = SawingStation.Stand(station, 0);
         world.SawingStation.Join(station, 0);
         Advance(world, 5, () => station.Sawing.LogWood == 0);
+        world.SawingStation.Preview = false;
         world.Deserialize(save);
         station = world.Find(station.Id)!;
         Require(station.Sawing.LogWood == 13 && station.Sawing.Seconds == cut && station.Sawing.First == 0 &&
             station.Sawing.Second == 0 && world.ThingsOf(ThingKind.LoosePlanks).Count == 0,
-            "loading should restore the partly sawn Log and release its old crew");
+            "loading with the preview off should restore the partly sawn Log and release its old crew");
+        Require(world.MapDiscovery.Of(ThingKind.SawingStation.Id()) == MapState.Undiscovered,
+            "the saved station should stay in the world without advertising a plan in the Recipe map");
         world.Player = SawingStation.Stand(station, 0);
         world.SawingStation.Join(station, 0);
         Advance(world, 5, () => station.Sawing.LogWood == 0);

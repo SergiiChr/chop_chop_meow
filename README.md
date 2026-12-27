@@ -1237,8 +1237,9 @@ To make Wood planks, buy a handheld saw from the Trading post and take it from t
 
 ### Sawing station preview
 
-Start with `--sawing-station-preview` to place the Sawing station from Building plans.
+For a review with separate, disposable save slots, run `./build.py play -- --sawing-station-preview --file-prefix sawing-review-`.
 The preview makes the plan available without a material cost.
+With the preview off, the plan stays out of Building plans and the Recipe map. A saved hotbar binding is unavailable until the preview is enabled again.
 Turn it to leave dry, level ground at both ends and space beside the feed rollers.
 
 Select a whole Log and choose **Carry with a worker** or **Send two workers**, then select the Sawing station.
