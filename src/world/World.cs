@@ -3388,7 +3388,6 @@ public sealed partial class World {
         float before = S.Time;
         S.AdvanceTime(dt);
         bool patrolDawn = Day != previousDay;
-        if (patrolDawn) WolfPatrols.AtDawn(previousDay);
         for (int i = S.LogSplits.Count - 1; i >= 0; i--)
             if (Time - S.LogSplits[i].At > LogSplit.FreshFor) S.LogSplits.RemoveAt(i);
         Workshops.BeginTick();
@@ -3495,6 +3494,7 @@ public sealed partial class World {
             }
         }
         // Wolves still hunt and check doors during sleep. A test tick that only skips ahead leaves them where they are.
+        if (patrolDawn) WolfPatrols.AtDawn(previousDay);
         bool patrolsOutside = Dusk || WolfPatrols.HasOpened;
         if (!patrolsOutside) WolfPatrols.InsideForTheDay();
         bool wolvesMove = (patrolsOutside || WolfPatrols.AnyOut()) && (!sleeping || Sleep.Recovering);
