@@ -670,7 +670,8 @@ Make Nettle fish line at a crafting bench, five from one Nettle rope. With the r
 
 Make a Nettle fish net from 20 Nettle fish line at the crafting bench. You can hang it in a tool rack and take it back out for a trip.
 Board a rowboat, equip the net, and use right mouse on a nearby sea fish school to throw it. The orange float marks where the net lands.
-Give it one game hour to fill. When the float turns green, row back and use right mouse on it to haul the net and four Raw fish into your backpack.
+It takes one game hour to fill with four Raw fish, and the float turns green when it is full.
+Row back at any time and use right mouse on the float to haul the net into your backpack. Lift it early and you get fewer fish.
 Leave room for both. Use the schools between the mainland and the sand island, inside the rowboat's safe range.
 
 ### Nettles and firebugs

@@ -2830,7 +2830,7 @@ The weighted rim touches down in sections. Each contact throws up a little spray
 The low cork float stays on the surface and rolls with the water. Its painted band starts orange and turns green when the net has filled.
 The rider pulls up the center of the net, then the wet rim draws in beneath it as the net and fish clear the boat's side.
 Other players see the cast and haul. Loading a save starts with the net in its saved state.
-Either seat can lift a ready net within reach, even after its school has left. The server gives four Raw fish and returns the net only when both fit in the backpack.
+Either seat can lift a net within reach at any time, even after its school has left. The catch grows evenly to four Raw fish as the net fills, rounded down. The server returns the net only when it and the catch both fit in the backpack.
 The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
 Deployed nets are saved in version 44. An older build refuses the save even when every net has been set and the backpack no longer holds one.
 To bring a version-43 save from main forward by hand, set its top-level `Version` to 45. A save with no `FishNets` field starts with no deployed nets.

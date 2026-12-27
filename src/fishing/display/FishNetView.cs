@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Shows the nets in sight, with floats that rise with the sea and turn green when the catch is ready.</summary>
+/// <summary>Shows the nets in sight, with floats that rise with the sea and turn green when the net is full.</summary>
 internal sealed class FishNetView {
     private readonly Node3D parent;
     private readonly Action<Vector3> splash;
