@@ -10,6 +10,7 @@ public static class TemperatureRescueChecks {
         Test(CheckMedicalDutyCarriesTheSoloPlayerIntoMovingShade, data);
         Test(CheckMedicalDutyBringsAColdPlayerInside, data);
         Test(CheckAnotherPlayerCanSetDownAndCarryTheSamePlayerToWarmth, data);
+        Test(CheckTheCarrierLeavingSetsThePlayerDown, data);
     }
 
     private static void CheckMedicalDutyCarriesTheSoloPlayerIntoMovingShade(GameData data) {
@@ -29,6 +30,10 @@ public static class TemperatureRescueChecks {
             $"the worker should set the player down in the cabin's moving shadow, got {world.Player} and {world.Temperature}");
         SafeTick(world, data.HourSeconds * 3, step: .25f, until: () => !world.Downed);
         Require(!world.Downed && worker.MedicalDuty, "the same player should wake and the worker should keep Medical duty");
+        string rescued = world.Serialize();
+        world.Rescue.SetMedicalDuty(worker, false);
+        world.Deserialize(rescued);
+        Require(world.Workers[0].MedicalDuty, "reloading should restore the worker's Medical duty");
     }
 
     private static void CheckMedicalDutyBringsAColdPlayerInside(GameData data) {
@@ -69,5 +74,21 @@ public static class TemperatureRescueChecks {
         world.Deserialize(inArms);
         Require(world.Me.RescueCarrier == 0 && world.Me.Pos.DistanceTo(at) <= .5f && world.Temperature.Collapse == TemperatureCollapseCause.Cold,
             "a save in transit should restore the same player unconscious on the ground where the carry stopped");
+    }
+
+    private static void CheckTheCarrierLeavingSetsThePlayerDown(GameData data) {
+        var world = WithDangerousCold(data);
+        var patient = world.Me;
+        SafeTick(world, data.HourSeconds * .3f, step: .25f);
+        var carrier = world.Arrive("departing-carrier", 7);
+        Warp(carrier, patient.Pos + Vector2.Right * .5f);
+        world.As(carrier, () => Require(world.Rescue.Lift(patient.Id), "the neighbor should lift the unconscious player"));
+        world.As(carrier, () => { world.Rescue.Steer(Vector2.Right); world.Tick(.1f); });
+        var carriedTo = patient.Pos;
+        world.Depart(carrier.Id);
+        world.Tick(.1f);
+        Require(patient.RescueCarrier == 0 && patient.Pos == carriedTo &&
+            patient.TemperatureReading is { Collapse: TemperatureCollapseCause.Cold, Recovering: false },
+            "a disconnected carrier should set the same unconscious player down where the carry ended");
     }
 }

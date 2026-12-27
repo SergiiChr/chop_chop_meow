@@ -136,7 +136,7 @@ public sealed class TemperatureRescue(World world) {
 
     private bool WorkerAvailable(Worker w) => w.MedicalDuty && w.Health > 0 && world.OnDuty(w) && w.Passage == Passage.None &&
         w.Errand == PriceErrand.None && w.WageDebt <= 0 && w.HeavyCarryId == 0 && w.Bag.Count == 0 &&
-        w.WaterAction == WorkerWaterAction.None && w.WorkState is not (WorkerWorkState.Underground or WorkerWorkState.Boatbuilding);
+        w.WaterAction == WorkerWaterAction.None && w.WorkState != WorkerWorkState.Boatbuilding && world.Mines.PassageAt(w.Pos) == null;
 
     private Worker? NearestWorker(Vector2 at) {
         float distance = float.PositiveInfinity;
