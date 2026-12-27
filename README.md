@@ -1873,8 +1873,10 @@ Use the right mouse button on a downed, unguarded deer from within reach to reco
 
 ## Wolves and night
 
-Five wolf dens, small caves at the foot of the mountains, each let one wolf of its pack out at dusk (20:24), so the hour or two before bed is risky too.
-After that one den, picked at random among those with a wolf still inside, lets one more out every hour until the wolves head home, so a night sees up to ten.
+The five wolf dens at the foot of the mountains normally start letting wolves out at 23:00.
+The dens space out the pack wolves available to patrol, up to the last minute before they start heading home at 05:00.
+At dawn, the valley's wolves are counted as fed if any of them ate deer meat, including from a deer you killed.
+A fed night puts the next opening back at 23:00. Each night without a deer meal brings it forward by another fifteen minutes, and after enough misses the wolves can come out in daylight.
 The same wolves live in the dens night after night: a wolf you kill is missing until its den raises a new one, one a night, up to two in each den's pack.
 They patrol the valley at a walk, each its own way, turning wherever the ground ahead is blocked; wolves walk only where you can.
 Wolves are the same every night: one stands two blows of a steel axe and falls to the third or the fourth, and its fourth bite brings a healthy player down to half health.
@@ -2262,7 +2264,7 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a version 45, 46 or 47 save forward, back it up and set the copy's top-level `Version` to `48`.
+To bring a version 45, 46, 47 or 48 save forward, back it up and set the copy's top-level `Version` to `49`.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

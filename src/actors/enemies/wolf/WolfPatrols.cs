@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using BitOperations = System.Numerics.BitOperations;
 
 namespace ChopChopMeow;
 
 /// <summary>
-/// Wolves at night in <paramref name="world"/>: they come out of the dens from dusk and patrol until one smells a player, howls and goes after them, or smells a body and eats it, and before dawn they all go home.
+/// Valley wolves leave their dens on a schedule set by their deer meals, patrol for prey and head home before dawn.
 /// Each den holds its wolves all day: its pack, lying at its back, and its guard, which always stays at the den.
 /// A blast that reaches a den brings it down with every wolf inside, and no wolf comes out of it again.
 /// </summary>
@@ -13,7 +14,12 @@ public sealed class WolfPatrols(World world) {
     /// <summary>The dens along the valley from its inland end, each dug into the range on one side.</summary>
     public static readonly Den[] Dens = { FootDen(17, 1), FootDen(56, -1), FootDen(92, 1), FootDen(166, -1), FootDen(211, 1) };
     private static Den FootDen(float along, int side) => new(Terrain.Point(along, side * (Terrain.HalfWidth(along, side) - 1)), Terrain.Sideways * -side);
-    internal static bool Valid(int destroyed) => (uint)destroyed < 1u << Dens.Length;
+    private static int DenMask => (1 << Dens.Length) - 1;
+    internal static bool Valid(SaveState state, int day) =>
+        (state.DensDestroyed & ~DenMask) == 0 && (state.DensOut & ~DenMask) == 0 &&
+        state.ExtraDepartureSlot is >= 0 and <= ExtraDepartures &&
+        state.MissedDeerNights >= 0 && state.MissedDeerNights < day &&
+        state.LastDeerFeedingNight >= 0 && state.LastDeerFeedingNight <= day;
 
     /// <summary>Whether a blast has brought a den down.</summary>
     public bool Destroyed(int den) => (world.S.DensDestroyed >> den & 1) != 0;
@@ -24,7 +30,7 @@ public sealed class WolfPatrols(World world) {
     /// <summary>The den a wolf at a place goes home to: the nearest that stands, or the nearest of all once none does.</summary>
     private int Home(Vector2 p) {
         int nearest = -1;
-        bool anyStands = world.S.DensDestroyed != (1 << Dens.Length) - 1;
+        bool anyStands = world.S.DensDestroyed != DenMask;
         for (int i = 0; i < Dens.Length; i++)
             if ((!anyStands || !Destroyed(i)) && (nearest < 0 || Dens[i].Door.DistanceTo(p) < Dens[nearest].Door.DistanceTo(p))) nearest = i;
         return nearest;
@@ -81,8 +87,31 @@ public sealed class WolfPatrols(World world) {
     /// <summary>The day of the latest valley night when a wolf actually ate deer meat, or zero if none has.</summary>
     public int LastDeerFeedingNight => world.S.LastDeerFeedingNight;
 
-    /// <summary>Seconds after dusk between one den opening and the next, so their wolves do not all appear on the same frame.</summary>
-    public const float DenGapSeconds = 2;
+    private const int OpeningMinutesAfterDawn = (23 - 6) * 60;
+    private const int MinutesEarlierPerMiss = 15;
+    private const float LastDepartureLead = 1f / GameData.MinutesPerDay;
+    private const int ExtraDepartures = 8;
+
+    /// <summary>The first departure due today, as a fraction of the day since dawn.</summary>
+    public float OpeningPhase => Math.Max(0, OpeningMinutesAfterDawn - (long)world.S.MissedDeerNights * MinutesEarlierPerMiss) / (float)GameData.MinutesPerDay;
+    /// <summary>Whether wolves are due to have left the dens this day.</summary>
+    internal bool HasOpened => world.DayPhase >= OpeningPhase;
+
+    /// <summary>Reviews the night that ended and clears its outdoor patrols before the new day's schedule begins.</summary>
+    internal void AtDawn(int previousDay) {
+        var s = world.S;
+        int elapsedNights = world.Day - previousDay;
+        s.MissedDeerNights = LastDeerFeedingNight == previousDay ? elapsedNights - 1 : s.MissedDeerNights + elapsedNights;
+        InsideForTheDay();
+        s.DensOut = s.ExtraDepartureSlot = 0;
+        s.Howled = false;
+    }
+
+    /// <summary>Suppresses new departures today when a check or showcase has placed its own wolves.</summary>
+    internal void KeepDensShut() {
+        world.S.DensOut = DenMask;
+        world.S.ExtraDepartureSlot = ExtraDepartures;
+    }
     /// <summary>Whether a point lies within a den's outcrop: a mine's outcrop at the den's smaller size.</summary>
     public static bool InOutcrop(Vector2 p, float margin = 0) {
         foreach (var den in Dens) if (Mines.OutcropCovers((p - den.Spot) / Den.Scale, den.Face, margin / Den.Scale)) return true;
@@ -99,23 +128,14 @@ public sealed class WolfPatrols(World world) {
     }
 
     /// <summary>
-    /// Lets each den's wolves out in turn at dusk once nobody can see its door, then one more from a den picked at random every hour,
-    /// and moves every wolf that hunts nobody.
+    /// Lets due wolves out of unwatched dens and moves every wolf that hunts nobody.
     /// </summary>
     internal void TickDens(float dt) {
         var (s, data) = (world.S, world.Data);
-        float sinceDusk = (world.DayPhase - data.DuskStarts) * data.DaySeconds;
-        if (!WolvesRetreat) {
-            for (int i = 0; i < Dens.Length; i++) {
-                if ((s.DensOut & 1 << i) != 0 || Destroyed(i) || sinceDusk < i * DenGapSeconds || !world.Unseen(Dens[i].Door)) continue;
-                s.DensOut |= 1 << i;
-                Refill(i);
-                // Each wolf of a den sets off its own way.
-                float heading = (float)wolfRandom.NextDouble() * MathF.Tau;
-                for (int n = 0; n < data.WolvesPerDen; n++) LetOut(i, heading + n * MathF.Tau / data.WolvesPerDen);
-            }
-            int hours = (int)(sinceDusk / data.HourSeconds);
-            if (s.DenHours < hours && RandomUnseenDen() is int den) { s.DenHours = hours; LetOut(den, (float)wolfRandom.NextDouble() * MathF.Tau); }
+        float phase = world.DayPhase, opening = OpeningPhase;
+        if (phase >= opening && phase < data.WolfRetreatStarts) {
+            float lastDeparture = data.WolfRetreatStarts - LastDepartureLead;
+            LetOutDueWolves(Math.Min(1, (phase - opening) / (lastDeparture - opening)));
         }
         for (int i = s.Wolves.Count - 1; i >= 0; i--) {
             var wolf = s.Wolves[i];
@@ -162,6 +182,51 @@ public sealed class WolfPatrols(World world) {
         world.WolfDeer.Eat(dt);
     }
 
+    /// <summary>The first departures belong to the individual dens, followed by available pack wolves from randomly picked dens.</summary>
+    private void LetOutDueWolves(float portion) {
+        var (s, data) = (world.S, world.Data);
+        int standing = DenMask & ~s.DensDestroyed;
+        if (standing == 0) return;
+        // A den that already sent out wolves keeps its slot if it falls during patrols.
+        int scheduled = standing | s.DensOut;
+        int dens = BitOperations.PopCount((uint)scheduled);
+        int extras = CountExtraDepartures(standing);
+        int slot = (int)(portion * (dens + extras - 1));
+        int dueDen = 0;
+        for (int i = 0; i < Dens.Length && dueDen <= slot; i++) {
+            if ((scheduled & 1 << i) == 0) continue;
+            dueDen++;
+            if ((s.DensOut & 1 << i) != 0 || !world.Unseen(Dens[i].Door)) continue;
+            s.DensOut |= 1 << i;
+            Refill(i);
+            // Each wolf of a den sets off its own way.
+            float heading = (float)wolfRandom.NextDouble() * MathF.Tau;
+            for (int n = 0; n < data.WolvesPerDen; n++) LetOut(i, heading + n * MathF.Tau / data.WolvesPerDen);
+        }
+        int extra = slot - dens + 1;
+        if (s.ExtraDepartureSlot < extra && RandomUnseenDen() is int den) {
+            s.ExtraDepartureSlot = extra;
+            LetOut(den, (float)wolfRandom.NextDouble() * MathF.Tau);
+        }
+    }
+
+    /// <summary>Counts used extra departures and the pack wolves still available after each den's own departure.</summary>
+    private int CountExtraDepartures(int standing) {
+        var (s, data) = (world.S, world.Data);
+        int extra = s.ExtraDepartureSlot;
+        for (int den = 0; den < Dens.Length; den++) {
+            int bit = 1 << den;
+            if ((standing & bit) == 0) continue;
+            var (inside, pack, guarded) = DenPopulation(den);
+            if ((s.DensOut & bit) == 0) {
+                if (guarded && pack < PackPerDen) inside++;
+                inside -= data.WolvesPerDen;
+            }
+            extra += Math.Max(0, inside);
+        }
+        return Math.Min(ExtraDepartures, extra);
+    }
+
     private void LookForPrey(Wolf wolf, Vector2 went) {
         if (!Smell(wolf, world.Data.SmellRadius, went) && !world.DoorCheck.Smell(wolf) && !world.WolfMeals.Find(wolf) &&
             wolf.Tried.Count == 0 && wolf.Shunned.Count == 0)
@@ -179,17 +244,25 @@ public sealed class WolfPatrols(World world) {
         }
     }
 
-    /// <summary>A den's nightly new wolf, as it opens at dusk: a guard if its own was killed, else one more of its pack up to its full number.</summary>
+    /// <summary>A den's nightly new wolf, at its first scheduled departure: a guard if its own was killed, else one more of its pack up to its full number.</summary>
     private void Refill(int den) {
-        int pack = 0;
-        bool guarded = false;
-        foreach (var list in (ReadOnlySpan<List<Wolf>>)[world.S.DenWolves, world.S.Wolves])
-            foreach (var wolf in list) {
-                if (wolf.Den != den) continue;
-                if (wolf.Guard) guarded = true; else pack++;
-            }
+        var (_, pack, guarded) = DenPopulation(den);
         if (!guarded) Bear(den, guard: true);
         else if (pack < PackPerDen) Bear(den, guard: false);
+    }
+
+    private (int Inside, int Pack, bool Guarded) DenPopulation(int den) {
+        int inside = 0, outside = 0;
+        bool guarded = false;
+        foreach (var wolf in world.S.DenWolves) {
+            if (wolf.Den != den) continue;
+            if (wolf.Guard) guarded = true; else inside++;
+        }
+        foreach (var wolf in world.S.Wolves) {
+            if (wolf.Den != den) continue;
+            if (wolf.Guard) guarded = true; else outside++;
+        }
+        return (inside, inside + outside, guarded);
     }
 
     /// <summary>A new wolf inside a den, at full health.</summary>
@@ -252,7 +325,7 @@ public sealed class WolfPatrols(World world) {
             if (world.S.Wolves[i] is { CaveFloor: null } wolf && wolf.Target == player) GoInside(wolf, HomeOf(wolf));
     }
 
-    /// <summary>Whether any wolf is out in the valley, which only a den's guard chasing a player is by day.</summary>
+    /// <summary>Whether any wolf is out in the valley, including a guard that chased a player out of the caves.</summary>
     internal bool AnyOut() {
         foreach (var wolf in world.S.Wolves) if (wolf.CaveFloor == null) return true;
         return false;

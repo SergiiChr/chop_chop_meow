@@ -14,11 +14,11 @@ public partial class Game {
         var restore = RestoreWeatherFor(Hosted);
         var fire = Hosted.Add(ThingKind.Campfire, Terrain.Spawn + new Vector2(3, -1));
         fire.Burn = Hosted.Data.CampfireSeconds;
-        StartRain(Hosted, Precipitation.Light);
+        StartRainToday(Hosted, Precipitation.Light);
         Signal("rain-fire", fire.Id.ToString(CultureInfo.InvariantCulture));
         await Signaled("rain-light-seen");
 
-        StartRain(Hosted, Precipitation.Heavy);
+        StartRainToday(Hosted, Precipitation.Heavy);
         await Signaled("rain-heavy-seen");
         SafeTick(Hosted, 9);
         await Signaled("rain-extinguished-seen");

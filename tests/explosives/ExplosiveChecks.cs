@@ -32,6 +32,7 @@ public static class ExplosiveChecks {
         Test(CheckTheBlastSinksABoatWithItsRower, data);
         Test(CheckTheRecipeMapHidesTheChargeUntilSaltpeterIsSeen, data);
         Test(CheckABlastAtADensMouthBringsItDownForGood, data);
+        Test(CheckABlastKeepsTheUsedDepartureAfterTheDenHasOpened, data);
         Test(CheckAChargeInADensCrawlBuriesItsWolf, data);
         Test(CheckAFallingCrawlPutsOutWhoeverIsInIt, data);
         Test(CheckABrokenRockIsToldToEveryWindow, data);
@@ -344,10 +345,42 @@ public static class ExplosiveChecks {
         world.Deserialize(world.Serialize());
         Require(world.WolfPatrols.Destroyed(0), "a den brought down should stay down in a saved game");
         world.Player = Terrain.Spawn;
-        RunUntil(world, data.DuskStarts * data.DaySeconds - 1);
-        SafeTick(world, 2 + WolfPatrols.Dens.Length * WolfPatrols.DenGapSeconds);
+        // With four dens, their four first wolves are out by 01:40 and the first extra is due after 02:25.
+        RunUntilPhase(world, (19 + 40f / 60) / 24);
+        SafeTick(world, .1f);
         Require(world.Wolves.Count == WolfPatrols.Dens.Length - 1 && world.Wolves.All(wolf => wolf.Pos.DistanceTo(den.Door) > 8),
-            $"at dusk every den but the fallen one should let its wolf out, but {world.Wolves.Count} wolves are out");
+            $"every standing den should let its wolf out, but {world.Wolves.Count} wolves are out");
+    }
+
+    private static void CheckABlastKeepsTheUsedDepartureAfterTheDenHasOpened(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = Terrain.Point(125, 0);
+        KeepDeerInMountains(world);
+        var den = WolfPatrols.Dens[0];
+        RunUntilPhase(world, 17f / 24);
+        SafeTick(world, 20, .05f, until: () => world.Wolves.Any(wolf => wolf.Den == 0 && wolf.Pos.DistanceTo(den.Door) > Explosives.BlastRadius + 1));
+        Require(world.Wolves.Count == 1 && world.Wolves[0].Pos.DistanceTo(den.Door) > Explosives.BlastRadius,
+            "the first wolf should be away from the den before the charge goes off");
+        RunUntilPhase(world, (19 + 50f / 60) / 24);
+        SafeTick(world, .1f);
+        var before = world.Wolves.ToArray();
+        Require(before.Length == 5, "by 01:50 each standing den should have sent out its first wolf");
+
+        world.Add(ThingKind.ExplosiveCharge, den.Door).Fuse = .2f;
+        SafeTick(world, .5f);
+        Require(world.WolfPatrols.Destroyed(0) && world.Wolves.All(before.Contains),
+            "a den that has already opened should fall without bringing the next departure forward");
+        RunUntilPhase(world, (20 + 30f / 60) / 24);
+        SafeTick(world, .1f);
+        Require(world.Wolves.Count == 5, "the destroyed den's first departure should still count while the remaining wolves are spaced out");
+        RunUntilPhase(world, (20 + 45f / 60) / 24);
+        SafeTick(world, .1f);
+        Require(world.Wolves.Count(wolf => !before.Contains(wolf)) == 1, "with one fewer pack wolf left in a den, the first extra should have left by 02:45");
+        foreach (int minutes in (int[])[270, 315, 359]) {
+            RunUntil(world, (17 + minutes / 60f) * data.HourSeconds);
+            SafeTick(world, .1f);
+        }
+        Require(world.Wolves.Count == 9, "the four remaining pack wolves should all leave by the last minute before the retreat");
     }
 
     private static void CheckAChargeInADensCrawlBuriesItsWolf(GameData data) {

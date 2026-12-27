@@ -22,6 +22,18 @@ internal static class RainSteps {
         throw new System.InvalidOperationException($"The fixture should find both edges of first-day {rain} rain.");
     }
 
+    /// <summary>Stages a shower within the shared game's current day so saved history still matches the clock.</summary>
+    public static void StartRainToday(World world, Precipitation rain) {
+        int day = world.Day;
+        float at = (day - 1) * world.Data.DaySeconds + .5f * world.Data.HourSeconds;
+        for (int seed = 0; seed < 10_000; seed++) {
+            SetWeather(world, seed, at);
+            var (kind, start, end) = world.Weather.RainWindow(day);
+            if (kind == rain && start <= at && end >= at + world.Data.HourSeconds) return;
+        }
+        throw new System.InvalidOperationException($"The fixture should find a window of {rain} rain on day {day}.");
+    }
+
     /// <summary>Places a burning campfire in easy reach of the player.</summary>
     public static Thing BurningCampfire(World world) {
         world.Player = new Vector2(20, 19);
