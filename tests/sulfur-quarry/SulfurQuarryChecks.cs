@@ -12,6 +12,7 @@ internal static class SulfurQuarryChecks {
         Test(CheckTheRoundCutHasAWorkingFloorAndAnOpenEntrance, data);
         Test(CheckTheQuarryNeedsAnOpenSiteAndAnEquippedCrew, data);
         Test(CheckEachMinerWorksASeparateFaceAndCarriesToTheBin, data);
+        Test(CheckAMinerFinishesTheCarryToTheBinAfterLoading, data);
         Test(CheckTheCrewBringsRepeatedLoadsDownTheStairsAfterReloading, data, slow: true);
         Test(CheckAHaulerTakesSulfurBeforeTheQuarryOutputFills, data);
         Test(CheckSteadyQuarryWorkAllocatesNothing, data);
@@ -84,6 +85,24 @@ internal static class SulfurQuarryChecks {
             "the three miners should strike from separate positions along the quarry face");
         Require(carried.All(value => value) && quarry.Output![SulfurDeposit.Item] >= 3,
             "every miner should walk with Sulfur between the face and the output bin");
+    }
+
+    private static void CheckAMinerFinishesTheCarryToTheBinAfterLoading(GameData data) {
+        var world = EmptyWorld(data);
+        world.Player = CraterFloor + Vector2.Right * 3.25f;
+        var quarry = BuildQuarry(world);
+        var miner = AddWorker(world, CraterFloor + Vector2.Down * 1.6f);
+        miner.Tool = "steel_pick";
+        world.SetDuty(miner, quarry, JobKind.Mine, true);
+        RunUntilSulfur(world, miner, w => w.Status == "Carrying Sulfur to the bin", 6, "the miner should pick up a piece");
+
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        var savedMiner = loaded.Workers.Single();
+        var bin = loaded.Find(quarry.Id)!.Output!;
+        RunUntilSulfur(loaded, savedMiner, w => bin[SulfurDeposit.Item] > 0 || w.WorkState == WorkerWorkState.Digging,
+            4, "the miner should finish the walk to the bin");
+        Require(bin[SulfurDeposit.Item] == 1, "the miner should unload the saved piece before breaking out another one");
     }
 
     private static void CheckTheCrewBringsRepeatedLoadsDownTheStairsAfterReloading(GameData data) {

@@ -3848,7 +3848,10 @@ public sealed partial class World {
         Farms.ApplySeason(Season);
         Workshops.BeginTick();
         Bats.Initialize();
-        foreach (var worker in loaded.Workers) worker.HeavyCarryId = 0;
+        foreach (var worker in loaded.Workers) {
+            worker.HeavyCarryId = 0;
+            SulfurQuarry.Resume(worker);
+        }
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = 0;
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }

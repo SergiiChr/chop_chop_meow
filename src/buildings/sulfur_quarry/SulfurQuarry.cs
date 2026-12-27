@@ -131,6 +131,18 @@ internal sealed class SulfurQuarry(World world) {
     internal static bool CarryingToBin(Worker worker) => worker.WorkState == WorkerWorkState.QuarryCollecting && worker.Timer == CarryStart;
     internal static bool DroppingAtBin(Worker worker) => worker.WorkState == WorkerWorkState.QuarryCollecting && worker.Timer > CarryStart;
 
+    /// <summary>Resume the saved strike, lift or carry before the job list starts another round and resets the timer.</summary>
+    internal void Resume(Worker worker) {
+        if (worker.Timer <= 0 || worker.Bag.Count != 0 || world.Find(worker.Assignment) is not { Kind: ThingKind.SulfurQuarry } quarry) return;
+        foreach (var duty in worker.Duties) {
+            if (duty.Thing != quarry.Id || duty.Job != JobKind.Mine) continue;
+            worker.InHand = duty;
+            worker.Doing = JobKind.Mine;
+            worker.Mark = quarry.Rounds;
+            return;
+        }
+    }
+
     internal bool WalkTo(Worker worker, Vector2 destination, float dt, float reach) {
         var first = VolcanoCrater.Approach[0];
         var offset = worker.Pos - first.Base;

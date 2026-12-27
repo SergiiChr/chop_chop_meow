@@ -2168,6 +2168,7 @@ The normal mine job carries a load when the bin fills, and the Haul job can pick
 Both deliver through the ordinary hauling rules for accepting stations and storage.
 Quarry workers approaching from the valley enter the first stair from its apron to stay clear of the steep cut beside the treads.
 The quarry, its bin, the crew's orders and any Sulfur already in hand are saved with other world objects and workers.
+Loading resumes a miner's unfinished round from the saved assignment and timer, including the walk from the face to the bin.
 The Black powder recipe draws Sulfur from the same item stack whether it came from a hand deposit or the quarry.
 `Queued.SulfurPaidBatches` counts the waiting hand batches of Black powder that paid for Sulfur. An earlier queue has zero.
 Hand work starts the oldest batch first. Canceling removes the newest waiting batches first and returns Sulfur for the ones that paid for it.
