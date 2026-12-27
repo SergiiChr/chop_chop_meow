@@ -2871,7 +2871,7 @@ Other players see the cast and haul. Loading a save starts with the net in its s
 Either seat can lift a net within reach at any time, even after its school has left. The catch grows evenly to four Raw fish as the net fills, rounded down. The server returns the net only when it and the catch both fit in the backpack.
 The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
 Deployed nets are saved in version 44. An older build refuses the save even when every net has been set and the backpack no longer holds one.
-To bring a version-43 save from main forward by hand, set its top-level `Version` to 45. A save with no `FishNets` field starts with no deployed nets.
+A save with no `FishNets` field starts with no deployed nets.
 
 The boat offers Net fishing. The worker fetches a net from the tool rack, takes the oars of an unoccupied boat at a finished Pier and rows to a school.
 After setting the net, the worker rows back to the Pier while it fills. The boat remembers that float for the return trip.
@@ -2882,6 +2882,8 @@ The same sea, reach and fill checks apply to the worker. Lifting puts the net in
 The worker steps over the gunwale before casting off and again after mooring. They keep the boat occupied until they are ashore.
 Taking the duty away or ending the worker's shift sends them back with any catch aboard. A blocked return waits for a clear route and a free landing.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
+Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
+To bring a version 45 or 46 save forward, back it up and set the copy's top-level `Version` to `48`. Workers in that save start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 

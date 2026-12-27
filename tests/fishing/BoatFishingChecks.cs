@@ -7,7 +7,18 @@ using static BoatFishingSteps;
 internal static class BoatFishingChecks {
     internal static void Run(GameData data) {
         Test(CheckAssignedWorkerBringsARealNetCatchToStorage, data);
+        Test(CheckWorkerBringsBackAFullNetAfterTheSchoolMoves, data);
         Test(CheckPlayerAndWorkersWaitForTheOccupiedBoatAndRemovalReturnsItAfterReload, data);
+    }
+
+    private static void CheckWorkerBringsBackAFullNetAfterTheSchoolMoves(GameData data) {
+        var (world, pier, boat, rack, _, worker) = FishingYard(data);
+        var (net, wader) = LeaveNetAtScatteredSchool(world, pier, rack);
+        world.As(wader, () => world.SetDuty(worker, boat, JobKind.NetFishing, true));
+        SafeTick(world, 140, .05f, until: () => worker.FishingTrip == null && worker.Bag[FishingRod.RawFish] == 4);
+        Require(world.FishSchools.SchoolAt(FishingWater.Sea, net.Position) == null &&
+            world.FishNets.Deployed.Count == 0 && worker.FishingTrip == null && worker.Bag[FishingRod.RawFish] == 4,
+            $"the worker should bring this full net and catch ashore after the school has left, status {worker.Status}");
     }
 
     private static void CheckAssignedWorkerBringsARealNetCatchToStorage(GameData data) {
@@ -66,6 +77,11 @@ internal static class BoatFishingChecks {
         Require(worker.FishingTrip?.Phase == BoatFishingPhase.Outbound && worker.Tool == FishNets.Item,
             "reloading should put the worker and the same net aboard");
         world.SetDuty(worker, boat, JobKind.NetFishing, false);
+        world.Deserialize(world.Serialize());
+        boat = world.Find(boat.Id)!;
+        worker = world.Workers[0];
+        Require(worker.FishingTrip != null && !World.HasDuty(worker, boat.Id, JobKind.NetFishing),
+            "saving after cancellation should keep the return trip without restoring the duty");
         SafeTick(world, 25, .05f, until: () => worker.FishingTrip == null);
         Require(worker.FishingTrip == null && boat.Boat!.PierId == pier.Id && world.CanStand(worker.Pos),
             "removing the job offshore should send the worker back to a berth and put them safely ashore");

@@ -2257,8 +2257,8 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a version 43 save from Deer Hunting forward, back it up and change only the top-level `Version` to `45` in the copy.
-Existing downed deer in that save start with their full meat supply.
+To bring a version 45 or 46 save forward for Net fishing, back it up and set the copy's top-level `Version` to `48`.
+The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 
 The launcher keeps its Godot user-data directory under `.tools/xdg-data`.
