@@ -89,6 +89,7 @@ public sealed class WolfPatrols(World world) {
 
     private const int OpeningMinutesAfterDawn = (23 - 6) * 60;
     private const int MinutesEarlierPerMiss = 15;
+    private const float LastDepartureLead = 1f / GameData.MinutesPerDay;
     private const int ExtraDepartures = 8;
 
     /// <summary>The first departure due today, as a fraction of the day since dawn.</summary>
@@ -132,7 +133,10 @@ public sealed class WolfPatrols(World world) {
     internal void TickDens(float dt) {
         var (s, data) = (world.S, world.Data);
         float phase = world.DayPhase, opening = OpeningPhase;
-        if (phase >= opening && phase < data.WolfRetreatStarts) LetOutDueWolves((phase - opening) / (data.WolfRetreatStarts - opening));
+        if (phase >= opening && phase < data.WolfRetreatStarts) {
+            float lastDeparture = data.WolfRetreatStarts - LastDepartureLead;
+            LetOutDueWolves(Math.Min(1, (phase - opening) / (lastDeparture - opening)));
+        }
         for (int i = s.Wolves.Count - 1; i >= 0; i--) {
             var wolf = s.Wolves[i];
             // A guard out after a player in the caves is its den's to move; one out in the valley goes home once it has lost them.
@@ -178,7 +182,7 @@ public sealed class WolfPatrols(World world) {
         world.WolfDeer.Eat(dt);
     }
 
-    /// <summary>The first departures belong to the individual dens, followed by eight from randomly picked dens.</summary>
+    /// <summary>The first departures belong to the individual dens, followed by available pack wolves from randomly picked dens.</summary>
     private void LetOutDueWolves(float portion) {
         var (s, data) = (world.S, world.Data);
         int standing = DenMask & ~s.DensDestroyed;
@@ -186,7 +190,8 @@ public sealed class WolfPatrols(World world) {
         // A den that already sent out wolves keeps its slot if it falls during patrols.
         int scheduled = standing | s.DensOut;
         int dens = BitOperations.PopCount((uint)scheduled);
-        int slot = (int)(portion * (dens + ExtraDepartures));
+        int extras = CountExtraDepartures(standing);
+        int slot = (int)(portion * (dens + extras - 1));
         int dueDen = 0;
         for (int i = 0; i < Dens.Length && dueDen <= slot; i++) {
             if ((scheduled & 1 << i) == 0) continue;
@@ -198,11 +203,28 @@ public sealed class WolfPatrols(World world) {
             float heading = (float)wolfRandom.NextDouble() * MathF.Tau;
             for (int n = 0; n < data.WolvesPerDen; n++) LetOut(i, heading + n * MathF.Tau / data.WolvesPerDen);
         }
-        int extra = Math.Min(ExtraDepartures, slot - dens + 1);
+        int extra = slot - dens + 1;
         if (s.ExtraDepartureSlot < extra && RandomUnseenDen() is int den) {
             s.ExtraDepartureSlot = extra;
             LetOut(den, (float)wolfRandom.NextDouble() * MathF.Tau);
         }
+    }
+
+    /// <summary>Counts used extra departures and the pack wolves still available after each den's own departure.</summary>
+    private int CountExtraDepartures(int standing) {
+        var (s, data) = (world.S, world.Data);
+        int extra = s.ExtraDepartureSlot;
+        for (int den = 0; den < Dens.Length; den++) {
+            int bit = 1 << den;
+            if ((standing & bit) == 0) continue;
+            var (inside, pack, guarded) = DenPopulation(den);
+            if ((s.DensOut & bit) == 0) {
+                if (guarded && pack < PackPerDen) inside++;
+                inside -= data.WolvesPerDen;
+            }
+            extra += Math.Max(0, inside);
+        }
+        return Math.Min(ExtraDepartures, extra);
     }
 
     private void LookForPrey(Wolf wolf, Vector2 went) {
@@ -224,15 +246,23 @@ public sealed class WolfPatrols(World world) {
 
     /// <summary>A den's nightly new wolf, at its first scheduled departure: a guard if its own was killed, else one more of its pack up to its full number.</summary>
     private void Refill(int den) {
-        int pack = 0;
-        bool guarded = false;
-        foreach (var list in (ReadOnlySpan<List<Wolf>>)[world.S.DenWolves, world.S.Wolves])
-            foreach (var wolf in list) {
-                if (wolf.Den != den) continue;
-                if (wolf.Guard) guarded = true; else pack++;
-            }
+        var (_, pack, guarded) = DenPopulation(den);
         if (!guarded) Bear(den, guard: true);
         else if (pack < PackPerDen) Bear(den, guard: false);
+    }
+
+    private (int Inside, int Pack, bool Guarded) DenPopulation(int den) {
+        int inside = 0, outside = 0;
+        bool guarded = false;
+        foreach (var wolf in world.S.DenWolves) {
+            if (wolf.Den != den) continue;
+            if (wolf.Guard) guarded = true; else inside++;
+        }
+        foreach (var wolf in world.S.Wolves) {
+            if (wolf.Den != den) continue;
+            if (wolf.Guard) guarded = true; else outside++;
+        }
+        return (inside, inside + outside, guarded);
     }
 
     /// <summary>A new wolf inside a den, at full health.</summary>

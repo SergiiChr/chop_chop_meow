@@ -252,6 +252,8 @@ public static class WolfChecks {
         var world = EmptyWorld(data);
         world.Player = Terrain.Point(125, 0);
         KeepDeerInMountains(world);
+        Require(world.DenWolves.Count(wolf => !wolf.Guard) == 10 && world.DenWolves.Count(wolf => wolf.Guard) == 5,
+            "five stocked dens should each have two pack wolves and a guard");
         RunUntil(world, 17 * data.HourSeconds - 1);
         SafeTick(world, .5f);
         Require(world.Wolves.Count == 0, "on the first night the dens should stay quiet until 23:00");
@@ -259,12 +261,16 @@ public static class WolfChecks {
         Require(world.Wolves.Count == 1 && world.Wolves[0].Mode == WolfMode.Patrol && world.Wolves[0].Pos.DistanceTo(WolfPatrols.Dens[0].Door) < 4,
             "the first wolf should leave its den to patrol at 23:00");
 
-        // These whole minutes fall just after each of the other twelve evenly spaced departures in the six-hour window.
-        int[] minutesAfterOpening = [28, 56, 84, 111, 139, 167, 194, 222, 250, 277, 305, 333];
+        // Check every departure from the existing packs up to the last minute before the 05:00 retreat.
+        int[] minutesAfterOpening = [40, 80, 120, 160, 200, 240, 280, 320, 359];
         for (int i = 0; i < minutesAfterOpening.Length; i++) {
+            if (i == minutesAfterOpening.Length - 1) {
+                RunUntil(world, (17 + 358 / 60f) * data.HourSeconds);
+                Require(world.Wolves.Count == 9, "one of the ten pack wolves should still wait inside at 04:58");
+            }
             RunUntil(world, (17 + minutesAfterOpening[i] / 60f) * data.HourSeconds);
             SafeTick(world, .1f);
-            int expected = Math.Min(i + 2, 10);
+            int expected = i + 2;
             Require(world.Wolves.Count == expected, $"{minutesAfterOpening[i]} minutes after opening, {expected} wolves should be out but {world.Wolves.Count} are");
             if (i == 5) {
                 var reopened = EmptyWorld(data);
@@ -275,6 +281,9 @@ public static class WolfChecks {
             }
         }
         Require(world.DenWolves.Count == 5 && world.DenWolves.All(wolf => wolf.Guard), "after all ten pack wolves have left, the five guards should still be inside");
+        RunUntilPhase(world, data.WolfRetreatStarts);
+        SafeTick(world, .1f);
+        Require(world.Wolves.All(wolf => wolf.Mode == WolfMode.Home), "the pack wolves still outside should head home at 05:00");
     }
 
     private static void CheckWolvesAreNoStrongerOnLaterNights(GameData data) {

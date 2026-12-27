@@ -232,7 +232,7 @@ public static class AllocationChecks {
 
     private static void CheckPatrollingWolvesAllocateNothing(GameData data) {
         var world = new World(data);
-        RunUntilPhase(world, 18.9f / 24);
+        RunUntilPhase(world, (19 + 50f / 60) / 24);
         SafeTick(world, .1f);
         Require(world.Wolves.Count == 5, "the allocation check needs five wolves out on patrol");
         // A new wolf allocates once on departure. Measure the patrols between departures.

@@ -1861,7 +1861,7 @@ Use the right mouse button on a downed, unguarded deer from within reach to reco
 ## Wolves and night
 
 The five wolf dens at the foot of the mountains normally start letting wolves out at 23:00.
-The dens let wolves from their packs out over the patrol window. They start heading home at 05:00.
+The dens space out the pack wolves available to patrol, up to the last minute before they start heading home at 05:00.
 At dawn, the valley's wolves are counted as fed if any of them ate deer meat, including from a deer you killed.
 A fed night puts the next opening back at 23:00. Each night without a deer meal brings it forward by another fifteen minutes, and after enough misses the wolves can come out in daylight.
 The same wolves live in the dens night after night: a wolf you kill is missing until its den raises a new one, one a night, up to two in each den's pack.

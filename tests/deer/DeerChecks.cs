@@ -32,8 +32,8 @@ public static class DeerChecks {
     private static void CheckOnlyTwoDeerVisitWithTheWolvesOutAndMoreStayWhenTheirNumbersFall(GameData data) {
         var world = EmptyWorld(data);
         world.Player = Terrain.Point(125, 0);
-        // By 00:54 all five dens are due to send their first wolf and the extra departures have yet to begin.
-        RunUntilPhase(world, 18.9f / 24);
+        // By 01:50 all five dens are due to send their first wolf and the extra departures have yet to begin.
+        RunUntilPhase(world, (19 + 50f / 60) / 24);
         SafeTick(world, .1f);
         int visiting = world.Deer.Herd.Count(deer => deer.Activity != DeerActivity.Downed);
         Require(world.Wolves.Count == 5 && visiting is 1 or 2,

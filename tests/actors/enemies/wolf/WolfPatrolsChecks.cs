@@ -22,7 +22,7 @@ public static class WolfPatrolsChecks {
         Require(world.DenWolves.Count == full && world.Wolves.Count == 0, $"by day every den should hold its {WolfPatrols.PackPerDen} wolves and its guard, held {world.DenWolves.Count} with {world.Wolves.Count} out");
         // Far from every den, so none is in sight to keep its wolves in.
         world.Player = new Godot.Vector2(110, 110);
-        RunUntilPhase(world, 18.9f / 24);
+        RunUntilPhase(world, (19 + 50f / 60) / 24);
         SafeTick(world, .1f);
         Require(world.Wolves.Count == dens && world.Wolves.All(wolf => !wolf.Guard) && world.DenWolves.Count == full - dens,
             $"one of each den's pack should come out and the guards stay in, but {world.Wolves.Count} came out");
