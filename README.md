@@ -2286,6 +2286,7 @@ A save is written beside the one it replaces and takes its place only once it is
 A save from another version of the game is refused, never converted.
 To bring a version 45, 46, 47 or 48 save forward, back it up and set the copy's top-level `Version` to `49`.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
+For a version 49 save or a version 51 Sawing station preview save, back it up and change only the top-level `Version` to `53` in the copy.
 F5 and F9 quick save and load to the current slot.
 
 The launcher keeps its Godot user-data directory under `.tools/xdg-data`.
