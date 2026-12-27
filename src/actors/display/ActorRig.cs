@@ -83,6 +83,7 @@ public sealed class ActorRig {
     };
     /// <summary>The ordinary eyes and brows, which close-ups can replace without changing the rig.</summary>
     internal Node3D FaceMarks { get; }
+    private bool eyesClosed;
     /// <summary>The player's backpack and its straps, which a film hides before the journey starts; null on other skins.</summary>
     public Node3D? Pack { get; private set; }
     /// <summary>The pack itself, without the straps on the torso.</summary>
@@ -839,9 +840,15 @@ public sealed class ActorRig {
     /// <summary>The last body pose drawn, including work, carried items and flinches.</summary>
     internal Pose ShownPose { get; private set; }
 
-    public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false) {
+    public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false, bool closeEyes = false) {
         ShownPose = pose;
         ShowTorso(pose);
+        if (eyesClosed != closeEyes) {
+            eyesClosed = closeEyes;
+            float open = eyesClosed ? .2f : 1;
+            FaceMarks.Scale = new Vector3(1, open, 1);
+            FaceMarks.Position = Vector3.Up * (EyePoint.Y * (1 - open));
+        }
         shoulderL.RotationDegrees = new Vector3(-pose.RaiseL, 0, pose.OutL);
         shoulderR.RotationDegrees = new Vector3(-pose.RaiseR, 0, -pose.OutR);
         elbowL.RotationDegrees = new Vector3(-pose.ElbowL, 0, 0);

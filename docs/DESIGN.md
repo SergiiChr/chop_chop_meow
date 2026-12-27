@@ -121,6 +121,9 @@ The relative scale runs from −1 to 1 with 0 at comfort. `World.Temperature` gi
 `PlayerTemperature` includes the level, sun exposure, temperature exposure, trend and cause of temperature collapse.
 `TemperatureCollapse` counts continuous summer sunlight at the temperature gauge's rate, fastest during the three hours centred on solar noon. Shade resets the count before collapse.
 Three hours at the peak rate knock the player unconscious. One further hour of direct sun after collapse kills them through the ordinary death and recovery flow.
+On foot, the player's knees buckle and one hand reaches the ground as the hip lands.
+The shoulder follows and the player lies on one side, eyes closed, with a slight rise and fall of the chest.
+An unconscious player already present on load or join appears lying down.
 The heat-collapse status appears with the messages at the top of the screen. An overheating death posts “You died from overheating.”
 The post-collapse exposure clock pauses in shade, shelter or night. Body temperature moves toward the middle of the gauge in safety, where the player wakes.
 Winter outdoor exposure cools the player. Cold collapse uses the same recovery, with a burning campfire or cabin as the source of warmth. The cold onset and lethal durations are only set in test fixtures.
@@ -168,6 +171,7 @@ Simulation and data:
 | `src/actors/player/temperature/model/PlayerTemperature.cs`, `src/actors/player/temperature/model/SunShade.cs` | Per-player temperature, sun exposure and the direction temperature is moving |
 | `src/actors/player/temperature/model/TemperatureCollapse.cs` | Exposure clocks, temperature collapse, recovery and the position hook for rescue |
 | `src/actors/player/temperature/display/TemperatureGauge.cs` | The HUD vial for body temperature, its trend triangle and tooltip |
+| `src/actors/player/temperature/display/TemperatureCollapseView.cs` | The fall and resting pose of a player unconscious from heat or cold |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |

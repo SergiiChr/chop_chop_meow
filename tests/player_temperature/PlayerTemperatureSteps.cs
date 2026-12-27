@@ -23,6 +23,9 @@ internal static class PlayerTemperatureSteps {
         return world;
     }
 
+    internal static bool RestingOnGround(ActorRig rig, float floor) =>
+        rig.Head.GlobalPosition.Y < floor + .32f && rig.Root.ToGlobal(rig.Fist(false)).Y < floor + .09f;
+
     /// <summary>Uses short fixture timings to exercise cold collapse while ordinary winter play has no collapse timing.</summary>
     internal static World WithDangerousCold(GameData data) {
         var world = EmptyWorld(data);

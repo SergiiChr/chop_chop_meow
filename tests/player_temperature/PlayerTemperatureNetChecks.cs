@@ -35,6 +35,8 @@ public partial class Game {
         SkipClock(Hosted, -1.5f * Hosted.Data.HourSeconds);
         SafeTick(Hosted, 3 * Hosted.Data.HourSeconds + .25f, step: .25f);
         Require(guest.TemperatureReading.Collapse == TemperatureCollapseCause.Heat, "the host should knock out the exposed guest");
+        await Until(() => view.RigOf(guest.Id) is ActorRig rig && RestingOnGround(rig, world.WalkingHeight(sunny)),
+            "the host seeing the guest's head and trailing hand settle near the ground");
         await Signaled("guest-saw-collapse");
         Require(guest.Pos == sunny, "continued movement reports must leave the guest where they collapsed");
         Require(Hosted.TemperatureCollapse.TryMove(guest.Id, Vector2.Zero, cabin.Id), "server rescue should move the same guest into the cabin");
@@ -60,6 +62,8 @@ public partial class Game {
             "the guest seeing only the collapse status in the top messages");
         var downedAt = world.Player;
         await Holding(Key.W, () => Seconds(.5));
+        await Until(() => RestingOnGround(view.PlayerRig, world.WalkingHeight(downedAt)),
+            "the guest seeing their own head and trailing hand settle near the ground");
         Require(world.Player == downedAt && world.Downed, "walking input should leave the collapsed guest in place");
         Signal("guest-saw-collapse");
         await Until(() => world.Sheltered != 0 && world.Player != downedAt && world.Temperature.Recovering && heatCollapseMessage.Visible

@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using ChopChopMeow;
 using Godot;
@@ -12,6 +13,7 @@ public static class PlayerTemperatureChecks {
         Test(CheckTreeShadowReachesAStationaryPlayer, data);
         Test(CheckMountainShadowReachesAStationaryPlayer, data);
         Test(CheckThreeHoursOfPeakSunKnockThePlayerOut, data);
+        Test(CheckCollapseSettlesOntoOneSide);
         Test(CheckShadeBreaksUninterruptedExposure, data);
         Test(CheckOneMoreHourOfSunKillsAfterRepeatedLoads, data);
         Test(CheckAMovingShadowRecoversACollapsedPlayer, data);
@@ -24,6 +26,41 @@ public static class PlayerTemperatureChecks {
         Test(CheckHostAndGuestKeepTheirOwnTemperatureAfterLoading, data);
         Test(CheckWinterExposureCoolsThePlayer, data);
         Test(CheckTemperatureUpdatesAllocateNothing, data);
+    }
+
+    private static void CheckCollapseSettlesOntoOneSide() {
+        var rig = new ActorRig(ActorSkin.Player);
+        var actor = new ActorState();
+        try {
+            var support = Vector3.Zero;
+            for (int frame = 0; frame <= 270; frame++) {
+                actor.Update(Vector2.Zero, ActorAction.FallBack, Vector2.Down, 1f / 60);
+                TemperatureCollapseView.Draw(rig, actor, Vector3.Zero, frame / 60f, false);
+                var root = rig.Root.Transform;
+                foreach (bool left in (ReadOnlySpan<bool>)[true, false]) {
+                    var (toe, heel) = rig.BootSole(left);
+                    var hand = root * rig.Fist(left);
+                    Require((root * toe).Y >= -.01f && (root * heel).Y >= -.01f && hand.Y >= .025f,
+                        $"a collapsing player should keep boots and hands above ground at frame {frame}");
+                    if (frame < 30) Require((root * heel).DistanceTo(new Vector3(left ? .09f : -.09f, 0, -.065f)) < .005f,
+                        $"a boot bearing weight should stay planted at frame {frame}");
+                    if (frame >= 90) Require(hand.Y < .07f, $"both hands should settle on the ground after collapse, got {hand}");
+                }
+                var lowerHand = root * rig.Fist(true);
+                if (frame == 45) {
+                    support = lowerHand;
+                    Require(support.Y < .06f && (root * rig.Fist(false)).Y > .3f, "one hand should land before the other");
+                }
+                if (frame > 45) Require(lowerHand.DistanceTo(support) < .005f, "the lower hand should stay put as the shoulder settles");
+                if (frame < 90) continue;
+                var lower = root * rig.KneeJoint(true);
+                var upper = root * rig.KneeJoint(false);
+                Require(lower.Y is > .06f and < .1f && upper.Y > .17f && upper.X - lower.X > .12f,
+                    $"the player should rest on one side with the upper knee folded forward, got {lower} and {upper}");
+            }
+            rig.Show(new Pose(), null, false);
+            Require(rig.FaceMarks.Scale == Vector3.One && rig.FaceMarks.Position == Vector3.Zero, "the eyes should open again after collapse");
+        } finally { rig.Root.Free(); }
     }
 
     private static void CheckCabinShadowReachesAStationaryPlayer(GameData data) {
