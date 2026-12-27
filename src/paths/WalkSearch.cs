@@ -152,7 +152,8 @@ internal sealed class WalkSearch(World world) {
                 }
                 if (kind == ThingKind.SulfurQuarry) {
                     foreach (var rock in SulfurQuarry.RockCenters) AddObstacle(thing, thing.ToWorld(rock), SulfurQuarry.RockRadius);
-                    AddObstacle(thing, thing.ToWorld(SulfurQuarry.Bin), SulfurQuarry.BinRadius);
+                    foreach (var rail in SulfurQuarry.RailCenters) AddObstacle(thing, thing.ToWorld(rail), SulfurQuarry.RailRadius);
+                    AddObstacle(thing, thing.ToWorld(SulfurQuarry.Pallet), SulfurQuarry.PalletRadius);
                     continue;
                 }
                 AddObstacle(thing, thing.Pos, radius);

@@ -825,7 +825,7 @@ public partial class WorldView : Node3D {
             at = at.Round();
             return true;
         }
-        if (height == null && PickingCraterFloor && VolcanoCrater.RayFloor(origin, direction, World.SulfurQuarry.Center, out at)) return true;
+        if (height == null && PickingCraterFloor && VolcanoCrater.RayFloor(origin, direction, World.SulfurQuarry.Site, out at)) return true;
         return GroundPoint(origin, direction, height ?? (belowShown ? World.Caves.Floor : 0), out at);
     }
 
@@ -895,8 +895,9 @@ public partial class WorldView : Node3D {
 
     private bool RayQuarry(Vector3 origin, Vector3 direction, Thing quarry, out float distance) {
         origin -= Vector3.Up * RestsAt(quarry).Y;
-        var bin = new Hit(SulfurQuarry.BinRadius, 0, SulfurQuarry.BinHeight);
-        RayCylinder(origin, direction, quarry.ToWorld(SulfurQuarry.Bin), bin, out distance);
+        float bottom = SulfurQuarry.Rise(quarry, SulfurQuarry.Pallet);
+        var pallet = new Hit(SulfurQuarry.PalletRadius, bottom, bottom + PileShape.PalletTop + (quarry.Output?[SulfurDeposit.Item] > 0 ? .44f : 0));
+        RayCylinder(origin, direction, quarry.ToWorld(SulfurQuarry.Pallet), pallet, out distance);
         foreach (var rock in SulfurQuarry.RockCenters) {
             float scale = SulfurQuarryProp.BankScale(Mathf.RadToDeg(Vector2.Up.AngleTo(rock)));
             var bank = new Hit(SulfurQuarry.RockRadius, 0, SulfurQuarryProp.CutHeight * scale);
@@ -1550,11 +1551,11 @@ public partial class WorldView : Node3D {
                 ? FinishLogSwing(-worker.Id, worker.Pos, ref work, ref facing, ref assignment) : null;
             var workerAt = workerSplit?.StandAt(worker.Pos) ?? worker.Pos;
             bool quarryWork = assignment?.Kind == ThingKind.SulfurQuarry && work is ActorAction.SteelMine or ActorAction.PickUp;
-            bool quarryDrop = quarryWork && SulfurQuarry.DroppingAtBin(worker);
-            bool quarryCarry = assignment?.Kind == ThingKind.SulfurQuarry && SulfurQuarry.CarryingToBin(worker) && work == ActorAction.Carry;
+            bool quarryDrop = quarryWork && SulfurQuarry.DroppingAtPallet(worker);
+            bool quarryCarry = assignment?.Kind == ThingKind.SulfurQuarry && SulfurQuarry.CarryingToPallet(worker) && work == ActorAction.Carry;
             int sulfurLoad = work == ActorAction.Carry ? worker.Bag[SulfurDeposit.Item] : 0;
             if (quarryCarry) facing = worker.Pos;
-            if (quarryWork) facing = quarryDrop ? assignment!.ToWorld(SulfurQuarry.Bin) : SulfurQuarry.Strike(assignment!, worker.Pos);
+            if (quarryWork) facing = quarryDrop ? assignment!.ToWorld(SulfurQuarry.Pallet) : SulfurQuarry.Strike(assignment!, worker.Pos);
             bool pickingTunnel = work == ActorAction.SteelMine && assignment?.Kind == ThingKind.Tunnel;
             state.Wade(deck == null ? Wading.Share(World.WaterDepth(worker.Pos)) : 0, dt);
             state.Update(workerAt, work, facing, dt, backing: carried != null || aboard || atRubble || workerSplit != null, swingAim: pickingTunnel ? TunnelTerrain.Inward : null,
@@ -2762,7 +2763,7 @@ public partial class WorldView : Node3D {
                 prop.Body.Transform = spin.Translated(along) * new Transform3D(chip.Rest, Vector3.Zero);
                 break;
             case SulfurQuarryProp quarry when live:
-                quarry.ShowStock(t.Output?[SulfurDeposit.Item] ?? 0);
+                quarry.ShowStock(t.Output?[SulfurDeposit.Item] ?? 0, World.Data);
                 break;
             case SulfurDepositProp deposit when !still:
                 deposit.ShowStock(t.Remaining);

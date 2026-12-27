@@ -1489,12 +1489,12 @@ Their Sulfur runs out as you gather it.
 
 ## Sulfur quarry
 
-Choose **Sulfur quarry** in Building plans once you are on the crater floor. Leave room for the crew to enter beside the bin.
-Round terraces step down into the crater floor. Up to three miners work separate parts of the inner rock face, breaking Sulfur out of its exposed layers and carrying the pieces to the bin.
+Choose **Sulfur quarry** in Building plans once you are on the crater floor. Leave room for the ramps and the pallet beside them.
+Timber braces shore up the round terraces. Up to three miners work separate parts of the inner rock face, break Sulfur out of its exposed layers and carry the pieces up the ramps to the pallet.
 The quarry continues producing after the two hand deposits run out.
 
-Take Sulfur from the quarry's output or assign a worker to **Haul** it to storage that accepts Sulfur.
-When the bin fills, a miner can take a load down the stairs to accepting storage. Once there's room in the bin, the crew can keep working.
+Select the pile on the pallet or the quarry to take Sulfur, or assign a worker to **Haul** it to storage that accepts Sulfur.
+When the pallet fills, a miner can take a load down the stairs to accepting storage. Once there's room on the pallet, the crew can keep working.
 Black powder now requires Sulfur. Hand crafting already paid for under the earlier recipe keeps its place in the queue, and canceling a waiting batch returns what you paid.
 A bench batch already underway can finish. Waiting bench orders need Sulfur in their input slots before they can start.
 

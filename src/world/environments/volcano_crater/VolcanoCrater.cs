@@ -87,7 +87,7 @@ internal sealed class VolcanoCrater(SulfurQuarry quarry) : IWalkingSurface {
     }
 
     /// <summary>Finds where a downward overhead ray meets the crater's walkable floor.</summary>
-    internal static bool RayFloor(Vector3 origin, Vector3 direction, Vector2? cut, out Vector2 at) {
+    internal static bool RayFloor(Vector3 origin, Vector3 direction, Thing? cut, out Vector2 at) {
         at = default;
         if (direction.Y >= -1e-5f || origin.Y < EntranceHeight) return false;
         float near = (EntranceHeight - origin.Y) / direction.Y;
@@ -105,13 +105,13 @@ internal sealed class VolcanoCrater(SulfurQuarry quarry) : IWalkingSurface {
         return FloorAt(at).HasValue;
     }
 
-    private static float Ground(Vector2 at, Vector2? cut, float original) =>
-        cut is Vector2 center ? SulfurQuarry.CutHeight(at, center, original) : original;
+    private static float Ground(Vector2 at, Thing? cut, float original) =>
+        cut != null ? SulfurQuarry.WalkHeight(at, cut, original) : original;
 
     float? IWalkingSurface.HeightAt(Vector2 at, out bool nearby) {
         var floor = FloorAt(at);
         nearby = floor.HasValue;
-        return floor.HasValue ? Ground(at, quarry.Center, floor.Value) : null;
+        return floor.HasValue ? Ground(at, quarry.Site, floor.Value) : null;
     }
 
     /// <summary>The natural rock surface. Only the player's carved segments cut treads into it.</summary>

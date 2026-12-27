@@ -224,6 +224,10 @@ public sealed class Construction(World world) {
     }
 
     private static bool TooClose(Thing t, ThingKind kind, Vector2 at, float rotation) {
+        if (kind == ThingKind.SulfurQuarry && t.Pos.DistanceTo(at + SulfurQuarry.Pallet.Rotated(rotation))
+            < SulfurQuarry.PalletRadius + (t.IsResource ? ResourceRoom : World.Footprint(t.Kind))) return true;
+        if (t.Kind == ThingKind.SulfurQuarry && at.DistanceTo(t.ToWorld(SulfurQuarry.Pallet))
+            < SulfurQuarry.PalletRadius + World.Footprint(kind)) return true;
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, at, rotation);
         if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, t)
             || t.Kind == ThingKind.Tree && WorkshopSite.Reserves(at, rotation, t.Pos, TreePlanting.TrunkRadius(t.Id, t.TreeStage));

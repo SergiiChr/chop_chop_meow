@@ -136,7 +136,7 @@ internal static class VolcanoCraterReview {
             int stored = chest.Inventory[SulfurDeposit.Item];
             if (stored < expected) {
                 var jobs = string.Join(", ", world.Workers.Select(w => $"{w.Name} at {w.Pos} with {w.Bag[SulfurDeposit.Item]}: {w.Status}"));
-                throw new InvalidOperationException($"The quarry crew delivered only {stored} Sulfur, with {quarry.Output![SulfurDeposit.Item]} in the bin. {jobs}");
+                throw new InvalidOperationException($"The quarry crew delivered only {stored} Sulfur, with {quarry.Output![SulfurDeposit.Item]} on the pallet. {jobs}");
             }
             GD.Print($"Quarry review: {stored} Sulfur in valley storage from staffed production.");
             world.Player = valley + Vector2.Right;

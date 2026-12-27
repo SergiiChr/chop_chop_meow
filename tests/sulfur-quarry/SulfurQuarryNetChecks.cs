@@ -49,10 +49,10 @@ public partial class Game {
         await Until(() => world.Workers.Any(w => w.Assignment == quarry.Id && w.WorkState == WorkerWorkState.QuarryCollecting
             && w.Timer > SulfurQuarry.BreakSeconds && w.Timer < SulfurQuarry.CarryStart),
             "the guest receiving the distinct collection movement");
-        await Until(() => world.Workers.Any(w => w.Assignment == quarry.Id && SulfurQuarry.CarryingToBin(w)),
-            "the guest seeing the miner walk to the bin with Sulfur");
-        await Until(() => world.Workers.Any(w => w.Assignment == quarry.Id && SulfurQuarry.DroppingAtBin(w)),
-            "the guest seeing the miner unload into the bin");
+        await Until(() => world.Workers.Any(w => w.Assignment == quarry.Id && SulfurQuarry.CarryingToPallet(w)),
+            "the guest seeing the miner walk to the pallet with Sulfur");
+        await Until(() => world.Workers.Any(w => w.Assignment == quarry.Id && SulfurQuarry.DroppingAtPallet(w)),
+            "the guest seeing the miner unload onto the pallet");
         await Until(() => quarry.Output![SulfurDeposit.Item] > 0, "the guest receiving the Sulfur completed by the crew");
         await CloseWithEsc();
         Signal("sulfur-quarry-work-seen");

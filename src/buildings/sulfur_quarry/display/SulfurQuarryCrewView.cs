@@ -2,7 +2,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Follows the Sulfur from the seam into the worker's hands and down into the bin.</summary>
+/// <summary>Follows the Sulfur from the seam into the worker's hands and down onto the pallet.</summary>
 internal sealed class SulfurQuarryCrewView {
     private const float Grasp = .33f, Release = .63f;
     private readonly ActorRig rig;
@@ -24,8 +24,9 @@ internal sealed class SulfurQuarryCrewView {
 
     internal void Drop(World world, Thing quarry, ActorState state, float phase) {
         var inverse = AtGround(world, state);
-        var bin = quarry.ToWorld(SulfurQuarry.Bin);
-        var end = inverse * WorldView.To3(bin, world.WalkingHeight(quarry.Pos) + SulfurQuarry.BinHeight);
+        var pallet = quarry.ToWorld(SulfurQuarry.Pallet);
+        var near = pallet.MoveToward(state.Position, .25f);
+        var end = inverse * WorldView.To3(near, world.WalkingHeight(pallet) + PileShape.PalletTop + .17f);
         rig.Show(state.AtWork(ActorAnimation.LiftRock(phase, end, Release)), null, false);
         float fall = Mathf.SmoothStep(Release, .93f, phase);
         Show(Grip().Lerp(end, fall), .77f);

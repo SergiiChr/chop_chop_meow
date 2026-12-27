@@ -12,9 +12,11 @@ public enum Lay { Neat, Rows, Loose, Mound }
 /// <see cref="ItemShape"/>, and where the pieces go on a pad of a given size.
 /// </summary>
 internal static class PileShape {
-    private static ArrayMesh? yard, pileBase, compostBase, farmFrame, stack;
+    private static ArrayMesh? yard, pallet, pileBase, compostBase, farmFrame, stack;
     private static int? heapTriangleBudget;
-    private const float PalletScale = .5f, PalletTop = .18f;
+    private const float PalletScale = .5f;
+    public const float PalletTop = .18f;
+    public static Mesh Pallet => pallet ??= BuildPallet();
     public const float BoardTop = PalletScale * PalletTop;
     public static Mesh Yard => yard ??= BuildYard();
     public static Mesh Base => pileBase ??= BuildBase();
@@ -153,12 +155,11 @@ internal static class PileShape {
 
     private static ArrayMesh BuildBase() {
         var s = Begin();
-        var pallet = BuildPallet();
         var basis = Basis.FromScale(Vector3.One * PalletScale);
         const float center = Construction.ZoneSize / 4;
         foreach (float x in new[] { -center, center })
             foreach (float z in new[] { -center, center })
-                s.AppendFrom(pallet, 0, new Transform3D(basis, new Vector3(x, 0, z)));
+                s.AppendFrom(Pallet, 0, new Transform3D(basis, new Vector3(x, 0, z)));
         return s.Commit();
     }
 

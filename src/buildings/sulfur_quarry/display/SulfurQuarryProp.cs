@@ -4,22 +4,56 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>Round terraces through the volcanic layers, with an opening beside the slatted output bin.</summary>
+/// <summary>Round terraces through the volcanic layers, with braced walls and twin ramps leading to the pallet.</summary>
 internal sealed class SulfurQuarryProp : Prop {
     internal const float CutHeight = 1.54f;
     private static readonly Material Rock = Vertex(Surface.Stone, .96f);
     private static ArrayMesh? bank;
-    private readonly Node3D stock;
-    private int shown = -1;
+    private readonly StockPile stock;
 
-    internal SulfurQuarryProp() {
+    internal SulfurQuarryProp(Thing quarry) {
         Add(Body, bank ??= CutBank(), Rock, Vector3.Zero);
-        var bin = WorldView.To3(SulfurQuarry.Bin);
-        Add(Body, CrateShape.Body, CrateShape.Timber, bin).Scale = new Vector3(1.23f, .69f, .78f);
-        stock = Pivot(Body, bin + Vector3.Up * .1f);
-        for (int i = -1; i <= 1; i++)
-            Add(stock, SulfurDepositProp.Piece, SulfurDepositProp.Sulfur, new Vector3(i * .17f, 0, 0),
-                new Vector3(0, i * 33, 0)).Scale = Vector3.One * .58f;
+        foreach (float angle in new[] { -112, -39, 34, 113 }) Support(angle);
+        Ramps(quarry);
+        var pallet = WorldView.To3(SulfurQuarry.Pallet, SulfurQuarry.Rise(quarry, SulfurQuarry.Pallet));
+        Add(Body, PileShape.Pallet, PileShape.Timber, pallet, scale: new Vector3(.37f, 1, .39f));
+        var pile = Pivot(Body, pallet + Vector3.Up * PileShape.PalletTop);
+        pile.Scale = new Vector3(.86f, 2, .92f);
+        stock = new StockPile(pile, Vector3.Zero, new Vector2(1.12f, 1.05f), 450, 2.12f);
+    }
+
+    private void Support(float angle) {
+        var frame = Pivot(Body, WorldView.To3(SulfurQuarry.AroundBank(angle) * 1.79f), new Vector3(0, -angle, 0));
+        var post = Wood("804929");
+        var brace = Wood("bc8347");
+        foreach (int side in new[] { -1, 1 }) {
+            Box(frame, new(.15f, 1.04f, .17f), new(side * .44f, 1.05f, 0), post);
+            Box(frame, new(.10f, .58f, .11f), new(side * .28f, 1.26f, .10f), brace, new(0, 0, side * 43));
+            Box(frame, new(.075f, .20f, .25f), new(side * .44f, 1.59f, 0), Metal("514539", .7f, .4f));
+        }
+        Box(frame, new(1.25f, .16f, .23f), new(0, 1.59f, 0), brace);
+    }
+
+    private void Ramps(Thing quarry) {
+        const float length = SulfurQuarry.RampEnd - SulfurQuarry.RampStart;
+        const float width = SulfurQuarry.RampHalfWidth;
+        var ramps = Pivot(Body, new Vector3(0, 0, SulfurQuarry.RampStart));
+        // Shear the deck up to the landing so its posts stay upright on every slope.
+        ramps.Basis = new Basis(Vector3.Right, Vector3.Up, new Vector3(0, SulfurQuarry.RampRise(quarry) / length, 1));
+        var timber = Wood("71422b");
+        var light = Wood("daaa6c");
+        var dark = Wood("b47d47");
+        foreach (int side in new[] { -1, 1 }) {
+            float edge = side * width;
+            Box(ramps, new(.13f, .18f, length), new(edge, -.15f, length / 2), timber);
+            for (int i = 0; i < 9; i++)
+                Box(ramps, new(width - .04f, .09f, length / 9 - .026f), new(side * width / 2, -.045f, (i + .5f) * length / 9),
+                    (i + side) % 3 == 0 ? light : dark);
+            foreach (float z in new[] { SulfurQuarry.RailStart, SulfurQuarry.RailEnd })
+                Box(ramps, new(.10f, .80f, .10f), new(edge, .18f, z - SulfurQuarry.RampStart), timber);
+            Box(ramps, new(.12f, .09f, 1.30f), new(edge, .58f, .70f), light);
+        }
+        Box(ramps, new(.17f, .17f, length), new(0, -.14f, length / 2), timber);
     }
 
     internal static float BankScale(float degrees) => 1 - .58f * Mathf.SmoothStep(85, SulfurQuarry.BankSweep, Mathf.Abs(degrees));
@@ -36,7 +70,7 @@ internal sealed class SulfurQuarryProp : Prop {
             (1.14f, 2.37f, "927866"), (1.24f, 2.40f, "ae9779"), (1.32f, 2.59f, "887260"),
             (1.18f, 2.78f, "786453"), (.61f, 3.10f, "66554b")
         ];
-        const int cuts = 32;
+        const int cuts = 23;
         var last = new Vector3[profile.Length];
         var next = new Vector3[profile.Length];
         for (int column = 0; column <= cuts; column++) {
@@ -120,10 +154,5 @@ internal sealed class SulfurQuarryProp : Prop {
         }
     }
 
-    internal void ShowStock(int count) {
-        if (count == shown) return;
-        shown = count;
-        stock.Visible = count > 0;
-        stock.Scale = new Vector3(Mathf.Lerp(.42f, 1, count / (float)Worker.BagStack), Mathf.Lerp(.40f, 1.3f, count / (float)Worker.BagStack), 1);
-    }
+    internal void ShowStock(int count, GameData data) => stock.Fill(SulfurDeposit.Item, count / (float)Worker.BagStack, data);
 }

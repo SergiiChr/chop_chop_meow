@@ -499,7 +499,7 @@ public static class WorldModels {
             case ThingKind.Tin: prop = new Prop(); Rocks(prop.Body, t.Id, "858882", "b9bcb4", "e6e8e2"); break;
             case ThingKind.Saltpeter: prop = new Prop(); Add(prop.Body, SaltpeterShape.Seam(t.Id, SaltpeterShape.Wall(t)), SaltpeterShape.InWall, Vector3.Zero); break;
             case ThingKind.SulfurDeposit: prop = new SulfurDepositProp(t); break;
-            case ThingKind.SulfurQuarry: prop = new SulfurQuarryProp(); break;
+            case ThingKind.SulfurQuarry: prop = new SulfurQuarryProp(t); break;
             case ThingKind.LooseCoal: prop = new LooseProp(); Add(prop.Body, NatureShape.Lumps(t.Id % NatureShape.Variants, 1), NatureShape.CoalRock, Vector3.Zero); break;
             case ThingKind.LooseSaltpeter: prop = new LooseProp(); Add(prop.Body, SaltpeterShape.Piece, SaltpeterShape.Material, Vector3.Zero, new Vector3(0, t.Id * 47 % 360, 0)); break;
             case ThingKind.ExplosiveCharge: prop = new ChargeProp(); break;
@@ -656,7 +656,7 @@ public static class WorldModels {
             case ForgeProp forge: forge.Glow.Visible = false; break;
             case FarmProp farm: farm.ShowCrop(Farms.RipeLook); break;
             case PileProp pile: pile.Stock.Fill("wood", 1, data); break;
-            case SulfurQuarryProp quarry: quarry.ShowStock(Worker.BagStack); break;
+            case SulfurQuarryProp quarry: quarry.ShowStock(Worker.BagStack, data); break;
             case PackerProp packer: packer.Stock.Fill("bread", 1, data); break;
         }
         return built.Root;
