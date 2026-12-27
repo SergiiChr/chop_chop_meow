@@ -1038,6 +1038,7 @@ On delivery the world mounts its remaining Wood on the frame. Taking down the st
 
 The server records one operator at each end in `SawingState`, with player and worker IDs distinguished by their sign.
 The `Saw` job walks a worker to a free end. A player can walk to one from the station page.
+Taking an end keeps the player from hand crafting or working a nearby station by standing within reach.
 A cut advances once per tick when two people are at their ends. The mounted Log and its unfinished cut save, and loading releases both grips.
 The same state tells every window how far to draw the shared blade through the Log and where all four hands hold it.
 The station puts loose Wood planks alongside its frame with the yield of the original Log.

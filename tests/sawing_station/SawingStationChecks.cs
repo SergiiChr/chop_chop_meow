@@ -15,6 +15,7 @@ internal static class SawingStationChecks {
         Test(CheckCanceledStationDeliveryReleasesTheLogAndFrame, data);
         Test(CheckCrewDeliversAWholeLogAndBothWorkersSaw, data);
         Test(CheckTwoPlayersSawFromOppositeEnds, data);
+        Test(CheckTakingTheJointSawPausesWorkAtAnAdjacentAnvil, data);
         Test(CheckAnInterruptedJointCutSurvivesLoading, data);
         Test(d => SawingThroughput.Compare(d, Clearing), data);
     }
@@ -137,6 +138,56 @@ internal static class SawingStationChecks {
         Advance(world, 5, () => station.Sawing.LogWood == 0);
         Require(world.ThingsOf(ThingKind.LoosePlanks)[0].Remaining == 20,
             "two players on opposite ends should produce a single stack of twenty Wood planks");
+    }
+
+    private static void CheckTakingTheJointSawPausesWorkAtAnAdjacentAnvil(GameData data) {
+        var world = EmptyWorld(data);
+        var station = PlaceSawingStation(world, Clearing);
+        var grip = SawingStation.Stand(station, 0);
+        var anvilAt = grip + Vector2.Left * 1.25f;
+        world.Player = anvilAt + Vector2.Left * 2;
+        Give(world, data.Buildings[ThingKind.Anvil].Cost);
+        Require(world.Construction.Build(ThingKind.Anvil, anvilAt) is Thing, "the Anvil must be legal beside the joint saw");
+        var anvil = world.ThingsOf(ThingKind.Anvil)[0];
+        SlotPlainestTools(world, anvil);
+        var stock = Clearing + Vector2.Right * 5;
+        var log = world.Add(ThingKind.Log, stock, 21, Mathf.Pi / 2);
+        world.Player = stock;
+        AddWorker(world, stock + Vector2.Up * 2);
+        AddWorker(world, stock + Vector2.Down * 2);
+        DeliverLog(world, station, log, false);
+        world.Player = grip;
+        Require(world.AtStation(anvil), "the operator at the joint saw must also be in hammering reach of the Anvil");
+        Give(world, "steel_bar");
+        world.QueueBatch(anvil, "steel_parts");
+        Advance(world, 2, () => anvil.Progress > 0);
+        float hammered = anvil.Progress;
+
+        var other = world.Arrive("other-joint-saw-operator", 12);
+        world.SawingStation.Join(station, 0);
+        SafeTick(world, .1f);
+        Require(station.Sawing.Seconds == 0 && anvil.Progress == hammered, "one operator holding the saw should advance neither job");
+        world.As(other, () => {
+            world.Player = SawingStation.Stand(station, 1);
+            world.SawingStation.Join(station, 1);
+        });
+        SafeTick(world, .4f);
+        float sawn = station.Sawing.Seconds;
+        Require(sawn > 0 && anvil.Progress == hammered,
+            $"the joint cut advanced by {sawn:F2} s and the Anvil advanced by {anvil.Progress - hammered:F2} s; only the joint cut should advance");
+
+        var smith = world.Arrive("independent-anvil-operator", 13);
+        world.As(smith, () => world.Player = anvilAt + Vector2.Left);
+        SafeTick(world, .2f);
+        Require(station.Sawing.Seconds > sawn && anvil.Progress > hammered,
+            "a different player should still be able to hammer while both saw operators cut");
+        world.As(smith, () => world.Player = anvilAt + Vector2.Left * 4);
+        sawn = station.Sawing.Seconds;
+        hammered = anvil.Progress;
+        world.SawingStation.Leave(station);
+        SafeTick(world, .25f);
+        Require(station.Sawing.Seconds == sawn && !station.Sawing.Cutting && anvil.Progress > hammered,
+            "leaving one end should pause the cut and let the same player resume hammering");
     }
 
     private static void CheckAnInterruptedJointCutSurvivesLoading(GameData data) {

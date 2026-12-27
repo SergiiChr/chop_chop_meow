@@ -1246,6 +1246,7 @@ Select a whole Log and choose **Carry with a worker** or **Send two workers**, t
 The carriers bring the Log to the rollers and load it onto the frame.
 On the station page, choose **Take an end of the joint saw**, or use the hard hat to assign a worker to **Saw**.
 Two people must reach opposite ends before the joint saw moves.
+While holding an end, the player pauses hand crafting and takes no part in nearby hammering.
 Walk away or use **Leave the joint saw** to stop working with the other operator.
 A replacement operator can finish the cut from where it stopped.
 Pick up the Wood planks on the ground opposite the rollers.

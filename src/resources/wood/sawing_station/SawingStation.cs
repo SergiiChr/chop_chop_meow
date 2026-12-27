@@ -28,9 +28,10 @@ public sealed class SawingStation(World world) {
         return !secondFree || from.DistanceSquaredTo(first) <= from.DistanceSquaredTo(second) ? 0 : 1;
     }
 
-    internal bool CuttingWith(int id) {
+    /// <summary>Whether a player has taken a grip and can still hold it, even while waiting for a partner.</summary>
+    internal bool HoldingEnd(PlayerState player) {
         foreach (var station in world.ThingsOf(ThingKind.SawingStation))
-            if (station.Sawing.Cutting && station.Sawing.End(id) >= 0) return true;
+            if (station.Sawing.End(player.Id) is int end && end >= 0) return At(station, end, player);
         return false;
     }
 
@@ -45,7 +46,7 @@ public sealed class SawingStation(World world) {
         if ((uint)end > 1 || station.Kind != ThingKind.SawingStation || world.Find(station.Id) != station ||
             world.Busy() || world.Forwarded(Verb.JoinSawingStation, station.Id, count: end)) return;
         var player = world.S.Actor;
-        if (!Available(player) || !At(station, end, player.Pos)) { world.Say("Stand at an end of the joint saw."); return; }
+        if (!At(station, end, player)) { world.Say("Stand at an end of the joint saw."); return; }
         if (station.Sawing.LogWood == 0) { world.Say("Deliver a Log to the Sawing station first."); return; }
         int other = station.Sawing.Operator(end);
         if (other != 0 && other != player.Id) {
@@ -77,6 +78,8 @@ public sealed class SawingStation(World world) {
         player.FishingCast == null && player.HeavyCarryId == 0 && player.BoatId == 0 && player.PierShed == 0 && player.SleepingAt == 0 && player.Door == Doorway.None &&
         player.SurfaceCrossing.Crossing == null && !player.Sprinting && player.GatherTarget == 0 && player.Swing == null &&
         player.DigAttempt == 0 && player.PourAttempt == 0 && player.TorchKindling <= 0 && player.FuseKindling <= 0 && Barrel.In(player.Backpack) == null;
+
+    private bool At(Thing station, int end, PlayerState player) => Available(player) && At(station, end, player.Pos);
 
     private bool At(Thing station, int end, Vector2 pos) {
         var stand = Stand(station, end);
@@ -140,7 +143,7 @@ public sealed class SawingStation(World world) {
         int id = state.Operator(end);
         if (id == 0) return false;
         if (id > 0) {
-            if (world.PlayerById(id) is PlayerState player && Available(player) && At(station, end, player.Pos)) return true;
+            if (world.PlayerById(id) is PlayerState player && At(station, end, player)) return true;
         } else if (FindWorker(-id) is Worker operatorWorker && operatorWorker.Health > 0 && operatorWorker.HeavyCarryId == 0 &&
             world.OnDuty(operatorWorker) && operatorWorker.Passage == Passage.None && operatorWorker.WageDebt <= 0 &&
             operatorWorker.Assignment == station.Id && operatorWorker.Doing == JobKind.Saw && World.HasDuty(operatorWorker, station.Id, JobKind.Saw)) {
