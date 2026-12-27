@@ -22,12 +22,21 @@ public partial class Game {
         var from = CabinShadow + Vector2.Right * 4;
         var way = PlayerControl.KeyDirection(0, 1);
         var fireAt = from + way * 8;
-        RemoveThings(Hosted, t => t.Kind != ThingKind.Water && t.Pos.DistanceTo(from.Lerp(fireAt, .5f)) < 7);
+        var middle = from.Lerp(fireAt, .5f);
+        float warmthReach = middle.DistanceTo(from) + World.FireReach;
+        RemoveThings(Hosted, t => t.Kind != ThingKind.Water && t.Pos.DistanceTo(middle) <
+            (t.Kind == ThingKind.Campfire ? warmthReach : 7));
         var fire = Hosted.Add(ThingKind.Campfire, fireAt);
         SetDangerousCold(Hosted);
+        var restoreWeather = UseDryWeather(Hosted);
         Warp(Hosted, from);
         Warp(guest, fireAt);
-        Hosted.As(guest, () => { Give(Hosted, "wood"); Hosted.FuelFire(fire); Nourished(Hosted); });
+        Hosted.As(guest, () => {
+            Give(Hosted, "wood", 2);
+            Hosted.FuelFire(fire);
+            Hosted.FuelFire(fire);
+            Nourished(Hosted);
+        });
         SafeTick(Hosted, Hosted.Data.HourSeconds * .3f, step: .25f);
         Require(patient.TemperatureReading.Collapse == TemperatureCollapseCause.Cold, "the outdoor host should collapse from the fixture's cold");
         Warp(guest, from + way * .65f);
@@ -41,16 +50,19 @@ public partial class Game {
         Require(patient.Pos.DistanceTo(from) < 1.4f && !patient.TemperatureReading.Recovering, "the interruption should leave the host out in the cold");
         Signal("rescue-interrupted");
 
-        await Until(() => patient.RescueCarrier == 0 && patient.TemperatureReading.Recovering && Hosted.Protected(patient.Pos)
+        await Until(() => patient.RescueCarrier == 0 && patient.TemperatureReading.Recovering && Hosted.FireLighting(patient.Pos) == fire
             && world.Me.RescueCarrier == 0 && world.Temperature.Recovering && deathLabel.Text.Contains("Warming up"),
             "the host warming beside the burning fire after being set down", 8);
         Require(world.Player.DistanceTo(patient.Pos) < .15f, "the host's window should show the same rescue position as the server");
         await Signaled("rescue-warming");
-        SafeTick(Hosted, Hosted.Data.HourSeconds, step: .25f, until: () => !Hosted.Downed);
-        Require(!Hosted.Downed && patient.Health > 0 && patient.Pos.DistanceTo(fire.Pos) < World.FireReach, "the same player should wake alive by the fire");
+        // The previous winter scenes can leave the host at the cold end of the gauge, three hours from comfort.
+        SafeTick(Hosted, 3.25f * Hosted.Data.HourSeconds, step: .25f, until: () => !Hosted.Downed);
+        Require(!Hosted.Downed && patient.Health > 0 && Hosted.FireLighting(patient.Pos) == fire,
+            $"the same player should wake alive by the fire, got {patient.TemperatureReading} at {patient.Pos}, with {fire.Burn:0.##} seconds of fuel");
         await Signaled("rescue-awake");
         if (barrels > 0) Give(guest, Barrel.Item, barrels);
         Hosted.TemperatureCollapse.ColdTiming = null;
+        restoreWeather();
     }
 
     private async Task GuestCarriesTheHostToWarmth() {
