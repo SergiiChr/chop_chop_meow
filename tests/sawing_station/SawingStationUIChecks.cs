@@ -22,7 +22,7 @@ public partial class Game {
             "the saved plan should stay visible but unavailable, including from its number key");
         await Click(hotbar.Buttons[slot], alt: true);
         Require(!recipeMap.Visible, "the disabled plan should not open its Recipe map entry");
-        await Click("map");
+        await OpenRecipeMap();
         Require(recipeMap.Visible && recipeMap.NodeOf(plan) == null, "the Recipe map should omit the disabled plan");
         await KeyStroke(Key.Escape);
 
