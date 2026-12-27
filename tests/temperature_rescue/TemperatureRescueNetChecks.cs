@@ -44,10 +44,16 @@ public partial class Game {
 
         await Until(() => patient.RescueCarrier == guest.Id && world.Me.RescueCarrier == guest.Id && deathLabel.Text.Contains("Being carried"),
             "the guest lifting the host and the host seeing the carry", 4);
+        await Until(() => view.RigOf(guest.Id) is ActorRig carrier && SupportsPatient(carrier, view.PlayerRig),
+            "the guest cradling the host under the back and knees with the boots hanging down", 3);
         Signal("rescue-lifted");
         await Until(() => patient.RescueCarrier == 0 && world.Me.RescueCarrier == 0 && world.Downed,
             "the guest setting the host down while they are still unconscious", 4);
         Require(patient.Pos.DistanceTo(from) < 1.4f && !patient.TemperatureReading.Recovering, "the interruption should leave the host out in the cold");
+        float floor = world.WalkingHeight(world.Player);
+        await Until(() => view.PlayerRig.Head.GlobalPosition.Y - floor is > .4f and < 1,
+            "the guest lowering the host partway to the ground", 3);
+        await Until(() => RestingOnGround(view.PlayerRig, floor), "the host settling onto their side", 3);
         Signal("rescue-interrupted");
 
         await Until(() => patient.RescueCarrier == 0 && patient.TemperatureReading.Recovering && Hosted.FireLighting(patient.Pos) == fire
@@ -75,6 +81,8 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         await Signaled("rescue-interrupted");
         await LiftInWorld(patient);
+        await Until(() => view.RigOf(patient.Id) is ActorRig carried && SupportsPatient(view.PlayerRig, carried),
+            "the guest seeing both arms support the host", 3);
         await Holding(Key.S, () => Until(() => patient.TemperatureReading.Recovering, "the carried host coming into fire warmth", 5));
         await KeyStroke(Key.Escape);
         await Until(() => patient.RescueCarrier == 0 && patient.TemperatureReading.Recovering,

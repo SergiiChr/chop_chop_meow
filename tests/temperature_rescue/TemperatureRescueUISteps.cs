@@ -4,6 +4,15 @@ using Godot;
 namespace ChopChopMeow;
 
 public partial class Game {
+    private static bool SupportsPatient(ActorRig carrier, ActorRig patient) {
+        var back = patient.WornPackBody!.GlobalPosition;
+        var knee = patient.Root.ToGlobal(patient.KneeJoint(false));
+        var boot = patient.Root.ToGlobal(patient.BootTransform(false).Origin);
+        return carrier.Root.ToGlobal(carrier.Fist(false)).DistanceTo(back) < .2f &&
+            carrier.Root.ToGlobal(carrier.Fist(true)).DistanceTo(knee) < .2f &&
+            patient.Head.GlobalPosition.Y > patient.Torso.GlobalPosition.Y + .2f && knee.Y > boot.Y + .25f;
+    }
+
     private async Task LiftInWorld(PlayerState patient) {
         await Until(() => patient.RescueCarrier == 0 && world.Backpack[Barrel.Item] == 0, "the player on the ground and the guest's hands free", 3);
         await Frames();
