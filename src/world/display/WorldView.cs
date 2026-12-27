@@ -1452,6 +1452,9 @@ public partial class WorldView : Node3D {
             target = World.Me.DownedToward != Vector2.Zero ? World.Player + World.Me.DownedToward
                 : fallsBack ? World.Player - World.Doorways.OutOfDoorAt(World.Me.DoorCabin) : mauledFrom; subject = null;
             downedFor += dt;
+        } else if (World.Me.TemperatureCollapsed && World.Me.BoatId == 0) {
+            action = ActorAction.FallBack; target = World.Player + ActorAnimation.Forward(player.Yaw); subject = null;
+            downedFor = worldReplaced ? TemperatureCollapseView.Settled : downedFor + dt;
         } else downedFor = 0;
         if (World.Me.PierShed != 0 || World.Me.BoatId != 0) {
             action = World.Piers.WalkingOut(World.Me) ? ActorAction.Walk : ActorAction.Idle;
@@ -1470,7 +1473,7 @@ public partial class WorldView : Node3D {
         if (heavy == null && !World.Me.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
         bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
-        var split = heavy == null && door == null && !World.Mauled && !World.Dead && !World.Me.BoarHit.HasValue
+        var split = heavy == null && door == null && !World.Downed && !World.Me.BoarHit.HasValue
             ? FinishLogSwing(World.Me.Id, at, ref action, ref target, ref subject) : null;
         at = split?.StandAt(at) ?? at;
         bool stopped = HitStopped(World.Player);
@@ -1744,6 +1747,7 @@ public partial class WorldView : Node3D {
                 other?.Rig.Root.QueueFree();
                 other = others[p.Id] = new Avatar(MakePlayerRig(ShirtOf(p), false), ShirtOf(p));
                 other.State.Position = p.Pos;
+                if (p.TemperatureCollapsed && !p.Mauled) other.DownedFor = TemperatureCollapseView.Settled;
             }
             var state = other.State;
             var report = World.ReportedCrossings.GetValueOrDefault(p.Id);
@@ -1776,6 +1780,9 @@ public partial class WorldView : Node3D {
                 facing = p.DownedToward != Vector2.Zero ? p.Pos + p.DownedToward
                     : fallsBack ? p.Pos - World.Doorways.OutOfDoorAt(p.DoorCabin) : PinningWolf(p.Id)?.Pos ?? p.Pos + Vector2.Down;
                 other.DownedFor += dt;
+            } else if (p.TemperatureCollapsed && p.BoatId == 0) {
+                action = ActorAction.FallBack; facing = p.Pos + ActorAnimation.Forward(state.Yaw); subject = null;
+                other.DownedFor = worldReplaced ? TemperatureCollapseView.Settled : other.DownedFor + dt;
             } else other.DownedFor = 0;
             if (p.PierShed != 0 || p.BoatId != 0) {
                 action = World.Piers.WalkingOut(p) ? ActorAction.Walk : ActorAction.Idle;
@@ -1801,7 +1808,7 @@ public partial class WorldView : Node3D {
             }
             bool aims = heavy == null && AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
-            var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.BoarHit.HasValue
+            var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.BoarHit.HasValue
                 ? FinishLogSwing(p.Id, at, ref action, ref facing, ref subject) : null;
             at = split?.StandAt(at) ?? at;
             bool stopped = HitStopped(p.Pos);
@@ -1909,9 +1916,11 @@ public partial class WorldView : Node3D {
                 motion: who == World.Me ? who.SurfaceCrossing : null, report: World.ReportedCrossings.GetValueOrDefault(who.Id), drawnYaw: windupYaw);
             var pose = tugs.PulledArms(standing, who, ref pull, dt);
             bool torch = who.Torch > 0 && !who.TorchStowed && who.RespawnIn <= 0 && (who.TorchLit || who.TorchKindling > 0 || equipped == null);
-            if (downed > 0) FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id),
-                To3(state.Position, who.CaveFloor ?? World.WalkingHeight(state.Position)));
-            else {
+            if (downed > 0) {
+                var feet = To3(state.Position, who.CaveFloor ?? World.WalkingHeight(state.Position));
+                if (who.TemperatureCollapsed && !who.Mauled) TemperatureCollapseView.Draw(rig, state, feet, downed, torch);
+                else FallBackView.FallBack(rig, state, pose, downed, torch, who.RespawnIn > 0 ? null : HoldingOff(who.Id), feet);
+            } else {
                 string? vessel = Carries(state) && Water.IsBottle(who.Selected) && who.Backpack[who.Selected] > 0 ? Vessels.LookOf(World.Data, who.Backpack, who.Selected) : null;
                 bool barrel = HugsBarrel(state.Action, who.Backpack);
                 holdLantern = !state.Surface.StowsProps && state.Surface.HandStepBraceLeft != true && equipped != null && who.Health > 0 && who.Sheltered == 0 && !torch && !barrel && vessel == null

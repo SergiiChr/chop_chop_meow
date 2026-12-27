@@ -118,12 +118,21 @@ The same rule applies when an authoritative world loads a winter save.
 The server updates each player's temperature from their own position, exposure and elapsed in-game time.
 The window draws the gauge from that player's update. The reading has its own network entry, so movement does not resend it. A save keeps the players' readings with their other needs.
 The relative scale runs from −1 to 1 with 0 at comfort. `World.Temperature` gives the acting player's reading and `PlayerState.TemperatureReading` gives an individual player's reading.
-`PlayerTemperature` includes the level, sun exposure, temperature exposure and trend.
-Summer sunlight warms the player, fastest during the three hours centred on solar noon. Direct exposure for those three hours takes a comfortable player to the hot end.
-Winter outdoor exposure cools the player. When exposure is comfortable, body temperature moves back toward the centre of the gauge.
+`PlayerTemperature` includes the level, sun exposure, temperature exposure, trend and cause of temperature collapse.
+`TemperatureCollapse` counts continuous summer sunlight at the temperature gauge's rate, fastest during the three hours centred on solar noon. Shade resets the count before collapse.
+Three hours at the peak rate knock the player unconscious. One further hour of direct sun after collapse kills them through the ordinary death and recovery flow.
+On foot, the player's knees buckle and one hand reaches the ground as the hip lands.
+The shoulder follows and the player lies on one side, eyes closed, with a slight rise and fall of the chest.
+An unconscious player already present on load or join appears lying down.
+On foot, sun exposure, blows and shots use the height of a prone player.
+A player who collapses aboard a boat stays seated.
+The heat-collapse status appears with the messages at the top of the screen. An overheating death posts “You died from overheating.”
+The post-collapse exposure clock pauses in shade, shelter or night. Body temperature moves toward the middle of the gauge in safety, where the player wakes.
+Winter outdoor exposure cools the player. Cold collapse uses the same recovery, with a burning campfire or cabin as the source of warmth. The cold onset and lethal durations are only set in test fixtures.
+The save keeps the exposure times and collapse cause. The separate temperature update sends the collapse cause to the window. Movement, world actions and prediction stop while the player is unconscious.
+`TemperatureCollapse.TryMove` lets a rescue move the same unconscious player onto walkable ground or into a cabin with room. Exposure is sampled again at the new position on the next tick.
 The temperature gauge shares the needs' vial outline. Its fill is blue near the cold end, muted lavender-gray at comfort and red near the hot end.
 The filled triangle shows the direction of change, and the compact tooltip updates while open.
-The gauge endpoints are display limits.
 
 `SkyLight` gives the sun's direction to both the window and the server.
 `SunShade` casts toward the sun from the player's torso. The ray tests metre-spaced ground triangles and the shadow-casting parts of standing trees and buildings, including seasonal leaf cover.
@@ -165,7 +174,9 @@ Simulation and data:
 | `src/world/seasons/SeasonCalendar.cs` | The season and day within it, derived from the settlement day |
 | `src/world/seasons/SkyLight.cs` | The movement of the sun and moon, shared by the window and shade checks |
 | `src/actors/player/temperature/model/PlayerTemperature.cs`, `src/actors/player/temperature/model/SunShade.cs` | Per-player temperature, sun exposure and the direction temperature is moving |
+| `src/actors/player/temperature/model/TemperatureCollapse.cs` | Exposure clocks, temperature collapse, recovery and the position hook for rescue |
 | `src/actors/player/temperature/display/TemperatureGauge.cs` | The HUD vial for body temperature, its trend triangle and tooltip |
+| `src/actors/player/temperature/display/TemperatureCollapseView.cs` | The fall and resting pose of a player unconscious from heat or cold |
 | `src/world/model/ThingKind.cs` | `ThingKind`, what a world object is, and its ids in saves, data and hotbar slots |
 | `src/ThingList.cs` | `ThingList`, the world's things, also kept by kind and by id |
 | `src/Inventory.cs` | Inventories and their filter-aware transfers, the units of a stack that carry properties of their own, such as each firebug's time, and objects found by their key, and the read-only views `World`'s read members hand out: `ItemTotals`, `ListView` and `InventoryView`, and `FilterList`, a filter's entries in the order named |
@@ -2104,6 +2115,7 @@ Pressing Craft for one batch at a station someone has to work walks the player t
 `WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there and the work spot is free.
 `World.WorkSpotOccupied` checks for a worker working at the station or another player in working reach.
 At a glass furnace, the player counts at the glass blower's spot only when it is their closest work spot.
+A player unconscious from heat or cold cannot work either end of the furnace.
 Input or a newly occupied work spot stops the walk at once. It resumes after the spot is free and the player is idle for another half second, except at a glass furnace's bellows.
 The walk tries an unreachable spot again after the page closes, the player leaves its range, or the spot becomes occupied.
 

@@ -13,7 +13,7 @@ public partial class RecoveryPrompt : PanelContainer {
     public RecoveryPrompt(UiKit kit) {
         world = kit.World;
         Name = "recovery_prompt"; Visible = false;
-        Style.Centered(this, 490, 210);
+        Style.Centered(this, 490, 0);
         var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 14); AddChild(body);
         body.AddChild(Style.Heading("Skip to morning?", 24));
         reason = Style.Text("", 15, Style.Rim, wrap: true); body.AddChild(reason);

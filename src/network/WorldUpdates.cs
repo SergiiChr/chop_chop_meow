@@ -159,19 +159,22 @@ public sealed class WorldUpdates {
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
         foreach (var f in s.Ferries) Write(snapshot, new EntryKey(EntryKey.Ferry, f.Id), f, UpdateJson.Default.FerryState);
         foreach (var p in s.Players) {
-            // Backpack and temperature have their own entries. The writer leaves their defaults out of the changing player entry.
+            // Backpack and the temperature reading have their own entries. Exposure clocks stay on the server.
             var backpack = p.Backpack;
             var temperature = p.TemperatureReading;
+            var exposureClocks = (p.UninterruptedTemperatureExposure, p.TemperatureExposureAfterCollapse);
             p.Backpack = null!;
             p.TemperatureReading = default;
+            p.UninterruptedTemperatureExposure = p.TemperatureExposureAfterCollapse = 0;
             try { Write(snapshot, new EntryKey(EntryKey.Player, p.Id), p, UpdateJson.Default.PlayerState); } finally {
                 p.Backpack = backpack;
                 p.TemperatureReading = temperature;
+                (p.UninterruptedTemperatureExposure, p.TemperatureExposureAfterCollapse) = exposureClocks;
             }
             Write(snapshot, new EntryKey(EntryKey.Backpack, p.Id), backpack, UpdateJson.Default.Inventory);
             Write(snapshot, new EntryKey(EntryKey.Temperature, p.Id), temperature, UpdateJson.Default.PlayerTemperature);
             if (p.CaveFloor != null || p.BoatId != 0 || p.PierShed != 0 || p.Sheltered != 0 || p.SleepingAt != 0 ||
-                p.Mauled || p.RespawnIn > 0 || p.Door != Doorway.None) continue;
+                p.Mauled || p.RespawnIn > 0 || p.TemperatureCollapsed || p.Door != Doorway.None) continue;
             if (p.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 KeepCrossing(snapshot, new CrossingRange(crossing, p.SurfaceCrossing), p.Id);
             else if (p.ReportedCrossingWarp == p.Warp)

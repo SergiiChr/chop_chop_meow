@@ -24,6 +24,7 @@ public partial class Game : Node, IGameFlow {
     private Corner corner = null!;
     private CaveMiniMap caveMiniMap = null!;
     private MessageStack messages = null!;
+    private Label heatCollapseMessage = null!;
     private GoalPopup goalPopup = null!;
     private NeedsPlate needsPlate = null!;
     private FoodEffectRow foodEffectRow = null!;
@@ -186,6 +187,11 @@ public partial class Game : Node, IGameFlow {
         ui.AddChild(hotbar);
         // _Process keeps it centred on the screen and clear of the needs and bank plate on the left, whose width it mirrors on the right.
         messages = new MessageStack(() => Style.Outlined(Style.Wrapped("", 17))) { Name = "messages", AnchorRight = 1, OffsetTop = 56 }; ui.AddChild(messages);
+        heatCollapseMessage = Style.Outlined(Style.Wrapped("Collapsed from heat", 17));
+        heatCollapseMessage.HorizontalAlignment = HorizontalAlignment.Center;
+        heatCollapseMessage.MouseFilter = Control.MouseFilterEnum.Ignore;
+        heatCollapseMessage.Hide();
+        messages.AddChild(heatCollapseMessage);
         // The menus and pages added after it cover it.
         goalPopup = new GoalPopup(world, sounds, OpenGoalFromPopup, () => findPrompt.Visible || sheet.Visible); ui.AddChild(goalPopup);
         ui.AddChild(panel.ToolsWindow); ui.AddChild(panel); ui.AddChild(bag); ui.AddChild(panel.Workers); ui.AddChild(panel.Details);
@@ -249,6 +255,7 @@ public partial class Game : Node, IGameFlow {
     private void RefreshLive() {
         if (recovery == null) return;
         corner.Refresh(); deathLabel.Refresh(); modeLabel.Refresh(); recovery.Refresh(); findPrompt.Refresh();
+        heatCollapseMessage.Visible = world.Temperature.Collapse == TemperatureCollapseCause.Heat;
         fishingHud.Refresh();
         float messagesTop = Math.Max(56, modeLabel.OffsetTop + modeLabel.GetCombinedMinimumSize().Y + 10);
         if (messages.OffsetTop != messagesTop) messages.OffsetTop = messagesTop;

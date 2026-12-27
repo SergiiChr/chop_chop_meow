@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 111;
+    private const int Protocol = 112;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -596,7 +596,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.BoarHit.HasValue || p.HeavyCarryId != 0 || World.Workshops.Building(p)) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.TemperatureCollapsed || p.BoarHit.HasValue || p.HeavyCarryId != 0 || World.Workshops.Building(p)) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -880,12 +880,12 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.Warp == own.Warp && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0 && !World.Workshops.Building(me)) {
+        if (!joining && me.Warp == own.Warp && !me.TemperatureCollapsed && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0 && !World.Workshops.Building(me)) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
         if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.Selected, own.Sprinting, own.Step, own.Aim, own.AimPitch);
-        if (me.BoarHit.HasValue) { me.GatherTarget = 0; me.Sprinting = false; me.Step = MoveStep.None; }
+        if (me.TemperatureCollapsed || me.BoarHit.HasValue) { me.GatherTarget = 0; me.Sprinting = false; me.Step = MoveStep.None; }
         gone.Clear();
         foreach (var o in goals.Keys) if (o is Worker w ? !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is BadlandsBoar boar ? !s.Boars.Contains(boar) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
         foreach (var o in gone) goals.Remove(o);
@@ -937,7 +937,7 @@ public partial class Net : Node {
     /// <summary>Properties that reach the guest in their own entries.</summary>
     private static readonly HashSet<string> PlayerApart = [
         nameof(PlayerState.Backpack), nameof(PlayerState.Temperature), nameof(PlayerState.SunExposure),
-        nameof(PlayerState.TemperatureExposure), nameof(PlayerState.TemperatureTrend)
+        nameof(PlayerState.TemperatureExposure), nameof(PlayerState.TemperatureTrend), nameof(PlayerState.TemperatureCollapse)
     ];
 
     /// <summary>Sets the numbers that differ from the entry this copy shows, or says the new entry must be read whole.</summary>

@@ -437,7 +437,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 45;
+    public int Version { get; set; } = 46;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -577,6 +577,7 @@ public sealed partial class World {
     public World(GameData data, bool generate = true) {
         Data = data;
         sunShade = new SunShade(this);
+        TemperatureCollapse = new TemperatureCollapse(this, sunShade);
         Doorways = new Doorways(this); DoorTug = new DoorTug(this); DoorCheck = new DoorCheck(this); WolfBodies = new WolfBodies(this); WolfJumps = new WolfJumps(this); WolfTurns = new WolfTurns(this); WolfFeeding = new WolfFeeding(this);
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); WolfDeer = new WolfDeer(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
@@ -776,8 +777,8 @@ public sealed partial class World {
     /// <summary>A worker in sight on the map, excluding ferry passengers.</summary>
     public bool Sees(Worker w) => !Ferries.Hides(w) && Sees(w.Pos);
     public bool Dead => S.RespawnIn > 0;
-    /// <summary>Dead or pinned by a wolf: the player cannot move or act.</summary>
-    public bool Downed => Dead || S.Mauled;
+    /// <summary>Dead, pinned by a wolf or unconscious from temperature: the player cannot move or act.</summary>
+    public bool Downed => Dead || S.Mauled || S.Actor.TemperatureCollapsed;
     /// <summary>Whether the acting player is taken up by something else, downed or at a cabin door, so they can do nothing else.</summary>
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
@@ -848,6 +849,7 @@ public sealed partial class World {
     internal BadlandsAnimal BadlandsAnimalAt(int index) => BadlandsBoars.AnimalAt(index, Time);
     public float Health => S.Health;
     public PlayerTemperature Temperature => S.Actor.TemperatureReading;
+    public TemperatureCollapse TemperatureCollapse { get; }
     internal void PrepareSunShade() => sunShade.Prepare();
     public float BonusHealth => S.Actor.BonusHealth;
     public float Hunger => S.Hunger;
@@ -2047,7 +2049,7 @@ public sealed partial class World {
 
     private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
 
-    private static float HitHeight(PlayerState player) => player.Mauled || player.SleepingAt != 0 ? .32f : Caves.StanceOf(player) switch {
+    private static float HitHeight(PlayerState player) => player.Prone ? .32f : Caves.StanceOf(player) switch {
         CaveStance.Crawling => .32f,
         CaveStance.Bent => .78f,
         _ => 1.07f
@@ -3623,12 +3625,43 @@ public sealed partial class World {
             if (!Downed && S.Torch > 0) { S.TorchLit = true; Play("start_fire", Player); Say($"Torch lit: {S.Torch / Data.DaySeconds * 24:0.#} hours of light left."); }
         }
         Caves.Tick(dt);
-        if (!Dead) {
-            var light = SkyLight.At(DayPhase, Data.Sunset);
-            PlayerTemperature.Tick(S.Actor, Season, sunShade.At(S.Actor, light), light.Height, Data, dt);
+        if (!Dead && S.Health > 0) {
+            switch (TemperatureCollapse.Tick(S.Actor, dt)) {
+                case TemperatureCollapse.Change.Collapsed: FallFromTemperature(); break;
+                case TemperatureCollapse.Change.Recovered: Say("You regain consciousness."); break;
+                case TemperatureCollapse.Change.Died:
+                    S.Health = 0;
+                    Deaths.Die(DeathCause.Temperature);
+                    break;
+            }
         }
         // Burning out uses the torch up; moving it out of the backpack puts it out, and it goes as a fresh one.
         if (S.TorchLit && (S.Torch -= dt) <= 0) { S.Torch = 0; PutOutTorch(); S.Backpack.Remove(TorchItem, 1); Say("Your torch burned out."); } else if (S.Torch > 0 && S.Backpack[TorchItem] == 0) { bool lit = S.TorchLit || S.TorchKindling > 0; S.Torch = 0; PutOutTorch(); if (lit) Say("Your torch went out as it left the backpack."); }
+    }
+
+    private void FallFromTemperature() {
+        var p = S.Actor;
+        var at = BodyOf(p);
+        p.Warp++;
+        p.Door = Doorway.None;
+        p.SteppingDown = 0;
+        p.SleepingAt = 0;
+        p.Sprinting = false;
+        p.Step = MoveStep.None;
+        p.SurfaceCrossing = default;
+        p.Swing = null;
+        p.TorchKindling = p.FuseKindling = 0;
+        ResetGather();
+        GroundHoles.Clear(p);
+        BucketPouring.Clear(p);
+        p.FishingCast = null;
+        p.FishingCatch = null;
+        p.FishNetHandling = null;
+        if (p.HeavyCarryId != 0) HeavyCarry.Release(p);
+        Piers.Release(p);
+        p.Pos = at;
+        Boats.StopRowing(p);
+        Release();
     }
     /// <summary>Explores the tiles in every player's sight and replaces the memory of everything there with its current state.</summary>
     public void Look() { foreach (var p in S.Players) using (ActAs(p)) LookAround(); }
@@ -3745,7 +3778,7 @@ public sealed partial class World {
             || !p.DoorBody.IsFinite()) return false;
         if (p.BoarHit is { } hit && (!hit.Valid || p.Health <= 0 || p.CaveFloor.HasValue || p.BoatId != 0)) return false;
         // A player who left while dead comes back still waiting to respawn.
-        return p.TemperatureReading.Valid && FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
+        return p.TemperatureReading.Valid && TemperatureCollapse.Valid(p) && FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
             && p.Torch >= 0 && p.Torch <= Data.CampfireSeconds && p.RespawnIn >= 0 && p.RespawnIn <= Data.RespawnSeconds;
     }
     /// <summary>
