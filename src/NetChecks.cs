@@ -44,10 +44,22 @@ public partial class Game {
     private async Task PlayNetScenes(PlayerState? guest) {
         // Each scene runs under its own limit, so the gameplay check does not run out of time as scenes are added.
         foreach (var scene in NetScenes) await Test(async () => {
-            if (guest != null) await scene.Host(guest); else await scene.Guest();
+            if (guest != null) { SkipLunch(); await scene.Host(guest); } else await scene.Guest();
             Signal($"{scene.Name}-{(guest != null ? "host" : "guest")}-done");
             await Signaled($"{scene.Name}-{(guest != null ? "guest" : "host")}-done");
         }, scene.Slow, $"{scene.Name} scene");
+    }
+
+    /// <summary>
+    /// Keeps the crew's lunch out of the scenes.
+    /// The clock runs on from scene to scene, so the speed of the machine would decide whose workers stop for it.
+    /// </summary>
+    private void SkipLunch() {
+        // In game hours. The longest scene takes about one, and a slow machine needs more.
+        const float longestScene = 1.5f, past = .1f;
+        float lunch = world.Data.LunchHour;
+        if (Hosted.Hour >= lunch - longestScene && Hosted.Hour < lunch + 1)
+            SkipClock(Hosted, (lunch + 1 + past - Hosted.Hour) * world.Data.HourSeconds);
     }
 
     /// <summary>
