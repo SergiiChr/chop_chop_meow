@@ -365,6 +365,17 @@ public sealed class Worker : ITraveller {
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
     [JsonIgnore] public WorkerWorkState WorkState { get; set; }
+    /// <summary>Whether the worker's assigned jobs are blocked on their shift.</summary>
+    [JsonIgnore] internal bool JobsBlocked { get; set; }
+    /// <summary>The live work update carries the pose, using its bitwise complement when jobs are blocked.</summary>
+    [JsonIgnore]
+    internal int WorkUpdate {
+        get => JobsBlocked ? ~(int)WorkState : (int)WorkState;
+        set {
+            JobsBlocked = value < 0;
+            WorkState = (WorkerWorkState)(JobsBlocked ? ~value : value);
+        }
+    }
     /// <summary>A worker taking a step up to the advancing tunnel face.</summary>
     [JsonIgnore] internal bool TunnelRepositioning { get; set; }
     /// <summary>The recovery box of tunnel rubble a clearing worker is walking to, which no other worker goes for.</summary>
@@ -3023,6 +3034,7 @@ public sealed partial class World {
         exact ? at == waypoint : at.DistanceSquaredTo(waypoint) < WalkSearch.WaypointReach * WalkSearch.WaypointReach;
 
     private void WorkerTick(Worker w, float dt) {
+        w.JobsBlocked = false;
         if (w.HeavyCarryId != 0) return;
         w.WorkState = WorkerWorkState.Idle;
         w.LunchHeading = 0;
@@ -3033,10 +3045,11 @@ public sealed partial class World {
         }
         if (barrelHaul.FinishAction(w, dt)) return;
         if (TownTrip(w, dt)) return;
-        if (w.WageDebt > 0) { w.Status = "On strike · wages owed"; return; }
+        if (w.WageDebt > 0) { w.Status = "On strike · wages owed"; w.JobsBlocked = w.Jobs.Count > 0; return; }
         if (Lunch) { breakSeats.Sit(w, dt); return; }
         TidyDuties(w);
         WorkJobs(w, dt);
+        if (w.WorkState == WorkerWorkState.Blocked && w.Jobs.Count > 0) w.JobsBlocked = true;
     }
     internal const string CutOff = "Cut off from the ferry";
     /// <summary>
