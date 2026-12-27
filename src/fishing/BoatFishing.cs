@@ -107,6 +107,8 @@ internal sealed class BoatFishing(World world) {
 
     internal void Tick(Worker worker, BoatFishingTrip trip, float dt) {
         if (world.Find(trip.BoatId) is not { Boat: { } state } boat) { BoatLost(worker, world.Find(trip.PierId)); return; }
+        if (Nets.Handling(trip) != null) return;
+        trip.FishNetHandling = null;
         if (trip.Step != BoatStep.None) {
             worker.Status = trip.Step == BoatStep.Boarding ? "Boarding the fishing boat" : "Stepping ashore from the fishing boat";
             if (world.Time - trip.CrossingStarted < Boats.StepSeconds) {
@@ -141,8 +143,11 @@ internal sealed class BoatFishing(World world) {
             worker.Pos = Boats.SeatPoint(boat, 0);
             if (onCourse) {
                 if (!trip.Route!.Arrived) return;
-                if (trip.LiftNetId != 0) Nets.Retrieve(worker, boat, trip.LiftNetId);
-                else state.FishingNet = Nets.Set(worker, boat, trip.Target);
+                trip.FishNetHandling = trip.LiftNetId != 0 ? Nets.Retrieve(worker, boat, trip.LiftNetId) : Nets.Set(worker, boat, trip.Target);
+                if (trip.FishNetHandling is { } handling) {
+                    if (!handling.Collecting) state.FishingNet = handling.NetId;
+                    worker.Status = handling.Collecting ? "Lifting the Nettle fish net" : "Setting the Nettle fish net";
+                }
             }
             BeginReturn(trip, state);
             return;
@@ -238,9 +243,17 @@ internal sealed class BoatFishing(World world) {
                 OffshoreWater.IsDangerous(trip.Target, BoatHullPlan.RoughWaterLimit) ||
                 !Beach.Covered(trip.Target, 1) ||
                 !float.IsFinite(trip.CrossingStarted) || trip.CrossingStarted < 0 || trip.CrossingStarted > save.Time ||
-                worker.Passage != Passage.None ||
+                worker.Passage != Passage.None || !ValidHandling(trip, save) ||
                 save.Absent.Values.Any(player => player.BoatId == trip.BoatId)) return false;
         }
         return true;
     }
+
+    private static bool ValidHandling(BoatFishingTrip trip, SaveState save) =>
+        trip.FishNetHandling is not { } handling ||
+        trip.Phase == BoatFishingPhase.Returning && handling.BoatId == trip.BoatId && handling.Position == trip.Target &&
+        handling.NetId > 0 && handling.NetId < save.NextId &&
+        float.IsFinite(handling.StartedAt) && handling.StartedAt >= 0 && handling.StartedAt <= save.Time &&
+        (handling.Collecting ? handling.NetId == trip.LiftNetId && handling.Caught == FishNets.CatchSize
+            : trip.LiftNetId == 0 && handling.Caught == 0);
 }

@@ -2875,6 +2875,7 @@ A save with no `FishNets` field starts with no deployed nets.
 
 The boat offers Net fishing. The worker fetches a net from the tool rack, takes the oars of an unoccupied boat at a finished Pier and rows to a school.
 After setting the net, the worker rows back to the Pier while it fills. The boat remembers that float for the return trip.
+Workers use the same seated cast, water entry, and haul as players. The boat stops until the worker has both hands back at the oars.
 With no float of its own, the worker can lift a ready net another worker is not already rowing out to lift. That includes a net left after a boat assignment changes. A player can lift a net at any stage of filling.
 The same sea, reach and fill checks apply to the worker. Lifting puts the net in their tool slot and four Raw fish in their hands, which they carry to storage once ashore.
 

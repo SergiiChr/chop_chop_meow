@@ -7,12 +7,45 @@ using static BoatFishingSteps;
 internal static class BoatFishingChecks {
     internal static void Run(GameData data) {
         Test(CheckAssignedWorkerBringsARealNetCatchToStorage, data);
+        Test(CheckWorkerBoatWaitsForTheSharedNetAnimations, data);
         Test(CheckWorkerBringsBackAFullNetAfterTheSchoolMoves, data);
         Test(CheckPlayerAndWorkersWaitForTheOccupiedBoatAndRemovalReturnsItAfterReload, data);
         Test(CheckPlayerLiftClearsTheWorkerBoatsNetInGuestUpdates, data);
         Test(CheckReassignedWorkerLiftsTheSameNetAfterReloading, data);
         Test(CheckReleasingTheDockedBoatLetsTheWorkerUseItAfterAGuestDisconnects, data);
         Test(CheckLosingTheWorkerStopsTheSurvivingBoat, data);
+    }
+
+    private static void CheckWorkerBoatWaitsForTheSharedNetAnimations(GameData data) {
+        var (world, _, boat, _, chest, worker) = FishingYard(data);
+        world.SetDuty(worker, boat, JobKind.NetFishing, true);
+        SafeTick(world, 60, .05f, until: () => worker.FishingTrip?.FishNetHandling != null);
+        var cast = worker.FishingTrip?.FishNetHandling;
+        Require(cast is { Collecting: false, Caught: 0 } && world.FishNets.Deployed.Count == 1 &&
+            cast.Value.NetId == world.FishNets.Deployed[0].Id && cast.Value.Position == world.FishNets.Deployed[0].Position,
+            "the worker should cast the actual net at its deployed position");
+        var castFrom = boat.Pos;
+        SafeTick(world, FishNetHandling.LandsAt - .10f, .05f);
+        Require(boat.Pos == castFrom && worker.FishingTrip?.FishNetHandling == cast,
+            "the hull should stay stopped until the shared cast reaches the water");
+
+        SafeTick(world, 110, .05f, until: () => worker.FishingTrip?.FishNetHandling is { Collecting: true });
+        var lift = worker.FishingTrip?.FishNetHandling;
+        Require(lift is { Collecting: true, Caught: FishNets.CatchSize } && lift.Value.NetId == cast!.Value.NetId &&
+            world.FishNets.Deployed.Count == 0, "the worker should animate lifting that net and its full catch");
+        var update = new WorldUpdates().Capture(world);
+        var guest = WorldUpdates.Read<Worker>(update[new EntryKey(EntryKey.Worker, worker.Id)]);
+        Require(guest.FishingTrip?.FishNetHandling == lift, "guests should receive the haul timing, position and catch");
+        var liftedFrom = boat.Pos;
+        world.Deserialize(world.Serialize());
+        boat = world.Find(boat.Id)!;
+        chest = world.Find(chest.Id)!;
+        worker = world.Workers.Single();
+        SafeTick(world, FishNetHandling.EndsCollectionAt - .10f, .05f);
+        Require(boat.Pos == liftedFrom && worker.FishingTrip?.FishNetHandling == lift,
+            "a reloaded worker should finish hauling before rowing back");
+        SafeTick(world, 45, .05f, until: () => chest.Inventory[FishingRod.RawFish] == FishNets.CatchSize);
+        Require(chest.Inventory[FishingRod.RawFish] == FishNets.CatchSize, "the worker should still unload the whole catch");
     }
 
     private static void CheckLosingTheWorkerStopsTheSurvivingBoat(GameData data) {

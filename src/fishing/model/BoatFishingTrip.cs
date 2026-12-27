@@ -20,6 +20,7 @@ public sealed class BoatFishingTrip {
     [JsonIgnore] public Vector2 Shore { get => new(ShoreX, ShoreY); set { ShoreX = value.X; ShoreY = value.Y; } }
     public float CrossingStarted { get; set; }
     public bool CrossesLeft { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FishNetHandling? FishNetHandling { get; set; }
     [JsonIgnore]
     internal BoatStep Step => Phase == BoatFishingPhase.Boarding ? BoatStep.Boarding
         : Phase == BoatFishingPhase.Landing ? BoatStep.Leaving : BoatStep.None;

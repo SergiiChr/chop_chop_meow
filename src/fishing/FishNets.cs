@@ -32,7 +32,7 @@ public sealed class FishNets(World world) {
         bag.PreferredSlot = slot;
         try { if (bag.Remove(Item, 1) == 0) return false; } finally { bag.PreferredSlot = previousSlot; }
         var net = SetInSea(position);
-        StartHandling(net, collecting: false, caught: 0);
+        world.S.Actor.FishNetHandling = StartHandling(net, world.S.Actor.BoatId, collecting: false, caught: 0);
         world.Say("Nettle fish net set. It is full when the float turns green.");
         return true;
     }
@@ -48,21 +48,21 @@ public sealed class FishNets(World world) {
         if (caught > 0) haul[FishingRod.RawFish] = caught;
         if (!world.S.Backpack.Fits(haul)) { world.Say("Make room for the Nettle fish net and its catch."); return false; }
         LiftFromSea(index, world.S.Backpack, world.S.Backpack, caught);
-        StartHandling(net, collecting: true, caught);
+        world.S.Actor.FishNetHandling = StartHandling(net, world.S.Actor.BoatId, collecting: true, caught);
         if (caught > 0) world.Got(FishingRod.RawFish);
         world.Say(caught > 0 ? $"Brought in {caught} Raw fish and the Nettle fish net." : "Brought in the Nettle fish net with no fish.");
         return true;
     }
 
-    private void StartHandling(FishNet net, bool collecting, int caught) {
-        var player = world.S.Actor;
-        var at = net.Position;
-        player.FishNetHandling = new(net.Id, player.BoatId, at.X, at.Y, world.Time, collecting, caught);
-    }
+    private FishNetHandling StartHandling(FishNet net, int boat, bool collecting, int caught) =>
+        new(net.Id, boat, net.X, net.Y, world.Time, collecting, caught);
 
     internal FishNetHandling? Handling(PlayerState player) =>
         player.FishNetHandling is { } handling && handling.IsActive(player, world.Time)
         && world.Find(handling.BoatId)?.Boat is { Overturned: false } ? handling : null;
+
+    internal FishNetHandling? Handling(BoatFishingTrip trip) =>
+        trip.FishNetHandling is { } handling && handling.IsActive(world.Time) ? handling : null;
 
     internal void Tick() {
         var player = world.S.Actor;
@@ -115,21 +115,21 @@ public sealed class FishNets(World world) {
             if (boat.Boat!.FishingNet == id) boat.Boat.FishingNet = 0;
     }
 
-    internal int Set(Worker worker, Thing boat, Vector2 position) {
+    internal FishNetHandling? Set(Worker worker, Thing boat, Vector2 position) {
         if (Refusal(boat, worker.Pos, position) != null || !SchoolWater(position) || At(position) ||
-            worker.ToolSlot.Remove(Item, 1) != 1) return 0;
-        return SetInSea(position).Id;
+            worker.ToolSlot.Remove(Item, 1) != 1) return null;
+        return StartHandling(SetInSea(position), boat.Id, collecting: false, caught: 0);
     }
 
-    internal bool Retrieve(Worker worker, Thing boat, int id) {
+    internal FishNetHandling? Retrieve(Worker worker, Thing boat, int id) {
         int index = world.S.FishNets.FindIndex(net => net.Id == id);
-        if (index < 0) return false;
+        if (index < 0) return null;
         var net = world.S.FishNets[index];
         int caught = Catch(net);
         if (Refusal(boat, worker.Pos, net.Position) != null || !Ready(net) ||
-            worker.ToolSlot.Room(Item) < 1 || worker.Bag.Room(FishingRod.RawFish) < caught) return false;
+            worker.ToolSlot.Room(Item) < 1 || worker.Bag.Room(FishingRod.RawFish) < caught) return null;
         LiftFromSea(index, worker.ToolSlot, worker.Bag, caught);
-        return true;
+        return StartHandling(net, boat.Id, collecting: true, caught);
     }
 
     internal static bool Valid(List<FishNet>? nets, int nextId) {
