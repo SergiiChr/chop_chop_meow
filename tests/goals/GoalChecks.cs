@@ -90,15 +90,23 @@ public static class GoalChecks {
     private static void CheckStairwayToHeavenCompletesWithQuarrySulfur(GameData data) {
         var world = EmptyWorld(data);
         Achieve(world, Goals.StairwayToHeavenReview);
-        world.Player = CraterFloor + Vector2.Right * 2;
+        world.Player = CraterFloor + Vector2.Right * 3.25f;
         var quarry = BuildQuarry(world);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, CraterFloor + Vector2.Down * 4));
         var miner = AddWorker(world, CraterFloor + Vector2.Down * 1.6f);
+        var hauler = AddWorker(world, chest.Pos + Vector2.Left * .7f);
         miner.Tool = "steel_pick";
         world.SetDuty(miner, quarry, JobKind.Mine, true);
+        world.SetDuty(hauler, quarry, JobKind.Haul, true);
         Require(world.Goals.Status(GoalId.StairwayToHeaven) == GoalStatus.Active, "building and staffing the quarry should leave the goal active until it produces Sulfur");
-        RunUntilSulfur(world, miner, _ => quarry.Output![SulfurDeposit.Item] == 1, 6, "the miner should produce the first Sulfur");
+        RunUntilSulfur(world, miner, _ => quarry.Output![SulfurDeposit.Item] == 1, 10, "the miner should put the first Sulfur on the pallet");
         Require(world.Goals.Status(GoalId.StairwayToHeaven) == GoalStatus.Completed && world.Backpack[SulfurDeposit.Item] == 0,
-            "Sulfur in the quarry output should complete the settlement's goal before anyone takes it from the bin");
+            "the first Sulfur on the quarry pallet should complete the settlement's goal");
+        RunUntilSulfur(world, hauler, _ => chest.Inventory[SulfurDeposit.Item] > 0, 10, "the hauler should deliver quarry Sulfur to storage");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        Require(loaded.Find(chest.Id)!.Inventory[SulfurDeposit.Item] > 0 && loaded.Goals.Status(GoalId.StairwayToHeaven) == GoalStatus.Completed,
+            "after loading, storage should hold the delivered Sulfur and the goal should still be completed");
     }
 
     private static void CheckGoalsUnlockAndCompleteIndependently(GameData data) {
