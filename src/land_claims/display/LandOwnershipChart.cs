@@ -14,20 +14,20 @@ internal partial class LandOwnershipChart : Control {
     private static readonly Vector2 MapSize = (Vector2)Tiles.Size;
     private const float PlayerZoom = 4, MaximumZoom = 12, DragDistanceSquared = 25;
     private readonly World world;
-    private readonly Action<LandClaim?, bool> showClaim;
+    private readonly Action claimChanged;
     private readonly List<Rect2> highlight = new();
     private byte[]? pixels;
     private ImageTexture? texture;
     private (int Valley, int Badlands)? explored;
-    private LandClaim? selected, inspected;
+    private int purchased;
     private Vector2? marker, press;
     private Vector2 center = MapOrigin + MapSize / 2, lastPointer;
     private float zoom = 1;
     private bool panning;
 
-    internal LandOwnershipChart(World world, Action<LandClaim?, bool> showClaim) {
+    internal LandOwnershipChart(World world, Action claimChanged) {
         this.world = world;
-        this.showClaim = showClaim;
+        this.claimChanged = claimChanged;
         Name = "land_ownership_chart";
         TextureFilter = TextureFilterEnum.Linear;
         MouseForcePassScrollEvents = false;
@@ -35,12 +35,15 @@ internal partial class LandOwnershipChart : Control {
         MouseExited += () => Inspect(null);
         VisibilityChanged += () => {
             if (IsVisibleInTree()) return;
-            selected = null; press = null; panning = false;
+            Selection = null; press = null; panning = false;
             MouseDefaultCursorShape = CursorShape.Arrow;
             Inspect(null);
         };
         world.Replaced += () => explored = null;
     }
+
+    internal (LandClaim Claim, Vector2 Point)? Selection { get; private set; }
+    internal LandClaim? Inspected { get; private set; }
 
     private float PixelsPerMetre => Math.Min(Math.Max(0, Size.X - 32) / MapSize.X, Math.Max(0, Size.Y - 32) / MapSize.Y) * zoom;
     private Rect2 ViewportRect => new(Vector2.Zero, Size);
@@ -87,6 +90,10 @@ internal partial class LandOwnershipChart : Control {
             RebuildHighlight();
             QueueRedraw();
         }
+        if (purchased != world.LandClaims.Purchased) {
+            purchased = world.LandClaims.Purchased;
+            QueueRedraw();
+        }
         Vector2? player = world.Caves.Underground ? null : world.Player;
         if (marker != player) { marker = player; QueueRedraw(); }
     }
@@ -124,7 +131,7 @@ internal partial class LandOwnershipChart : Control {
             if (panning && PixelsPerMetre > 0) {
                 MouseDefaultCursorShape = CursorShape.Drag;
                 SetCenter(center - (motion.Position - lastPointer) / PixelsPerMetre);
-            } else Inspect(ClaimAt(motion.Position));
+            } else Inspect(ClaimAt(motion.Position)?.Claim);
             lastPointer = motion.Position;
             return;
         }
@@ -136,35 +143,39 @@ internal partial class LandOwnershipChart : Control {
             if (button.Pressed) press = lastPointer = button.Position;
             else if (press != null) {
                 var here = ClaimAt(button.Position);
-                if (!panning) selected = here;
+                bool selected = !panning;
+                if (selected) Selection = here;
                 press = null; panning = false;
                 MouseDefaultCursorShape = CursorShape.Arrow;
-                Inspect(here);
+                Inspect(here?.Claim, selected);
             }
             AcceptEvent();
         }
     }
 
-    private LandClaim? GetHoveredClaim() => panning ? null : ClaimAt(GetLocalMousePosition());
+    private LandClaim? GetHoveredClaim() => panning ? null : ClaimAt(GetLocalMousePosition())?.Claim;
 
-    private LandClaim? ClaimAt(Vector2 localPoint) {
+    private (LandClaim Claim, Vector2 Point)? ClaimAt(Vector2 localPoint) {
         if (PixelsPerMetre <= 0 || !ViewportRect.HasPoint(localPoint)) return null;
         var point = Unproject(localPoint);
-        return world.Explored(point.Round()) ? LandClaims.At(point) : null;
+        return world.Explored(point.Round()) && LandClaims.At(point) is LandClaim claim ? (claim, point) : null;
     }
 
-    private void Inspect(LandClaim? claim) {
-        var next = claim ?? selected;
-        if (inspected == next) return;
-        inspected = next;
-        showClaim(next, next != null && world.LandClaims.Owns(next));
+    private void Inspect(LandClaim? claim, bool selectionChanged = false) {
+        var next = claim ?? Selection?.Claim;
+        if (Inspected == next) {
+            if (selectionChanged) claimChanged();
+            return;
+        }
+        Inspected = next;
+        claimChanged();
         RebuildHighlight();
         QueueRedraw();
     }
 
     private void RebuildHighlight() {
         highlight.Clear();
-        if (inspected is not LandClaim claim) return;
+        if (Inspected is not LandClaim claim) return;
         var bounds = claim.Bounds;
         int left = Mathf.FloorToInt(bounds.Position.X + .5f), right = Mathf.CeilToInt(bounds.End.X + .5f);
         int top = Mathf.FloorToInt(bounds.Position.Y + .5f), bottom = Mathf.CeilToInt(bounds.End.Y + .5f);
@@ -186,7 +197,7 @@ internal partial class LandOwnershipChart : Control {
         if (PixelsPerMetre <= 0) return;
         DrawRect(ViewportRect, Fog);
         if (texture != null) DrawTextureRect(texture, new Rect2(Project(MapOrigin), MapSize * PixelsPerMetre), false);
-        if (inspected is LandClaim active) {
+        if (Inspected is LandClaim active) {
             var tint = new Color(world.LandClaims.Owns(active) ? Owned : StateProperty, .24f);
             foreach (var strip in highlight) DrawRect(new Rect2(Project(strip.Position), strip.Size * PixelsPerMetre), tint);
         }
@@ -196,7 +207,7 @@ internal partial class LandOwnershipChart : Control {
             var bounds = claim.Bounds;
             var upperRight = new Vector2(bounds.End.X, bounds.Position.Y);
             var lowerLeft = new Vector2(bounds.Position.X, bounds.End.Y);
-            float width = inspected == claim ? 3 : 1.5f;
+            float width = Inspected == claim ? 3 : 1.5f;
             DrawEdge(bounds.Position, upperRight, color, width);
             DrawEdge(upperRight, bounds.End, color, width);
             DrawEdge(bounds.End, lowerLeft, color, width);

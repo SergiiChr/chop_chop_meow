@@ -2885,7 +2885,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a version 45 or 46 save forward, back it up and set the copy's top-level `Version` to `48`. Workers in that save start without an active fishing trip.
+To bring a version 45, 46 or 47 save forward, back it up and set the copy's top-level `Version` to `48`. Workers in that save start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3182,6 +3182,8 @@ The first Badlands build attempt stamps the **Land ownership** badge into the to
 `LandOwnershipMap` shows the owner and price of the claim under the pointer or the claim the player has selected.
 `LandOwnershipChart` opens centered on the player, supports panning and zooming, and can fit both regions at the same scale.
 It draws claim boundaries only where their inside edge has been explored.
+`LandClaims.Buy` verifies the selected point and claim ID on the server and pays the claim's price from the bank first and the acting player's backpack second.
+The settlement's purchased claim IDs travel in the shared network state and are saved with the settlement.
 
 ### Caves
 
