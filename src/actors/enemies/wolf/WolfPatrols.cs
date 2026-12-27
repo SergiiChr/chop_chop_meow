@@ -97,9 +97,10 @@ public sealed class WolfPatrols(World world) {
     internal bool HasOpened => world.DayPhase >= OpeningPhase;
 
     /// <summary>Reviews the night that ended and clears its outdoor patrols before the new day's schedule begins.</summary>
-    internal void AtDawn() {
+    internal void AtDawn(int previousDay) {
         var s = world.S;
-        s.MissedDeerNights = world.Day - 1 - LastDeerFeedingNight;
+        int elapsedNights = world.Day - previousDay;
+        s.MissedDeerNights = LastDeerFeedingNight == previousDay ? elapsedNights - 1 : s.MissedDeerNights + elapsedNights;
         InsideForTheDay();
         s.DensOut = s.ExtraDepartureSlot = 0;
         s.Howled = false;
