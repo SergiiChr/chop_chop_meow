@@ -232,7 +232,6 @@ public static class AllocationChecks {
 
     private static void CheckPatrollingWolvesAllocateNothing(GameData data) {
         var world = new World(data);
-        world.Player = Terrain.Point(125, 0);
         RunUntilPhase(world, 18.9f / 24);
         SafeTick(world, .1f);
         Require(world.Wolves.Count == 5, "the allocation check needs five wolves out on patrol");
