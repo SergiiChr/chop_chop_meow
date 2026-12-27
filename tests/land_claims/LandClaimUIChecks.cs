@@ -37,12 +37,23 @@ public partial class Game {
         await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(at));
         Require(HasLabel(landOwnership, "Owner · State property") && HasLabel(landOwnership, "Price · 5,000 coins"),
             "an explored Badlands claim should show its owner and its price");
+        var buy = (Button)landOwnership.FindChild("buy_land_claim", true, false)!;
+        Require(!buy.IsVisibleInTree(), "pointing to a claim should leave Buy claim hidden until the player selects it");
         await Click((Button)landOwnership.FindChild("land_ownership_whole", true, false)!);
-        await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(BadlandsTerrain.Point(18, 150)));
+        var fog = chart.GetGlobalTransformWithCanvas() * chart.Project(BadlandsTerrain.Point(18, 150));
+        await Hover(fog);
         Require(!HasLabel(landOwnership, "Owner · State property") && !HasLabel(landOwnership, "Price · 5,000 coins"),
             "hovering over unexplored ground should hide the claim's details");
         await Hover(chart.GetGlobalTransformWithCanvas() * chart.Project(Terrain.Spawn));
         Require(HasLabel(landOwnership, "Owner · Your land"), "The map should show the Valley claim as Your land.");
+        var point = chart.GetGlobalTransformWithCanvas() * chart.Project(at);
+        await Hover(point);
+        await Click(point);
+        Require(buy.IsVisibleInTree() && buy.Disabled, "Buy claim should be disabled when the selected claim costs more than the available coins");
+        await Hover(fog);
+        Require(buy.IsVisibleInTree(), "pointing to fog should keep the selected claim's offer open");
+        await Click(fog);
+        Require(!buy.IsVisibleInTree(), "selecting fog should clear the purchase offer");
         await KeyStroke(Key.Escape);
         Require(!landOwnership.Visible, "Escape should close Land ownership.");
         await CloseWithEsc();

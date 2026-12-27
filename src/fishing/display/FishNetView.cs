@@ -11,7 +11,7 @@ internal sealed class FishNetView {
     private readonly List<FloatView> floats = new();
     private readonly HashSet<int> airborne = new();
     private readonly List<FishNetLandingView> landings = new();
-    // Six segments per rim, with room for one throw per player. Matches the sea shader's arrays.
+    // Six segments per rim, with room for four throws. Matches the sea shader's arrays.
     private readonly Vector4[] ripples = new Vector4[24];
     private readonly Vector2[] rippleAges = new Vector2[24];
     private int shown;
@@ -71,6 +71,9 @@ internal sealed class FishNetView {
             airborne.Clear();
             foreach (var player in world.Players)
                 if (world.FishNets.Handling(player) is { Collecting: false } throwing) airborne.Add(throwing.NetId);
+            foreach (var worker in world.Workers)
+                if (worker.FishingTrip is { } trip && world.FishNets.Handling(trip) is { Collecting: false } throwing)
+                    airborne.Add(throwing.NetId);
             foreach (var net in world.FishNets.Deployed) {
                 var at = net.Position;
                 if (airborne.Contains(net.Id) || !world.Sees(at)) continue;

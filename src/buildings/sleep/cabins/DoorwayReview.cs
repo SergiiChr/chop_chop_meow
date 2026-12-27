@@ -109,10 +109,10 @@ public sealed partial class DoorwayReview : Node {
     /// the camera as <c>--zoom</c>, <c>--camera-turn</c> and <c>--camera-pitch</c> ask.
     /// </summary>
     internal static void Stage(World world, WorldView view, Thing cabin, bool night) {
-        // Wolves come out at dusk, while there is still light to see them by.
+        // Use dusk for the wolf scenes so there is still light to see them by.
         world.S.Time = world.Data.DaySeconds * (night ? world.Data.DuskStarts + .02f : .3f);
         // Only the scene's own wolf comes: every den stays shut tonight.
-        world.S.Wolves.Clear(); world.S.DensOut = (1 << WolfPatrols.Dens.Length) - 1; world.S.DenHours = 24;
+        world.S.Wolves.Clear(); world.WolfPatrols.KeepDensShut();
         // No crew walks through the scene.
         foreach (var w in world.Workers) world.Assign(w, null);
         world.S.Workers.Clear();

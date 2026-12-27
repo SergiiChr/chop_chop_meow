@@ -17,7 +17,8 @@ public partial class Game {
     /// <summary>The session's scenes in the order both sides play them: a feature adds its own here.</summary>
     private NetScene[] NetScenes => [
         DeerNetScene, DeerHuntingNetScene, HiringNetScene, MedicalLeaveNetScene, WorkerSafetyNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
-        BoatNetScene, BoatRecoveryNetScene, FishNetNetScene, PierNetScene, WorkshopNetScene, FishSchoolNetScene, FishingRodNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, VolcanoCraterNetScene, SulfurQuarryNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
+        BoatNetScene, BoatRecoveryNetScene, FishNetNetScene, PierNetScene, WorkshopNetScene, FishSchoolNetScene, FishingRodNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, VolcanoCraterNetScene, SulfurQuarryNetScene, CampfireMusicNetScene,
+        BoatFishingNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HandheldSawNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
         DiaryNetScene, TunnelNetScene, MineNetScene, LandClaimNetScene, IrrigationNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, PlayerTemperatureNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, OwlNetScene, RainNetScene, TentNetScene,
@@ -238,6 +239,7 @@ public partial class Game {
         Require(view.Selection == default, "Joining must clear the selection.");
         Require(world.Backpack["coal"] == 2, "A guest must come back with what it carried when it left.");
         RequireFinishedTunnelInWindow();
+        RequirePurchasedClaimInWindow();
         await CloseWithEsc(); await Click(view.Screen(NetChest, .3f));
         Require(view.Selection != default, "The guest must select the chest before the line drops.");
         await KeyStroke(Key.Key3);
@@ -251,6 +253,7 @@ public partial class Game {
         await Until(() => world.Remote && !startMenu.Visible, "a dropped guest getting back in by itself", 90);
         Require(world.Backpack["coal"] == 2, "A guest must reconnect with what it carried when the line dropped.");
         RequireFinishedTunnelInWindow();
+        RequirePurchasedClaimInWindow();
         await LeaveGame();
         await JoinFromStart();
         Signal("joined");
