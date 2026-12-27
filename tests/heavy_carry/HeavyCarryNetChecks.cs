@@ -12,7 +12,7 @@ public partial class Game {
 
     private async Task HostSeesTheGuestCarryWithAWorker(PlayerState guest) {
         var original = guest.Pos;
-        if (Hosted.Lunch || Hosted.Dusk) SkipClock(Hosted, Hosted.Data.DaySeconds * ((Hosted.Dusk ? 1 : 0) + .31f - Hosted.DayPhase));
+        if (Hosted.Dusk) SkipClock(Hosted, Hosted.Data.DaySeconds * (1.31f - Hosted.DayPhase));
         var load = Hosted.Add(ThingKind.SteelBeam, HeavyCarryAt, 1);
         var worker = AddWorker(Hosted, HeavyCarryAt + Vector2.Right * 2);
         Warp(guest, HeavyCarryAt + Vector2.Left * 2);

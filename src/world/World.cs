@@ -222,6 +222,8 @@ public sealed class Thing {
 public sealed class Queued {
     public string Recipe { get; set; } = "";
     public int Count { get; set; }
+    /// <summary>Waiting Black powder batches that paid for Sulfur, after any waiting batches that paid the earlier recipe.</summary>
+    public int SulfurPaidBatches { get; set; }
 }
 /// <summary>
 /// Reads and writes the hand's queue as an array of its entries with a plain loop.
@@ -229,6 +231,7 @@ public sealed class Queued {
 /// </summary>
 public sealed class QueueJson : JsonConverter<List<Queued>> {
     private static readonly JsonEncodedText RecipeName = JsonEncodedText.Encode(nameof(Queued.Recipe)), CountName = JsonEncodedText.Encode(nameof(Queued.Count));
+    private static readonly JsonEncodedText SulfurPaidBatchesName = JsonEncodedText.Encode(nameof(Queued.SulfurPaidBatches));
 
     public override List<Queued> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
         if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException("A queue is an array.");
@@ -239,9 +242,11 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
             while (reader.Read() && reader.TokenType != JsonTokenType.EndObject) {
                 if (reader.TokenType != JsonTokenType.PropertyName) throw new JsonException("A queue entry holds names and values.");
                 bool recipe = reader.ValueTextEquals(RecipeName.EncodedUtf8Bytes), count = reader.ValueTextEquals(CountName.EncodedUtf8Bytes);
+                bool sulfurPaidBatches = reader.ValueTextEquals(SulfurPaidBatchesName.EncodedUtf8Bytes);
                 reader.Read();
                 if (recipe) q.Recipe = reader.GetString() ?? "";
                 else if (count) q.Count = reader.GetInt32();
+                else if (sulfurPaidBatches) q.SulfurPaidBatches = reader.GetInt32();
                 else reader.Skip();
             }
             queue.Add(q);
@@ -254,12 +259,13 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
         for (int i = 0; i < value.Count; i++) {
             writer.WriteStartObject();
             writer.WriteString(RecipeName, value[i].Recipe); writer.WriteNumber(CountName, value[i].Count);
+            if (value[i].SulfurPaidBatches != 0) writer.WriteNumber(SulfurPaidBatchesName, value[i].SulfurPaidBatches);
             writer.WriteEndObject();
         }
         writer.WriteEndArray();
     }
 }
-public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing }
+public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing, QuarryCollecting }
 
 public sealed class Worker : ITraveller {
     internal CrossingMotion SurfaceCrossing;
@@ -359,6 +365,17 @@ public sealed class Worker : ITraveller {
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
     [JsonIgnore] public WorkerWorkState WorkState { get; set; }
+    /// <summary>Whether the worker's assigned jobs are blocked on their shift.</summary>
+    [JsonIgnore] internal bool JobsBlocked { get; set; }
+    /// <summary>The live work update carries the pose, using its bitwise complement when jobs are blocked.</summary>
+    [JsonIgnore]
+    internal int WorkUpdate {
+        get => JobsBlocked ? ~(int)WorkState : (int)WorkState;
+        set {
+            JobsBlocked = value < 0;
+            WorkState = (WorkerWorkState)(JobsBlocked ? ~value : value);
+        }
+    }
     /// <summary>A worker taking a step up to the advancing tunnel face.</summary>
     [JsonIgnore] internal bool TunnelRepositioning { get; set; }
     /// <summary>The recovery box of tunnel rubble a clearing worker is walking to, which no other worker goes for.</summary>
@@ -568,9 +585,10 @@ public sealed partial class World {
         Caves = new Caves(this); Deaths = new Deaths(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
         Bats = new BatColonies(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Workshops = new Workshops(this); Tunnel = new TunnelProject(this);
+        SulfurQuarry = new SulfurQuarry(this);
         LandClaims = new LandClaims(this);
         MountainStairs = new MountainStairs(this);
-        WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs); WalkingSurfaces.Add(new VolcanoCrater());
+        WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs); WalkingSurfaces.Add(new VolcanoCrater(SulfurQuarry));
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
         Farms = new Farms(this); SeasonChanged += Farms.ApplySeason;
         SteelPipes = new SteelPipes(this);
@@ -692,6 +710,7 @@ public sealed partial class World {
     internal Workshops Workshops { get; }
     public TunnelProject Tunnel { get; }
     public MountainStairs MountainStairs { get; }
+    internal SulfurQuarry SulfurQuarry { get; }
     internal WalkingSurfaces WalkingSurfaces { get; } = new();
     internal Dictionary<int, CrossingRange> ReportedCrossings { get; } = new();
     /// <summary>Cabin doors: stepping in and out, the queue at the door and knocking.</summary>
@@ -914,6 +933,7 @@ public sealed partial class World {
         if (kind == ThingKind.Tunnel) t.TunnelStage = TunnelStage.UtilityTunnel;
         if (kind == ThingKind.Pier) t.Inventory.Slots = 4;
         if (kind == ThingKind.Workshop) t.Inventory.Slots = Workshops.ShelfSlots;
+        if (kind == ThingKind.SulfurQuarry) t.Output = new() { Slots = 1, StackSize = Worker.BagStack };
         if (kind == ThingKind.Mine) { t.Inventory.Slots = Data.Mine.Materials.Values.Sum(n => (n + t.Inventory.StackSize - 1) / t.Inventory.StackSize); t.Output = new() { Slots = 1 }; }
         if (kind == ThingKind.Toolstation) { t.Inventory.Slots = ToolSlots; WatchTools(t); }
         if (kind == ThingKind.Pile) t.Inventory.Slots = PileStacks;
@@ -1022,11 +1042,11 @@ public sealed partial class World {
     /// <summary>Ground to stand on out of the lake's shallows, as the spots a building is worked from need.</summary>
     public bool CanStandDry(Vector2 p) => CanStand(p) && !Terrain.InLake(p) && !BadlandsTerrain.InWater(p);
 
-    internal bool CanStand(Vector2 p, Thing? except, Vector2? leavingBellows = null) {
+    internal bool CanStand(Vector2 p, Thing? except, Vector2? leaving = null) {
         if (!GroundOpen(p)) return false;
         foreach (var kind in Blockers)
             foreach (var t in S.Things.Of(kind))
-                if (t.CaveFloor == null && t != except && Blocks(t, p, leavingBellows) && !WalkingSurfaces.BelongsTo(t, p)) return false;
+                if (t.CaveFloor == null && t != except && Blocks(t, p, leaving) && !WalkingSurfaces.BelongsTo(t, p)) return false;
         return true;
     }
     internal bool GroundOpen(Vector2 p) => !Tunnel.RubbleBlocks(p)
@@ -1073,16 +1093,17 @@ public sealed partial class World {
     private static readonly ThingKind[] Blockers = Array.FindAll(Structures, kind => !Construction.IsZone(kind) && kind != ThingKind.Boat && kind is not (ThingKind.Campfire or ThingKind.StrawBed or ThingKind.Grave or ThingKind.Signpost or ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse or ThingKind.Hole or ThingKind.Lantern or ThingKind.MountainStairs));
     internal static ReadOnlySpan<ThingKind> WalkBlockers => Blockers;
     /// <summary>Whether a thing of one of the <see cref="Blockers"/> kinds stands on a spot.</summary>
-    private static bool Blocks(Thing t, Vector2 p, Vector2? leavingBellows) {
+    private static bool Blocks(Thing t, Vector2 p, Vector2? leaving) {
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Blocks(t, p);
         if (t.Kind == ThingKind.Tent) return Tent.NearPost(p - t.Pos);
+        if (t.Kind == ThingKind.SulfurQuarry) return ChopChopMeow.SulfurQuarry.Blocks(t, p, leaving);
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
         var center = t.ToWorld(BellowsFootprintOffset);
         float distance = center.DistanceSquaredTo(p);
         // Someone saved inside the bellows can step farther from their center until they are out.
         return distance < BellowsFootprintRadius * BellowsFootprintRadius
-            && (leavingBellows is not Vector2 from || center.DistanceSquaredTo(from) >= distance);
+            && (leaving is not Vector2 from || center.DistanceSquaredTo(from) >= distance);
     }
     public const int TreeWood = 42;
     public const int TreeSpecies = 3;
@@ -1096,7 +1117,7 @@ public sealed partial class World {
     internal const float BellowsFootprintRadius = .52f;
     /// <summary>Where a packer stands: behind the packing table, facing the camera, between the open crate and the heap of goods.</summary>
     public static readonly Vector2 PackStand = new(-.3f, -.8f);
-    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Tent => Tent.HalfSize, ThingKind.Pile => 1.5f, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
+    public static float Footprint(ThingKind kind) => kind switch { ThingKind.Tent => Tent.HalfSize, ThingKind.Pile => 1.5f, ThingKind.SulfurQuarry => ChopChopMeow.SulfurQuarry.Footprint, ThingKind.Farm => Farms.HalfSize, ThingKind.Cooktable => .6f, ThingKind.Packer => .7f, ThingKind.Cannery => .5f, ThingKind.Hut => 1.55f, ThingKind.StrawBed => StrawBed.HalfLength, ThingKind.Workshop => WorkshopSite.HalfWidth, ThingKind.Reinforced => .8f, ThingKind.Furnace => .65f, ThingKind.Bench or ThingKind.WeaponStation => .6f, ThingKind.Chest or ThingKind.Anvil or ThingKind.Toolstation => .45f, ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.Saltpeter => .15f, _ => .35f };
     /// <summary>A word with "a" or "an" before it, built once.</summary>
     public string A(string word) => Phrase("aeiou".Contains(word[0]) ? "an " : "a ", word);
     private string Task(Thing t) => t.Kind switch {
@@ -1519,14 +1540,16 @@ public sealed partial class World {
     }
     /// <summary>Sets the recipe asked of a station and how many batches of it wait, between none and <see cref="MaxQueued"/>.</summary>
     private static void Ask(Thing t, string recipe, int batches) { t.Asked = recipe; t.Batches = Math.Clamp(batches, 0, MaxQueued); }
-    /// <summary>Adds to or takes from the entry for a recipe in a hand's queue, between none and <see cref="MaxQueued"/>, and returns how many it moved.</summary>
-    private static int Requeue(List<Queued> queue, string recipe, int count) {
+    /// <summary>Changes a hand recipe's waiting count up to <see cref="MaxQueued"/> and returns its entry and how many batches moved.</summary>
+    private static (Queued? Entry, int Moved) Requeue(List<Queued> queue, string recipe, int count) {
         int at = queue.Count - 1;
         while (at >= 0 && queue[at].Recipe != recipe) at--;
-        if (at < 0) { if (count <= 0) return 0; queue.Add(new Queued { Recipe = recipe }); at = queue.Count - 1; }
-        int before = queue[at].Count, after = Math.Clamp(before + count, 0, MaxQueued);
-        if (after == 0) queue.RemoveAt(at); else queue[at].Count = after;
-        return Math.Abs(after - before);
+        if (at < 0) { if (count <= 0) return default; queue.Add(new Queued { Recipe = recipe }); at = queue.Count - 1; }
+        var entry = queue[at];
+        int before = entry.Count;
+        entry.Count = Math.Clamp(before + count, 0, MaxQueued);
+        if (entry.Count == 0) queue.RemoveAt(at);
+        return (entry, Math.Abs(entry.Count - before));
     }
     /// <summary>A number that changes with the recipes in a hand's queue and their order, built without allocating.</summary>
     public static int QueueCode(ListView<Queued> queue) {
@@ -2524,14 +2547,27 @@ public sealed partial class World {
     public bool Craft(string recipe, int count = 1) {
         if (CraftBlock(recipe) is string blocked) { Say(blocked); return false; }
         if (Busy() || Forwarded(Verb.Craft, item: recipe, count: count)) return false;
-        for (int i = 0; i < count && CanCraft(recipe); i++) { S.Backpack.Spend(Data.Recipes[recipe].Inputs); Requeue(S.Crafting, recipe, 1); }
+        var inputs = Data.Recipes[recipe].Inputs;
+        bool paysSulfur = recipe == Explosives.Powder && inputs.ContainsKey(SulfurDeposit.Item);
+        for (int i = 0; i < count && CanCraft(recipe); i++) {
+            S.Backpack.Spend(inputs);
+            var (entry, added) = Requeue(S.Crafting, recipe, 1);
+            if (paysSulfur) entry!.SulfurPaidBatches += added;
+        }
         return true;
     }
     /// <summary>Takes up to <paramref name="count"/> waiting batches of a hand recipe off the queue and returns their inputs; the one being made stays.</summary>
     public void CancelCraft(string recipe, int count = 1) {
         if (count <= 0 || Waiting(Crafting, recipe) == 0 || Busy() || Forwarded(Verb.CancelCraft, item: recipe, count: count)) return;
-        int removed = Requeue(S.Crafting, recipe, -count);
-        foreach (var (item, quantity) in Data.Recipes[recipe].Inputs) Give(item, quantity * removed);
+        var (entry, removed) = Requeue(S.Crafting, recipe, -count);
+        if (entry == null) return;
+        // Cancel the newest waiting batches first. Earlier Black powder batches paid Coal and Saltpeter.
+        int sulfurPaid = Math.Min(entry.SulfurPaidBatches, removed);
+        entry.SulfurPaidBatches -= sulfurPaid;
+        foreach (var (item, quantity) in Data.Recipes[recipe].Inputs) {
+            int refund = recipe == Explosives.Powder && item == SulfurDeposit.Item ? sulfurPaid : removed;
+            if (refund > 0) Give(item, quantity * refund);
+        }
     }
     private void Give(string item, int quantity) {
         int left = quantity - S.Backpack.Add(item, quantity);
@@ -2548,7 +2584,13 @@ public sealed partial class World {
         float rate = CraftRate;
         if (rate <= 0 || playerBusy || S.Actor.Still < CraftSettle) return;
         // Work starts on the first waiting recipe, which then leaves the queue and can no longer be taken off.
-        if (S.Making == "") { S.Making = S.Crafting[0].Recipe; Requeue(S.Crafting, S.Making, -1); S.CraftTime = 0; }
+        if (S.Making == "") {
+            var entry = S.Crafting[0];
+            S.Making = entry.Recipe;
+            Requeue(S.Crafting, S.Making, -1);
+            entry.SulfurPaidBatches = Math.Min(entry.SulfurPaidBatches, entry.Count);
+            S.CraftTime = 0;
+        }
         var r = Data.Recipes[S.Making];
         S.CraftTime = Math.Min(r.Seconds, S.CraftTime + dt * rate);
         // A full backpack holds the finished item back rather than losing it.
@@ -2994,6 +3036,7 @@ public sealed partial class World {
         exact ? at == waypoint : at.DistanceSquaredTo(waypoint) < WalkSearch.WaypointReach * WalkSearch.WaypointReach;
 
     private void WorkerTick(Worker w, float dt) {
+        w.JobsBlocked = false;
         if (w.HeavyCarryId != 0) return;
         w.WorkState = WorkerWorkState.Idle;
         w.LunchHeading = 0;
@@ -3004,10 +3047,11 @@ public sealed partial class World {
         }
         if (barrelHaul.FinishAction(w, dt)) return;
         if (TownTrip(w, dt)) return;
-        if (w.WageDebt > 0) { w.Status = "On strike · wages owed"; return; }
+        if (w.WageDebt > 0) { w.Status = "On strike · wages owed"; w.JobsBlocked = w.Jobs.Count > 0; return; }
         if (Lunch) { breakSeats.Sit(w, dt); return; }
         TidyDuties(w);
         WorkJobs(w, dt);
+        if (w.WorkState == WorkerWorkState.Blocked && w.Jobs.Count > 0) w.JobsBlocked = true;
     }
     internal const string CutOff = "Cut off from the ferry";
     /// <summary>
@@ -3725,7 +3769,9 @@ public sealed partial class World {
     /// </summary>
     private bool ValidPlayer(PlayerState p) {
         if (p.HotbarSlots == null || p.Crafting == null || p.Making == null || !ValidInventory(p.Backpack, true) || !p.Backpack.ValidFor(Inventory.Carrier.Player)) return false;
-        foreach (var q in p.Crafting) if (q == null || !Hand(q.Recipe) || q.Count is <= 0 or > MaxQueued) return false;
+        foreach (var q in p.Crafting)
+            if (q == null || !Hand(q.Recipe) || q.Count is <= 0 or > MaxQueued || q.SulfurPaidBatches < 0
+                || q.SulfurPaidBatches > q.Count || q.SulfurPaidBatches > 0 && q.Recipe != Explosives.Powder) return false;
         if (p.Making != "" && !Hand(p.Making)) return false;
         if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor) || !float.IsFinite(p.CaveYaw) || p.CaveBurns < 0) return false;
         if (!float.IsFinite(p.DoorTime) || p.DoorTime < 0 || !p.DoorFrom.IsFinite()
@@ -3766,7 +3812,9 @@ public sealed partial class World {
                 || t.Inventory.Count == 1 && (Barrel.In(t.Inventory) is not string barrel || Barrel.LiquidOf(t.Inventory.Object(barrel)) != Water.Liquid))) return false;
             // A building has the boxes its kind is made with.
             if (SlotRules(t.Kind).Length > 0 && t.Tools == null || Burns(t.Kind) && t.Burner == null || t.Kind == ThingKind.Signpost && t.Wages == null
-                || t.Kind is ThingKind.Signpost or ThingKind.Farm or ThingKind.Packer or ThingKind.Mine && t.Output == null) return false;
+                || t.Kind is ThingKind.Signpost or ThingKind.Farm or ThingKind.Packer or ThingKind.Mine or ThingKind.SulfurQuarry && t.Output == null) return false;
+            if (t.Kind == ThingKind.SulfurQuarry && (t.CaveFloor != null || !ChopChopMeow.SulfurQuarry.OnFloor(t.Pos)
+                || t.Output!.Slots != 1 || t.Output.StackSize != Worker.BagStack || t.Output.Count != t.Output[SulfurDeposit.Item])) return false;
             if (t.Keep != "" && !Makes(t, t.Keep) || t.Making != "" && !Makes(t, t.Making)) return false;
             if (t.PickedRecipe is string picked && (!Makes(t, picked) || t.Processing || t.Batches > 0)) return false;
             // Batches wait only for the recipe asked for, which is the one in progress when there is one.
@@ -3846,7 +3894,10 @@ public sealed partial class World {
         Farms.ApplySeason(Season);
         Workshops.BeginTick();
         Bats.Initialize();
-        foreach (var worker in loaded.Workers) worker.HeavyCarryId = 0;
+        foreach (var worker in loaded.Workers) {
+            worker.HeavyCarryId = 0;
+            SulfurQuarry.Resume(worker);
+        }
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = 0;
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }

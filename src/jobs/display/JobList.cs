@@ -54,6 +54,7 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
     /// </summary>
     public static string? Made(World world, Thing at) => at.Kind switch {
         ThingKind.Mine => "stone",
+        ThingKind.SulfurQuarry => SulfurDeposit.Item,
         ThingKind.Packer => at.Packs == "" ? null : at.Packs,
         ThingKind.Farm => world.Farms.Crop,
         _ => world.Data.Recipes.TryGetValue(at.Recipe, out var recipe) ? recipe.Output : null

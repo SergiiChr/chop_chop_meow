@@ -17,7 +17,7 @@ public partial class Game {
     /// <summary>The session's scenes in the order both sides play them: a feature adds its own here.</summary>
     private NetScene[] NetScenes => [
         DeerNetScene, DeerHuntingNetScene, HiringNetScene, MedicalLeaveNetScene, WorkerSafetyNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
-        BoatNetScene, BoatRecoveryNetScene, FishNetNetScene, PierNetScene, WorkshopNetScene, FishSchoolNetScene, FishingRodNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, VolcanoCraterNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
+        BoatNetScene, BoatRecoveryNetScene, FishNetNetScene, PierNetScene, WorkshopNetScene, FishSchoolNetScene, FishingRodNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, VolcanoCraterNetScene, SulfurQuarryNetScene, CampfireMusicNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
         FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HandheldSawNetScene, HeavyCarryNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
         DiaryNetScene, TunnelNetScene, MineNetScene, LandClaimNetScene, IrrigationNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, PlayerTemperatureNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, OwlNetScene, RainNetScene, TentNetScene,
@@ -44,10 +44,22 @@ public partial class Game {
     private async Task PlayNetScenes(PlayerState? guest) {
         // Each scene runs under its own limit, so the gameplay check does not run out of time as scenes are added.
         foreach (var scene in NetScenes) await Test(async () => {
-            if (guest != null) await scene.Host(guest); else await scene.Guest();
+            if (guest != null) { SkipLunch(); await scene.Host(guest); } else await scene.Guest();
             Signal($"{scene.Name}-{(guest != null ? "host" : "guest")}-done");
             await Signaled($"{scene.Name}-{(guest != null ? "guest" : "host")}-done");
         }, scene.Slow, $"{scene.Name} scene");
+    }
+
+    /// <summary>
+    /// Keeps the crew's lunch out of the scenes.
+    /// The clock runs on from scene to scene, so the speed of the machine would decide whose workers stop for it.
+    /// </summary>
+    private void SkipLunch() {
+        // In game hours. The longest scene takes about one, and a slow machine needs more.
+        const float longestScene = 1.5f, past = .1f;
+        float lunch = world.Data.LunchHour;
+        if (Hosted.Hour >= lunch - longestScene && Hosted.Hour < lunch + 1)
+            SkipClock(Hosted, (lunch + 1 + past - Hosted.Hour) * world.Data.HourSeconds);
     }
 
     /// <summary>

@@ -133,7 +133,7 @@ public partial class Net : Node {
     private int torchCancelOrder, torchCanceledThrough;
     private int recipePickOrder;
     private (int Station, int LastUpdate, bool Blocked)? recipePickReply;
-    private Dictionary<int, WorkerWorkState> work = new();
+    private Dictionary<int, int> work = new();
     private readonly WorldUpdates updates = new();
     // Reused while a guest merges an update into its copy.
     private readonly List<EntryKey> differing = new();
@@ -725,7 +725,7 @@ public partial class Net : Node {
     // ---------- Updates ----------
 
     private void Work() {
-        foreach (var w in World.Workers) w.WorkState = work.GetValueOrDefault(w.Id);
+        foreach (var w in World.Workers) w.WorkUpdate = work.GetValueOrDefault(w.Id);
     }
 
     /// <summary>Host: keeps a snapshot as the next update, forgetting those no player can still build on.</summary>
@@ -812,7 +812,7 @@ public partial class Net : Node {
         foreach (var boar in s.Boars) if (!boar.Valid()) throw new JsonException("Invalid Badlands boar.");
         Sync(s.Orders, EntryKey.Order, static o => o.Id, entries, true, null, null);
         Sync(s.Ferries, EntryKey.Ferry, static f => f.Id, entries, false, null, null);
-        if (Changed(entries, new EntryKey(EntryKey.Work, 0)) is byte[] working) work = WorldUpdates.Read<Dictionary<int, WorkerWorkState>>(working);
+        if (Changed(entries, new EntryKey(EntryKey.Work, 0)) is byte[] working) work = WorldUpdates.Read<Dictionary<int, int>>(working);
         if (Changed(entries, new EntryKey(EntryKey.CampfireMusic, 0)) is byte[] campfireMusic) {
             var playing = WorldUpdates.Read<CampfireMusicState>(campfireMusic);
             if (!playing.Valid()) throw new JsonException("Invalid campfire music.");

@@ -61,7 +61,6 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
     private const int KitSlot = 44;
 
     protected override void Build() {
-        RedrawOnChange(() => world.Workers.Count);
         var count = Style.Pill("", Style.BlueTag, Style.Rim, 13); count.MouseFilter = Control.MouseFilterEnum.Pass; count.TooltipText = "Townsfolk hired, of the most who will come";
         var wages = Style.Pill("", Style.Tag(Style.Brick), Style.Rim, 13); wages.MouseFilter = Control.MouseFilterEnum.Pass; wages.TooltipText = "Wages paid each dawn";
         foreach (var pill in new[] { count, wages }) { pill.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter; panel.AddToHeader(pill); }
@@ -70,18 +69,22 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
             wages.Text = $"−{now.Item2} /day";
         });
         if (world.Workers.Count == 0) {
+            RedrawOnChange(() => world.Workers.Count);
             var empty = Well(new HBoxContainer()); empty.AddThemeConstantOverride("separation", 14);
             empty.AddChild(Style.Icon(Hardhat, 40));
             var hint = Style.Text("No crew yet. Hire townsfolk at a trading post.", 15, Style.Ink, wrap: true);
             hint.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; empty.AddChild(hint);
             return;
         }
-        foreach (var w in world.Workers) WorkerCard(w);
+        var order = new WorkerListOrder(world, this);
+        foreach (var w in world.Workers) order.Add(w, WorkerCard(w));
+        RedrawOnChange(order.CrewChanged);
+        live.Add(order.Refresh);
     }
 
     /// <summary>A worker's card in the crew overview. Clicking it opens the worker page.</summary>
-    private void WorkerCard(Worker w) {
-        var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Style.Well); AddChild(card);
+    private PanelContainer WorkerCard(Worker w) {
+        var card = new PanelContainer(); card.AddThemeStyleboxOverride("panel", Style.Well);
         var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore }; column.AddThemeConstantOverride("separation", 10); card.AddChild(column);
         // As tall as the carry and tool slots, so the card keeps its height as they show and hide.
         var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, KitSlot) }; top.AddThemeConstantOverride("separation", 12); column.AddChild(top);
@@ -111,6 +114,7 @@ public partial class CrewPanel(PageTools tools) : WorkerPage(tools) {
         RedrawOnChange(() => DutyCode(w));
         live.Watch(() => w.Status, shown => status.Text = shown);
         WatchKit(w, carry, carried, tool);
+        return card;
     }
 
     /// <summary>A job as a small chip: its number in the worker's list, the place's icon, the job's name and what the place is set to make.</summary>

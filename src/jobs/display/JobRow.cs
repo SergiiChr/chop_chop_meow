@@ -88,11 +88,13 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         JobKind.Haul when t.Kind == ThingKind.Barrel => "Hauls water to fill this barrel.",
         JobKind.Haul when t.Kind == ThingKind.Hut => "Climbs the ladder to fill the roof barrel with water.",
         JobKind.Haul when t.Kind is ThingKind.Chest or ThingKind.Crate => "Carries what its output filter lets out to places asking for it, and brings what its input filter names.",
+        JobKind.Haul when t.Kind == ThingKind.SulfurQuarry => "Carries Sulfur to a station or storage that accepts it.",
+        JobKind.Mine when t.Kind == ThingKind.SulfurQuarry => $"Breaks out and collects Sulfur with a pickaxe. Up to {SulfurQuarry.Workers} workers.",
         JobKind.Mine => $"{World.Def(job).Hint} Up to {world.Data.Mine.Workers} workers.",
         _ => World.Def(job).Hint
     };
 
-    /// <summary>The crew sorted by job count, with a name search above the scrollable rows.</summary>
+    /// <summary>The crew in availability order, with a name search above the scrollable rows.</summary>
     private void WorkerList(JobKind job) {
         var search = new LineEdit { Name = "worker_search", Text = choice.Search, PlaceholderText = "Search workers", ClearButtonEnabled = true, FocusMode = FocusModeEnum.Click, CustomMinimumSize = new Vector2(0, 38) };
         search.AddThemeStyleboxOverride("normal", SearchField);
@@ -113,6 +115,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
 
         var empty = Style.Text("", 14, Style.Ink);
         list.AddChild(empty);
+        var order = new WorkerListOrder(world, list, firstRow: 1);
         var crew = new List<(Worker Worker, int Jobs, HBoxContainer Line)>();
         var ticks = new LiveUpdates();
         void Filter() {
@@ -127,23 +130,25 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         }
         void Draw() {
             foreach (var (_, _, line) in crew) { list.RemoveChild(line); line.QueueFree(); }
+            order.Clear();
             ticks.Clear(); crew.Clear();
-            foreach (var worker in world.Workers) crew.Add((worker, worker.Jobs.Count, WorkerLine(worker, job, ticks)));
-            foreach (var row in crew.OrderBy(row => row.Jobs)) list.AddChild(row.Line);
+            foreach (var worker in world.Workers) {
+                var line = WorkerLine(worker, job, ticks);
+                crew.Add((worker, worker.Jobs.Count, line));
+                order.Add(worker, line);
+            }
             Filter();
         }
-        bool CrewChanged() {
-            var workers = world.Workers;
-            if (workers.Count != crew.Count) return true;
-            for (int i = 0; i < crew.Count; i++)
-                if (crew[i].Worker != workers[i] || crew[i].Jobs != workers[i].Jobs.Count) return true;
+        bool JobCountsChanged() {
+            foreach (var (worker, jobs, _) in crew) if (worker.Jobs.Count != jobs) return true;
             return false;
         }
         search.TextChanged += text => { choice.Search = text; Filter(); scroll.ScrollVertical = 0; };
         Draw();
         live.Add(() => {
             // Rebuilding the checkboxes before mouse-up would drop the click in progress.
-            if (!Input.IsMouseButtonPressed(MouseButton.Left) && CrewChanged()) Draw();
+            if (!Input.IsMouseButtonPressed(MouseButton.Left) && (order.CrewChanged() || JobCountsChanged())) Draw();
+            order.Refresh();
             ticks.Run();
         });
     }

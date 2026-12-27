@@ -4,7 +4,7 @@ using Godot;
 namespace ChopChopMeow;
 
 /// <summary>A successful throw or collection, timed on the server for all windows.</summary>
-public readonly record struct FishNetHandling(int NetId, int BoatId, float X, float Y, float StartedAt, bool Collecting) {
+public readonly record struct FishNetHandling(int NetId, int BoatId, float X, float Y, float StartedAt, bool Collecting, int Caught) {
     internal const float LandsAt = .98f;
     internal const float EndsCollectionAt = 1.60f;
     [JsonIgnore] internal Vector2 Position => new(X, Y);

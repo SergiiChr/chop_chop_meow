@@ -155,7 +155,10 @@ A `ThingPage` is a page about one thing in the world, with its filters and a har
 The side panel and the backpack drawer are `MovableWindow`s: a drag on an empty spot moves one within the screen, `Redraw` keeps it there, and opening a different page or building puts both back.
 The Worker assignment window is one too. It opens over the panel's left edge, keeps its place while its page draws again, and closes with the page.
 `WorkerWindow.Fit` keeps the window on screen by limiting the active worker list to the space its header and job buttons leave.
-`JobRow` sorts workers by the number of entries in `Worker.Jobs`, keeping crew order for ties, and refreshes that order as the crew or their job counts change.
+`WorkerListOrder` gives **Your crew** and each station assignment list the same order.
+Workers with no jobs come first, followed by workers on shift who cannot do any of their jobs, then everyone else in order of fewest jobs.
+Ties stay in crew order, and haul groups count as one entry in `Worker.Jobs`.
+Availability changes move the existing rows after the left button is released, leaving the selected worker or the open job and its search in place.
 Search workers filters the open list by a part of the worker's name, ignoring case, with the same order and assignment boxes.
 The board beside the panel moves with it, and the panel shifts right when the board would open past the screen's left edge.
 Wells and boxes on the panel pass a press on their own surface on, so they move it too.
@@ -304,6 +307,8 @@ UI and input:
 | `src/ui/DayDial.cs` | The sun and moon on the clock's arc, with the next tide forecast on the moon |
 | `src/MessageStack.cs` | The fading message stack at the top of the screen |
 | `src/actors/player/death/display/RecoveryPrompt.cs` | The "Skip to morning?" prompt |
+| `src/buildings/sulfur_quarry/SulfurQuarry.cs`, `src/buildings/sulfur_quarry/SulfurQuarryHaul.cs` | Crater-floor placement, open-air mining and hauling Sulfur to settlement storage |
+| `src/buildings/sulfur_quarry/display/SulfurQuarryPanel.cs`, `src/buildings/sulfur_quarry/display/SulfurQuarryProp.cs`, `src/buildings/sulfur_quarry/display/SulfurQuarryCrewView.cs` | Quarry crew, pallet and visible handling of Sulfur |
 | `src/mines/display/MinePanel.cs` | The mine's building steps, miners and outputs |
 | `src/ui/WorkerHats.cs` | Hats showing open and assigned crew places at a mine or tunnel |
 | `src/Style.cs` | The shared enamel camp-gear look (speckled enamel boards with a cream rim, beige wells, cream slots, brick for what is active or wanted, Fredoka and Nunito) and the heat and cart-road dials |
@@ -314,6 +319,7 @@ UI and input:
 | `src/buildings/stations/display/AssemblyPage.cs` | Shared recipe card, materials, overall progress, numbered stage and action for staged assemblies |
 | `src/buildings/stations/display/ProcessRow.cs` | The process row every station shares and the fuel row under its bar |
 | `src/jobs/display/JobRow.cs` | A place's job buttons, their worker lists and what each job is called |
+| `src/jobs/display/WorkerListOrder.cs` | The availability order shared by the crew and station assignment lists |
 | `src/jobs/display/WorkerWindow.cs` | The Worker assignment window a page's hard hat button opens beside the panel |
 | `src/jobs/display/ProduceLine.cs` | The Currently producing line and its dropdown of what a place's workers make |
 | `src/storage/display/FilterWindow.cs` | The filter window beside the panel |
@@ -2170,6 +2176,20 @@ Overhead clicks on the crater floor use its height for ground targeting and plac
 Two deposits where the inner walls meet the floor hold 12 Sulfur each. Players gather the yellow crusts by hand, leaving exposed rock as the crusts are spent.
 The host owns the remaining stock.
 
+A Sulfur quarry cuts a lower working floor into the crater. The round terraces surround three working positions. Twin ramps rise between timber retaining walls to a pallet just outside the cut.
+The terrain and sunlight use the same cut. Footing and the overhead pointer follow the planks above the rock. Taking down the quarry restores the crater floor.
+Each miner equips a pickaxe through the tool station rules and works a separate part of the exposed inner face.
+A round has a strike, a lift and a walk up the ramps with the Sulfur in hand. The pallet receives one Sulfur after the worker unloads, regardless of the two hand deposits' stock.
+Miners collect a load when the pallet fills. Haulers can pick up smaller quantities from the same pile.
+Both deliver through the ordinary hauling rules for accepting stations and storage.
+Quarry workers approaching from the valley enter the first stair from its apron to stay clear of the steep cut beside the treads.
+The quarry, its stock, the crew's orders and any Sulfur already in hand are saved with other world objects and workers.
+Loading resumes a miner's unfinished round from the saved assignment and timer, including the walk from the face to the pallet.
+The Black powder recipe draws Sulfur from the same item stack whether it came from a hand deposit or the quarry.
+`Queued.SulfurPaidBatches` counts the waiting hand batches of Black powder that paid for Sulfur. An earlier queue has zero.
+Hand work starts the oldest batch first. Canceling removes the newest waiting batches first and returns Sulfur for the ones that paid for it.
+A bench charges its ingredients when a batch starts, so earlier work can finish and waiting orders check their slots for Sulfur.
+
 ### Gravel paths
 
 The Gravel recipe (`gravel`, a steel hammer at the bench) makes 10 gravel from 1 stone.
@@ -2451,6 +2471,9 @@ The job in hand is `Worker.Assignment` and `Worker.Doing`.
 A job with nothing to do sets the status to what it lacks.
 With none to do the worker sits at the nearest campfire as at lunch (`World.Idle`, `BreakSeats.Rest`), or with no campfire waits at the nearest trading post, shows the first job's status and reads the list again every `JobListSeconds`, or at once when the list changes.
 A tool none of their jobs uses goes back to a tool station first (`World.JobUses`).
+The simulation marks jobs blocked when a worker finds nothing to do, cannot reach their work, is on strike or a player is holding their whole load.
+Lunch, ferry travel and medical leave are off-shift for the lists.
+The work update carries the blocked flag alongside the worker's pose. The simulation calculates it again after loading.
 
 `World.MoveJob` moves an entry from one `JobSpot` to another: a place in the list, or a place among a group's hauls.
 Only a haul goes into a group, and a group moves with its hauls.
@@ -2842,12 +2865,12 @@ The weighted rim touches down in sections. Each contact throws up a little spray
 The low cork float stays on the surface and rolls with the water. Its painted band starts orange and turns green when the net has filled.
 The rider pulls up the center of the net, then the wet rim draws in beneath it as the net and fish clear the boat's side.
 Other players see the cast and haul. Loading a save starts with the net in its saved state.
-Either seat can lift a ready net within reach when a school occupies its spot. The server gives four Raw fish and returns the net only when both fit in the backpack.
+Either seat can lift a net within reach at any time, even after its school has left. The catch grows evenly to four Raw fish as the net fills, rounded down. The server returns the net only when it and the catch both fit in the backpack.
 The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
 Deployed nets are saved in version 44. An older build refuses the save even when every net has been set and the backpack no longer holds one.
 To bring a version-43 save from main forward by hand, set its top-level `Version` to 45. A save with no `FishNets` field starts with no deployed nets.
 
-School depletion and replenishment are open. The net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
+School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
 ### Pier and dry dock
 
