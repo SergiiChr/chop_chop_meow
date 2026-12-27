@@ -110,8 +110,7 @@ internal sealed class SawingStationProp : Prop {
             else boards.Hide();
         }
         if (!loaded || loading >= LoadSeconds) DeliveryId = 0;
-        if (state.Cutting) { operators = state; release = 0; }
-        else if (loaded || (release += dt) >= ReleaseSeconds) {
+        if (state.Cutting) { operators = state; release = 0; } else if (loaded || (release += dt) >= ReleaseSeconds) {
             operators = default;
             release = ReleaseSeconds;
         }
