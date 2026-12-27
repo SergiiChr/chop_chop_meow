@@ -17,7 +17,8 @@ using static WorkerSteps;
 public static class EconomyChecks {
     public static void Run(GameData data) {
         var chain = new ChainCost(data);
-        Test(() => CheckEveryCrateSellsForMoreThanItsWholeChainCosts(data, chain));
+        // The first use of each chain runs its workers through whole days.
+        Test(() => CheckEveryCrateSellsForMoreThanItsWholeChainCosts(data, chain), slow: true);
         Test(() => CheckHiredWorkersEarnMoreThanTheirPay(data, chain));
         Test(CheckBasketIsSustainable, data);
         Test(CheckDailyProfitIsSalesMinusWagesAndAWeekOfItMeetsTheProfitGoal, data);
