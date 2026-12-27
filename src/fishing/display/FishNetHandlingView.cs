@@ -92,7 +92,7 @@ internal sealed class FishNetHandlingView {
             root, left ? lead : other, left ? other : lead);
         var grip = rig.Root.ToGlobal(rig.Fist(left));
         var helpingGrip = rig.Root.ToGlobal(rig.Fist(!left));
-        DrawCollection(root, floating, grip, helpingGrip, age);
+        DrawCollection(root, floating, grip, helpingGrip, age, handling.Caught);
     }
 
     private readonly record struct HandlingPose(Vector3 Lead, Vector3 Other, float Lean, float Turn);
@@ -173,7 +173,7 @@ internal sealed class FishNetHandlingView {
         DrawLine(castLine, slack, floatBody.ToGlobal(FishNetShape.FloatTie));
     }
 
-    private void DrawCollection(Transform3D root, Transform3D floating, Vector3 grip, Vector3 helpingGrip, float age) {
+    private void DrawCollection(Transform3D root, Transform3D floating, Vector3 grip, Vector3 helpingGrip, float age, int caught) {
         castLine.Hide();
         var water = floating.Origin;
         float pull = .34f * Mathf.SmoothStep(ReachLine, FirstPull, age) + .18f * Mathf.SmoothStep(FirstPull, ReachAgain, age)
@@ -183,7 +183,7 @@ internal sealed class FishNetHandlingView {
         var end = water.Lerp(grip with { Y = water.Y }, pull);
         end.Y = Mathf.Lerp(water.Y, grip.Y, lift) + .33f * Mathf.Sin(Mathf.Pi * lift);
         var hold = new Basis(Vector3.Up, TravelYaw(grip - water, root));
-        band.MaterialOverride = FishNetShape.Ready;
+        band.MaterialOverride = caught == FishNets.CatchSize ? FishNetShape.Ready : FishNetShape.Filling;
         floatBody.Visible = pack < 1;
         var lifted = hold * new Basis(Vector3.Back, .48f * Mathf.Sin(Mathf.Pi * lift));
         floatBody.GlobalTransform = new Transform3D(floating.Basis.Slerp(lifted, lift).ScaledLocal(Vector3.One * (1 - .8f * pack)), end);
@@ -194,7 +194,7 @@ internal sealed class FishNetHandlingView {
             float sway = Mathf.Sin(Mathf.Pi * gather);
             mesh.Root.GlobalTransform = new Transform3D(hold.ScaledLocal(Vector3.One * (1 - .90f * pack)), end);
             mesh.Haul(gather, sway);
-            fish.Visible = lift > .49f;
+            fish.Visible = caught > 0 && lift > .49f;
             fish.Position = new(.06f + .12f * sway, -.29f, -.10f - .22f * sway);
             fish.Rotation = new(.19f * sway, 0, .34f * sway);
         }

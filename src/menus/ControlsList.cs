@@ -16,7 +16,7 @@ public partial class ControlsList : PanelContainer {
         ("Space", "Pump a selected water pump or reinforced furnace once, walking to it if needed. Otherwise, swing or punch."),
         ("Shotgun selected", "You face the pointer, which becomes a red dot. RMB shoots at the spot under it, R reloads, Space hits with the butt. Sprinting lowers the gun."),
         ("Fishing rod selected", "Follow the prompts above the hotbar to cast and reel in. Press R to restring a snapped line."),
-        (FishNetControl, "Aboard a rowboat, set the equipped net in a sea fish school. Return to its green float to lift the catch."),
+        (FishNetControl, "Aboard a rowboat, set the equipped net in a sea fish school. Use its float to lift the net. A green float means a full catch."),
         ("1–9 / Click slot", "Select a hotbar slot, build from a plan, or place a container."),
         ("Assign to hotbar", "Pick up a building plan or backpack item, then click a hotbar slot."),
         ("B", "Building plans."), ("Tab", "Backpack."), ("C", "Crafting outside placement."), ("H", "Crew."),
