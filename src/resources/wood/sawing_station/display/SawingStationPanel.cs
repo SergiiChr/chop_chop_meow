@@ -23,7 +23,7 @@ internal sealed partial class SawingStationPanel(PageTools tools, Thing station)
         var leave = kit.Button("Leave the joint saw", () => world.SawingStation.Leave(thing));
         leave.Name = "leave_sawing_station";
         AddChild(join); AddChild(leave);
-        live.Watch(() => (thing.Sawing.LogWood > 0, thing.Sawing.End(world.Me.Id), SawingStation.OpenEnd(thing, world.Player) >= 0),
+        live.Watch(() => (thing.Sawing.LogWood > 0, thing.Sawing.End(world.Me.Id), world.SawingStation.OpenEnd(thing, world.Player) >= 0),
             state => { leave.Visible = state.Item2 >= 0; join.Visible = !leave.Visible; join.Disabled = !state.Item1 || !state.Item3; });
         AddLabel("Assign workers to Saw from the hard hat. Pick up the finished Wood planks on the ground beside the frame.");
     }

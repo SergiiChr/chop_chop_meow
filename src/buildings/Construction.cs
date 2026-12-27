@@ -154,7 +154,7 @@ public sealed class Construction(World world) {
         foreach (var pump in world.ThingsOf(ThingKind.Pump))
             if (NearApproach(kind, p, rotation, pump.ToWorld(World.BellowsStand))) return "Leave the pump handle clear.";
         foreach (var station in world.ThingsOf(ThingKind.SawingStation))
-            if (BlocksSawingApproach(kind, p, rotation, station)) return "Leave both ends, the Log delivery area and room for the Wood planks clear.";
+            if (!below && BlocksSawingApproach(kind, p, rotation, station.Pos, station.Rotation)) return "Leave both ends, the Log delivery area and room for the Wood planks clear.";
         if (digging) return null;
         if (!portable) return Unaffordable(kind);
         if (item == null || (world.MarkedSource ?? world.S.Backpack)[item] > 0) return null;
@@ -167,6 +167,11 @@ public sealed class Construction(World world) {
     }
     private bool LandBlocks(ThingKind kind, Vector2 at, float rotation) {
         if (kind == ThingKind.Tent) return !world.LandClaims.OwnsFootprint(Tent.RoofAt(at));
+        if (kind == ThingKind.SawingStation && LandClaims.At(at) != null) {
+            var site = new Vector2(SawingStation.DeliveryOffset.X + .32f, SawingStation.StandDistance + CaveMap.BodyRadius);
+            var halfSize = site.Rotated(rotation).Abs();
+            return !world.LandClaims.OwnsFootprint(new Rect2(at - halfSize, halfSize * 2));
+        }
         if (LandClaims.At(at) is not LandClaim claim) return false;
         if (kind == ThingKind.Pier) return !world.LandClaims.Owns(claim);
         if (kind == ThingKind.Workshop)
@@ -273,20 +278,32 @@ public sealed class Construction(World world) {
         if (MathF.Abs(world.WalkingHeight(log.End(drop, angle, false)) - height) > .08f ||
             MathF.Abs(world.WalkingHeight(log.End(drop, angle, true)) - height) > .08f) return blocked;
         var clearance = new CarryClearance(world, log, indexTrees: false);
-        return clearance.Fits(new(drop, angle)) ? null : blocked;
+        if (!clearance.Fits(new(drop, angle))) return blocked;
+        foreach (var workshop in world.ThingsOf(ThingKind.Workshop))
+            if (BlocksSawingApproach(workshop.Kind, workshop.Pos, workshop.Rotation, center, rotation))
+                return "Leave the Workshop and its exit clear.";
+        return null;
     }
 
-    private static bool BlocksSawingApproach(ThingKind kind, Vector2 at, float rotation, Thing station) {
+    private static bool BlocksSawingApproach(ThingKind kind, Vector2 at, float rotation, Vector2 station, float stationRotation) {
         if (World.BuiltOver(kind)) return false;
-        if (NearApproach(kind, at, rotation, SawingStation.Stand(station, 0)) ||
-            NearApproach(kind, at, rotation, SawingStation.Stand(station, 1)) ||
-            NearApproach(kind, at, rotation, station.ToWorld(SawingStation.OutputOffset))) return true;
+        var ends = Vector2.Down.Rotated(stationRotation) * SawingStation.StandDistance;
+        if (NearApproach(kind, at, rotation, station - ends) ||
+            NearApproach(kind, at, rotation, station + ends) ||
+            NearApproach(kind, at, rotation, station + SawingStation.OutputOffset.Rotated(stationRotation))) return true;
         var half = new Vector2(.32f, HeavyLoad.Of(ThingKind.Log)!.Value.CarrierDistance + .29f);
-        var local = (at - SawingStation.Drop(station)).Rotated(-station.Rotation);
+        var delivery = station + SawingStation.DeliveryOffset.Rotated(stationRotation);
+        if (kind == ThingKind.Workshop) {
+            var deliveryHalf = half.Rotated(stationRotation).Abs();
+            var area = new Rect2(delivery - deliveryHalf, deliveryHalf * 2);
+            return WorkshopSite.OnMap(at, rotation, WorkshopSite.Floor).Intersects(area, includeBorders: true)
+                || WorkshopSite.OnMap(at, rotation, WorkshopSite.Apron).Intersects(area, includeBorders: true);
+        }
+        var local = (at - delivery).Rotated(-stationRotation);
         float radius = World.Footprint(kind);
         if ((local.Abs() - half).Max(Vector2.Zero).LengthSquared() < radius * radius) return true;
         if (kind != ThingKind.Reinforced) return false;
-        var bellows = local + World.BellowsFootprintOffset.Rotated(rotation - station.Rotation);
+        var bellows = local + World.BellowsFootprintOffset.Rotated(rotation - stationRotation);
         return (bellows.Abs() - half).Max(Vector2.Zero).LengthSquared() < World.BellowsFootprintRadius * World.BellowsFootprintRadius;
     }
 

@@ -8,7 +8,6 @@ internal sealed class SawingStationProp : Prop {
     private const float LogHeight = .91f, GripEnd = 1.63f, GripWidth = .105f;
     private readonly Node3D log = new HeavyCarryProp(ThingKind.Log).Root;
     private readonly Node3D saw = new();
-    private readonly LocalClock clock = new(.2f);
     private float loadSlide;
     private bool loaded;
     private readonly Aabb bounds = new(new Vector3(-.55f, 0, -1.77f), new Vector3(1.25f, 1.25f, 3.54f));
@@ -52,7 +51,7 @@ internal sealed class SawingStationProp : Prop {
 
     private static readonly Vector3 Parked = new(-.30f, LogHeight + .12f, 0);
 
-    internal void Step(SawingState state, float time, float dt, bool watched, bool remote) {
+    internal void Step(SawingState state, float dt, bool watched) {
         bool hasLog = state.LogWood > 0;
         if (hasLog && !loaded) loadSlide = watched ? 1 : 0;
         loaded = hasLog;
@@ -60,8 +59,7 @@ internal sealed class SawingStationProp : Prop {
         loadSlide = Mathf.MoveToward(loadSlide, 0, dt * 4);
         log.Position = new Vector3(SawingStation.DeliveryOffset.X * Mathf.SmoothStep(0, 1, loadSlide),
             LogHeight - .16f - .02f * loadSlide, 0);
-        float advance = remote && state.Cutting && watched
-            ? Mathf.Min(clock.Follow(state.Seconds, time, dt), SawingStation.Seconds) : clock.Set(state.Seconds, time);
+        float advance = state.Seconds;
         var cut = new Vector3(0, LogHeight + .26f - .31f * advance / SawingStation.Seconds,
             -.16f * Mathf.Cos(advance / SawingStation.StrokeSeconds * Mathf.Tau));
         var at = hasLog ? Parked.Lerp(cut, Mathf.SmoothStep(0, .12f, advance)) : Parked;

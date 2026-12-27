@@ -19,11 +19,13 @@ public sealed class SawingStation(World world) {
     internal static bool Blocks(Thing station, Vector2 at) =>
         (at - station.Pos).Rotated(-station.Rotation).Abs() is { X: < FrameHalfWidth + .16f, Y: < FrameHalfLength + .16f };
 
-    internal static int OpenEnd(Thing station, Vector2 from) {
-        var state = station.Sawing;
-        if (state.First != 0) return state.Second != 0 ? -1 : 1;
-        if (state.Second != 0) return 0;
-        return from.DistanceSquaredTo(Stand(station, 0)) <= from.DistanceSquaredTo(Stand(station, 1)) ? 0 : 1;
+    internal int OpenEnd(Thing station, Vector2 from) {
+        var first = Stand(station, 0);
+        var second = Stand(station, 1);
+        bool firstFree = station.Sawing.First == 0 && DryStand(first);
+        bool secondFree = station.Sawing.Second == 0 && DryStand(second);
+        if (!firstFree) return secondFree ? 1 : -1;
+        return !secondFree || from.DistanceSquaredTo(first) <= from.DistanceSquaredTo(second) ? 0 : 1;
     }
 
     internal bool CuttingWith(int id) {
@@ -69,22 +71,31 @@ public sealed class SawingStation(World world) {
         if (end >= 0) station.Sawing = station.Sawing.At(end, 0) with { Cutting = false };
     }
 
-    private static bool Available(PlayerState player) =>
-        player.Health > 0 && player.RespawnIn <= 0 && player.CaveFloor == null && !player.Mauled && player.Sheltered == 0 &&
-        player.HeavyCarryId == 0 && player.BoatId == 0 && player.PierShed == 0 && player.SleepingAt == 0 && player.Door == Doorway.None &&
+    private bool Available(PlayerState player) =>
+        player.Health > 0 && player.RespawnIn <= 0 && player.CaveFloor == null && !player.Mauled && !player.TemperatureCollapsed &&
+        !player.BoarHit.HasValue && player.DiaryFinding == DiaryFind.None && player.Sheltered == 0 && !world.Workshops.Building(player) &&
+        player.FishingCast == null && player.HeavyCarryId == 0 && player.BoatId == 0 && player.PierShed == 0 && player.SleepingAt == 0 && player.Door == Doorway.None &&
         player.SurfaceCrossing.Crossing == null && !player.Sprinting && player.GatherTarget == 0 && player.Swing == null &&
         player.DigAttempt == 0 && player.PourAttempt == 0 && player.TorchKindling <= 0 && player.FuseKindling <= 0 && Barrel.In(player.Backpack) == null;
 
-    private bool At(Thing station, int end, Vector2 pos) =>
-        pos.DistanceSquaredTo(Stand(station, end)) <= StandReach * StandReach && world.CanStandDry(Stand(station, end));
+    private bool At(Thing station, int end, Vector2 pos) {
+        var stand = Stand(station, end);
+        return pos.DistanceSquaredTo(stand) <= StandReach * StandReach && DryStand(stand) && HandheldSaw.DryFooting(world, pos);
+    }
+
+    private bool DryStand(Vector2 stand) => HandheldSaw.DryFooting(world, stand) && world.CanStandDry(stand);
 
     internal bool Work(Worker worker, Thing station, float dt) {
         if (station.Sawing.LogWood == 0) { worker.Status = "Waiting for a Log"; return false; }
         if (!world.HandsFree(worker, dt)) return true;
         int end = station.Sawing.End(-worker.Id);
+        if (end >= 0 && !DryStand(Stand(station, end))) {
+            Release(station, -worker.Id);
+            end = -1;
+        }
         if (end < 0) {
             end = OpenEnd(station, worker.Pos);
-            if (end < 0) { worker.Status = "Both ends of the joint saw are taken"; return false; }
+            if (end < 0) { worker.Status = "Waiting for a free, dry end of the joint saw"; return false; }
             station.Sawing = station.Sawing.At(end, -worker.Id);
         }
         worker.Status = "Walking to the joint saw";

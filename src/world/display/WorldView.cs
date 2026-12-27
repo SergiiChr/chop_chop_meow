@@ -2749,7 +2749,7 @@ public partial class WorldView : Node3D {
     /// A change plays out only when the player <paramref name="watched"/> the thing before it; otherwise the thing shows as it now is.
     /// </summary>
     private void Animate(Prop prop, Thing t, float dt, bool live, bool watched) {
-        if (prop is SawingStationProp saw) saw.Step(t.Sawing, World.Time, dt, watched, World.Remote);
+        if (prop is SawingStationProp saw) saw.Step(t.Sawing, dt, watched);
         bool first = !prop.Seen, shaking = prop.Shake > 0;
         prop.Plumbing?.Show(t.ShowsPlumbing);
         // Most things in sight stand still: one that is neither shaking nor holding more or less than when last drawn needs no writing to.

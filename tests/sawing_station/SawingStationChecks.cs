@@ -10,8 +10,11 @@ internal static class SawingStationChecks {
 
     internal static void Run(GameData data) {
         Test(CheckSawingStationKeepsBothEndsAndDeliveryOpen, data);
+        Test(CheckWorkshopApronCannotOverlapTheLogDeliveryArea, data);
+        Test(CheckThePreviewPlanStaysOnTheHotbarAfterLoading, data);
         Test(CheckCanceledStationDeliveryReleasesTheLogAndFrame, data);
         Test(CheckCrewDeliversAWholeLogAndBothWorkersSaw, data);
+        Test(CheckTwoPlayersSawFromOppositeEnds, data);
         Test(CheckAnInterruptedJointCutSurvivesLoading, data);
         Test(d => SawingThroughput.Compare(d, Clearing), data);
     }
@@ -39,6 +42,25 @@ internal static class SawingStationChecks {
                 "another building should leave room for the operators, carriers and planks");
             Require(station.Rotation == rotation, "the placed station should keep the chosen quarter turn");
         }
+    }
+
+    private static void CheckWorkshopApronCannotOverlapTheLogDeliveryArea(GameData data) {
+        var world = EmptyWorld(data);
+        world.Add(ThingKind.Workshop, Clearing + new Vector2(4, -10));
+        world.SawingStation.Preview = true;
+        world.Player = Clearing + Vector2.Left * 3;
+        Require(world.Construction.PlacementBlock(ThingKind.SawingStation, Clearing) == "Leave the Workshop and its exit clear.",
+            "the station should keep the delivery area clear of the Workshop checkout apron");
+    }
+
+    private static void CheckThePreviewPlanStaysOnTheHotbarAfterLoading(GameData data) {
+        var world = EmptyWorld(data);
+        world.SawingStation.Preview = true;
+        world.SetHotbar(7, ThingKind.SawingStation.Id());
+        string save = world.Serialize();
+        world.SetHotbar(7, "");
+        world.Deserialize(save);
+        Require(world.HotbarItem(7) == "sawing_station", "loading should keep the selected Sawing station plan on its hotbar slot");
     }
 
     private static void CheckCanceledStationDeliveryReleasesTheLogAndFrame(GameData data) {
@@ -84,6 +106,30 @@ internal static class SawingStationChecks {
         world.Me.Selected = "";
         world.Gather(planks, 0);
         Require(world.Backpack["planks"] == 20 && world.Find(planks.Id) == null, "the finished planks should be picked up by the frame");
+    }
+
+    private static void CheckTwoPlayersSawFromOppositeEnds(GameData data) {
+        var world = EmptyWorld(data);
+        var station = PlaceSawingStation(world, Clearing);
+        var stock = Clearing + Vector2.Right * 5;
+        var log = world.Add(ThingKind.Log, stock, 21, Mathf.Pi / 2);
+        world.Player = stock;
+        AddWorker(world, stock + Vector2.Up * 2);
+        AddWorker(world, stock + Vector2.Down * 2);
+        DeliverLog(world, station, log, false);
+        var host = world.Me;
+        var guest = world.Arrive("joint-saw-guest", 12);
+        host.Pos = guest.Pos = SawingStation.Stand(station, 0);
+        world.SawingStation.Join(station, 0);
+        world.As(guest, () => world.SawingStation.Join(station, 0));
+        SafeTick(world, .5f);
+        Require(station.Sawing.First == host.Id && station.Sawing.Second == 0 && station.Sawing.Seconds == 0,
+            "a second player at the same end cannot take the first player's grip or cut the Log");
+        guest.Pos = SawingStation.Stand(station, 1);
+        world.As(guest, () => world.SawingStation.Join(station, 1));
+        Advance(world, 5, () => station.Sawing.LogWood == 0);
+        Require(world.ThingsOf(ThingKind.LoosePlanks)[0].Remaining == 20,
+            "two players on opposite ends should produce a single stack of twenty Wood planks");
     }
 
     private static void CheckAnInterruptedJointCutSurvivesLoading(GameData data) {

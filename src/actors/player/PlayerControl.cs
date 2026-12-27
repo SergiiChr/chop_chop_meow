@@ -111,7 +111,7 @@ public sealed class PlayerControl {
     }
 
     internal void JoinSawingStation(Thing station) {
-        int end = SawingStation.OpenEnd(station, world.Player);
+        int end = world.SawingStation.OpenEnd(station, world.Player);
         if (end < 0) return;
         Stop();
         interactionApproach.Start(station, SawingStation.Stand(station, end), false,

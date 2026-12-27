@@ -74,7 +74,7 @@ internal static class SawingThroughput {
             float delivery = DeliverLog(world, station, log, true);
             carry += delivery;
             elapsed += delivery;
-            int end = SawingStation.OpenEnd(station, world.Player);
+            int end = world.SawingStation.OpenEnd(station, world.Player);
             var stand = SawingStation.Stand(station, end);
             elapsed += WalkPlayerTo(world, stand);
             world.SawingStation.Join(station, end);

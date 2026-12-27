@@ -41,7 +41,7 @@ internal static class SawingStationSteps {
 
     internal static void WalkPlayer(World world, Vector2 at) {
         var from = world.Player;
-        world.MovePlayer(from.MoveToward(at, World.WorkerSpeed * TickSeconds) - from, TickSeconds, at);
+        world.MovePlayer(from.MoveToward(at, world.PlayerSpeed * TickSeconds) - from, TickSeconds, at);
     }
 
     internal static float WalkPlayerTo(World world, Vector2 at, float reach = .035f) => Advance(world, 8, () => {

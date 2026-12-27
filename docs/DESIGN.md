@@ -1029,7 +1029,8 @@ A producer can place a finished Steel beam with `World.Add` using `ThingKind.Ste
 
 #### Sawing station
 
-The Sawing station preview plan uses the regular construction controls. Placement checks dry, level standing spots and uses the full-size carry clearance at the delivery area.
+The Sawing station preview plan uses the regular construction controls. Both operators work on dry ground.
+Placement checks owned land, level standing spots, the Workshop checkout area and full-size carry clearance at the delivery area.
 A Log carry can target the Sawing station. The order reserves the frame, and the pair bring the Log alongside it parallel to the rollers.
 Canceling, a failed route or the station coming down leaves the original Log where the pair stopped.
 On delivery the world mounts its remaining Wood on the frame. Taking down the station returns a mounted Log to the delivery area.
