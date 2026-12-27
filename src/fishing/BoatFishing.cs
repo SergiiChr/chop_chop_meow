@@ -21,13 +21,14 @@ internal sealed class BoatFishing(World world) {
 
         var ownNet = Nets.Find(state.FishingNet);
         if (ownNet is FishNet filling && !Nets.Ready(filling)) { worker.Status = "Waiting for the Nettle fish net to fill"; return false; }
+        if (ownNet is FishNet reserved && LiftReserved(reserved.Id)) { worker.Status = "Waiting for another worker to lift the Nettle fish net"; return false; }
         int lift = ownNet?.Id ?? 0;
         var target = ownNet?.Position ?? Vector2.Zero;
         if (lift == 0) {
             float nearest = float.PositiveInfinity;
             foreach (var net in Nets.Deployed) {
                 float gap = boat.Pos.DistanceSquaredTo(net.Position);
-                if (gap >= nearest || !Nets.Ready(net) || Claimed(net.Id)) continue;
+                if (gap >= nearest || !Nets.Ready(net) || LiftReserved(net.Id)) continue;
                 lift = net.Id;
                 target = net.Position;
                 nearest = gap;
@@ -92,9 +93,9 @@ internal sealed class BoatFishing(World world) {
         return true;
     }
 
-    private bool Claimed(int net) {
-        foreach (var boat in world.ThingsOf(ThingKind.Boat)) if (boat.Boat!.FishingNet == net) return true;
-        foreach (var worker in world.Workers) if (worker.FishingTrip?.LiftNetId == net) return true;
+    private bool LiftReserved(int net) {
+        foreach (var worker in world.Workers)
+            if (worker.FishingTrip is { Phase: BoatFishingPhase.Boarding or BoatFishingPhase.Outbound } trip && trip.LiftNetId == net) return true;
         return false;
     }
 
@@ -220,6 +221,10 @@ internal sealed class BoatFishing(World world) {
         worker.Pos = pier != null ? PierSite.Approach(pier) : Terrain.Spawn;
         worker.FishingTrip = null;
         worker.Route.Clear();
+    }
+
+    internal void StopBoat(Worker worker) {
+        if (worker.FishingTrip is BoatFishingTrip trip && world.Find(trip.BoatId)?.Boat is BoatState boat) Boats.Stop(boat);
     }
 
     internal static bool Valid(SaveState save) {

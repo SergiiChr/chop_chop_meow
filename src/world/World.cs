@@ -2706,10 +2706,16 @@ public sealed partial class World {
         w.Assignment = target?.Id ?? 0; w.Errand = PriceErrand.None; w.WorkState = WorkerWorkState.Idle; w.DrainingLiquid = null;
         w.Destination = 0; w.Timer = 0; w.Status = target == null ? "Available" : "Starting work";
     }
-    public void Fire(Worker w) {
-        if (Busy() || Forwarded(Verb.Fire, other: w.Id)) return;
+    public bool Fire(Worker w) {
+        if (Busy()) return false;
+        if (w.FishingTrip != null) {
+            Say("Remove Net fishing and wait for the worker to step ashore before dismissing them.");
+            return false;
+        }
+        if (Forwarded(Verb.Fire, other: w.Id)) return true;
         RemoveWorker(w, leavesItems: true);
         Say($"{w.Name} has left. Carried items were left in a recovery box.");
+        return true;
     }
 
     /// <summary>Damages a worker struck by a player and reports a fatal hit as friendly fire.</summary>
@@ -2733,7 +2739,7 @@ public sealed partial class World {
     }
 
     private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {
-        if (w.FishingTrip is BoatFishingTrip trip && Find(trip.BoatId)?.Boat is BoatState boat) Boats.Stop(boat);
+        BoatFishing.StopBoat(w);
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (leavesItems && (w.Bag.Count > 0 || w.Tool != "")) {
             // What a dismissed worker in Town, aboard a ferry or wading to one carried is left by the nearest trading post
@@ -2752,6 +2758,7 @@ public sealed partial class World {
     }
     /// <summary>A worker is gone for good. Only a tunnel rubble load stays behind for another worker.</summary>
     internal void Lose(Worker w) {
+        BoatFishing.StopBoat(w);
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
         if (w.TunnelStone && w.Bag["stone"] > 0) {
             var box = Add(ThingKind.Grave, w.Pos);

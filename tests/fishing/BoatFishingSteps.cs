@@ -24,6 +24,15 @@ internal static class BoatFishingSteps {
         return (pier, boat, rack, chest, worker);
     }
 
+    /// <summary>Gets the yard's only net set at sea and waits for the worker to step back onto the Pier.</summary>
+    internal static FishNet SetWorkerNet(World world, Worker worker, Thing boat) {
+        world.SetDuty(worker, boat, JobKind.NetFishing, true);
+        SafeTick(world, 60, .05f, until: () => world.FishNets.Deployed.Count == 1 && worker.FishingTrip == null);
+        Require(world.FishNets.Deployed.Count == 1 && worker.FishingTrip == null && boat.Boat?.FishingNet == world.FishNets.Deployed[0].Id,
+            $"the worker should return after setting the yard's net, status {worker.Status}");
+        return world.FishNets.Deployed[0];
+    }
+
     /// <summary>Leaves a player-set net at a school that a wader scattered before the worker takes over.</summary>
     internal static (FishNet Net, PlayerState Wader) LeaveNetAtScatteredSchool(World world, Thing pier, Thing rack) {
         Require(world.Transfer(rack.Inventory, world.Backpack, FishNets.Item, 1) == 1, "the player should take the yard's only net");

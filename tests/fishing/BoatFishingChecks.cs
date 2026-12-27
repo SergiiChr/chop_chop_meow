@@ -9,6 +9,100 @@ internal static class BoatFishingChecks {
         Test(CheckAssignedWorkerBringsARealNetCatchToStorage, data);
         Test(CheckWorkerBringsBackAFullNetAfterTheSchoolMoves, data);
         Test(CheckPlayerAndWorkersWaitForTheOccupiedBoatAndRemovalReturnsItAfterReload, data);
+        Test(CheckPlayerLiftClearsTheWorkerBoatsNetInGuestUpdates, data);
+        Test(CheckReassignedWorkerLiftsTheSameNetAfterReloading, data);
+        Test(CheckReleasingTheDockedBoatLetsTheWorkerUseItAfterAGuestDisconnects, data);
+        Test(CheckLosingTheWorkerStopsTheSurvivingBoat, data);
+    }
+
+    private static void CheckLosingTheWorkerStopsTheSurvivingBoat(GameData data) {
+        var (world, _, boat, _, _, worker) = FishingYard(data);
+        world.SetDuty(worker, boat, JobKind.NetFishing, true);
+        SafeTick(world, 30, .05f, until: () => worker.FishingTrip?.Phase == BoatFishingPhase.Outbound && boat.Boat!.Speed != 0);
+        Require(boat.Boat is { PierId: 0 } sailing && sailing.Speed != 0,
+            "the worker should be moving the boat before being lost at sea");
+        world.Lose(worker);
+        var abandoned = boat.Pos;
+        world.Deserialize(world.Serialize());
+        boat = world.Find(boat.Id)!;
+        SafeTick(world, 2);
+        Require(world.Workers.Count == 0 && boat.Pos == abandoned && boat.Boat is { Speed: 0, TurnSpeed: 0, Thrust: 0, Helm: 0 },
+            "losing the worker should leave the surviving boat stopped at sea even after loading");
+    }
+
+    private static void CheckReleasingTheDockedBoatLetsTheWorkerUseItAfterAGuestDisconnects(GameData data) {
+        var (world, pier, boat, rack, _, worker) = FishingYard(data);
+        var guest = world.Arrive("boat-guest", 2);
+        var landing = world.Boats.LandingPoint(boat)!.Value;
+        world.As(guest, () => {
+            world.Player = landing;
+            Require(world.Boats.Board(boat), "the guest should board from the Pier");
+        });
+        SafeTick(world, Boats.StepSeconds + .01f);
+        Require(guest.BoatId == boat.Id && guest.BoatStep == BoatStep.None, "the guest should settle in before leaving the game");
+        world.Depart(guest.Id);
+        world.Deserialize(world.Serialize());
+        boat = world.Find(boat.Id)!;
+        worker = world.Workers.Single();
+        world.SetDuty(worker, boat, JobKind.NetFishing, true);
+        SafeTick(world, 3);
+        Require(worker.FishingTrip == null && world.Find(rack.Id)!.Inventory[FishNets.Item] == 1,
+            "an absent guest should still reserve their seat before the boat is used and released");
+
+        world.Player = world.Boats.LandingPoint(boat)!.Value;
+        FishNetSteps.Board(world, boat);
+        Require(world.Boats.Leave(), "the host should be able to leave the same boat at the Pier");
+        SafeTick(world, 2);
+        Require(world.Me.BoatId == 0 && boat.Boat!.PierId == pier.Id, "the host should have left that boat at the Pier");
+        world.Deserialize(world.Serialize());
+        boat = world.Find(boat.Id)!;
+        worker = world.Workers.Single();
+        SafeTick(world, 30, .05f, until: () => worker.FishingTrip?.Phase == BoatFishingPhase.Outbound);
+        Require(worker.FishingTrip?.BoatId == boat.Id && worker.FishingTrip.Phase == BoatFishingPhase.Outbound,
+            $"the worker should be free to use the released boat after reloading, status {worker.Status}");
+        guest = world.Arrive("boat-guest", 2);
+        Require(guest.BoatId == 0 && world.CanStand(guest.Pos) && guest.Pos.DistanceTo(landing) < 3,
+            "the returning guest should be safely at the Pier while the worker uses the released boat");
+    }
+
+    private static void CheckPlayerLiftClearsTheWorkerBoatsNetInGuestUpdates(GameData data) {
+        var (world, pier, workerBoat, _, _, worker) = FishingYard(data);
+        var net = SetWorkerNet(world, worker, workerBoat);
+        var playerBoat = world.Boats.PlaceDocked(pier, 0);
+        world.Player = world.Boats.LandingPoint(playerBoat)!.Value;
+        FishNetSteps.Board(world, playerBoat);
+        FishNetSteps.SkipVoyage(world, playerBoat, net.Position + Terrain.Seaward * 2);
+        var updates = new WorldUpdates();
+        var key = new EntryKey(EntryKey.Thing, workerBoat.Id);
+        var before = updates.Capture(world)[key];
+        var guestBoat = WorldUpdates.Read<Thing>(before);
+        Require(guestBoat.Boat?.FishingNet == net.Id, "the guest should know which net the worker set");
+        Require(world.FishNets.Retrieve(net.Id) && workerBoat.Boat?.FishingNet == 0,
+            "the player should lift the shared net and clear the host boat's reference");
+        var after = updates.Capture(world)[key];
+        Require(updates.SetNumbers(guestBoat, before, after) && guestBoat.Boat?.FishingNet == 0,
+            $"the guest should also clear the boat's net, but it still points to {guestBoat.Boat?.FishingNet}");
+    }
+
+    private static void CheckReassignedWorkerLiftsTheSameNetAfterReloading(GameData data) {
+        var (world, pier, original, rack, chest, worker) = FishingYard(data);
+        var net = SetWorkerNet(world, worker, original);
+        var replacement = world.Boats.PlaceDocked(pier, 1);
+        world.SetDuty(worker, original, JobKind.NetFishing, false);
+        world.SetDuty(worker, replacement, JobKind.NetFishing, true);
+        world.Deserialize(world.Serialize());
+        worker = world.Workers.Single();
+        chest = world.Find(chest.Id)!;
+        rack = world.Find(rack.Id)!;
+        Require(world.FishNets.Find(net.Id) != null && rack.Inventory[FishNets.Item] == 0 &&
+            World.HasDuty(worker, replacement.Id, JobKind.NetFishing) && !World.HasDuty(worker, original.Id, JobKind.NetFishing),
+            "the reloaded settlement should have the only net out at sea and the worker assigned to the replacement boat");
+        SafeTick(world, 90, .05f, until: () => worker.FishingTrip?.LiftNetId == net.Id);
+        Require(worker.FishingTrip?.BoatId == replacement.Id && worker.FishingTrip.LiftNetId == net.Id,
+            $"the worker should take the replacement boat for the same net, status {worker.Status}");
+        SafeTick(world, 60, .05f, until: () => chest.Inventory[FishingRod.RawFish] > 0);
+        Require(chest.Inventory[FishingRod.RawFish] == 4 && world.FishNets.Find(net.Id) == null && worker.Tool == FishNets.Item,
+            $"the replacement boat should bring back the same net and all four Raw fish, status {worker.Status}");
     }
 
     private static void CheckWorkerBringsBackAFullNetAfterTheSchoolMoves(GameData data) {
@@ -76,6 +170,11 @@ internal static class BoatFishingChecks {
         worker = world.Workers[0];
         Require(worker.FishingTrip?.Phase == BoatFishingPhase.Outbound && worker.Tool == FishNets.Item,
             "reloading should put the worker and the same net aboard");
+        var guest = world.Arrive("dismissing-guest", 2);
+        var dismiss = new Command(Verb.Fire, 0, worker.Id, "", 0, default);
+        world.Run(guest, dismiss);
+        Require(world.Workers.Contains(worker) && worker.FishingTrip?.BoatId == boat.Id,
+            "the host must refuse a guest's dismissal while the worker is still offshore");
         world.SetDuty(worker, boat, JobKind.NetFishing, false);
         world.Deserialize(world.Serialize());
         boat = world.Find(boat.Id)!;
@@ -87,5 +186,9 @@ internal static class BoatFishingChecks {
             "removing the job offshore should send the worker back to a berth and put them safely ashore");
         Require(world.FishNets.Deployed.Count == 0 && worker.Bag[FishingRod.RawFish] == 0,
             "a cancelled outbound trip should leave the sea and the worker's hands empty");
+        guest = world.Arrive("dismissing-guest", 2);
+        world.Run(guest, dismiss);
+        Require(!world.Workers.Contains(worker) && boat.Boat.PierId == pier.Id,
+            "the same worker can be dismissed once they have returned the boat and reached land");
     }
 }

@@ -695,6 +695,8 @@ Leave a Nettle fish net in a tool rack and have storage that accepts Raw fish.
 The worker walks to the rack, boards the boat and rows to a sea fish school. They set the net and return to the Pier while the float is orange.
 Once it turns green, they row back for the net and bring four Raw fish ashore to unload in storage.
 A worker can lift an available net someone set by hand, and a player can lift a worker's net at any stage of filling.
+If you switch the worker to another boat, they can lift the same net from the new boat once it fills.
+To dismiss a worker on a trip, remove Net fishing and wait for them to step ashore.
 The boat is occupied while the worker is aboard. If the job is taken away mid-trip, the worker rows ashore with anything they already caught.
 
 ### Nettles and firebugs

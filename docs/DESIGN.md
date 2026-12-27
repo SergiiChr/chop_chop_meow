@@ -2875,12 +2875,13 @@ A save with no `FishNets` field starts with no deployed nets.
 
 The boat offers Net fishing. The worker fetches a net from the tool rack, takes the oars of an unoccupied boat at a finished Pier and rows to a school.
 After setting the net, the worker rows back to the Pier while it fills. The boat remembers that float for the return trip.
-With no float of its own, the worker can lift a ready net that no other boat has taken up. A player can lift a net at any stage of filling.
+With no float of its own, the worker can lift a ready net another worker is not already rowing out to lift. That includes a net left after a boat assignment changes. A player can lift a net at any stage of filling.
 The same sea, reach and fill checks apply to the worker. Lifting puts the net in their tool slot and four Raw fish in their hands, which they carry to storage once ashore.
 
 `BoatRoute` plans both legs in safe water using the hull's clearance against the shore, decks, ferries and other hulls.
 The worker steps over the gunwale before casting off and again after mooring. They keep the boat occupied until they are ashore.
 Taking the duty away or ending the worker's shift sends them back with any catch aboard. A blocked return waits for a clear route and a free landing.
+Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
 To bring a version 45 or 46 save forward, back it up and set the copy's top-level `Version` to `48`. Workers in that save start without an active fishing trip.
@@ -2930,6 +2931,7 @@ A hull that already overlaps a deck can row out without moving deeper into it.
 Boarding reserves a seat while the player crosses the gunwale. Leaving keeps the seat occupied until the player reaches shore.
 A passenger stepping ashore keeps the rower in control. Returning during a crossing settles the player aboard or ashore. Boarding, landing and changing seats tell the windows to use their new positions.
 As the rower steps ashore, a seated passenger stands, turns and moves to the oars. The passenger can row as soon as the rower lands and also takes over if the rower disconnects. A player returning at sea can rejoin their boat.
+When the last live rider steps out at a Pier, any disconnected passengers who were still aboard return at that landing.
 A returning boat moors at its current position and heading when the rower steps ashore within reach of a free berth at a finished Pier. Another boat occupying the space prevents a launch there.
 A boat alongside the island or mainland stays afloat while its crew steps onto the sand.
 

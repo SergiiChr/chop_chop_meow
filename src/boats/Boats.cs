@@ -322,6 +322,18 @@ public sealed class Boats(World world) {
         StepOut(player, boat);
         player.Pos = landing;
         player.Warp++;
+        ReleaseAbsentAtDock(boat, landing);
+    }
+
+    /// <summary>When the last live rider leaves at a Pier, returning passengers come back to that landing.</summary>
+    private void ReleaseAbsentAtDock(Thing boat, Vector2 landing) {
+        if (boat.Boat!.PierId == 0 || Rider(boat, 0) != null || Rider(boat, 1) != null) return;
+        foreach (var player in world.S.Absent.Values) {
+            if (player.BoatId != boat.Id) continue;
+            ClearStep(player);
+            player.BoatId = player.BoatSeat = 0;
+            player.Pos = landing;
+        }
     }
 
     internal void MoorAtLanding(Thing boat) {

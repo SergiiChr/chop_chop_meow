@@ -29,8 +29,8 @@ public partial class Game {
         SkipClock(Hosted, Hosted.Data.HourSeconds);
         SafeTick(Hosted, 60, .05f, until: () => chest.Inventory[FishingRod.RawFish] == 4);
         Require(chest.Inventory[FishingRod.RawFish] == 4, $"the worker should have unloaded four Raw fish, status {worker.Status}");
-        await Signaled("boat-fishing-guest-saw-catch");
         Hosted.SetDuty(worker, boat, JobKind.NetFishing, false);
+        await Signaled("boat-fishing-guest-saw-catch");
         worker.ToolSlot.TransferTo(rack.Inventory, FishNets.Item, 1);
         Hosted.Fire(worker);
         RemoveThings(Hosted, t => t == boat || t == pier || t == rack || t == chest);
@@ -46,9 +46,11 @@ public partial class Game {
         await Until(() => world.Workers.Any(w => w.Id == workerId && w.FishingTrip is { Phase: BoatFishingPhase.Outbound } trip
             && trip.BoatId == boatId) && world.Find(boatId)?.Boat is { PierId: 0 }, "the guest seeing the assigned worker row out");
         Signal("boat-fishing-guest-saw-rower");
-        await Until(() => world.FishNets.Deployed.Count == 1, "the guest seeing the worker's deployed net");
+        await Until(() => world.FishNets.Deployed.Count == 1 && world.Find(boatId)?.Boat?.FishingNet == world.FishNets.Deployed[0].Id,
+            "the guest seeing the worker's deployed net and its boat");
         Signal("boat-fishing-guest-saw-float");
         await Until(() => world.Find(storageId)?.Inventory[FishingRod.RawFish] == 4 && world.FishNets.Deployed.Count == 0 &&
+            world.Find(boatId)?.Boat is { FishingNet: 0 } &&
             world.Workers.Any(w => w.Id == workerId && w.FishingTrip == null), "the guest seeing the float lifted and the catch unloaded");
         Signal("boat-fishing-guest-saw-catch");
         await Until(() => world.Find(boatId) == null && world.Player.DistanceTo(start) < .05f,
