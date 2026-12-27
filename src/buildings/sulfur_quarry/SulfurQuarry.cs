@@ -35,8 +35,11 @@ internal sealed class SulfurQuarry(World world) {
     private static Vector2[] BuildRockCenters() {
         // Overlapping circles follow the rock but leave the working floor and entrance open.
         const int sections = 20;
-        var centers = new Vector2[sections + 1];
+        var centers = new Vector2[sections + 3];
         for (int i = 0; i <= sections; i++) centers[i] = AroundBank(Mathf.Lerp(-136, 136, i / (float)sections)) * BankRadius;
+        // The ends of the rock wrap around the uprights so nobody can slip behind the rails.
+        centers[^2] = new(-1.48f, 2.03f);
+        centers[^1] = new(1.48f, 2.03f);
         return centers;
     }
 

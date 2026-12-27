@@ -71,28 +71,38 @@ internal static class SulfurQuarryChecks {
         var world = EmptyWorld(data);
         world.Player = CraterFloor + Vector2.Right * 3.25f;
         var quarry = BuildQuarry(world);
-        var crew = Enumerable.Range(0, 3).Select(i => AddWorker(world, quarry.Pos + new Vector2((i - 1) * .44f, 2.45f))).ToArray();
+        var crew = Enumerable.Range(0, 3).Select(i => AddWorker(world, quarry.Pos + new Vector2((i - 1) * .45f, 2.35f + i * .25f))).ToArray();
         foreach (var miner in crew) {
             miner.Tool = "steel_pick";
             world.SetDuty(miner, quarry, JobKind.Mine, true);
         }
         var faces = new Vector2?[crew.Length];
         var carried = new bool[crew.Length];
-        for (int step = 0; step < 120 && (quarry.Output![SulfurDeposit.Item] < 3 || !carried.All(value => value)); step++) {
-            world.Tick(.1f, sleeping: true);
+        var returned = new int[crew.Length];
+        // At this rate the miners meet beside the rail on their second trip.
+        const int ticksPerSecond = 45;
+        for (int step = 0; step < 24 * ticksPerSecond && returned.Any(count => count < 3); step++) {
+            world.Tick(1f / ticksPerSecond, sleeping: true);
+            Nourished(world);
             for (int i = 0; i < crew.Length; i++) {
                 var miner = crew[i];
-                if (miner.WorkState == WorkerWorkState.Digging) faces[i] ??= miner.Pos;
+                if (miner.WorkState == WorkerWorkState.Digging) {
+                    faces[i] ??= miner.Pos;
+                    if (carried[i]) {
+                        returned[i]++;
+                        carried[i] = false;
+                    }
+                }
                 if (miner.Status == "Carrying Sulfur to the pallet" && world.WalkingHeight(miner.Pos) > world.WalkingHeight(quarry.Pos) + .5f)
                     carried[i] = true;
-                if (miner.Status == "Unloading Sulfur at the quarry")
+                if (miner.Status == "Unloading Sulfur at the quarry" && miner.Timer <= SulfurQuarry.CarryStart + 1f / ticksPerSecond)
                     Require(miner.Pos.DistanceTo(quarry.ToWorld(SulfurQuarry.Pallet)) < 1.2f, "miners should put Sulfur on the pallet beside the ramp");
             }
         }
         Require(faces.All(point => point.HasValue) && faces.Select(point => Mathf.Round(point!.Value.X * 2)).Distinct().Count() == 3,
             "the three miners should strike from separate positions along the quarry face");
-        Require(carried.All(value => value) && quarry.Output![SulfurDeposit.Item] >= 3,
-            "every miner should walk with Sulfur between the face and the pallet");
+        Require(returned.All(count => count >= 3) && quarry.Output![SulfurDeposit.Item] >= 9,
+            "every miner should carry Sulfur up the ramps and return to the face three times without getting stuck behind a rail");
     }
 
     private static void CheckAMinerFinishesTheCarryToThePalletAfterLoading(GameData data) {
