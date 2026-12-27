@@ -294,7 +294,7 @@ public sealed class WolfPatrols(World world) {
             if (world.S.Wolves[i] is { CaveFloor: null } wolf && wolf.Target == player) GoInside(wolf, HomeOf(wolf));
     }
 
-    /// <summary>Whether any wolf is out in the valley, which only a den's guard chasing a player is by day.</summary>
+    /// <summary>Whether any wolf is out in the valley, including a guard that chased a player out of the caves.</summary>
     internal bool AnyOut() {
         foreach (var wolf in world.S.Wolves) if (wolf.CaveFloor == null) return true;
         return false;

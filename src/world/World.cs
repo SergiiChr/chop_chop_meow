@@ -437,7 +437,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 46;
+    public int Version { get; set; } = 49;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -3290,7 +3290,7 @@ public sealed partial class World {
         return false;
     }
 
-    /// <summary>Whether a wolf out in the valley hunts a player, as only a den's guard that chased them out of the caves does by day.</summary>
+    /// <summary>Whether a wolf out in the valley hunts the player, including a guard that chased them out of the caves.</summary>
     private bool HuntedOutside(PlayerState player) {
         foreach (var wolf in S.Wolves) if (wolf.Target == player.Id && wolf.CaveFloor == null) return true;
         return false;
