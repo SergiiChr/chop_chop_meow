@@ -497,6 +497,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | Mine | Build (before opening), Haul, Mine |
 | Sulfur quarry | Mine, Haul |
 | Pier | Build (before opening), Build boats (once open), Haul |
+| Boat | Net fishing |
 | Farm plot | Farm, Haul |
 | Trading post | Manage deliveries |
 | Chest, placed crate | Haul |
@@ -523,7 +524,7 @@ Scroll a long list to reach more workers. The window fits on screen and its job 
 A circled number beside a worker counts their jobs at other places, and hovering it lists them.
 A worker can hold several jobs, at one place or several, and a new job goes to the end of their list.
 The list is in order: they do the first job that can be done, and after each round of it they read the list from the top again.
-A round is a delivery, a crafted batch, a crate packed full, a furnace batch at the bellows, a piece mined or a harvest.
+A round is a delivery, a crafted batch, a crate packed full, a furnace batch at the bellows, a piece mined, a harvest or a round trip in a fishing boat.
 With no job that can be done, a worker sits at the nearest campfire they can reach, as at lunch: six to a fire, the rest on the ground nearby in groups of up to three.
 Each time an idle worker takes a seat at the fire, they have a 25% chance of bringing a guitar, harmonica or drum.
 The choice is even among instruments not already there. If the fire already has all three, the worker sits without one.
@@ -688,6 +689,15 @@ Board a rowboat, equip the net, and use right mouse on a nearby sea fish school 
 It takes one game hour to fill with four Raw fish, and the float turns green when it is full.
 Row back at any time and use right mouse on the float to haul the net into your backpack. Lift it early and you get fewer fish.
 Leave room for both. Use the schools between the mainland and the sand island, inside the rowboat's safe range.
+
+Select a rowboat at a Pier, open its Worker assignment window and assign **Net fishing**.
+Leave a Nettle fish net in a tool rack and have storage that accepts Raw fish.
+The worker walks to the rack, boards the boat and rows to a sea fish school. They cast the net from the bench and return to the Pier while the float is orange.
+Once it turns green, they row back, haul the net over the side, and bring four Raw fish ashore to unload in storage.
+A worker can lift an available net someone set by hand, and a player can lift a worker's net at any stage of filling.
+If you switch the worker to another boat, they can lift the same net from the new boat once it fills.
+To dismiss a worker on a trip, remove Net fishing and wait for them to step ashore.
+The boat is occupied while the worker is aboard. If the job is taken away mid-trip, the worker rows ashore with anything they already caught.
 
 ### Nettles and firebugs
 
@@ -1445,7 +1455,10 @@ You can still walk, gather by hand and set portable items down on State property
 
 The **Land ownership** badge opens the map centered on you. Drag to pan, scroll to zoom or use **Whole map** to fit both regions.
 Point to explored ground to see its claim's owner and price. Select a claim to keep those details open as you move the pointer away.
-Unexplored ground hides claim boundaries and details. Explored ground and the badge stay available when you save and return.
+Select an explored claim and choose **Buy claim** to buy it directly from the map.
+The bank pays first and any remaining cost comes from the buyer's backpack.
+Once bought, the claim shows **Your land** and everyone in the settlement can build there.
+Unexplored ground hides claim boundaries and details. Explored ground, purchased claims and the badge stay available when you save and return.
 
 ### Build a tunnel
 
@@ -1611,7 +1624,7 @@ A cart rolls round buildings and takes a Pier's stairs. One with no way through 
 ### Coins and wage slot
 
 Coins are a backpack item that stacks to 1000.
-Purchases are paid from carried coins; hiring is paid from the bank first, then carried coins.
+Town orders are paid from carried coins. Hiring and land claims are paid from the bank first, then carried coins.
 
 Sale proceeds land in the wage slot between the input and output boxes, which holds any number of coins.
 Daily wages are paid from the wage slot first and then from your backpack.
@@ -2251,8 +2264,8 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a version 43 save from Deer Hunting forward, back it up and change only the top-level `Version` to `45` in the copy.
-Existing downed deer in that save start with their full meat supply.
+To bring a version 45, 46, 47 or 48 save forward, back it up and set the copy's top-level `Version` to `49`.
+The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 
 The launcher keeps its Godot user-data directory under `.tools/xdg-data`.

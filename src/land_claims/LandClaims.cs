@@ -29,7 +29,27 @@ public sealed class LandClaims(World world) {
     }
 
     /// <summary>Whether the settlement owns this claim.</summary>
-    public bool Owns(LandClaim claim) => claim.Id == Starting.Id;
+    public bool Owns(LandClaim claim) => claim.Id == Starting.Id || (Purchased & (1 << claim.Id)) != 0;
+
+    internal int Purchased => world.S.PurchasedLandClaims;
+
+    internal static bool ValidPurchases(int purchased) {
+        foreach (var claim in All) if (claim.Price > 0) purchased &= ~(1 << claim.Id);
+        return purchased == 0;
+    }
+
+    /// <summary>Buys the claim under an explored map point for the whole settlement, using the bank before the buyer's backpack.</summary>
+    public bool Buy(int id, Vector2 point) {
+        if (!MapRevealed || !point.IsFinite() || At(point) is not LandClaim claim || claim.Id != id
+            || Owns(claim) || !world.Explored(point.Round())) return false;
+        if (world.Busy() || world.Forwarded(Verb.BuyLandClaim, claim.Id, at: point)) return false;
+        if (!world.PayFromBankAndBackpack(claim.Price)) { world.Say("Not enough coins in the bank and your backpack."); return false; }
+
+        world.S.PurchasedLandClaims |= 1 << claim.Id;
+        world.Play("buy_coins", world.Player);
+        world.Say($"{claim.Name} is now your land.");
+        return true;
+    }
 
     /// <summary>Whether the map has been revealed by a build attempt in the Badlands.</summary>
     public bool MapRevealed => world.Reached(BadlandsBuildAttempt);

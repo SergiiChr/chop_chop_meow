@@ -9,7 +9,8 @@ public readonly record struct FishNetHandling(int NetId, int BoatId, float X, fl
     internal const float EndsCollectionAt = 1.60f;
     [JsonIgnore] internal Vector2 Position => new(X, Y);
     internal float Age(float time) => Mathf.Max(0, time - StartedAt);
+    internal bool IsActive(float time) => Age(time) < (Collecting ? EndsCollectionAt : LandsAt);
     internal bool IsActive(PlayerState player, float time) => player.BoatId == BoatId &&
         player.BoatStep == BoatStep.None && player.RespawnIn <= 0 && !player.Mauled &&
-        Age(time) < (Collecting ? EndsCollectionAt : LandsAt);
+        IsActive(time);
 }
