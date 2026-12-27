@@ -998,8 +998,15 @@ public sealed class ActorRig {
         ReachGrips(Root.ToLocal(left), Root.ToLocal(right), Mathf.SmoothStep(0, .35f, lift));
     }
 
-    internal void HoldJointSaw(Vector3 left, Vector3 right, float weight) =>
-        ReachGrips(Root.ToLocal(left), Root.ToLocal(right), weight);
+    /// <summary>As the operator turns away, the hands leave the grips in front of the chest.</summary>
+    internal void HoldAtStation(Vector3 left, Vector3 right, float weight) {
+        ReachGrips(InFront(left), InFront(right), weight);
+
+        Vector3 InFront(Vector3 point) {
+            var at = Root.ToLocal(point);
+            return at with { Z = Math.Max(.065f, at.Z) };
+        }
+    }
 
     internal void SawAt(Vector3 cut, Vector2 along, float phase, float blend) {
         if (!handheldSaw.Visible) return;

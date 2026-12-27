@@ -760,8 +760,10 @@ public static class ActorAnimation {
                 return SawStroke.Pose(p);
             case ActorAction.SawAtStation:
                 float push = .5f - .5f * Mathf.Cos(p * Mathf.Tau);
-                return new Pose(Lean: 7 + 23 * push, Head: 9, Hips: .74f - .05f * push, RaiseL: 42, RaiseR: 42, ElbowL: 74, ElbowR: 74) {
-                    HipShift = -.04f + .12f * push
+                float pull = Mathf.Sin(p * Mathf.Tau);
+                return new Pose(Lean: 9 + 18 * push, Head: 14 - 9 * push, Twist: 4 * pull, Hips: .735f - .04f * push,
+                    RaiseL: 24, RaiseR: 24, ElbowL: 58, ElbowR: 58) {
+                    HipShift = -.035f + .115f * push
                 };
             case ActorAction.Gather:
                 return Keys(p, GatherKeys);

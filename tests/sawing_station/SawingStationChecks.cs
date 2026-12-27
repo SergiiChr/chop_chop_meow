@@ -9,6 +9,8 @@ internal static class SawingStationChecks {
     private static readonly Vector2 Clearing = Terrain.Spawn + new Vector2(1, -4);
 
     internal static void Run(GameData data) {
+        Test(CheckTheLastStrokeLeavesBoardsOnTheFrameBeforeTheySlideOff);
+        Test(CheckTheCarriedLogSettlesOntoTheRollers);
         Test(CheckSawingStationKeepsBothEndsAndDeliveryOpen, data);
         Test(CheckWorkshopApronCannotOverlapTheLogDeliveryArea, data);
         Test(CheckThePreviewPlanStaysOnTheHotbarAfterLoading, data);
@@ -18,6 +20,45 @@ internal static class SawingStationChecks {
         Test(CheckTakingTheJointSawPausesWorkAtAnAdjacentAnvil, data);
         Test(CheckAnInterruptedJointCutSurvivesLoading, data);
         Test(d => SawingThroughput.Compare(d, Clearing), data);
+    }
+
+    private static void CheckTheCarriedLogSettlesOntoTheRollers() {
+        var frame = new SawingStationProp();
+        try {
+            frame.Step(default, 0, false);
+            var loaded = new SawingState(21, 20, 0, 0, 0, false);
+            var before = new Vector3(2.05f, .89f, 0);
+            for (int i = 0; i < 60; i++) {
+                frame.Step(loaded, 1f / 60, true);
+                var center = WoodOnFrame(frame, boards: false);
+                Require(center != null && before.DistanceTo(center.Value) < .10f, $"the Log should move continuously from both hands to the frame, got {before} to {center}");
+                before = center!.Value;
+            }
+            Require(before.DistanceTo(new Vector3(0, .91f, 0)) < .02f, "the Log should rest in the cradle");
+            frame.Step(default, 0, false);
+            frame.Step(loaded, 0, false);
+            Require(WoodOnFrame(frame, boards: false) == before, "seeing the loaded station again should show the mounted Log without replaying delivery");
+        } finally { frame.Root.Free(); }
+    }
+
+    private static void CheckTheLastStrokeLeavesBoardsOnTheFrameBeforeTheySlideOff() {
+        var frame = new SawingStationProp();
+        try {
+            frame.Step(new SawingState(21, 20, 1.78f, -1, -2, true), 0, false);
+            frame.Step(default, 1f / 60, true);
+            var start = WoodOnFrame(frame, boards: true);
+            Require(start is Vector3 { Y: > .75f } && Mathf.Abs(start.Value.X) < .1f, "the boards must start where the Log was cut");
+            frame.Step(default, 0, true);
+            Require(WoodOnFrame(frame, boards: true) == start, "pausing should freeze the boards");
+            frame.Step(default, .5f, true);
+            Require(WoodOnFrame(frame, boards: true) is Vector3 { X: < -.6f and > -2.05f, Y: > 0 }, "the boards should travel from the frame to the pickup spot");
+            frame.Step(default, 1, true);
+            Require(WoodOnFrame(frame, boards: true) == null, "only the loose stack should remain after landing");
+            Require(ModelSteps.Triangles(frame.Root) <= 2500, "the loaded Sawing station must fit the station triangle budget");
+            frame.Step(new SawingState(21, 20, 1.78f, 0, 0, false), 0, false);
+            frame.Step(default, 0, false);
+            Require(WoodOnFrame(frame, boards: true) == null, "coming back to an empty station should not replay an unseen cut");
+        } finally { frame.Root.Free(); }
     }
 
     private static void CheckSawingStationKeepsBothEndsAndDeliveryOpen(GameData data) {

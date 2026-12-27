@@ -5,6 +5,25 @@ using static Checks;
 using static WorldSteps;
 
 internal static class SawingStationSteps {
+    /// <summary>Center of the visible bark or boards in the model, measured in the frame's own axes.</summary>
+    internal static Vector3? WoodOnFrame(SawingStationProp frame, bool boards) {
+        Aabb? bounds = null;
+        foreach (var part in ModelSteps.AllMeshes(frame.Root)) {
+            var size = part.Mesh!.GetAabb().Size;
+            if (boards ? !size.IsEqualApprox(new Vector3(.15f, .06f, 1)) : size.Y < 2.7f) continue;
+            var pose = part.Transform;
+            bool visible = part.Visible;
+            for (var parent = part.GetParent<Node3D>(); parent != frame.Root; parent = parent.GetParent<Node3D>()) {
+                visible &= parent.Visible;
+                pose = parent.Transform * pose;
+            }
+            if (!visible) continue;
+            var box = pose * part.Mesh!.GetAabb();
+            bounds = bounds?.Merge(box) ?? box;
+        }
+        return bounds?.GetCenter();
+    }
+
     internal const float TickSeconds = .05f;
 
     internal static Thing PlaceSawingStation(World world, Vector2 at, float rotation = 0) {

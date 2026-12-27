@@ -1243,13 +1243,13 @@ With the preview off, the plan stays out of Building plans and the Recipe map. A
 Turn it to leave dry, level ground at both ends and space beside the feed rollers.
 
 Select a whole Log and choose **Carry with a worker** or **Send two workers**, then select the Sawing station.
-The carriers bring the Log to the rollers and load it onto the frame.
+The carriers guide the Log onto the rollers and it settles into the frame.
 On the station page, choose **Take an end of the joint saw**, or use the hard hat to assign a worker to **Saw**.
 Two people must reach opposite ends before the joint saw moves.
 While holding an end, the player pauses hand crafting and takes no part in nearby hammering.
 Walk away or use **Leave the joint saw** to stop working with the other operator.
 A replacement operator can finish the cut from where it stopped.
-Pick up the Wood planks on the ground opposite the rollers.
+On the final stroke, the crew lifts the blade and the Wood planks slide off the frame. Pick them up opposite the rollers.
 
 A full Log yields 20 Wood planks. The joint saw takes 1.8 seconds of active cutting and can work one Log at a time.
 Saving keeps the Log and its cut on the frame. After loading, the crew take their places again.

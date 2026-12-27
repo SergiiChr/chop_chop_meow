@@ -56,6 +56,8 @@ public partial class Game {
         int original = world.Backpack["planks"];
         int active = world.ActiveHotbar;
         await KeyStroke(Key.Key1);
+        await Until(() => view.PropOf(planks!.Id) is LooseProp { Shown: true } stack &&
+            stack.Body.GlobalPosition.DistanceTo(view.RestsAt(planks)) < .01f, "the boards settling at the pickup spot", 4);
         var point = await SpotOn(planks!);
         await Hover(point);
         await RightClickAt(GetViewport().GetFinalTransform() * point);

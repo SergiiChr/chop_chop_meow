@@ -78,6 +78,8 @@ public sealed class LooseProp : Prop {
     /// <summary>How its body is turned lying still, and the middle of its model there, which it spins round flat in the air so no part of it dips.</summary>
     public Basis Rest;
     public Vector3 Middle;
+    /// <summary>Whether the stack is following boards coming off the Sawing station.</summary>
+    internal bool Sliding;
     internal Aabb? PickBounds;
 }
 
@@ -572,7 +574,7 @@ public static class WorldModels {
         return prop;
     }
 
-    private static LooseProp LoosePlanks() {
+    internal static LooseProp LoosePlanks() {
         var prop = new LooseProp();
         float length = HeavyLoad.Of(ThingKind.Log)!.Value.Length - .23f;
         var board = plank ??= ItemShape.Piece(HandheldSaw.Planks);
