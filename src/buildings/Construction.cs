@@ -93,6 +93,8 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p)
             ?? (world.LandClaims.OwnsFootprint(PierSite.FootprintAt(PierSite.Snap(p))) ? null : LandClaims.OutsideOwnedLand);
+        if (!below && !world.SulfurQuarry.ClearsWork(kind, p)) return "Leave the quarry crew room to work.";
+        if (kind == ThingKind.SulfurQuarry && world.SulfurQuarry.PlacementBlock(p, rotation) is string quarryBlock) return quarryBlock;
         if (!below && !world.Mines.ClearsEntrance(kind, p)) return "Leave the mine entrance clear.";
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
         if (!digging)
@@ -222,6 +224,10 @@ public sealed class Construction(World world) {
     }
 
     private static bool TooClose(Thing t, ThingKind kind, Vector2 at, float rotation) {
+        if (kind == ThingKind.SulfurQuarry && t.Pos.DistanceTo(at + SulfurQuarry.Pallet.Rotated(rotation))
+            < SulfurQuarry.PalletRadius + (t.IsResource ? ResourceRoom : World.Footprint(t.Kind))) return true;
+        if (t.Kind == ThingKind.SulfurQuarry && at.DistanceTo(t.ToWorld(SulfurQuarry.Pallet))
+            < SulfurQuarry.PalletRadius + World.Footprint(kind)) return true;
         if (t.Kind == ThingKind.Workshop) return WorkshopSite.Overlaps(t.Pos, t.Rotation, kind, at, rotation);
         if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, t)
             || t.Kind == ThingKind.Tree && WorkshopSite.Reserves(at, rotation, t.Pos, TreePlanting.TrunkRadius(t.Id, t.TreeStage));
@@ -331,6 +337,7 @@ public sealed class Construction(World world) {
             world.MountainStairs.SetStart(t);
             world.Made?.Invoke(world.S.Actor.Id, t.Id);
         }
+        if (kind == ThingKind.SulfurQuarry) world.Made?.Invoke(world.S.Actor.Id, t.Id);
         if (kind == ThingKind.Campfire) { t.Burn = world.Data.CampfireSeconds; world.Play("start_fire", p); }
         if (kind == ThingKind.Mine) { world.Say($"Marked the {Mines.Name(t)} site. Deliver the materials to fit its frame."); world.Made?.Invoke(world.S.Actor.Id, t.Id); }
         if (kind == ThingKind.Tunnel) {
