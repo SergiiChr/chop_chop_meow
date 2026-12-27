@@ -14,6 +14,8 @@ public static class PlayerTemperatureChecks {
         Test(CheckMountainShadowReachesAStationaryPlayer, data);
         Test(CheckThreeHoursOfPeakSunKnockThePlayerOut, data);
         Test(CheckCollapseSettlesOntoOneSide);
+        Test(CheckCollapseStopsGlassBlowing, data);
+        Test(CheckALevelShotPassesOverACollapsedPlayer, data);
         Test(CheckShadeBreaksUninterruptedExposure, data);
         Test(CheckOneMoreHourOfSunKillsAfterRepeatedLoads, data);
         Test(CheckAMovingShadowRecoversACollapsedPlayer, data);
@@ -114,6 +116,34 @@ public static class PlayerTemperatureChecks {
         world.MovePlayer(Vector2.Right);
         world.MoveTo(CabinShadow + Vector2.Right);
         Require(world.Player == CabinShadow && world.RespawnIn == 0, "an unconscious player should stay down and keep their position");
+    }
+
+    private static void CheckCollapseStopsGlassBlowing(GameData data) {
+        var world = BeforePeakSun(data, CabinShadow);
+        var furnace = GlassJarSteps.GlassFurnace(world, CabinShadow - GlassBlowing.BlowStand);
+        world.Player = CabinShadow;
+        SafeTick(world, data.HourSeconds * 3 - 1, step: .25f);
+        var neighbor = world.Arrive("bellows", 2);
+        neighbor.Pos = furnace.ToWorld(World.BellowsStand);
+        GlassJarSteps.TickGlassAt(world, furnace, 80, 3);
+        Require(furnace.GlassBlower == world.Me.Id && furnace.Progress > 0, "the player should be blowing glass just before collapse");
+        float progress = furnace.Progress;
+        GlassJarSteps.TickGlassAt(world, furnace, 80, 4);
+        Require(world.Temperature.Collapse == TemperatureCollapseCause.Heat, "the player should collapse in sunlight at the furnace");
+        Require(furnace.GlassBlower == 0 && furnace.Progress == progress, "collapse should leave the unfinished jar waiting for a glass blower");
+    }
+
+    private static void CheckALevelShotPassesOverACollapsedPlayer(GameData data) {
+        var world = BeforePeakSun(data, CabinShadow);
+        SafeTick(world, data.HourSeconds * 3, step: .25f);
+        Require(world.Temperature.Collapse == TemperatureCollapseCause.Heat, "the player should be lying down before the shot");
+        var neighbor = world.Arrive("neighbor", 2);
+        neighbor.Pos = CabinShadow - Vector2.Right * 3;
+        string gun = world.As(neighbor, () => ShotgunSteps.Arm(world));
+        world.As(neighbor, () => ShotgunSteps.Fire(world, gun, Vector2.Right));
+        Require(world.Health == 100 && !world.Dead, "a level shot should pass above the unconscious player");
+        world.As(neighbor, () => ShotgunSteps.FireAt(world, gun, CabinShadow));
+        Require(world.Health < 100, "a shot aimed low should still reach the unconscious player");
     }
 
     private static void CheckShadeBreaksUninterruptedExposure(GameData data) {

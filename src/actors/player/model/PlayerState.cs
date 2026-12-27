@@ -82,6 +82,8 @@ public sealed class PlayerState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Blown { get; set; }
     /// <summary>A wolf has pinned the player; it stays set through the following death until respawn.</summary>
     public bool Mauled { get; set; }
+    /// <summary>A player who collapses in a boat stays in their seat.</summary>
+    internal bool Prone => Mauled || SleepingAt != 0 || TemperatureCollapsed && BoatId == 0;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BoarHit? BoarHit { get; set; }
     /// <summary>
     /// The way a pinned player faced as they went over backward (<see cref="Knockdown"/>): toward the wolf that leapt at

@@ -124,6 +124,8 @@ Three hours at the peak rate knock the player unconscious. One further hour of d
 On foot, the player's knees buckle and one hand reaches the ground as the hip lands.
 The shoulder follows and the player lies on one side, eyes closed, with a slight rise and fall of the chest.
 An unconscious player already present on load or join appears lying down.
+On foot, sun exposure, blows and shots use the height of a prone player.
+A player who collapses aboard a boat stays seated.
 The heat-collapse status appears with the messages at the top of the screen. An overheating death posts “You died from overheating.”
 The post-collapse exposure clock pauses in shade, shelter or night. Body temperature moves toward the middle of the gauge in safety, where the player wakes.
 Winter outdoor exposure cools the player. Cold collapse uses the same recovery, with a burning campfire or cabin as the source of warmth. The cold onset and lethal durations are only set in test fixtures.
@@ -2107,6 +2109,7 @@ Pressing Craft for one batch at a station someone has to work walks the player t
 `WorkSpotPull` starts the same walk at a worker's pace (`World.WorkerSpeed`) for a player idle for half a second who `World.Reaches` a station whose page is open, while `World.PlayersWork` holds there and the work spot is free.
 `World.WorkSpotOccupied` checks for a worker working at the station or another player in working reach.
 At a glass furnace, the player counts at the glass blower's spot only when it is their closest work spot.
+A player unconscious from heat or cold cannot work either end of the furnace.
 Input or a newly occupied work spot stops the walk at once. It resumes after the spot is free and the player is idle for another half second, except at a glass furnace's bellows.
 The walk tries an unreachable spot again after the page closes, the player leaves its range, or the spot becomes occupied.
 

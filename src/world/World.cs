@@ -2026,7 +2026,7 @@ public sealed partial class World {
 
     private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
 
-    private static float HitHeight(PlayerState player) => player.Mauled || player.TemperatureCollapsed || player.SleepingAt != 0 ? .32f : Caves.StanceOf(player) switch {
+    private static float HitHeight(PlayerState player) => player.Prone ? .32f : Caves.StanceOf(player) switch {
         CaveStance.Crawling => .32f,
         CaveStance.Bent => .78f,
         _ => 1.07f

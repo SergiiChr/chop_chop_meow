@@ -554,6 +554,7 @@ In summer, direct sun warms you and shade lets you cool toward comfort. Shadows 
 Three uninterrupted in-game hours of peak summer sun knock you unconscious. Weaker summer sun takes longer, and stepping into shade breaks the exposure.
 The top of the screen shows “Collapsed from heat” while you are unconscious from heat.
 On foot, your knees give way and you fall onto your side, still breathing.
+Shots at standing chest height pass over you.
 While unconscious you stay where you fell, and about one more in-game hour in direct sun kills you. Shade stops that time from running, including when a moving shadow reaches you.
 The shadow cast by a Tent can cool you in summer.
 You wake when your temperature returns to the middle of the gauge. A cabin or nightfall can also give you a chance to cool.
@@ -993,6 +994,7 @@ without input.
 Select the Glass jar card and use Craft to walk there.
 The other person presses Space or clicks Pump to walk to the bellows and work them.
 Either job can be done by a player or a hired worker.
+If either player collapses, the batch waits for someone to take their place.
 Leave clear ground at both ends.
 Each player works at the closest available work spot.
 A manual stroke adds 145 °C for either furnace recipe.

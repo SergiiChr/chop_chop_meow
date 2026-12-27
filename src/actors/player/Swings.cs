@@ -38,7 +38,7 @@ public sealed class Swings(World world) {
     private const float StandingTop = 1.75f, BentTop = 1.3f, SeatedTop = 1.15f, LowTop = .65f;
 
     /// <summary>How high a player's body stands in the way of a swing or a shot: lying, crawling, bent under a low ceiling or upright.</summary>
-    internal static float TopOf(PlayerState player) => player.Mauled || player.SleepingAt != 0 ? LowTop : Caves.StanceOf(player) switch {
+    internal static float TopOf(PlayerState player) => player.Prone ? LowTop : Caves.StanceOf(player) switch {
         CaveStance.Bent => BentTop,
         CaveStance.Crawling => LowTop,
         _ => StandingTop
