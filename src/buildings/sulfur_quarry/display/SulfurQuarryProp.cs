@@ -4,16 +4,17 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>Round terraces through the volcanic layers, with braced walls and twin ramps leading to the pallet.</summary>
+/// <summary>Round terraces through the volcanic layers, with timber retaining walls along the twin ramps.</summary>
 internal sealed class SulfurQuarryProp : Prop {
     internal const float CutHeight = 1.54f;
+    private const float PostWidth = .16f, PlankThickness = .12f;
+    private const float Wall = SulfurQuarry.RampHalfWidth + (PostWidth + PlankThickness) / 2;
     private static readonly Material Rock = Vertex(Surface.Stone, .96f);
     private static ArrayMesh? bank;
     private readonly StockPile stock;
 
     internal SulfurQuarryProp(Thing quarry) {
         Add(Body, bank ??= CutBank(), Rock, Vector3.Zero);
-        foreach (float angle in new[] { -112, -39, 34, 113 }) Support(angle);
         Ramps(quarry);
         var pallet = WorldView.To3(SulfurQuarry.Pallet, SulfurQuarry.Rise(quarry, SulfurQuarry.Pallet));
         Add(Body, PileShape.Pallet, PileShape.Timber, pallet, scale: new Vector3(.37f, 1, .39f));
@@ -22,23 +23,11 @@ internal sealed class SulfurQuarryProp : Prop {
         stock = new StockPile(pile, Vector3.Zero, new Vector2(1.12f, 1.05f), 450, 2.12f);
     }
 
-    private void Support(float angle) {
-        var frame = Pivot(Body, WorldView.To3(SulfurQuarry.AroundBank(angle) * 1.79f), new Vector3(0, -angle, 0));
-        var post = Wood("804929");
-        var brace = Wood("bc8347");
-        foreach (int side in new[] { -1, 1 }) {
-            Box(frame, new(.15f, 1.04f, .17f), new(side * .44f, 1.05f, 0), post);
-            Box(frame, new(.10f, .58f, .11f), new(side * .28f, 1.26f, .10f), brace, new(0, 0, side * 43));
-            Box(frame, new(.075f, .20f, .25f), new(side * .44f, 1.59f, 0), Metal("514539", .7f, .4f));
-        }
-        Box(frame, new(1.25f, .16f, .23f), new(0, 1.59f, 0), brace);
-    }
-
     private void Ramps(Thing quarry) {
         const float length = SulfurQuarry.RampEnd - SulfurQuarry.RampStart;
         const float width = SulfurQuarry.RampHalfWidth;
         var ramps = Pivot(Body, new Vector3(0, 0, SulfurQuarry.RampStart));
-        // Shear the deck up to the landing so its posts stay upright on every slope.
+        // Match the planks to the slope the crew walks on.
         ramps.Basis = new Basis(Vector3.Right, Vector3.Up, new Vector3(0, SulfurQuarry.RampRise(quarry) / length, 1));
         var timber = Wood("71422b");
         var light = Wood("daaa6c");
@@ -49,14 +38,22 @@ internal sealed class SulfurQuarryProp : Prop {
             for (int i = 0; i < 9; i++)
                 Box(ramps, new(width - .04f, .09f, length / 9 - .026f), new(side * width / 2, -.045f, (i + .5f) * length / 9),
                     (i + side) % 3 == 0 ? light : dark);
+
+            // The posts run into the floor beside the stringers. The bank ends against the backs of the boards.
+            const float start = SulfurQuarry.RailStart - .20f, end = SulfurQuarry.RailEnd + .23f;
+            const float plankHeight = .19f;
+            for (int row = 0; row < 6; row++) {
+                float bottom = row * plankHeight;
+                Box(Body, new(PlankThickness, plankHeight - .008f, end - start),
+                    new(side * Wall, bottom + plankHeight / 2, (start + end) / 2), row % 2 == 0 ? dark : light);
+            }
             foreach (float z in new[] { SulfurQuarry.RailStart, SulfurQuarry.RailEnd })
-                Box(ramps, new(.10f, .80f, .10f), new(edge, .18f, z - SulfurQuarry.RampStart), timber);
-            Box(ramps, new(.12f, .09f, 1.30f), new(edge, .58f, .70f), light);
+                Box(Body, new(PostWidth, 1.37f, PostWidth), new(edge, .54f, z), timber);
         }
         Box(ramps, new(.17f, .17f, length), new(0, -.14f, length / 2), timber);
     }
 
-    internal static float BankScale(float degrees) => 1 - .58f * Mathf.SmoothStep(85, SulfurQuarry.BankSweep, Mathf.Abs(degrees));
+    internal static float BankScale(float degrees) => Mathf.Lerp(1, .84f, Mathf.SmoothStep(85, SulfurQuarry.BankSweep, Mathf.Abs(degrees)));
 
     /// <summary>One continuous cut. The wide strips between faces are the benches, with a bank of spoil outside the rim.</summary>
     private static ArrayMesh CutBank() {
@@ -80,12 +77,21 @@ internal sealed class SulfurQuarryProp : Prop {
             float bed = .05f * Mathf.Sin(radians * 5) + .06f * (Thing.Variation(column, 2) - .5f);
             float erosion = .09f * Mathf.Sin(radians * 4 + .7f) + .06f * Mathf.Sin(radians * 9);
             float crest = .16f * Mathf.Sin(radians * 3 + .4f) + .22f * (Thing.Variation(column, 3) - .5f);
+            bool end = column is 0 or cuts;
             for (int row = 0; row < profile.Length; row++) {
                 var (height, radius, _) = profile[row];
+                if (end) {
+                    // Cut each layer flush with the planks where the ramps pass through the rock.
+                    float z = Mathf.Sqrt(radius * radius - Wall * Wall);
+                    next[row] = new Vector3(Mathf.Sign(angle) * Wall, height * scale, z);
+                    continue;
+                }
                 float fracture = Thing.Variation(column + 11, row + 6) - .5f;
                 float upper = Mathf.SmoothStep(.52f, 1.3f, height);
                 float y = height + bed + upper * crest + fracture * .055f;
                 next[row] = WorldView.To3(along * (radius + erosion * (.4f + upper) + fracture * .09f), y * scale);
+                if (column is 1 or cuts - 1)
+                    next[row].X = Mathf.Sign(angle) * Mathf.Max(Mathf.Abs(next[row].X), Wall + PlankThickness);
             }
             if (column > 0) {
                 for (int row = 0; row < profile.Length - 1; row++) {
@@ -97,8 +103,8 @@ internal sealed class SulfurQuarryProp : Prop {
                     Quad(last[row], next[row], next[row + 1], last[row + 1], tint);
                 }
             }
-            if (column is 0 or cuts) {
-                var inside = WorldView.To3(along * SulfurQuarry.BankRadius, -.23f);
+            if (end) {
+                var inside = new Vector3(Mathf.Sign(angle) * Wall, -.23f, SulfurQuarry.BankRadius);
                 for (int row = 0; row < profile.Length - 1; row++) {
                     var a = next[row]; var b = next[row + 1];
                     var tint = new Color(profile[row].Tint).Lerp(new Color("3a3033"), .28f);

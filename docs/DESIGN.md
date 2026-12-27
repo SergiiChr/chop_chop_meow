@@ -2160,7 +2160,7 @@ Overhead clicks on the crater floor use its height for ground targeting and plac
 Two deposits where the inner walls meet the floor hold 12 Sulfur each. Players gather the yellow crusts by hand, leaving exposed rock as the crusts are spent.
 The host owns the remaining stock.
 
-A Sulfur quarry cuts a lower working floor into the crater. Timber supports brace the round terraces around three working positions. Twin ramps rise to a pallet just outside the cut.
+A Sulfur quarry cuts a lower working floor into the crater. The round terraces surround three working positions. Twin ramps rise between timber retaining walls to a pallet just outside the cut.
 The terrain and sunlight use the same cut. Footing and the overhead pointer follow the planks above the rock. Taking down the quarry restores the crater floor.
 Each miner equips a pickaxe through the tool station rules and works a separate part of the exposed inner face.
 A round has a strike, a lift and a walk up the ramps with the Sulfur in hand. The pallet receives one Sulfur after the worker unloads, regardless of the two hand deposits' stock.

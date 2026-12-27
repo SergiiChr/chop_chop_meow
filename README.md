@@ -1490,7 +1490,7 @@ Their Sulfur runs out as you gather it.
 ## Sulfur quarry
 
 Choose **Sulfur quarry** in Building plans once you are on the crater floor. Leave room for the ramps and the pallet beside them.
-Timber braces shore up the round terraces. Up to three miners work separate parts of the inner rock face, break Sulfur out of its exposed layers and carry the pieces up the ramps to the pallet.
+Timber retaining walls line both sides of the ramps. Up to three miners work separate parts of the inner rock face, break Sulfur out of its exposed layers and carry the pieces up the ramps to the pallet.
 The quarry continues producing after the two hand deposits run out.
 
 Select the pile on the pallet or the quarry to take Sulfur, or assign a worker to **Haul** it to storage that accepts Sulfur.
