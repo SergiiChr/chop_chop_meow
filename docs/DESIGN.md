@@ -3164,6 +3164,8 @@ The first Badlands build attempt stamps the **Land ownership** badge into the to
 `LandOwnershipMap` shows the owner and price of the claim under the pointer or the claim the player has selected.
 `LandOwnershipChart` opens centered on the player, supports panning and zooming, and can fit both regions at the same scale.
 It draws claim boundaries only where their inside edge has been explored.
+`LandClaims.Buy` verifies the selected point and claim ID on the server and pays the claim's price from the bank first and the acting player's backpack second.
+The settlement's purchased claim IDs travel in the shared network state and are saved with the settlement.
 
 ### Caves
 

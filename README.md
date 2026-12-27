@@ -1445,7 +1445,10 @@ You can still walk, gather by hand and set portable items down on State property
 
 The **Land ownership** badge opens the map centered on you. Drag to pan, scroll to zoom or use **Whole map** to fit both regions.
 Point to explored ground to see its claim's owner and price. Select a claim to keep those details open as you move the pointer away.
-Unexplored ground hides claim boundaries and details. Explored ground and the badge stay available when you save and return.
+Select an explored claim and choose **Buy claim** to buy it directly from the map.
+The bank pays first and any remaining cost comes from the buyer's backpack.
+Once bought, the claim shows **Your land** and everyone in the settlement can build there.
+Unexplored ground hides claim boundaries and details. Explored ground, purchased claims and the badge stay available when you save and return.
 
 ### Build a tunnel
 
@@ -1611,7 +1614,7 @@ A cart rolls round buildings and takes a Pier's stairs. One with no way through 
 ### Coins and wage slot
 
 Coins are a backpack item that stacks to 1000.
-Purchases are paid from carried coins; hiring is paid from the bank first, then carried coins.
+Town orders are paid from carried coins. Hiring and land claims are paid from the bank first, then carried coins.
 
 Sale proceeds land in the wage slot between the input and output boxes, which holds any number of coins.
 Daily wages are paid from the wage slot first and then from your backpack.
@@ -2251,6 +2254,7 @@ A save is written beside the one it replaces and takes its place only once it is
 A save from another version of the game is refused, never converted.
 To bring a version 43 save from Deer Hunting forward, back it up and change only the top-level `Version` to `45` in the copy.
 Existing downed deer in that save start with their full meat supply.
+To bring a version 46 save forward for land purchases, back it up and change only the top-level `Version` to `47` in the copy.
 F5 and F9 quick save and load to the current slot.
 
 The launcher keeps its Godot user-data directory under `.tools/xdg-data`.
