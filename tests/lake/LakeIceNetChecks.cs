@@ -12,8 +12,11 @@ public partial class Game {
     private NetScene LakeIceNetScene => new("lake ice", null, HostOpensAnIceHoleBeforeDawn, GuestSeesTheIceHoleOpenAndFreezeOver);
 
     private async Task HostOpensAnIceHoleBeforeDawn(PlayerState guest) {
-        float beforeDawn = 91 * Hosted.Data.DaySeconds - Hosted.Data.HourSeconds;
+        float beforeDawn = Hosted.Day * Hosted.Data.DaySeconds - Hosted.Data.HourSeconds;
+        if (beforeDawn < Hosted.Time) beforeDawn += Hosted.Data.DaySeconds;
         SkipClock(Hosted, beforeDawn - Hosted.Time);
+        Require(Hosted.Season == Season.Winter, "the lake ice scene should follow the earlier winter scenes");
+        int dawn = Hosted.Day + 1;
         var guestHome = guest.Pos;
         string previous = guest.InHand;
         string rod = Hosted.As(guest, () => {
@@ -36,15 +39,16 @@ public partial class Game {
         Require(Hosted.LakeIce.IsOpenHole(NetIceHole), "the host should open the ice hole before dawn");
         await Signaled("guest-saw-open-ice-hole");
         RunUntilDawn(Hosted);
-        Require(Hosted.Day == 92 && !Hosted.LakeIce.IsOpenHole(NetIceHole), "the host should close the ice hole at dawn");
+        Require(Hosted.Day == dawn && !Hosted.LakeIce.IsOpenHole(NetIceHole), "the host should close the ice hole at dawn");
     }
 
     private async Task GuestSeesTheIceHoleOpenAndFreezeOver() {
         string rod = await Signaled("lake-ice-rod");
         await CloseWithEsc();
-        await Until(() => world is { Day: 91, Season: Season.Winter } && !world.LakeIce.IsOpenHole(NetIceHole)
+        await Until(() => world.Season == Season.Winter && !world.LakeIce.IsOpenHole(NetIceHole)
             && world.Player.DistanceTo(FishingBank) < .1f && world.FishingRod.LoadedLure(rod).Count == 1,
             "the guest to reach the frozen lake with a loaded rod before the hole opens");
+        int dawn = world.Day + 1;
         world.SelectInHand(rod);
         Require(world.FishSchools.Target(FishingSchool, 6) == null, "the guest should see no fishing target in the ice");
         int posted = messages.Posted;
@@ -54,6 +58,6 @@ public partial class Game {
         Signal("guest-saw-winter-ice");
         await Until(() => world.LakeIce.IsOpenHole(NetIceHole), "the guest to see the open ice hole");
         Signal("guest-saw-open-ice-hole");
-        await Until(() => world.Day == 92 && !world.LakeIce.IsOpenHole(NetIceHole), "the guest to see the ice hole freeze over at dawn");
+        await Until(() => world.Day == dawn && !world.LakeIce.IsOpenHole(NetIceHole), "the guest to see the ice hole freeze over at dawn");
     }
 }
