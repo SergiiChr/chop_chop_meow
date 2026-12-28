@@ -17,7 +17,7 @@ public partial class RecipeMap : Control {
     private readonly SidePanel panel;
     private readonly PanelContainer board;
     private readonly Dictionary<string, MapNode> nodes = new();
-    private readonly ILookup<string?, MapBuilding> buildings;
+    private ILookup<string?, MapBuilding> buildings = null!;
     private static readonly StyleBoxFlat LaneBack = Style.Flat(new Color("283c50"), 14, 12, horizontal: 14);
     private Action? leaveGoalLog;
     private VBoxContainer? mainView;
@@ -34,7 +34,6 @@ public partial class RecipeMap : Control {
 
     public RecipeMap(UiKit kit, SidePanel panel) {
         this.kit = kit; this.panel = panel; world = kit.World;
-        buildings = MapBuilding.All(world.Data).ToLookup(building => building.MainMaterial);
         Name = "recipe_map"; Visible = false;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         // The dimmed backdrop takes clicks, so none falls through to the world behind the map.
@@ -55,9 +54,12 @@ public partial class RecipeMap : Control {
     /// <summary>Opens at the item's map entry, leaving any open panel or Goal Log underneath.</summary>
     public void OpenAt(string item, Action? leaveGoalLog = null) {
         item = world.Data.MapEntryOf(item);
-        if (item != "" && !world.Data.Items.ContainsKey(item) && !world.Data.Sources.ContainsKey(item) && !world.Data.IsBuilding(item)) return;
+        bool building = world.Data.TryBuilding(item, out var kind);
+        if (building && world.Construction.PlanUnavailable(kind) != null) return;
+        if (item != "" && !world.Data.Items.ContainsKey(item) && !world.Data.Sources.ContainsKey(item) && !building) return;
         Clear();
         world.MapDiscovery.ReadSeen();
+        buildings = MapBuilding.Available(world).ToLookup(plan => plan.MainMaterial);
         this.leaveGoalLog = leaveGoalLog;
         var column = mainView = new VBoxContainer(); column.AddThemeConstantOverride("separation", 10); board.AddChild(column);
         column.AddChild(Header());

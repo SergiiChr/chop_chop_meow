@@ -111,6 +111,7 @@ Play accepts Godot arguments after `--`:
 | `--slow 4` | Slow game time this many times, for a recording in slow motion |
 | `--animation-review --animation-clip "player run"` | Show one clip close up, moving over marked ground at its speed in the world, with the camera following; a felling clip such as `"player steel axe"` plays against a trunk |
 | `--animation-review --animation-clip "wolf leap"` | Show one wolf clip close up; the leap, hit, feed, snap and brace play against a player |
+| `--showcase --sawing-station crew` | Follow two workers as they deliver a Log and use the joint saw. Use `manual` for an empty station and a grounded Log, or `place` to place the plan yourself. Add `--panel` to open the station page after it is built. |
 | `--showcase --heavy-carry` | Show two workers carrying a Log. Add `--steel-beam`, `--carry-as-player`, or `--carry-grounded` to change the load, take one end, or start with the load on the ground |
 | `--animation-review --animation-clip "worker bucket roof"` | Follow a worker carrying a bucket up the ladder to pour and back down, with `"worker bottle roof"` for a bottle and `"player barrel"` or `"worker barrel"` for carrying a barrel |
 | `--animation-pitch 4` | Tilt the review camera down by this many degrees, low for a side view; the game's 30 otherwise |
@@ -1241,6 +1242,25 @@ One person can hold the same button on a grounded Log with an axe to split it in
 The finishing axe strike breaks the Log into short pieces that scatter across the ground.
 To make Wood planks, buy a handheld saw from the Trading post and take it from the delivery box. Put it on the hotbar and select it, then hold the right mouse button on a grounded Log. The player walks to a dry spot at either end and saws along the grain. If the tide floods both ends, wait for the water to recede or move the Log onto dry ground when it can be carried. Pick up the boards where the Log lay. A full Log from an adult tree gives 20 Wood planks. Smaller or partly split Logs give fewer.
 
+### Sawing station preview
+
+For a review with separate, disposable save slots, run `./build.py play -- --sawing-station-preview --file-prefix sawing-review-`.
+The preview makes the plan available without a material cost.
+With the preview off, the plan stays out of Building plans and the Recipe map. A saved hotbar binding is unavailable until the preview is enabled again.
+Turn it to leave dry, level ground at both ends and space beside the feed rollers.
+
+Select a whole Log and choose **Carry with a worker** or **Send two workers**, then select the Sawing station.
+The carriers guide the Log onto the rollers and it settles into the frame.
+On the station page, choose **Take an end of the joint saw**, or use the hard hat to assign a worker to **Saw**.
+Two people must reach opposite ends before the joint saw moves.
+While holding an end, the player pauses hand crafting and takes no part in nearby hammering.
+Walk away or use **Leave the joint saw** to stop working with the other operator.
+A replacement operator can finish the cut from where it stopped.
+On the final stroke, the crew lifts the blade and the Wood planks slide off the frame. Pick them up opposite the rollers.
+
+A full Log yields 20 Wood planks. The joint saw takes 1.8 seconds of active cutting and can work one Log at a time.
+Saving keeps the Log and its cut on the frame. After loading, the crew take their places again.
+
 ### Heavy carrying
 
 A whole Log or Steel beam takes the combined Strength of two ordinary people. Select the load and choose **Carry with a worker** or **Send two workers**, then select a spot on dry ground. The nearest available crew walk to its ends. Feel out tight turns or choose a wider route when the people or the load would hit something.
@@ -2279,7 +2299,7 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a version 45, 46, 47, 48 or 49 save forward, back it up and set the copy's top-level `Version` to `50`.
+To bring a save from any version between 45 and 53 forward, back it up and set the copy's top-level `Version` to `54`.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

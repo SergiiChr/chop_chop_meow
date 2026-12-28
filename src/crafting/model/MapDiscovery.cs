@@ -49,6 +49,8 @@ public sealed class MapDiscovery {
     /// discover.
     /// </summary>
     public MapState Of(string item) {
+        if (world.Data.TryBuilding(item, out var kind) && world.Construction.PlanUnavailable(kind) != null)
+            return MapState.Undiscovered;
         if (item == ThingKind.Tunnel.Id()) return world.Goals.Status(GoalId.BuildTunnel) switch {
             GoalStatus.Hidden => MapState.Undiscovered,
             GoalStatus.Completed => MapState.Made,

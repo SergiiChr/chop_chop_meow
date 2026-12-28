@@ -362,6 +362,7 @@ public partial class Game {
             await RunHudUIChecks();
             await RunFoodEffectUIChecks();
             await RunHotbarUIChecks();
+            await RunSawingStationUIChecks();
             var chest = await RunBuildingPlacementUIChecks();
             await Test(() => CheckChestMovesSplitsAndFiltersStacks(chest));
             await RunSaveUIChecks(chest);

@@ -6,6 +6,8 @@ namespace ChopChopMeow;
 /// <summary>How an actor, a player or worker, is drawn: where, facing which way, doing what and how far into it.</summary>
 public sealed class ActorState {
     internal AimGait? HeavyCarryFeet;
+    internal int CarriedLog;
+    internal bool FarEnd;
     internal RescueCarryView? RescueCarry;
     public Vector2 Position;
     /// <summary>How high the ground under the actor lies against the valley floor: a cave's floor, or zero on the surface.</summary>

@@ -142,7 +142,11 @@ internal sealed class WalkSearch(World world) {
         foreach (var list in obstacles.Values) { list.Clear(); spare.Push(list); }
         obstacles.Clear();
         foreach (var kind in World.WalkBlockers) {
-            float radius = kind == ThingKind.Workshop ? WorkshopSite.HalfLength + CaveMap.BodyRadius : World.Footprint(kind);
+            float radius = kind switch {
+                ThingKind.Workshop => WorkshopSite.HalfLength + CaveMap.BodyRadius,
+                ThingKind.SawingStation => SawingStation.WalkHalfSize.Y,
+                _ => World.Footprint(kind)
+            };
             foreach (var thing in world.ThingsOf(kind)) {
                 if (thing.CaveFloor.HasValue) continue;
                 if (rememberLayout) layout.Add((thing.Id, thing.Pos, thing.Rotation));
@@ -205,6 +209,8 @@ internal sealed class WalkSearch(World world) {
             foreach (var obstacle in list) {
                 if (obstacle.Thing.Kind == ThingKind.Workshop) {
                     if (WorkshopSite.Blocks(obstacle.Thing, at)) return false;
+                } else if (obstacle.Thing.Kind == ThingKind.SawingStation) {
+                    if (SawingStation.Blocks(obstacle.Thing, at, null)) return false;
                 } else if (at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at)) return false;
             }
         return true;
@@ -238,6 +244,7 @@ internal sealed class WalkSearch(World world) {
 
     private bool OpenFootprint(Obstacle obstacle, Vector2 from, Vector2 heading, float length) {
         if (obstacle.Thing.Kind == ThingKind.Workshop) return !WorkshopSite.BlocksSegment(obstacle.Thing, from, from + heading * length);
+        if (obstacle.Thing.Kind == ThingKind.SawingStation) return !SawingStation.BlocksSegment(obstacle.Thing, from, from + heading * length);
         float along = (obstacle.Center - from).Dot(heading);
         var nearest = from + heading * Math.Clamp(along, 0, length);
         if (nearest.DistanceSquaredTo(obstacle.Center) >= obstacle.Radius * obstacle.Radius) return true;

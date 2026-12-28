@@ -222,6 +222,7 @@ Simulation and data:
 | `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
+| `src/resources/wood/sawing_station/SawingStation.cs`, `src/resources/wood/sawing_station/model/SawingState.cs` | Log delivery, two operators on a joint saw, cut progress and loose Wood planks |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
 | `src/boats/BoatRoute.cs` | Searches for safe courses a worker can row, turn and back along |
 | `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its floating pose and floor, and the clearance checks for rowing and turning against Pier decks |
@@ -1032,6 +1033,27 @@ With a handheld saw selected and carried, holding a gather on a grounded Log wor
 A producer can place a finished Steel beam with `World.Add` using `ThingKind.SteelBeam`, one remaining unit, and its ground position and angle.
 
 `HeavyCarry.Start` assigns the two ends, then `HeavyCarryRoute` checks the two standing spaces and the length and width between them while translating or turning. The server applies the carrying player's movement input to the formation. The worker resumes the route after half a second without input. Carry orders are cleared when loading while the same load stays at its saved position.
+
+#### Sawing station
+
+The Sawing station preview plan uses the regular construction controls. Both operators work on dry ground.
+Plan availability gates construction, Building plans, hotbar use and the Recipe map. Saved bindings and placed stations persist independently.
+Placement checks owned land, level standing spots, the Workshop checkout area and full-size carry clearance at the delivery area.
+A Log carry can target the Sawing station. The order reserves the frame, and the pair bring the Log alongside it parallel to the rollers.
+Canceling, a failed route or the station coming down leaves the original Log where the pair stopped.
+On delivery the world mounts its remaining Wood on the frame. Taking down the station returns a mounted Log to the delivery area.
+
+The server records one operator at each end in `SawingState`, with player and worker IDs distinguished by their sign.
+The `Saw` job walks a worker to a free end. A player can walk to one from the station page.
+Taking an end keeps the player from hand crafting or working a nearby station by standing within reach.
+A cut advances once per tick when two people are at their ends. The mounted Log and its unfinished cut save, and loading releases both grips.
+The same state tells every window how far to draw the shared blade through the Log and where all four hands hold it.
+When a delivery is in view, the carriers guide the Log onto sliding supports. It rolls into the cradle from where their hands held it.
+The final stroke exposes the Wood planks on the frame. Both operators lift the blade, release the handles and step away.
+Walking and route searches leave room for the handles beyond both ends of the frame.
+The station puts loose Wood planks alongside its frame with the yield of the original Log.
+The first stack slides down to the pickup spot. If a stack is already there, it stays in place as the next boards join it.
+Loading or coming into view shows the current cut or finished stack directly.
 
 #### Water
 
@@ -2896,7 +2918,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a version 45, 46, 47, 48 or 49 save forward, back it up and set the copy's top-level `Version` to `50`. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from any version between 45 and 53 forward, back it up and set the copy's top-level `Version` to `54`. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
