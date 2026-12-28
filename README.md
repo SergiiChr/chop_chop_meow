@@ -1784,7 +1784,7 @@ Workers fetch their hammer or pickaxe from a tool station.
 Once the frame is fitted, hold the right mouse button on the rock face with a pickaxe or assign up to three workers to Mine.
 Each piece of stone opens another quarter metre of passage until it reaches 30 metres from the entrance.
 As the face advances, it exposes individual ore deposits along the sides of the passage.
-The two inland iron and coal mines share both ores deep in the rock.
+The two inland iron and coal mines share both ores deep in the rock as you open new layers. Already exposed deposits keep their ore.
 Work each exposed deposit with a pickaxe to take ore into your backpack, or assign a worker to gather it and carry it to accepting storage.
 Once the passage is fully excavated and those deposits are spent, the mine is exhausted.
 You can follow the face as it moves. The mine panel shows the length of the passage, its stone output, and a lit hard hat for each miner at the face.
@@ -2308,7 +2308,8 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from any version between 45 and 53 forward, back it up and set the copy's top-level `Version` to `54`.
+To bring a version 54 save forward, back it up and set the copy's top-level `Version` to `56`. Keep every other field as saved, including exposed mine deposits and their remaining ore. Test the copy before replacing a slot.
+The earlier conversion from versions 45 through 53 to version 54 changes the top-level version.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

@@ -275,6 +275,13 @@ internal static class SetupSteps {
     /// <summary>Opens a mine at once: the real way is days of a crew digging, hauling and framing at the cliff, for each ore.</summary>
     public static void OpenMine(Thing mine) => mine.MineStage = MineStage.Open;
 
+    /// <summary>Stages an exposed layer with its original ore, as held in a mine worked before deep deposits could contain another ore.</summary>
+    public static void KeepOriginalMineDeposit(World world, Thing deposit, ThingKind original, int remaining) {
+        var things = world.S.Things;
+        Require(things.Remove(deposit), "the layer must already be exposed");
+        things.Add(new Thing { Id = deposit.Id, Kind = original, Pos = deposit.Pos, Remaining = remaining, MineDepositOf = deposit.MineDepositOf });
+    }
+
     /// <summary>Starts a respawn timer of a set length: dying always sets the full length and drops the backpack.</summary>
     public static void SetRespawn(World world, float seconds) => SetRespawn(world.S.Actor, seconds);
 

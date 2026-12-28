@@ -17,6 +17,7 @@ internal static class MineOreChecks {
         Test(CheckFirstCliffsFundTheMineAndFirstSteelBatch, data);
         Test(CheckAnExposedDepositFeedsAWorkerCarry, data);
         Test(CheckMiningRecoversTheSurveyReserveExactly, data);
+        Test(CheckSavedDeepDepositsKeepTheirOreAndExactReport, data);
         Test(CheckPartialAndExhaustedDepositsSurviveAResume, data);
         Test(CheckABlastAtTheEntranceCannotResetTheMine, data);
     }
@@ -105,7 +106,7 @@ internal static class MineOreChecks {
             var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
             OpenMine(mine);
             Give(world, "steel_pick");
-            var reported = MineOre.MaximumRecoverableAt(cliff);
+            var reported = MineOre.MaximumRecoverableAt(world, cliff);
             string item = World.ResourceItem(cliff.Ore);
             bool mixed = cliff != Cliff.Of(cliff.Ore);
             string companion = cliff.Ore == ThingKind.Iron ? "coal" : "iron_ore";
@@ -132,6 +133,31 @@ internal static class MineOreChecks {
             Require(!world.Mines.HasExposedOre(mine) && world.GatherBlock(mine) == "The passage is fully excavated.",
                 "the mine must run out of ore and new ground");
         }
+    }
+
+    private static void CheckSavedDeepDepositsKeepTheirOreAndExactReport(GameData data) {
+        var world = FundedWorld(data);
+        var iron = GeologicalSurveyReview.InlandIronCliff;
+        var mine = world.Add(ThingKind.Mine, iron.MineSpot);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        ExcavateAndCollectStone(world, mine);
+        var deep = world.ThingsOf(ThingKind.Coal).Where(deposit => deposit.MineDepositOf == mine.Id).ToArray();
+        var spent = deep[0];
+        var partial = deep[1];
+        KeepOriginalMineDeposit(world, spent, ThingKind.Iron, 0);
+        KeepOriginalMineDeposit(world, partial, ThingKind.Iron, 89);
+
+        var restored = EmptyWorld(data);
+        restored.Deserialize(world.Serialize());
+        var workingMine = restored.Find(mine.Id)!;
+        var ore = restored.Find(partial.Id)!;
+        Require(workingMine.MineExcavated == 108 && restored.Find(spent.Id) is { Kind: ThingKind.Iron, Remaining: 0 }
+            && ore is { Kind: ThingKind.Iron, Remaining: 89 }, "the deep deposits must load at their original IDs with the same ore and quantities");
+        var report = MineOre.MaximumRecoverableAt(restored, iron);
+        Require(report.Count == 1 && report.GetValueOrDefault("iron_ore") == 1072,
+            "the report must count the original iron deposits, including the one already spent");
+        Require(WorkOreToExhaustion(restored, workingMine, ore) == 89, "the saved deep deposit must let the player mine its remaining iron");
     }
 
     private static void CheckPartialAndExhaustedDepositsSurviveAResume(GameData data) {

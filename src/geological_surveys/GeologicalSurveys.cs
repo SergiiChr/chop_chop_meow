@@ -57,7 +57,7 @@ public sealed class GeologicalSurveys(World world) {
         var sites = new List<SurveySite>();
         foreach (var cliff in Cliff.All)
             if (SurveyZone.At(cliff.MineSpot) is SurveyZone zone && zone.Id == zoneId)
-                sites.Add(new SurveySite(cliff.MineSpot, MineOre.MaximumRecoverableAt(cliff)));
+                sites.Add(new SurveySite(cliff.MineSpot, MineOre.MaximumRecoverableAt(world, cliff)));
         return sites.ToArray();
     }
 

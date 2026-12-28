@@ -2749,7 +2749,7 @@ Two surface deposits at each cliff preserve access before the frame is fitted.
 An advancing face exposes each interior deposit at a fixed depth and puts no ore into the stone output.
 A player works the deposit with a pickaxe from inside the passage. A worker assigned to Gather goes through the entrance, works the deposit and carries its ore to accepting storage.
 If an object blocks the centre of the passage beside the deposit, the worker looks for another clear stance within pickaxe reach inside the same mine.
-`MineOre.MaximumRecoverableAt` gives the survey the original mine reserve by item at a `Cliff`. Surface ore and loose pieces are outside that reserve.
+`MineOre.MaximumRecoverableAt` gives the survey the original mine reserve by item at a `Cliff`. Exposed deposits retain their ore, including when an older inland mine exposed the cliff's original ore in a deep layer. The report counts the original reserve of each deposit even after it is spent. Surface ore and loose pieces are outside that reserve.
 A surface deposit's loose chips come out of its supply.
 The host saves and sends `Thing.MineExcavated`, partial face work in `Thing.Progress`, and each exposed deposit's remaining ore and `Thing.MineDepositOf`.
 Spent deposits keep their records. A fully excavated passage with no ore left is exhausted.
@@ -2920,7 +2920,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from any version between 45 and 53 forward, back it up and set the copy's top-level `Version` to `54`. Workers in a save from before version 48 start without an active fishing trip.
+The earlier conversion from versions 45 through 53 to version 54 changes the top-level `Version`. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3230,6 +3230,7 @@ After a successful visit, `GeologicalSurveys.Publish` marks the matching pending
 The server accepts orders only when the game has survey delivery available. The showcase and multiplayer checks supply publication explicitly through a staged successful visit.
 `GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
 The report marks sites even beyond existing exploration within its zone. Terrain fog stays in place.
+To bring a version 54 save to version 56, back it up and change only the top-level `Version` on a copy. Pending and published surveys start empty when absent. `MineOre.Valid` accepts the original ore in previously exposed deep layers, keeping deposit IDs, remaining quantities and excavation depth.
 
 ### Caves
 
