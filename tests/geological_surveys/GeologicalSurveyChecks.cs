@@ -7,8 +7,23 @@ using static WorldSteps;
 
 internal static class GeologicalSurveyChecks {
     internal static void Run(GameData data) {
-        Test(CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst, data);
-        Test(CheckAReportPublishesTheMinesInItsZoneAndSurvivesReload, data);
+        Test(CheckSurveyOrdersKeepTheirCoinsUntilDeliveryIsAvailable, data);
+        var delivery = GameData.Create(geologicalSurveyDeliveryAvailable: true);
+        Test(CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst, delivery);
+        Test(CheckAReportPublishesTheMinesInItsZoneAndSurvivesReload, delivery);
+    }
+
+    private static void CheckSurveyOrdersKeepTheirCoinsUntilDeliveryIsAvailable(GameData data) {
+        var world = EmptyWorld(data);
+        var bank = world.Add(ThingKind.Signpost, Terrain.Spawn + new Vector2(2, 2));
+        SetCoins(world, 130);
+        Require(world.Transfer(world.Backpack, bank.Wages!, Inventory.Coins, 60) == 60, "the bank needs 60 coins");
+        var point = BadlandsTerrain.Point(9, 35);
+        world.Player = point;
+        world.Look();
+        Require(world.Explored(point.Round()) && world.GeologicalSurveys.Price == 100, "the regular game should know the 100-coin price on explored land");
+        Require(!world.GeologicalSurveys.Order(point, 100) && world.GeologicalSurveys.Pending == null
+            && world.WageCoins == 60 && world.Coins == 70, "without a visit to deliver the report, the survey must leave both balances intact");
     }
 
     private static void CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst(GameData data) {

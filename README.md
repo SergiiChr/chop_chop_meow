@@ -1492,6 +1492,7 @@ Unexplored ground hides claim boundaries and details. Explored ground, purchased
 
 Switch the Land ownership map to **Geological survey** and select an explored part of a survey zone. Each zone covers a quarter of a claim, including claims that still belong to the state.
 **Order survey** costs 100 coins from the settlement bank first, then from your backpack. The map shows the survey as pending until its report is published. Everyone in the settlement can read a published report by selecting its zone again.
+The order requires survey delivery to be available. The standalone map shows the price and leaves ordering disabled until the geologist visit is available.
 Numbered map markers show the mine entrances. The report gives the maximum recoverable amount of each ore inside each mine, based on its original reserves. A zone with no mine sites says so.
 
 ### Build a tunnel

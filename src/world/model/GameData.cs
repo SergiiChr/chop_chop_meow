@@ -285,9 +285,11 @@ public sealed partial class GameData {
     /// <summary>A worker's time on duty in a day: dawn to dusk, less lunch and the ferry in.</summary>
     public float WorkdaySeconds => DuskStarts * DaySeconds - HourSeconds - MorningFerrySeconds;
     public static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
+    /// <summary>Whether this game has a delivery path for paid geological surveys.</summary>
+    internal bool GeologicalSurveyDeliveryAvailable { get; private init; }
     /// <summary>The game's values, checked to fit together.</summary>
-    public static GameData Create() {
-        var data = new GameData();
+    public static GameData Create(bool geologicalSurveyDeliveryAvailable = false) {
+        var data = new GameData { GeologicalSurveyDeliveryAvailable = geologicalSurveyDeliveryAvailable };
         data.Validate();
         Inventory.Unstacked.Clear(); Inventory.Expiring.Clear(); Item.Holders.Clear();
         Item.Holders.Add(World.Crate); Item.Holders.Add(Barrel.Item);

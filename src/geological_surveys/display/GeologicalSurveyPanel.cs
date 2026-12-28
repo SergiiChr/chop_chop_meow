@@ -69,7 +69,7 @@ internal partial class GeologicalSurveyPanel : VBoxContainer {
         if (shown == state) return;
         shown = state;
         order.Visible = canOrder;
-        order.Disabled = !state.CanPay;
+        order.Disabled = !surveys.DeliveryAvailable || !state.CanPay;
         if (order.Visible) order.Text = FormattableString.Invariant($"Order survey · {state.Price:N0} coins");
 
         foreach (var row in report.GetChildren()) { report.RemoveChild(row); row.QueueFree(); }
@@ -82,6 +82,7 @@ internal partial class GeologicalSurveyPanel : VBoxContainer {
             { Published: false } => "Survey ordered. Report pending.",
             _ when zone == null => "Select a survey zone on explored ground.",
             _ when state.Pending != null => "A survey is already pending in another zone.",
+            _ when !surveys.DeliveryAvailable => GeologicalSurveys.NoDelivery,
             _ when !state.CanPay => GeologicalSurveys.InsufficientCoins,
             _ => "The survey is paid from the bank, then from your backpack."
         };

@@ -6,7 +6,9 @@ namespace ChopChopMeow;
 /// <summary>The settlement's paid survey orders and the reports a successful visit publishes on its map.</summary>
 public sealed class GeologicalSurveys(World world) {
     internal const string InsufficientCoins = "There are not enough coins in the bank and your backpack.";
+    internal const string NoDelivery = "Survey delivery is unavailable.";
     public int Price => world.Data.GeologicalSurveyPrice;
+    public bool DeliveryAvailable => world.Data.GeologicalSurveyDeliveryAvailable;
 
     public GeologicalSurveyOrder? Pending {
         get {
@@ -24,6 +26,7 @@ public sealed class GeologicalSurveys(World world) {
     public bool Order(Vector2 point, int price) {
         if (world.Busy()) return false;
         if (world.Forwarded(Verb.OrderSurvey, count: price, at: point)) return false;
+        if (!DeliveryAvailable) { world.Say(NoDelivery); return false; }
         if (SurveyZone.At(point) is not SurveyZone zone || !world.Explored(point.Round())) {
             world.Say("Choose a survey zone on explored ground.");
             return false;
