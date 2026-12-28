@@ -44,7 +44,7 @@ public sealed class PlayerControl {
     /// <summary>The placement on the cursor, with a turn that stays set while the pointer crosses the interface.</summary>
     private ClickMode? heldPlacement;
     private Thing? gathering;
-    private int lakeIceSite = -1;
+    private int lakeIceOrder;
     /// <summary>Whether the gather the button holds has gone on past the click that started it.</summary>
     private bool gatherHeld, followingTunnelFace, aligningTunnelFace;
     private const float TunnelFollowReach = 1.08f, TunnelStandTolerance = .04f;
@@ -382,10 +382,11 @@ public sealed class PlayerControl {
                 return world.Player.DirectionTo(passage.PlayerStand(world.Player));
             }
         }
-        bool winterWater = gathering.Kind == ThingKind.Water && world.LakeIce.Frozen && LakeIce.ValidSite(lakeIceSite);
-        var iceHole = winterWater ? LakeIce.Center(lakeIceSite) : (Vector2?)null;
+        int iceOrder = gathering.Kind == ThingKind.Water && world.LakeIce.Frozen ? lakeIceOrder : 0;
+        int iceSite = LakeIce.SiteOfOrder(iceOrder);
+        var iceHole = iceOrder != 0 ? LakeIce.Center(iceSite) : (Vector2?)null;
         float reach = gathering.Kind switch {
-            ThingKind.Water => LakeIce.Reach,
+            ThingKind.Water => iceOrder < 0 ? LakeIce.PickReach : LakeIce.Reach,
             ThingKind.FallenTrunk or ThingKind.Log => FallenTrunk.WorkReach,
             _ => 1.35f
         };
@@ -400,12 +401,14 @@ public sealed class PlayerControl {
                 sawStand = stand;
                 return world.Player.DirectionTo(stand);
             }
-        } else if (!world.Near(gathering, reach, iceHole)) {
+        } else if (!world.Near(gathering, reach, iceHole) || iceOrder < 0 && iceHole is Vector2 underfoot
+            && world.Player.DistanceSquaredTo(underfoot) < LakeIce.HoleRadius * LakeIce.HoleRadius) {
             if (gathering.MineDepositOf != 0 && world.Mines.DepositPassage(gathering) is MinePassage depositPassage) {
                 world.ResetGather();
                 return world.Player.DirectionTo(depositPassage.DepositStand(gathering.Pos, world.Player));
             }
-            return world.Player.DirectionTo(iceHole is Vector2 hole ? Terrain.WaterPoint(hole) : world.GatherAt(gathering, world.Player));
+            var destination = iceOrder != 0 ? world.LakeIce.Approach(iceSite, world.Player) : world.GatherAt(gathering, world.Player);
+            return destination is Vector2 approach ? world.Player.DirectionTo(approach) : direction;
         }
         if (gathering.TakenWhole) {
             world.Gather(gathering, dt);
@@ -417,13 +420,13 @@ public sealed class PlayerControl {
         // A hold under way stops without a word when the player turns busy, such as with a find's pop-up: only a new click is told.
         if (gatherHeld && world.Occupied) { world.ResetGather(); gathering = null; return direction; }
         // Emptying it shows on the bare bush or raked patch; a target that was already empty or out of reach still says why.
-        bool had = gathering.Remaining > 0; world.Gather(gathering, dt, winterWater ? lakeIceSite : -1); gatherHeld = true;
+        bool had = gathering.Remaining > 0; world.Gather(gathering, dt, iceOrder); gatherHeld = true;
         // A busy player is told once per click, not every frame the button is held.
         if (world.Occupied) { gathering = null; return direction; }
         if (diggingTunnel && world.Tunnel.Stage != TunnelStage.UtilityTunnel ||
             gathering is { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Carved or MountainStairStage.Built }) {
             world.ResetGather(); gathering = null;
-        } else if (world.GatherBlock(gathering, iceSite: winterWater ? lakeIceSite : -1) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
+        } else if (world.GatherBlock(gathering, iceOrder: iceOrder) is string blocked) { if (!had || gathering.Remaining > 0) kit.Notify(blocked); gathering = null; }
         return direction;
     }
 
@@ -575,9 +578,9 @@ public sealed class PlayerControl {
         else world.MovePlayer(move, dt);
         // Other players underground see the same facing: the view in first person and the walk overhead.
         if (step != Vector2.Zero) world.Caves.Face(view.FirstPerson ? view.FirstPersonForward : walked);
-        var iceAt = gathering?.Kind == ThingKind.Water && world.LakeIce.Frozen && LakeIce.ValidSite(lakeIceSite) ? LakeIce.Center(lakeIceSite) : (Vector2?)null;
+        var iceAt = gathering?.Kind == ThingKind.Water && world.LakeIce.Frozen && lakeIceOrder != 0 ? LakeIce.Center(LakeIce.SiteOfOrder(lakeIceOrder)) : (Vector2?)null;
         view.GatheringTarget = gathering is { TakenWhole: false } && right && (HandheldSaw.Selected(gathering, world.Me.Selected)
-            ? world.Me.GatherTarget == gathering.Id : world.Near(gathering, 2.5f, iceAt)) ? gathering
+            ? world.Me.GatherTarget == gathering.Id : world.Near(gathering, iceAt.HasValue && lakeIceOrder < 0 ? LakeIce.PickReach : LakeIce.Reach, iceAt)) ? gathering
             : digAttempt != 0 ? GroundHoles.AnimationTarget(world.Me) : null;
         view.Gathering = view.GatheringTarget != null;
         // A tool in hand that has left the backpack leaves the hand empty.
@@ -734,9 +737,14 @@ public sealed class PlayerControl {
                 }
             }
         }
-        lakeIceSite = -1;
-        if (t?.Kind == ThingKind.Water && world.LakeIce.Frozen && view.TryGroundPoint(at, out var iceAt, LakeIceAppearance.Level)
-            && world.LakeIce.IsOpenHole(iceAt)) lakeIceSite = LakeIce.SiteAt(iceAt);
+        lakeIceOrder = 0;
+        if (t?.Kind == ThingKind.Water && world.LakeIce.Frozen && view.TryGroundPoint(at, out var iceAt, LakeIce.Level)) {
+            int site = LakeIce.SiteAt(iceAt);
+            if (LakeIce.ValidSite(site)) {
+                if (world.LakeIce.IsOpenHole(iceAt)) lakeIceOrder = site + 1;
+                else if (!world.LakeIce.Open(site)) lakeIceOrder = -(site + 1);
+            }
+        }
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }
             || t is { Kind: ThingKind.Tunnel, TunnelStage: not TunnelStage.UtilityTunnel }) { gathering = null; lifting = null; panel.Select(t); return; }
         // With a bug net selected a right click on a firebug swings at it, as one on open ground swings toward the pointer.

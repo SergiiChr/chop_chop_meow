@@ -453,7 +453,7 @@ public partial class Net : Node {
         } else if (welcomed && sendClock >= InputInterval) {
             sendClock = 0;
             var me = World.Me;
-            int stepAndIceSite = (int)me.Step | me.LakeIceGatherSite << 8;
+            int stepAndIceSite = (int)me.Step | me.LakeIceGatherOrder << 8;
             if (me.SurfaceCrossing.Crossing is SurfaceCrossing crossing)
                 RpcId(ServerId, MethodName.CrossingWalked, ++stamp, me.Pos, me.Warp, me.GatherTarget, me.Selected,
                     me.Sprinting, stepAndIceSite, me.CaveFloor ?? float.NaN, me.CaveYaw, me.Aim, me.AimPitch, appliedSequence,
@@ -526,10 +526,10 @@ public partial class Net : Node {
         if (!Stand(p, at, warp) || p.SleepingAt != 0) return;
         using (World.ActAs(p))
             World.Caves.MoveGuest(at, float.IsNaN(caveFloor) ? null : caveFloor, yaw);
-        int lakeIceSite = step >> 8;
-        if (!World.LakeIce.Frozen || !LakeIce.ValidSite(lakeIceSite - 1) || World.Find(gathering)?.Kind != ThingKind.Water) lakeIceSite = 0;
-        if (p.LakeIceGatherSite != lakeIceSite) p.GatherClock = 0;
-        p.LakeIceGatherSite = lakeIceSite;
+        int lakeIceOrder = step >> 8;
+        if (!World.LakeIce.Frozen || !LakeIce.ValidSite(LakeIce.SiteOfOrder(lakeIceOrder)) || World.Find(gathering)?.Kind != ThingKind.Water) lakeIceOrder = 0;
+        if (p.LakeIceGatherOrder != lakeIceOrder) p.GatherClock = 0;
+        p.LakeIceGatherOrder = lakeIceOrder;
         p.GatherTarget = gathering; p.Selected = selected; p.Sprinting = sprinting && Barrel.In(p.Backpack) == null; p.Step = (MoveStep)(step & byte.MaxValue);
         if (float.IsFinite(aim)) p.Aim = aim;
         if (float.IsFinite(pitch)) p.AimPitch = Math.Clamp(pitch, -Shotguns.MostPitch, Shotguns.MostPitch);
@@ -805,8 +805,11 @@ public partial class Net : Node {
             s.LogSplits.AddRange(WorldUpdates.Read<List<LogSplit>>(splitData));
         } else if (!entries.ContainsKey(splitKey)) s.LogSplits.Clear();
         var iceKey = new EntryKey(EntryKey.LakeIce, 0);
-        if (Changed(entries, iceKey) is byte[] ice) s.LakeIceHoles = WorldUpdates.Read<ulong>(ice);
-        else if (s.LakeIceHoles != 0 && !entries.ContainsKey(iceKey)) s.LakeIceHoles = 0;
+        if (Changed(entries, iceKey) is byte[] ice) {
+            var holes = WorldUpdates.Read<HashSet<int>>(ice);
+            if (!LakeIce.ValidSaved(holes)) throw new JsonException("Invalid ice holes.");
+            s.LakeIceHoles = holes;
+        } else if (s.LakeIceHoles != null && !entries.ContainsKey(iceKey)) s.LakeIceHoles = null;
         Sync(s.Things, EntryKey.Thing, static t => t.Id, entries, false, null, null);
         Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null, null);
         biteTargets.Clear();
@@ -862,7 +865,7 @@ public partial class Net : Node {
         // Hotbar slots come from the server, which binds them to backpack stacks.
         // The welcome's first update brings all of it, over the stand-in this copy started with.
         bool joining = applied.Count == 0;
-        var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.LakeIceGatherSite, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch);
+        var own = (me.Pos, me.Warp, me.ActiveHotbar, me.InHand, me.GatherTarget, me.LakeIceGatherOrder, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch);
         var below = (me.CaveFloor, me.CaveYaw);
         Sync(s.Players, EntryKey.Player, static p => p.Id, entries, true, me, PlayerApart);
         foreach (var key in differing) {
@@ -896,8 +899,8 @@ public partial class Net : Node {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
-        if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.LakeIceGatherSite, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.LakeIceGatherSite, own.Selected, own.Sprinting, own.Step, own.Aim, own.AimPitch);
-        if (me.TemperatureCollapsed || me.BoarHit.HasValue) { me.GatherTarget = 0; me.LakeIceGatherSite = 0; me.Sprinting = false; me.Step = MoveStep.None; }
+        if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.LakeIceGatherOrder, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.LakeIceGatherOrder, own.Selected, own.Sprinting, own.Step, own.Aim, own.AimPitch);
+        if (me.TemperatureCollapsed || me.BoarHit.HasValue) { me.GatherTarget = 0; me.LakeIceGatherOrder = 0; me.Sprinting = false; me.Step = MoveStep.None; }
         gone.Clear();
         foreach (var o in goals.Keys) if (o is Worker w ? !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is BadlandsBoar boar ? !s.Boars.Contains(boar) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
         foreach (var o in gone) goals.Remove(o);

@@ -9,11 +9,20 @@ internal sealed class WaterGathering : Gathering {
 
     public override bool Work(Worker w, Duty duty, Thing? spot, float dt) {
         if (spot == null && !world.NextSpot(w, duty.Thing, ThingKind.Water, w.Pos)) return false;
+        var iceAccess = world.LakeIce.NearestAccess(w.Pos);
+        if (world.LakeIce.Frozen && iceAccess == null) {
+            w.Timer = 0;
+            w.Loading = false;
+            w.Status = "Needs an open ice hole";
+            return false;
+        }
         string? carried = Water.FindBottle(w.Bag);
         if (carried != null && Water.BottleLiters(w.Bag, carried) < Water.Capacity) {
             w.Loading = true;
             w.Status = "Collecting water";
-            if (!world.Walk(w, Terrain.WaterPoint(w.Pos), dt, 2.5f)) return true;
+            bool arrived = iceAccess is { } access ? world.Walk(w, access.Stand, dt, .08f, exact: true)
+                : world.Walk(w, Terrain.WaterPoint(w.Pos), dt, 2.5f);
+            if (!arrived) { w.Timer = 0; return true; }
             w.WorkState = WorkerWorkState.Gathering;
             w.Timer += dt * w.WorkRate;
             if (w.Timer < world.Data.GatherSeconds) return true;

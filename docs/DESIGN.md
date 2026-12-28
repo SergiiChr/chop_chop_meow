@@ -1063,7 +1063,9 @@ Loading or coming into view shows the current cut or finished stack directly.
 The player starts with one refillable bottle (`src/items/containers/bottles/Water.cs`); the player-facing rules are in [README.md](../README.md#food-water-and-time).
 Filling it or drinking straight from the source takes one `GatherSeconds`.
 Outside winter, every point on the lake shore is a collection target.
-In winter the player collects through an open ice hole from the bank. Each hole has a fixed spot, and a held gather carries that spot to the server.
+In winter ice covers the lake and gives players and workers a walkable surface. An open ice hole blocks walking through its opening.
+A held gather on solid ice with a pickaxe breaks through a lake tile. A separate gather over open water drinks or fills a vessel. The client sends the target tile and action to the server, which checks the tool, surface and reach.
+Water collectors and water haulers use reachable ice holes, and haulers can also fill at placed barrels. At thaw, anyone over the deep lake returns to the bank.
 `LakeIce.IsOpenHole` checks whether a point falls within the open water of an ice hole.
 Stations hold water (`Water.Liquid`) and jam (`BerryJam.Liquid`) in liters, with drawn droplet icons.
 Stations and barrels hold liquids loose. The canning station uses one liter of jam and one tin can per batch.

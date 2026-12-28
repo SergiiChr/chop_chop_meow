@@ -1,28 +1,31 @@
+using System.Collections.Generic;
 using Godot;
 
 namespace ChopChopMeow;
 
 /// <summary>A sheet of ice cut to the lake's shoreline, with an opening wherever the world has an ice hole.</summary>
 internal sealed class LakeIceAppearance {
-    internal const float Level = Terrain.LakeLevel + .065f;
-    private static readonly StringName OpenHoles = "open_holes";
+    private const int MaskSize = 36;
+    private static readonly Vector2I MaskOrigin = Terrain.TileAt(Terrain.Lake) - Vector2I.One * (MaskSize / 2);
     private readonly MeshInstance3D surface;
     private readonly Node3D lilyPads;
-    private readonly ShaderMaterial material;
-    private ulong shown;
+    private readonly Image mask = Image.CreateEmpty(MaskSize, MaskSize, false, Image.Format.R8);
+    private readonly ImageTexture maskTexture;
+    private HashSet<int>? shown;
+    private int shownCount;
 
     internal LakeIceAppearance(Node3D parent, Node3D warm, Mesh mesh, Node3D lilyPads) {
         this.lilyPads = lilyPads;
-        material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/lake/lake_ice.gdshader") };
-        var centers = new Vector2[LakeIce.Sites];
-        for (int site = 0; site < centers.Length; site++) centers[site] = LakeIce.Center(site) - Terrain.Lake;
-        material.SetShaderParameter("hole_centers", centers);
+        maskTexture = ImageTexture.CreateFromImage(mask);
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/environment/lake/lake_ice.gdshader") };
+        material.SetShaderParameter("open_holes", maskTexture);
+        material.SetShaderParameter("mask_offset", Terrain.Lake - (Vector2)MaskOrigin);
         material.SetShaderParameter("hole_radius", LakeIce.HoleRadius);
         surface = new MeshInstance3D {
             Name = "LakeIce",
             Mesh = mesh,
             MaterialOverride = material,
-            Position = new Vector3(Terrain.Lake.X, Level, Terrain.Lake.Y),
+            Position = new Vector3(Terrain.Lake.X, LakeIce.Level, Terrain.Lake.Y),
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             Visible = false,
         };
@@ -40,9 +43,16 @@ internal sealed class LakeIceAppearance {
             surface.Visible = frozen;
             lilyPads.Visible = !frozen;
         }
-        ulong open = ice.OpenHoles;
-        if (shown == open) return;
+        var open = ice.OpenHoles;
+        int count = open?.Count ?? 0;
+        if (shown == open && shownCount == count) return;
         shown = open;
-        material.SetShaderParameter(OpenHoles, new Vector2I(unchecked((int)open), unchecked((int)(open >> 32))));
+        shownCount = count;
+        mask.Fill(Colors.Black);
+        if (open != null) foreach (int site in open) {
+            var pixel = (Vector2I)LakeIce.Center(site) - MaskOrigin;
+            mask.SetPixelv(pixel, Colors.White);
+        }
+        maskTexture.Update(mask);
     }
 }

@@ -46,7 +46,7 @@ internal sealed class BarrelHaul : PlaceHaul {
     /// <summary>Fills the barrels of a haul job with water, carrying on a walk already started.</summary>
     internal bool Haul(Worker w, JobEntry job, float dt) {
         if (w.WaterWalk is { } walk && Vessel(w.Tool) && Hauling.Covers(job, walk.Target) && world.Find(walk.Target.Id) == walk.Target
-            && NeedsWater(walk.Target) && ToolFits(walk.Target, w) && ValidWalk(w, walk.Target, walk.Source)) {
+            && NeedsWater(walk.Target) && ToolFits(walk.Target, w) && ValidWalk(w, walk.Target, walk.Source, walk.Stand)) {
             return Follow(w, walk.Target, walk.Source, walk.Stand, dt);
         }
         w.WaterWalk = null;
@@ -84,7 +84,7 @@ internal sealed class BarrelHaul : PlaceHaul {
         }
         Thing? source = null;
         if (NeedsFill(target, w)) {
-            if (NearestWaterFor(w, target) is not (Thing from, Vector2 at)) { w.Status = "Needs an accessible lake shore or full barrel"; return false; }
+            if (NearestWaterFor(w, target) is not (Thing from, Vector2 at)) { w.Status = world.LakeIce.Frozen ? "Needs an open ice hole or full barrel" : "Needs an accessible lake shore or full barrel"; return false; }
             source = from; stand = at;
         }
         w.WaterWalk = (target, source, stand);
@@ -94,9 +94,10 @@ internal sealed class BarrelHaul : PlaceHaul {
     private static bool NeedsFill(Thing target, Worker w) =>
         target.Kind == ThingKind.Farm ? WaterLiters(w) < Bucket.Capacity : WaterLiters(w) == 0;
 
-    private bool ValidWalk(Worker w, Thing target, Thing? source) {
+    private bool ValidWalk(Worker w, Thing target, Thing? source, Vector2 stand) {
         bool refill = NeedsFill(target, w);
-        return source == null ? !refill : refill && world.Find(source.Id) == source && GivesWater(source);
+        return source == null ? !refill : refill && world.Find(source.Id) == source && GivesWater(source)
+            && (source.Kind != ThingKind.Water || (world.LakeIce.Frozen ? world.LakeIce.HoleInReach(stand) != null : !Terrain.InLake(stand)));
     }
 
     private bool Follow(Worker w, Thing target, Thing? source, Vector2 stand, float dt) {
@@ -124,7 +125,7 @@ internal sealed class BarrelHaul : PlaceHaul {
 
     private (Thing Source, Vector2 At)? NearestWaterFor(Worker w, Thing target) {
         Thing? source = world.Nearest(ThingKind.Water, w.Pos);
-        Vector2? shore = source == null ? null : OpenShorePoint(w.Pos);
+        Vector2? shore = source == null ? null : world.LakeIce.Frozen ? world.LakeIce.NearestAccess(w.Pos)?.Stand : OpenShorePoint(w.Pos);
         Vector2 at = shore.GetValueOrDefault();
         float distance = shore == null ? float.MaxValue : at.DistanceSquaredTo(w.Pos);
         if (shore == null) source = null;
@@ -163,7 +164,10 @@ internal sealed class BarrelHaul : PlaceHaul {
 
     internal bool FinishAction(Worker w, float dt) {
         if (w.WaterAction == WorkerWaterAction.None) return false;
-        if (world.Find(w.WaterTarget) is not Thing target) { StopWater(w); return false; }
+        if (world.Find(w.WaterTarget) is not Thing target || target.Kind == ThingKind.Water && world.LakeIce.Frozen && world.LakeIce.HoleInReach(w.Pos) == null) {
+            StopWater(w);
+            return false;
+        }
         if (target.Kind == ThingKind.Farm) return WaterFarm(w, target, dt);
         float duration = w.WaterAction switch {
             WorkerWaterAction.Fill => FillSeconds,

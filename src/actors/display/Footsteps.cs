@@ -15,6 +15,7 @@ internal static class Footsteps {
         if (world.GravelPaths.Covers(p)) return "footsteps_gravel";
         float along = TunnelTerrain.Along(p);
         if (along >= 0 && along <= TunnelTerrain.Length && world.Tunnel.Stands(p)) return "footsteps_rocks";
+        if (world.LakeIce.Frozen && Terrain.InLake(p, 1) && !world.LakeIce.IsOpenHole(p)) return "footsteps_rocks";
         if (Terrain.InLake(p, 1) || BadlandsTerrain.InWater(p) || world.WaterDepth(p) > WetStep) return "footsteps_water";
         foreach (var c in Cliff.All) if (c.DistanceTo(p) < Cliff.Depth + 3) return "footsteps_rocks";
         foreach (var t in world.Things) if ((t.Kind == ThingKind.Stone || t.IsDeposit) && t.Remaining > 0 && t.Pos.DistanceTo(p) < 1.3f) return "footsteps_rocks";

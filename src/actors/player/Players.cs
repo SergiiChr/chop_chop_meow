@@ -471,7 +471,7 @@ public sealed partial class World {
         if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
         Forget(p);
         p.SleepingAt = 0;
-        p.Mauled = false; p.GatherTarget = 0; p.LakeIceGatherSite = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
+        p.Mauled = false; p.GatherTarget = 0; p.LakeIceGatherOrder = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
         p.Sawing = default;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
         p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;

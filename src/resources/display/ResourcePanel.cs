@@ -44,11 +44,15 @@ public partial class ResourcePanel(PageTools tools, Thing subject) : ThingPage(t
         var shortcut = thing.Kind == ThingKind.FallenTrunk
             ? TooltipTemplate.ShortcutRow(new("Hold", "Cut with an axe", MouseButton.Right), fontSize: 14) : null;
         if (shortcut != null) AddChild(shortcut);
+        var breakIce = thing.Kind == ThingKind.Water
+            ? TooltipTemplate.ShortcutRow(new("Hold", "Break ice with a pickaxe", MouseButton.Right), fontSize: 14) : null;
+        if (breakIce != null) AddChild(breakIce);
         string? hint = thing.Kind == ThingKind.Water ? "Hold RMB to drink or fill a container." : null;
         var note = Style.Wrapped("", 14, Style.Beige);
         AddChild(note);
         live.Watch(() => thing.Kind == ThingKind.Water && world.LakeIce.Frozen ? "Collect water through an open ice hole." : world.GatherBlock(thing) ?? hint, message => {
             if (shortcut != null) shortcut.Visible = message == null;
+            if (breakIce != null) breakIce.Visible = world.LakeIce.Frozen;
             note.Text = message ?? "";
             note.Visible = message != null;
         });

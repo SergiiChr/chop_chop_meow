@@ -280,7 +280,7 @@ Cabins, being downed and underground pipe work use the overhead view.
 
 Point at a building, resource or worker to see its name.
 At the lake's edge the label reads “Collect water”.
-In winter, the label reads “Lake ice” over solid ice and “Collect water” over an open ice hole.
+In winter, point at a spot on the lake to see “Break ice” on a place you can work, or “Collect water” over an open ice hole.
 Click a target to open its panel.
 
 ### Status bar
@@ -593,7 +593,9 @@ When players wake, any water left in the barrel goes to their thirst in the same
 Taking down a cabin returns its barrel with its water.
 A steel bucket of water or jam is drunk or eaten from the same way, a liter at a time.
 Keep the empty bottle after drinking and refill it at the lake; without a bottle, drink directly from a fresh water source for one liter, taking the same gathering time.
-The lake freezes in winter. Hold the gather button over an open ice hole to fill a vessel or drink. Open holes freeze over at dawn.
+The lake freezes in winter and you and your workers can walk across it. Hold the gather button over the ice with a pickaxe in your backpack to break an ice hole. Release and hold again over open water to fill a vessel or drink.
+Open ice holes keep people from stepping into them and freeze over at dawn. When the lake thaws, anyone over deep water goes back to the bank.
+Water collectors and water haulers use open ice holes in winter. A hauler can also fill from a placed barrel.
 Filling a bottle takes the same time as one gather action.
 Empty or filled replacements can be bought individually.
 Craft an empty bottle at a bench from one steel sheet and one wood part with a steel hammer.

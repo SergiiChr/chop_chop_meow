@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform ivec2 open_holes;
-uniform vec2 hole_centers[64];
+uniform sampler2D open_holes : filter_nearest, repeat_disable;
+uniform vec2 mask_offset;
 uniform float hole_radius;
 
 varying vec2 lake_at;
@@ -42,16 +42,14 @@ void vertex() {
 
 void fragment() {
 	float rim = 0.0;
-	if (any(notEqual(open_holes, ivec2(0))) && UV.y > 0.8) {
-		int site = int(round(atan(lake_at.y, lake_at.x) * 64.0 / TAU + 64.0)) % 64;
-		uint half_mask = uint(site < 32 ? open_holes.x : open_holes.y);
-		if ((half_mask & (1u << uint(site % 32))) != 0u) {
-			float distance_to_hole = length(lake_at - hole_centers[site]);
-			if (distance_to_hole < hole_radius) {
-				discard;
-			}
-			rim = 1.0 - smoothstep(hole_radius, hole_radius * 1.18, distance_to_hole);
+	vec2 mask_at = lake_at + mask_offset;
+	vec2 site = floor(mask_at + 0.5);
+	if (texelFetch(open_holes, ivec2(site), 0).r > 0.5) {
+		float distance_to_hole = length(mask_at - site);
+		if (distance_to_hole < hole_radius) {
+			discard;
 		}
+		rim = 1.0 - smoothstep(hole_radius, hole_radius * 1.18, distance_to_hole);
 	}
 	vec2 streak_at = vec2(lake_at.x + lake_at.y * 0.6, lake_at.y - lake_at.x * 0.6);
 	float drift = drift_noise(streak_at * vec2(0.11, 0.26)) * 0.66 + drift_noise(streak_at * 0.63) * 0.25;

@@ -100,7 +100,7 @@ public static class PageShape {
     public static void Float(PageProp page, int id, float time, bool frozen) {
         float phase = Thing.Variation(id, 31) * MathF.Tau;
         if (frozen) {
-            page.Sheet.Position = new Vector3(0, LakeIceAppearance.Level - Lift + .005f, 0);
+            page.Sheet.Position = new Vector3(0, LakeIce.Level - Lift + .005f, 0);
             page.Sheet.Rotation = new Vector3(0, phase, 0);
             return;
         }
