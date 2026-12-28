@@ -41,7 +41,7 @@ Each good Town trades has its `Price` in `Market.Goods`, and the crate has `Mark
 A good in the middle of a chain, such as flour, dough or an iron bar, has no value of its own.
 A good is judged by its whole chain: every step from the ground up against what a crate of it sells for.
 
-The Land ownership map lists each Badlands claim at 5,000 coins. The bank pays first, then the buyer's backpack covers the remainder. Geological surveys use the same payment order when a quote is available.
+The Land ownership map lists each Badlands claim at 5,000 coins. The bank pays first, then the buyer's backpack covers the remainder. A geological survey costs 100 coins and uses the same payment order.
 
 A crate's chain cost is:
 

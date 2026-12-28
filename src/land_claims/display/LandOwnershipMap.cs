@@ -41,7 +41,7 @@ public partial class LandOwnershipMap : Control {
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
         if (GeologicalSurveyReview.Active)
-            header.AddChild(Style.Text($"Survey fixture · {GeologicalSurveyReview.SamplePrice}-coin sample quote", 17, Style.Rim));
+            header.AddChild(Style.Text("Survey fixture", 17, Style.Rim));
         surveyMode = MapButton(kit, GeologicalSurveyPanel.Title, "geological_survey", ToggleSurvey);
         header.AddChild(surveyMode);
         header.AddChild(kit.HeaderButton("close", "Close · Esc", Close, Style.CloseRound, "land_ownership_close"));

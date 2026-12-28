@@ -23,7 +23,7 @@ public partial class Game {
             Hosted.Construction.Build(ThingKind.Chest, BadlandsTerrain.Point(10, 33).Round());
             Hosted.Player = home;
         }
-        int fee = GeologicalSurveyReview.SamplePrice;
+        const int fee = 100;
         int original = Drop(guest, Inventory.Coins);
         int paid = fee - (int)System.Math.Min(Hosted.SpendableBankCoins, fee);
         Require(paid > 0, "the bank should need coins from the guest for this survey check");
@@ -54,6 +54,7 @@ public partial class Game {
         var point = iron.MineSpot + iron.Face * 5;
         await Click(chart.GetGlobalTransformWithCanvas() * chart.Project(point));
         var order = (Button)landOwnership.FindChild("order_geological_survey", true, false)!;
+        Require(order.Text == "Order survey · 100 coins", "the map must offer the regular 100-coin quote");
         Require(order.IsVisibleInTree() && order.Disabled && HasLabel(landOwnership, "There are not enough coins in the bank and your backpack."),
             "the map must show why the guest cannot afford a survey");
         Signal("geological-survey-insufficient-coins");

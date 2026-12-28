@@ -3226,7 +3226,7 @@ The settlement's purchased claim IDs travel in the shared network state and are 
 The order command checks the chosen point against the server's exploration map. It uses the same rules for all claim owners.
 `GeologicalSurveys.Order` checks that the quote still matches and the settlement has room for a pending order before spending coins from the bank, then the acting player's backpack.
 `GeologicalSurveyOrder` records the zone, day and price. The server saves and sends those records separately from other settlement changes.
-After a successful visit, `GeologicalSurveys.Publish` marks the matching pending order published and tells the settlement. The quote and visit schedule are separate from publication. The normal game has no quote configured.
+After a successful visit, `GeologicalSurveys.Publish` marks the matching pending order published and tells the settlement. The order uses the 100-coin base price. The visit schedule is separate from publication.
 `GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
 The report marks sites even beyond existing exploration within its zone. Terrain fog stays in place.
 

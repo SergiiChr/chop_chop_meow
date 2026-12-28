@@ -6,8 +6,7 @@ using static SetupSteps;
 using static WorldSteps;
 
 internal static class GeologicalSurveyChecks {
-    internal static void Run() {
-        var data = GameData.Create(GeologicalSurveyReview.SamplePrice);
+    internal static void Run(GameData data) {
         Test(CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst, data);
         Test(CheckAReportPublishesTheMinesInItsZoneAndSurvivesReload, data);
     }
@@ -15,7 +14,8 @@ internal static class GeologicalSurveyChecks {
     private static void CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst(GameData data) {
         var world = EmptyWorld(data);
         var point = BadlandsTerrain.Point(9, 35);
-        int fee = GeologicalSurveyReview.SamplePrice;
+        const int fee = 100;
+        Require(world.GeologicalSurveys.Price == fee, "the regular geological survey quote must be 100 coins");
         int zone = SurveyZone.At(point)!.Value.Id;
         Require(LandClaims.At(point) is LandClaim claim && !world.LandClaims.Owns(claim), "the survey point must be on State property");
         var bank = world.Add(ThingKind.Signpost, Terrain.Spawn + new Vector2(2, 2));
@@ -50,7 +50,7 @@ internal static class GeologicalSurveyChecks {
         var world = EmptyWorld(data);
         var iron = GeologicalSurveyReview.InlandIronCliff;
         Vector2 point = iron.MineSpot;
-        int fee = GeologicalSurveyReview.SamplePrice;
+        const int fee = 100;
         int zone = SurveyZone.At(point)!.Value.Id;
         world.Player = point + iron.Face * 5;
         world.Look();

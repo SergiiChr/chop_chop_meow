@@ -10,7 +10,7 @@ public sealed partial class GameData {
         [WorkerTier.Motivated] = new(120, 25),
         [WorkerTier.Skilled] = new(250, 50)
     };
-    public int? GeologicalSurveyPrice { get; private init; }
+    public int GeologicalSurveyPrice { get; } = 100;
     public MarketDef Market { get; } = new() {
         Goods = new() {
             ["raw_meat"] = new() { Price = 1, Sells = new() { Daily = 24, Steady = 24, Drop = .05f } },

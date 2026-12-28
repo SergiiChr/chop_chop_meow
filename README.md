@@ -1491,9 +1491,8 @@ Unexplored ground hides claim boundaries and details. Explored ground, purchased
 ### Geological survey
 
 Switch the Land ownership map to **Geological survey** and select an explored part of a survey zone. Each zone covers a quarter of a claim, including claims that still belong to the state.
-When a quote is available, **Order survey** pays from the settlement bank first, then from your backpack. The map shows the survey as pending until its report is published. Everyone in the settlement can read a published report by selecting its zone again.
+**Order survey** costs 100 coins from the settlement bank first, then from your backpack. The map shows the survey as pending until its report is published. Everyone in the settlement can read a published report by selecting its zone again.
 Numbered map markers show the mine entrances. The report gives the maximum recoverable amount of each ore inside each mine, based on its original reserves. A zone with no mine sites says so.
-The normal game has no survey quote yet. The geological survey showcase has an example quote and can stage a published report.
 
 ### Build a tunnel
 

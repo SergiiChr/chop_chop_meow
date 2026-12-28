@@ -13,7 +13,7 @@ internal partial class GeologicalSurveyPanel : VBoxContainer {
     private readonly Button order;
     private readonly VBoxContainer report;
     private Vector2? selectedPoint;
-    private (int Zone, GeologicalSurveyOrder? Order, GeologicalSurveyOrder? Pending, int? Price, bool CanPay)? shown;
+    private (int Zone, GeologicalSurveyOrder? Order, GeologicalSurveyOrder? Pending, int Price, bool CanPay)? shown;
 
     internal GeologicalSurveyPanel(UiKit kit, LandOwnershipChart chart) {
         world = kit.World;
@@ -64,8 +64,8 @@ internal partial class GeologicalSurveyPanel : VBoxContainer {
         var current = surveys.At(id);
         var pending = surveys.Pending;
         var price = surveys.Price;
-        bool canOrder = zone != null && current == null && pending == null && price != null;
-        var state = (Zone: id, Order: current, Pending: pending, Price: price, CanPay: canOrder && world.SpendableBankCoins + world.SpendableBackpackCoins >= price.GetValueOrDefault());
+        bool canOrder = zone != null && current == null && pending == null;
+        var state = (Zone: id, Order: current, Pending: pending, Price: price, CanPay: canOrder && world.SpendableBankCoins + world.SpendableBackpackCoins >= price);
         if (shown == state) return;
         shown = state;
         order.Visible = canOrder;
@@ -82,7 +82,6 @@ internal partial class GeologicalSurveyPanel : VBoxContainer {
             { Published: false } => "Survey ordered. Report pending.",
             _ when zone == null => "Select a survey zone on explored ground.",
             _ when state.Pending != null => "A survey is already pending in another zone.",
-            _ when state.Price == null => "Survey orders are unavailable.",
             _ when !state.CanPay => GeologicalSurveys.InsufficientCoins,
             _ => "The survey is paid from the bank, then from your backpack."
         };

@@ -3,9 +3,8 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Explored survey zones and a sample quote for an isolated review, with optional staged publication.</summary>
+/// <summary>Explored survey zones and coins for an isolated review, with optional staged publication.</summary>
 internal static class GeologicalSurveyReview {
-    internal const int SamplePrice = 100;
     internal static bool Active => Launch.Has("--showcase") && Launch.Has("--geological-survey");
     internal static Cliff InlandIronCliff => Array.Find(Cliff.All, cliff => cliff.Ore == ThingKind.Iron && cliff.DeepOre == ThingKind.Coal);
 
@@ -20,15 +19,16 @@ internal static class GeologicalSurveyReview {
         }
         var iron = InlandIronCliff;
         world.Player = iron.MineSpot + iron.Face * 5;
+        int fee = world.GeologicalSurveys.Price;
         if (report) {
-            world.S.Backpack.Add(Inventory.Coins, SamplePrice);
-            if (!world.GeologicalSurveys.Order(world.Player, SamplePrice)
+            world.S.Backpack.Add(Inventory.Coins, fee);
+            if (!world.GeologicalSurveys.Order(world.Player, fee)
                 || world.GeologicalSurveys.Pending is not GeologicalSurveyOrder visit || !world.GeologicalSurveys.Publish(visit))
                 throw new InvalidOperationException("Could not stage the geological survey report.");
         }
         var post = world.Add(ThingKind.Signpost, Terrain.Spawn + new Vector2(2, 2));
         post.Wages!.Add(Inventory.Coins, 60);
-        world.S.Backpack.Add(Inventory.Coins, LandClaims.At(badlands)!.Price + SamplePrice);
+        world.S.Backpack.Add(Inventory.Coins, LandClaims.At(badlands)!.Price + fee);
         world.Player = badlands;
     }
 }
