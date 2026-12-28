@@ -145,6 +145,7 @@ public sealed partial class World {
             case Verb.LiftPatient: Rescue.Lift(c.Target); break;
             case Verb.SetDownPatient: Rescue.SetDown(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
+            case Verb.BuyLandClaim: LandClaims.Buy(c.Target, c.At); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
             case Verb.RecoverDeerMeat: Deer.RecoverMeat(c.Target); break;
             case Verb.CancelDig: Holes.Cancel(c.Count); break;

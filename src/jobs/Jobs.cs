@@ -8,7 +8,7 @@ namespace ChopChopMeow;
 
 /// <summary>The kinds of work a worker can be given at a place, in the order the job buttons show them.</summary>
 [JsonConverter(typeof(JobConverter))]
-public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, Repair }
+public enum JobKind { Gather, Haul, Produce, Bellows, Farm, Build, Mine, Deliveries, Fuel, Stock, Tend, Pump, BlowGlass, TunnelWork, Repair, NetFishing }
 
 /// <summary>Reads and writes a job as its id, such as "haul".</summary>
 public sealed class JobConverter() : JsonStringEnumConverter<JobKind>(JsonNamingPolicy.SnakeCaseLower);
@@ -123,7 +123,9 @@ public sealed partial class World {
         new(JobKind.Stock, "Stock", "Brings tools from storage to the rack.", false, true, [], static (world, w, _, place, dt) => world.StockTools(w, place!, dt)),
         new(JobKind.Repair, "Repair", "Brings a hammer and repairs this place when it is damaged.", false, true, [ChopChopMeow.Repairs.Tool],
             static (world, w, _, place, dt) => world.Repairs.Work(w, place!, dt)),
-        new(JobKind.Tend, "Tend", "Brings what the compost takes from storage and carries fertilizer back.", false, true, [], static (world, w, _, place, dt) => world.TendCompost(w, place!, dt))
+        new(JobKind.Tend, "Tend", "Brings what the compost takes from storage and carries fertilizer back.", false, true, [], static (world, w, _, place, dt) => world.TendCompost(w, place!, dt)),
+        new(JobKind.NetFishing, "Net fishing", "Fetches a Nettle fish net from a tool rack, sets and lifts nets at sea, and brings Raw fish to storage.", true, true, [FishNets.Item],
+            static (world, w, _, place, dt) => world.BoatFishing.Work(w, place!, dt))
     );
 
     /// <summary>A job's row in the table.</summary>
@@ -159,6 +161,7 @@ public sealed partial class World {
         ThingKind.SulfurQuarry => SulfurQuarryJobs,
         ThingKind.Pier => ConstructionJobs,
         ThingKind.MountainStairs when t.MountainStairStage != MountainStairStage.Built => ConstructionJobs,
+        ThingKind.Boat => BoatJobs,
         ThingKind.Tunnel => t.TunnelStage is TunnelStage.RigExplosives or TunnelStage.SupplyMaterials ? HaulJobs
             : TunnelJobs.WorkerLimit(Tunnel.Stage) > 0 ? TunnelWorkJobs : NoJobs,
         ThingKind.Toolstation => StockJobs,
@@ -175,7 +178,7 @@ public sealed partial class World {
         DeliveryJobs = new(JobKind.Deliveries), FireJobs = new(JobKind.Fuel), FarmJobs = new(JobKind.Farm, JobKind.Haul), StockJobs = new(JobKind.Stock),
         SulfurQuarryJobs = new(JobKind.Mine, JobKind.Haul),
         OpenMineJobs = new(JobKind.Haul, JobKind.Mine), MineJobs = new(JobKind.Build, JobKind.Haul, JobKind.Mine), ConstructionJobs = new(JobKind.Build, JobKind.Haul),
-        TendJobs = new(JobKind.Tend), PumpJobs = new(JobKind.Pump), TunnelWorkJobs = new(JobKind.TunnelWork), NoJobs = new();
+        TendJobs = new(JobKind.Tend), PumpJobs = new(JobKind.Pump), TunnelWorkJobs = new(JobKind.TunnelWork), BoatJobs = new(JobKind.NetFishing), NoJobs = new();
 
     /// <summary>The jobs at a mine before it opens, whose order also gives each mine job its colour.</summary>
     internal static JobKind[] MineSiteJobs => MineJobs.Usual;

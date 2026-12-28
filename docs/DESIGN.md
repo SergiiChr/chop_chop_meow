@@ -223,6 +223,7 @@ Simulation and data:
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
+| `src/boats/BoatRoute.cs` | Searches for safe courses a worker can row, turn and back along |
 | `src/boats/DeckClearance.cs`, `src/boats/model/BoatHullPlan.cs` | Shared model hull outline, its floating pose and floor, and the clearance checks for rowing and turning against Pier decks |
 | `src/boats/display/BoatPanel.cs`, `src/boats/display/BoatProp.cs`, `src/boats/display/BoatModel.cs`, `src/boats/display/BoatShape.cs` | Boarding and landing controls, hull construction, oar strokes and both seated riders |
 | `src/boats/SandIsland.cs`, `src/boats/display/SandIslandView.cs` | Where the sand island rises through the water, where players can walk and how its sand is shaded |
@@ -508,6 +509,7 @@ Rendering and sound:
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
+| `src/fishing/BoatFishing.cs`, `src/fishing/model/BoatFishingTrip.cs` | A worker's round trip from a Pier to set or lift a net and bring the catch ashore |
 | `src/fishing/display/FishNetHandlingView.cs`, `src/fishing/display/FishNetCastPose.cs` | The rowboat cast and haul |
 | `src/fishing/display/FishNetLandingView.cs`, `src/fishing/display/FishNetView.cs` | The net entering the sea, its spray and foam, and the float that marks the deployed net |
 | `src/fishing/display/FishNetShape.cs` | The folded Nettle fish net |
@@ -982,8 +984,8 @@ Deer climb between their mountain refuges and the lower ledges over rock steps. 
 While wolves are plentiful, two deer make short visits.
 With fewer wolves in the valley, different deer can browse in the same area as they range farther from their mountain approaches.
 Each visit lasts longer and up to five deer can visit when there are fewer wolves.
-During patrols the count is the wolves out plus those due from dens that have yet to open.
-By day and when wolves head home, the count comes from the standing dens.
+During the patrol window the count is the wolves out plus those due from dens that have yet to open.
+Before the first departure is due and when wolves head home, the count comes from the standing dens.
 A deer looks for berries in reach of its part of the valley and walks up to the bush to browse.
 It takes up to three berries and leaves hoofprints there until noon of the next day.
 Browsed bushes fruit again on the usual berry regrowth schedule.
@@ -1099,6 +1101,8 @@ The first steel bar reveals Too soft and the first steel parts reveal Infinite p
 The first time a player sees a mineable ore deposit, the server records the discovery in `SaveState.Milestones` and
 Steel tools appears for the settlement.
 Finding loose ore on the ground leaves that goal hidden.
+In the Stairway to heaven review fixture, the Goal Log points out the western rock face and describes building Mountain stairs to the crater.
+The fixture reveals the goal through its own milestone. The settlement's first obtained Sulfur completes it, whether gathered by hand or produced at the quarry.
 
 The first autumn dawn reveals Winter is coming. The goal reads the saved day and the local player's backpack, including contents of carried crates.
 Every item marked canned in the item table contributes what eating it from empty would restore, including the extra hunger from Well fed.
@@ -1266,9 +1270,11 @@ Every wolf, like players and workers, moves only onto ground `World.CanStand` al
 - **Dens.** `WolfPatrols.Dens` are five small caves at the foot of the ranges, drawn as a mine's outcrop and tunnel at half size.
   The outcrop is solid like a mine's (`WolfPatrols.InOutcrop`), and nothing may be built within `Den.Clearance` of a door, so the wolves always have a way out.
   Each den holds its wolves in `SaveState.DenWolves`: `WolfPatrols.PackPerDen` of its pack lying at its back, and its guard (`Wolf.Guard`), which stays at the den's end of its crawl. A new world fills them (`WolfPatrols.Stock`).
-  From `GameData.DuskStarts` (20:24), each den first raises one new wolf, its guard if that was killed, else one more of its pack up to `PackPerDen`, then lets out `WolvesPerDen` of its pack at its `Den.Door` once no player sees it (`SaveState.DensOut`), one den every `DenGapSeconds` so their wolves never all appear on one frame.
-  After each further hour one den, picked at random among those with one of its pack inside and whose door no player sees, lets one more out until the wolves head home (`SaveState.DenHours`).
-  A wolf that comes home goes back into its den (`WolfPatrols.GoInside`), and by day every wolf still out is put in its own, or the nearest standing one once its own is down, except a guard still chasing a player it followed out of the caves.
+  Each standing den has one departure slot for its `WolvesPerDen` wolves. Extra slots send one wolf each from randomly chosen standing dens, up to eight if enough wolves are available. The schedule counts the pack wolves still inside, including the nightly replacement if due. The slots span from `WolfPatrols.OpeningPhase` through 04:59, a minute before the 05:00 retreat.
+  A den's own departure waits until no player sees its door. It first raises one wolf, its guard if missing or one of its pack up to `PackPerDen`. Once used, its slot stays in that day's schedule even if the den falls (`SaveState.DensOut`). An extra departure picks a standing, unwatched den with a pack wolf inside and records the latest slot used (`SaveState.ExtraDepartureSlot`).
+  At dawn the valley reviews the previous night. If `WolfPatrols.LastDeerFeedingNight` records that night, the opening is 23:00. Each consecutive missed night moves it fifteen in-game minutes earlier within the new dawn-to-dawn cycle, even into daylight.
+  Saves and world updates carry the number of missed nights reviewed at dawn and which departures have already happened. A meal during the current cycle changes the next opening at dawn.
+  A wolf that comes home goes back into its den (`WolfPatrols.GoInside`). At dawn, every outdoor patrol wolf still out is put in its own den, or in the nearest standing one once its own is down. A guard still chasing a player it followed out of the caves keeps chasing.
 - **Strength.** A wolf's health, bite and pace are `GameData.WolfHealth`, `WolfBite` and `WolfTrot`, the same every night: it has 160 health, stands two blows of a steel axe and falls to the third or fourth, and its fourth bite brings a healthy player to half health.
 - **Patrol.** A wolf hunting nobody (`Wolf.Target` zero, `WolfMode.Patrol`) walks its `Wolf.Heading` at `PatrolPace` (half) of the trot it stalks at, a walk, and picks a new random heading it can take when the ground ahead is blocked or in campfire light.
 - **Deer.** When a patrolling or called wolf finds no player, occupied cabin or human body, it can go after a deer in sight or a carcass within smell. A deer flees a wolf that closes in and can lose it on steep terrain. A wolf bites the same deer the player can hunt, through `DeerHabitat.Strike`.
@@ -2464,6 +2470,7 @@ A place with its own way of doing it extends it in its feature's folder: every p
 - Stock brings tools from storage to a tool station.
 - Tend fetches what a compost pile's filters take from storage and carries its fertilizer out.
 - Deliveries runs price errands and carries the trading post's mail, other than coins, to storage.
+- Net fishing rows a docked boat to set or lift a Nettle fish net, then carries the catch to storage.
 
 A worker's list (`Worker.Jobs`) holds entries in order: a job at one place (`Duty`), or a haul group (`HaulGroup`) holding hauls.
 `Worker.Duties` goes through every job in it, the hauls of each group included, without allocating.
@@ -2473,7 +2480,7 @@ A worker's list (`Worker.Jobs`) holds entries in order: a job at one place (`Dut
 The job in hand is `Worker.Assignment` and `Worker.Doing`.
 
 - a delivery ends the round of a job that carries (`World.Deliver`);
-- a crafted batch, a furnace batch at the bellows, a crate packed full, a piece mined, a harvest and a mine building stage end it for the jobs the table marks, counted by the place (`Thing.Rounds`, `Worker.Mark`).
+- a crafted batch, a furnace batch at the bellows, a crate packed full, a piece mined, a harvest, a mine building stage and a fishing trip end it for the jobs the table marks, counted by the place (`Thing.Rounds`, `Worker.Mark`).
 
 A job with nothing to do sets the status to what it lacks.
 With none to do the worker sits at the nearest campfire as at lunch (`World.Idle`, `BreakSeats.Rest`), or with no campfire waits at the nearest trading post, shows the first job's status and reads the list again every `JobListSeconds`, or at once when the list changes.
@@ -2875,7 +2882,21 @@ Other players see the cast and haul. Loading a save starts with the net in its s
 Either seat can lift a net within reach at any time, even after its school has left. The catch grows evenly to four Raw fish as the net fills, rounded down. The server returns the net only when it and the catch both fit in the backpack.
 The net and its fill time save and travel with the world, even when a wader scatters its school. A retrieved net is removed before another player can collect it.
 Deployed nets are saved in version 44. An older build refuses the save even when every net has been set and the backpack no longer holds one.
-To bring a version-43 save from main forward by hand, set its top-level `Version` to 45. A save with no `FishNets` field starts with no deployed nets.
+A save with no `FishNets` field starts with no deployed nets.
+
+The boat offers Net fishing. The worker fetches a net from the tool rack, takes the oars of an unoccupied boat at a finished Pier and rows to a school.
+After setting the net, the worker rows back to the Pier while it fills. The boat remembers that float for the return trip.
+Workers use the same seated cast, water entry, and haul as players. The boat stops until the worker has both hands back at the oars.
+With no float of its own, the worker can lift a ready net another worker is not already rowing out to lift. That includes a net left after a boat assignment changes. A player can lift a net at any stage of filling.
+The same sea, reach and fill checks apply to the worker. Lifting puts the net in their tool slot and four Raw fish in their hands, which they carry to storage once ashore.
+
+`BoatRoute` plans both legs in safe water using the hull's clearance against the shore, decks, ferries and other hulls.
+The worker steps over the gunwale before casting off and again after mooring. They keep the boat occupied until they are ashore.
+Taking the duty away or ending the worker's shift sends them back with any catch aboard. A blocked return waits for a clear route and a free landing.
+Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
+The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
+Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
+To bring a version 45, 46, 47, 48 or 49 save forward, back it up and set the copy's top-level `Version` to `50`. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -2922,6 +2943,7 @@ A hull that already overlaps a deck can row out without moving deeper into it.
 Boarding reserves a seat while the player crosses the gunwale. Leaving keeps the seat occupied until the player reaches shore.
 A passenger stepping ashore keeps the rower in control. Returning during a crossing settles the player aboard or ashore. Boarding, landing and changing seats tell the windows to use their new positions.
 As the rower steps ashore, a seated passenger stands, turns and moves to the oars. The passenger can row as soon as the rower lands and also takes over if the rower disconnects. A player returning at sea can rejoin their boat.
+When the last live rider steps out at a Pier, any disconnected passengers who were still aboard return at that landing.
 A returning boat moors at its current position and heading when the rower steps ashore within reach of a free berth at a finished Pier. Another boat occupying the space prevents a launch there.
 A boat alongside the island or mainland stays afloat while its crew steps onto the sand.
 
@@ -3171,6 +3193,8 @@ The first Badlands build attempt stamps the **Land ownership** badge into the to
 `LandOwnershipMap` shows the owner and price of the claim under the pointer or the claim the player has selected.
 `LandOwnershipChart` opens centered on the player, supports panning and zooming, and can fit both regions at the same scale.
 It draws claim boundaries only where their inside edge has been explored.
+`LandClaims.Buy` verifies the selected point and claim ID on the server and pays the claim's price from the bank first and the acting player's backpack second.
+The settlement's purchased claim IDs travel in the shared network state and are saved with the settlement.
 
 ### Caves
 

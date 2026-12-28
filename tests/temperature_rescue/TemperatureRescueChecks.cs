@@ -1,5 +1,6 @@
 using ChopChopMeow;
 using Godot;
+using static BoatFishingSteps;
 using static Checks;
 using static PlayerTemperatureSteps;
 using static SetupSteps;
@@ -12,6 +13,7 @@ public static class TemperatureRescueChecks {
         Test(CheckMedicalDutyFindsWarmthBeyondTheGroundSearch, data);
         Test(CheckAnotherPlayerCanSetDownAndCarryTheSamePlayerToWarmth, data);
         Test(CheckTheCarrierLeavingSetsThePlayerDown, data);
+        Test(CheckAWorkerFinishesTheirFishingTripBeforeARescue, data);
     }
 
     private static void CheckMedicalDutyCarriesTheSoloPlayerIntoMovingShade(GameData data) {
@@ -109,5 +111,17 @@ public static class TemperatureRescueChecks {
         Require(patient.RescueCarrier == 0 && patient.Pos == carriedTo &&
             patient.TemperatureReading is { Collapse: TemperatureCollapseCause.Cold, Recovering: false },
             "a disconnected carrier should set the same unconscious player down where the carry ended");
+    }
+
+    private static void CheckAWorkerFinishesTheirFishingTripBeforeARescue(GameData data) {
+        var (world, _, boat, _, _, worker) = FishingYard(data);
+        world.Rescue.SetMedicalDuty(worker, true);
+        world.SetDuty(worker, boat, JobKind.NetFishing, true);
+        SafeTick(world, 30, .05f, until: () => worker.FishingTrip?.Phase == BoatFishingPhase.Outbound && boat.Boat!.Speed != 0);
+        world.Me.TemperatureCollapse = TemperatureCollapseCause.Cold;
+        var at = boat.Pos;
+        SafeTick(world, 1, .05f);
+        Require(world.Downed && !world.Rescue.IsRescuing(worker) && worker.FishingTrip != null && boat.Pos != at,
+            $"a worker at sea should keep rowing while the player is unconscious ashore, got {worker.Status}");
     }
 }

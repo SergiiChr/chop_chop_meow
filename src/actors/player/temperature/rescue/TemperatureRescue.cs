@@ -135,7 +135,7 @@ public sealed class TemperatureRescue(World world) {
     } && carrier.SurfaceCrossing.Crossing == null && Barrel.In(carrier.Backpack) == null;
 
     private bool WorkerAvailable(Worker w) => w.MedicalDuty && w.Health > 0 && world.OnDuty(w) && w.Passage == Passage.None &&
-        w.Errand == PriceErrand.None && w.WageDebt <= 0 && w.HeavyCarryId == 0 && w.Bag.Count == 0 &&
+        w.Errand == PriceErrand.None && w.WageDebt <= 0 && w.FishingTrip == null && w.HeavyCarryId == 0 && w.Bag.Count == 0 &&
         w.WaterAction == WorkerWaterAction.None && w.WorkState != WorkerWorkState.Boatbuilding && world.Mines.PassageAt(w.Pos) == null;
 
     private Worker? NearestWorker(Vector2 at) {

@@ -32,8 +32,9 @@ public static class DeerChecks {
     private static void CheckOnlyTwoDeerVisitWithTheWolvesOutAndMoreStayWhenTheirNumbersFall(GameData data) {
         var world = EmptyWorld(data);
         world.Player = Terrain.Point(125, 0);
-        RunUntilDusk(world);
-        SafeTick(world, 12);
+        // By 01:50 all five dens are due to send their first wolf and the extra departures have yet to begin.
+        RunUntilPhase(world, (19 + 50f / 60) / 24);
+        SafeTick(world, .1f);
         int visiting = world.Deer.Herd.Count(deer => deer.Activity != DeerActivity.Downed);
         Require(world.Wolves.Count == 5 && visiting is 1 or 2,
             $"with five wolves out, one or two live deer should visit. Wolves {world.Wolves.Count}, live deer {visiting}.");
@@ -48,7 +49,7 @@ public static class DeerChecks {
         world.Player = Terrain.Point(125, 0);
         var reachedValley = new HashSet<int>();
         (int Id, float Arrived)[] staying = [];
-        // Observe fresh daytime visits. At night the remaining den sends out another wolf each hour.
+        // Observe fresh daytime visits. Later the remaining den sends out its pack.
         SafeTick(world, 210, until: () => {
             ObserveTravel();
             staying = world.Deer.Herd.Where(d => d.Activity == DeerActivity.Foraging && world.Time - d.Arrived < 75)
@@ -65,7 +66,7 @@ public static class DeerChecks {
             $"more than two of the same deer should stay after wolves fall, found {remained} of {staying.Length} after an hour and a half");
         Require(reachedValley.Count == DeerHabitat.RouteCount,
             $"every route should reach the valley in low wolf pressure, found {reachedValley.Count} of {DeerHabitat.RouteCount}");
-        RunUntilDusk(world);
+        RunUntilPhase(world, world.WolfPatrols.OpeningPhase);
         SafeTick(world, 12);
         Require(world.Wolves.Count == 1, $"one den should send out a wolf, found {world.Wolves.Count}");
 

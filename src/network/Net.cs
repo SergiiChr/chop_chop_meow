@@ -804,7 +804,7 @@ public partial class Net : Node {
         biteTargets.Clear();
         Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null, null);
         Sync(s.ValleyDeer, EntryKey.Deer, static deer => deer.Id, entries, false, null, null);
-        if (s.LastDeerFeedingNight < 0 || s.LastDeerFeedingNight > World.Day) throw new JsonException("Invalid deer feeding night.");
+        if (!WolfPatrols.Valid(s, World.Day)) throw new JsonException("Invalid wolf patrol schedule.");
         foreach (var deer in s.ValleyDeer) if (!deer.Valid || deer.MeatDepletedDay > World.Day) throw new JsonException("Invalid deer.");
         Sync(s.RatBurrows, EntryKey.RatBurrow, static b => b.Id, entries, false, null, null);
         foreach (var burrow in s.RatBurrows) if (!burrow.Valid()) throw new JsonException("Invalid rat burrow.");

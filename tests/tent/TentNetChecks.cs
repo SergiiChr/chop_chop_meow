@@ -23,7 +23,7 @@ public partial class Game {
         var worker = AddWorker(Hosted, anvil.Pos + Vector2.Down);
         worker.Tool = "steel_hammer";
         anvil.Repair = new RepairWork { SecondsLeft = 3 };
-        StartRain(Hosted, Precipitation.Heavy);
+        StartRainToday(Hosted, Precipitation.Heavy);
         Signal("tent-fixture", FormattableString.Invariant($"{tent.Id},{anvil.Id},{fire.Id},{worker.Id}"));
         await Until(() => World.HasDuty(worker, anvil.Id, JobKind.Repair), "the guest's Repair duty reaching the host", 6);
         await Signaled("tent-repair-seen");
