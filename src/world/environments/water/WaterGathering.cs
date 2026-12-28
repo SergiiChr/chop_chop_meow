@@ -22,7 +22,10 @@ internal sealed class WaterGathering : Gathering {
             w.Status = "Collecting water";
             bool arrived = iceAccess is { } access ? world.Walk(w, access.Stand, dt, .08f, exact: true)
                 : world.Walk(w, Terrain.WaterPoint(w.Pos), dt, 2.5f);
-            if (!arrived) { w.Timer = 0; return true; }
+            if (!arrived) {
+                if (iceAccess.HasValue) w.Timer = 0;
+                return true;
+            }
             w.WorkState = WorkerWorkState.Gathering;
             w.Timer += dt * w.WorkRate;
             if (w.Timer < world.Data.GatherSeconds) return true;
