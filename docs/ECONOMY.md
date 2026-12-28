@@ -67,7 +67,7 @@ Measured, at 18 coins a worker-day, a crate of 12 and full price:
 | Berries | 0.57 | 10 | 0 | 10 | 13 | 3 | | 0.6 days |
 | Bread | 0.40 | 7 | 0.8 | 8 | 30 | 22 | 3 days | 3.4 days |
 | Canned jam | 11.10 | 200 | 0 | 200 | 963 | 763 | | 11.1 days |
-| Steel axe, pickaxe, shovel | 1.10 | 20 | 0 | 20 | 471 | 451 | | 1.1 days |
+| Steel axe, pickaxe, shovel | 1.11 | 20 | 0 | 20 | 471 | 451 | | 1.1 days |
 | Steel hammer | 0.70 | 13 | 0 | 13 | 243 | 231 | | 0.7 days |
 
 Not costed: raw meat, burnt steak, meat stew and canned meat stew.

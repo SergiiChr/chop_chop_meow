@@ -78,8 +78,8 @@ public partial class Game {
 
     private async Task CheckBothWorkerListsFollowAvailability() {
         var at = Hosted.Player;
-        var bench = WorkerSteps.Bench(Hosted, at + new Vector2(-2, 0), "planks", "stone_chisel");
-        var secondBench = WorkerSteps.Bench(Hosted, at + new Vector2(4, 2), "planks", "stone_chisel");
+        var bench = WorkerSteps.Bench(Hosted, at + new Vector2(-2, 0), "wood_parts", "stone_chisel");
+        var secondBench = WorkerSteps.Bench(Hosted, at + new Vector2(4, 2), "wood_parts", "stone_chisel");
         var anvil = Hosted.Add(ThingKind.Anvil, at + new Vector2(3, -4));
         var post = Hosted.Add(ThingKind.Signpost, at + new Vector2(-6, 3));
         var working = AddWorker(Hosted, bench.Pos + Vector2.Down * 1.4f);
