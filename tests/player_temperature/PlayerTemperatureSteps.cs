@@ -30,8 +30,17 @@ internal static class PlayerTemperatureSteps {
     internal static World WithDangerousCold(GameData data) {
         var world = EmptyWorld(data);
         world.Player = CabinShadow;
-        SkipClock(world, 90 * data.DaySeconds + data.HourSeconds * 5 - world.Time);
-        world.TemperatureCollapse.ColdTiming = (.25, .5);
+        SetDangerousCold(world);
         return world;
+    }
+
+    internal static void SetDangerousCold(World world) {
+        int winterDay = world.Day;
+        while (SeasonCalendar.OnDay(winterDay) != Season.Winter) winterDay++;
+        if (winterDay != world.Day) {
+            var data = world.Data;
+            SkipClock(world, (winterDay - 1) * data.DaySeconds + data.HourSeconds * 5 - world.Time);
+        }
+        world.TemperatureCollapse.ColdTiming = (.25, .5);
     }
 }

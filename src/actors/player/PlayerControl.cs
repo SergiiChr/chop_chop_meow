@@ -190,11 +190,14 @@ public sealed class PlayerControl {
     public void Update(float dt, bool overPanel, bool editingText) {
         followingTunnelFace = false;
         world.Me.Selected = hotbar.ActiveItem() ?? "";
-        world.Me.HeavyCarryDirection = Vector2.Zero;
-        if (world.Me.HeavyCarryId != 0) {
+        world.Me.CarryDirection = Vector2.Zero;
+        bool rescuing = world.Rescue.PatientOf(world.Me) != null;
+        if (rescuing || world.Me.HeavyCarryId != 0) {
             Stop(); momentum = default; world.Me.Sprinting = false; world.Me.Step = MoveStep.None;
             world.Me.GatherTarget = 0; view.Gathering = false; view.GatheringTarget = null;
-            world.HeavyCarry.Steer(!editingText && !kit.Paused && !panel.Map.Visible ? HeldDirection() : Vector2.Zero);
+            var carryDirection = !editingText && !kit.Paused && !panel.Map.Visible ? HeldDirection() : Vector2.Zero;
+            if (rescuing) world.Rescue.Steer(carryDirection);
+            else world.HeavyCarry.Steer(carryDirection);
             return;
         }
         if (world.Me.BoatId != 0) {
@@ -258,10 +261,11 @@ public sealed class PlayerControl {
         if (selectedLayer == Layer.Surface) Mode = new ClickMode.Dig();
     }
 
-    internal bool CanCancelMode => world.Me.HeavyCarryId != 0 || Mode is not ClickMode.Normal && (Mode is not ClickMode.Dig || world.InHand != "");
+    internal bool CanCancelMode => world.Rescue.PatientOf(world.Me) != null || world.Me.HeavyCarryId != 0 || Mode is not ClickMode.Normal && (Mode is not ClickMode.Dig || world.InHand != "");
 
     internal bool TryCancelMode() {
         if (!CanCancelMode) return false;
+        if (world.Rescue.PatientOf(world.Me) != null) world.Rescue.SetDown();
         if (world.Me.HeavyCarryId != 0) world.HeavyCarry.Stop(world.Me.HeavyCarryId);
         if (Mode is ClickMode.Dig) digDismissed = true;
         Mode = new ClickMode.Normal();
@@ -667,7 +671,7 @@ public sealed class PlayerControl {
             return;
         }
         if (Mode is ClickMode.Remove) { ToggleLayer(); return; }
-        if (Mode is ClickMode.CarryDestination || world.Me.HeavyCarryId != 0) return;
+        if (Mode is ClickMode.CarryDestination || world.Me.HeavyCarryId != 0 || world.Rescue.PatientOf(world.Me) != null) return;
         // A right click in the world lets go of a held stack, as a left one does, and does nothing else.
         if (!cursor.Empty) { cursor.Release(); gathering = null; lifting = null; return; }
         if (Layer == Layer.Underground) return;
@@ -770,6 +774,10 @@ public sealed class PlayerControl {
     }
 
     private void LeftPress(Vector2 at) {
+        if (world.Rescue.PatientOf(world.Me) != null) {
+            if (view.Pick(at) is { Kind: ThingKind.Hut } cabin) world.Rescue.SetDown(cabin.Id);
+            return;
+        }
         if (Mode is ClickMode.CarryDestination carry) {
             if (!view.TryGroundPoint(at, out var ground, raisedSand: true)) return;
             Mode = new ClickMode.Normal();
@@ -796,6 +804,12 @@ public sealed class PlayerControl {
         if (Mode.Placing != null && Mode is not ClickMode.Dig) { Place(at); return; }
         if (Mode is ClickMode.Remove) { world.Construction.Remove(RemovalAt(t, at)); return; }
         if (Mode is ClickMode.Assign assign) { AssignGather(assign, t); return; }
+        if (view.PickCollapsedPlayer(at, thingDistance) is PlayerState patient) {
+            Stop();
+            panel.Close();
+            world.Rescue.Lift(patient.Id);
+            return;
+        }
         var (worker, deer) = Mode is ClickMode.Normal ? view.PickWorkerOrDeer(at, thingDistance) : (view.PickWorker(at, thingDistance), null);
         if (worker != null) panel.Select(worker);
         else if (deer != null) kit.Notify(world.Deer.Inspect(deer));

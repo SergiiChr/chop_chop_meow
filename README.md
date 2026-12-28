@@ -566,9 +566,15 @@ Three uninterrupted in-game hours of peak summer sun knock you unconscious. Weak
 The top of the screen shows “Collapsed from heat” while you are unconscious from heat.
 On foot, your knees give way and you fall onto your side, still breathing.
 Shots at standing chest height pass over you.
-While unconscious you stay where you fell, and about one more in-game hour in direct sun kills you. Shade stops that time from running, including when a moving shadow reaches you.
+About one more in-game hour in direct sun kills you. Shade stops that time from running, including when a moving shadow reaches you.
 The shadow cast by a Tent can cool you in summer.
 You wake when your temperature returns to the middle of the gauge. A cabin or nightfall can also give you a chance to cool.
+
+A nearby player with both hands free can select the collapsed player to carry them. Walk toward shade or a burning campfire, and press Esc to set them down.
+At the door of an unlocked cabin with room, select the cabin to bring the player inside.
+The person being carried keeps their belongings and can feel the change in exposure on the way.
+If the carry is interrupted or the host loads a save made during it, the player is on the ground at the last recorded position.
+
 Winter exposure moves the gauge toward the cold end. A burning campfire in reach or the inside of a cabin warms you toward comfort.
 
 ### Food, water and time
@@ -1703,6 +1709,12 @@ If there is no suitable spot yet, they keep the job and try again when one becom
 
 The crew overview shows each worker's jobs as numbered chips in that order, with a haul group as one chip holding its places.
 
+### Medical duty
+
+Turn on **Medical duty** on a worker's page. The assignment also appears in **Your crew**.
+An available worker with free hands goes to a player who collapses from heat or cold. They carry the player to reachable nearby shade, a burning campfire or an unlocked cabin with room in cold weather.
+They return to their regular jobs after setting the player down. Medical duty follows the worker's ordinary shift and paid [medical leave](#medical-leave).
+
 ### Daily routine
 
 - Workers break for an hour of lunch at noon.
@@ -1718,6 +1730,8 @@ The crew overview shows each worker's jobs as numbered chips in that order, with
 - What a dismissed worker carried is left in a recovery box where they stand, or by the nearest trading post when they
   are in Town, on the ferry or wading to it.
 - While they are away a forge cools and an anvil stops.
+
+### Medical leave
 
 At the end of their shift, a worker gets one full day of medical leave for each 10 percentage points of missing health, whatever the cause.
 A worker at 70% health takes three full days off. Minor injuries under 10 percentage points heal overnight.
@@ -2265,7 +2279,7 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a version 45, 46, 47 or 48 save forward, back it up and set the copy's top-level `Version` to `49`.
+To bring a version 45, 46, 47, 48 or 49 save forward, back it up and set the copy's top-level `Version` to `50`.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

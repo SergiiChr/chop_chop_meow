@@ -35,7 +35,7 @@ public sealed class HeavyCarry(World world) {
     internal Thing? InHands(int carryId) => carryId != 0 && world.Find(carryId) is { HeavyCarried: true } thing ? thing : null;
 
     /// <summary>Whether a worker may set out for a load right now. A worker who is using their hands finishes that task first.</summary>
-    private bool CanJoin(Worker w) => w.Health > 0 && w.HeavyCarryId == 0 && w.SurfaceCrossing.Crossing == null && StillAvailable(w);
+    private bool CanJoin(Worker w) => w.Health > 0 && w.HeavyCarryId == 0 && !world.Rescue.IsRescuing(w) && w.SurfaceCrossing.Crossing == null && StillAvailable(w);
 
     private bool StillAvailable(Worker w) => world.OnDuty(w) && w.Passage == Passage.None &&
         w.Errand == PriceErrand.None && w.WageDebt <= 0 && w.Bag.Count == 0 && w.WaterAction == WorkerWaterAction.None &&
@@ -116,7 +116,7 @@ public sealed class HeavyCarry(World world) {
     /// <summary>Gives the carrying player control in the direction of their movement keys.</summary>
     public void Steer(Vector2 direction) {
         var player = world.S.Actor;
-        player.HeavyCarryDirection = direction;
+        player.CarryDirection = direction;
         if (!world.Remote) Intent(player, player.HeavyCarryId, direction);
     }
 

@@ -1178,6 +1178,29 @@ public partial class WorldView : Node3D {
         return best;
     }
 
+    internal PlayerState? PickCollapsedPlayer(Vector2 screen, float nearest) {
+        if (belowShown || tunnelShown || World.Occupied) return null;
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        PlayerState? found = null;
+        foreach (var p in World.Players) {
+            if (p == World.Me || p.RescueCarrier != 0 || !TemperatureRescue.CanBeLifted(p) ||
+                !others.TryGetValue(p.Id, out var entry) || !entry.Rig.Root.Visible) continue;
+            var chest = entry.Rig.Chest.GlobalPosition;
+            var head = entry.Rig.Head.GlobalPosition;
+            Point(chest, .42f, p);
+            Point(head, .28f, p);
+        }
+        return found;
+
+        void Point(Vector3 at, float radius, PlayerState p) {
+            float distance = (at - origin).Dot(direction);
+            if (distance < 0 || distance >= nearest || (origin + direction * distance).DistanceSquaredTo(at) > radius * radius) return;
+            nearest = distance;
+            found = p;
+        }
+    }
+
     /// <summary>How near the pointer's line of sight has to pass the drawn wolf to be on it, in metres: a finger's width of forgiveness.</summary>
     private const float PointerOnWolf = .06f;
 
@@ -1296,7 +1319,7 @@ public partial class WorldView : Node3D {
             ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
             owlView.Sync(World, scene, dt, worldReplaced, drawsAt);
         }
-        if (moved) ShowHeavyCarryHands(dt);
+        if (moved) { ShowRescueCarry(dt); ShowHeavyCarryHands(dt); }
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
             To3(player.Position, player.Ground), Elapsed, this);
@@ -1363,7 +1386,7 @@ public partial class WorldView : Node3D {
         if (rig.Root.Visible) surfacePeople.Add(rig.Root.GlobalPosition);
     }
 
-    private ActorRig? BuilderRig(int id) {
+    private ActorRig? VisibleRig(int id) {
         var rig = id > 0 ? RigOf(id) : crew.TryGetValue(-id, out var worker) ? worker.Rig : null;
         return rig?.Root.Visible == true ? rig : null;
     }
@@ -1375,7 +1398,7 @@ public partial class WorldView : Node3D {
         model.Sync(pier, World.Data, live, share, progress, seaLevel);
         int builder = pier.BoatBuilder;
         if (!live || pier.BoatBerth == 0 || builder == 0) return;
-        if (BuilderRig(builder) is { } rig) PierWorkView.Show(model, pier, rig, progress, seaLevel);
+        if (VisibleRig(builder) is { } rig) PierWorkView.Show(model, pier, rig, progress, seaLevel);
     }
 
     private void PoseBoat(BoatProp model, Thing boat) {
@@ -1471,7 +1494,7 @@ public partial class WorldView : Node3D {
             downedFor += dt;
         } else if (World.Me.TemperatureCollapsed && World.Me.BoatId == 0) {
             action = ActorAction.FallBack; target = World.Player + ActorAnimation.Forward(player.Yaw); subject = null;
-            downedFor = worldReplaced ? TemperatureCollapseView.Settled : downedFor + dt;
+            downedFor = worldReplaced || World.Me.RescueCarrier != 0 ? TemperatureCollapseView.Settled : downedFor + dt;
         } else downedFor = 0;
         if (World.Me.PierShed != 0 || World.Me.BoatId != 0) {
             action = World.Piers.WalkingOut(World.Me) ? ActorAction.Walk : ActorAction.Idle;
@@ -1485,10 +1508,12 @@ public partial class WorldView : Node3D {
         }
         var heavy = World.HeavyCarry.InHands(World.Me.HeavyCarryId);
         if (heavy != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; target = heavy.Pos; subject = null; }
+        var patient = World.Rescue.PatientOf(World.Me);
+        if (patient != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; target = StateOf(patient.Id)?.RescueCarry?.PickupAt ?? at; subject = null; }
         action = WorkPose(action, subject);
         if (World.Me.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; pulseRemaining = 0; }
-        if (heavy == null && !World.Me.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
-        bool aims = heavy == null && AimsShotgun(World.Me, action, player, door != null);
+        if (heavy == null && patient == null && !World.Me.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
+        bool aims = heavy == null && patient == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         var split = heavy == null && door == null && !World.Downed && !World.Me.BoarHit.HasValue
             ? FinishLogSwing(World.Me.Id, at, ref action, ref target, ref subject) : null;
@@ -1807,7 +1832,7 @@ public partial class WorldView : Node3D {
                 other.DownedFor += dt;
             } else if (p.TemperatureCollapsed && p.BoatId == 0) {
                 action = ActorAction.FallBack; facing = p.Pos + ActorAnimation.Forward(state.Yaw); subject = null;
-                other.DownedFor = worldReplaced ? TemperatureCollapseView.Settled : other.DownedFor + dt;
+                other.DownedFor = worldReplaced || p.RescueCarrier != 0 ? TemperatureCollapseView.Settled : other.DownedFor + dt;
             } else other.DownedFor = 0;
             if (p.PierShed != 0 || p.BoatId != 0) {
                 action = World.Piers.WalkingOut(p) ? ActorAction.Walk : ActorAction.Idle;
@@ -1821,17 +1846,19 @@ public partial class WorldView : Node3D {
             }
             var heavy = World.HeavyCarry.InHands(p.HeavyCarryId);
             if (heavy != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; facing = heavy.Pos; subject = null; }
+            var patient = World.Rescue.PatientOf(p);
+            if (patient != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; facing = StateOf(patient.Id)?.RescueCarry?.PickupAt ?? at; subject = null; }
             action = WorkPose(action, subject);
             if (p.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; other.PulseRemaining = 0; }
             state.Wade(WadingAt(p), dt);
             action = ActorAnimation.InWater(action, state.Wading);
-            if (heavy == null && !p.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(p) is Vector2 fishing) facing = fishing;
+            if (heavy == null && patient == null && !p.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(p) is Vector2 fishing) facing = fishing;
             bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
             if (steered) {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
                 facing = p.Pos + Vector2.FromAngle(p.CaveYaw);
             }
-            bool aims = heavy == null && AimsShotgun(p, action, state, door != null);
+            bool aims = heavy == null && patient == null && AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
             var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.BoarHit.HasValue
                 ? FinishLogSwing(p.Id, at, ref action, ref facing, ref subject) : null;
@@ -2440,6 +2467,34 @@ public partial class WorldView : Node3D {
         FadeCanopies(dt);
     }
 
+    private void ShowRescueCarry(float dt) {
+        foreach (var p in World.Players) {
+            var fallen = StateOf(p.Id);
+            if (fallen == null) continue;
+            if (worldReplaced) fallen.RescueCarry = null;
+            if (!TemperatureRescue.CanBeLifted(p) || RigOf(p.Id) is not { Root.Visible: true } patient) {
+                fallen.RescueCarry = null;
+                continue;
+            }
+            var carry = fallen.RescueCarry ??= new RescueCarryView();
+            int id = p.RescueCarrier != 0 ? p.RescueCarrier : carry.Carrier;
+            if (id == 0) { carry.RememberGround(patient); continue; }
+            var carrier = VisibleRig(id);
+            // A rescuer can start another action as soon as the server releases the player.
+            // Finish lowering the patient without reaching back with hands that are busy again.
+            if (p.RescueCarrier == 0) {
+                var state = id > 0 ? StateOf(id) : crew.GetValueOrDefault(-id).State;
+                if (state?.Action is not (ActorAction.Idle or ActorAction.Walk) || CarryingAnotherPlayer(id)) carrier = null;
+            } else if (carrier == null) { fallen.RescueCarry = null; continue; }
+            carry.Show(patient, carrier, p.RescueCarrier, dt);
+        }
+    }
+
+    private bool CarryingAnotherPlayer(int id) {
+        foreach (var p in World.Players) if (p.RescueCarrier == id) return true;
+        return false;
+    }
+
     private void ShowHeavyCarryHands(float dt) {
         Hold(playerRig, player, World.Me.HeavyCarryId);
         foreach (var worker in World.Workers)
@@ -2732,7 +2787,7 @@ public partial class WorldView : Node3D {
                 PosePier(pier, t, dt, live);
                 break;
             case WorkshopProp workshop:
-                workshop.Sync(t, World.Workshops, live, live && t.WorkshopWork is { Builder: not 0 } work ? BuilderRig(work.Builder) : null);
+                workshop.Sync(t, World.Workshops, live, live && t.WorkshopWork is { Builder: not 0 } work ? VisibleRig(work.Builder) : null);
                 break;
             case BoatProp boat:
                 PoseBoat(boat, t);
