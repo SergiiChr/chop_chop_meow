@@ -14,7 +14,20 @@ public partial class Game {
     private async Task HostOpensAnIceHoleBeforeDawn(PlayerState guest) {
         float beforeDawn = 91 * Hosted.Data.DaySeconds - Hosted.Data.HourSeconds;
         SkipClock(Hosted, beforeDawn - Hosted.Time);
+        var guestHome = guest.Pos;
+        string previous = guest.InHand;
+        string rod = Hosted.As(guest, () => {
+            FishingRodSteps.EquipWithWorm(Hosted);
+            return Hosted.InHand;
+        });
+        Warp(guest, FishingBank);
+        Signal("lake-ice-rod", rod);
         await Signaled("guest-saw-winter-ice");
+        Require(guest.FishingCast == null && Hosted.As(guest, () => Hosted.FishingRod.LoadedLure(rod).Count) == 1,
+            "the host should refuse the guest's cast into ice and keep the lure in their rod");
+        Hosted.As(guest, () => Hosted.SelectInHand(previous));
+        Drop(guest, rod);
+        Warp(guest, guestHome);
         Warp(Hosted, NetIceHole + Vector2.Down);
         Give(Hosted, "steel_pick", 1);
         var lake = Hosted.ThingsOf(ThingKind.Water)[0];
@@ -27,8 +40,17 @@ public partial class Game {
     }
 
     private async Task GuestSeesTheIceHoleOpenAndFreezeOver() {
-        await Until(() => world is { Day: 91, Season: Season.Winter } && !world.LakeIce.IsOpenHole(NetIceHole),
-            "the guest to see the lake before the hole opens");
+        string rod = await Signaled("lake-ice-rod");
+        await CloseWithEsc();
+        await Until(() => world is { Day: 91, Season: Season.Winter } && !world.LakeIce.IsOpenHole(NetIceHole)
+            && world.Player.DistanceTo(FishingBank) < .1f && world.FishingRod.LoadedLure(rod).Count == 1,
+            "the guest to reach the frozen lake with a loaded rod before the hole opens");
+        world.SelectInHand(rod);
+        Require(world.FishSchools.Target(FishingSchool, 6) == null, "the guest should see no fishing target in the ice");
+        int posted = messages.Posted;
+        await RightClick(FishingSchool, Terrain.LakeLevel);
+        await Until(() => messages.Posted > posted && messages.Last == "Cast into water within reach.",
+            "the host's refusal of a normal right-button cast on the frozen lake");
         Signal("guest-saw-winter-ice");
         await Until(() => world.LakeIce.IsOpenHole(NetIceHole), "the guest to see the open ice hole");
         Signal("guest-saw-open-ice-hole");

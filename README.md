@@ -685,6 +685,7 @@ Dig or gather leaves to find an occasional worm. A live firebug caught with the 
 Use right mouse on the Fishing rod in the backpack or hotbar to open its Lure slot. It takes one stack of worms or one stack of live firebugs.
 Shift-click a lure in the backpack to load its stack. To switch lures, take the current stack out by clicking the Lure slot.
 Equip the Fishing rod and use right mouse on water to cast with the loaded lure. The player flicks the rod forward and the bobber arcs out to the water.
+The lake is closed to rod fishing until it thaws.
 You can cast from a lake bank, the sea shore, a finished Pier, or either seat of a rowboat.
 
 Aim for the circling fish shadows. Each cast uses one lure, and water outside a school gives no bite.
