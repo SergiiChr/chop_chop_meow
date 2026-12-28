@@ -285,6 +285,12 @@ public partial class RecipeMap : Control {
         if (building == null) {
             var madeAt = Fact(details, recipe == null ? "Source" : "Made at");
             madeAt.AddChild(Style.Text(MadeAt(item), 16, Style.Ink, wrap: true));
+            if (item == HandheldSaw.Planks && nodes.ContainsKey(ThingKind.SawingStation.Id())) {
+                var alternate = Fact(details, "Also made at");
+                var station = new HBoxContainer(); alternate.AddChild(station);
+                station.AddChild(DetailItem(ThingKind.SawingStation.Id(), 28, "also_made_at_sawing_station"));
+                station.AddChild(Style.Text(data.Name(ThingKind.SawingStation), 15, Style.Ink));
+            }
         }
         if (building == null) {
             if (recipe?.Byproduct is { } extra) {
@@ -319,6 +325,7 @@ public partial class RecipeMap : Control {
             ? data.Recipes.Values.Where(r => r.Station == at.Kind).SelectMany(r => r.Products)
             : data.UsedFor(item, includeMapForms: true).Concat(buildings[item].Select(product => product.Id)))
             .Select(data.MapEntryOf).Where(use => use != item).Distinct().ToList();
+        if (building?.Kind == ThingKind.SawingStation) uses.Add(HandheldSaw.Planks);
         var used = Flow(Fact(details, building == null ? "Used for" : "Recipes")); used.Name = "detail_uses";
         foreach (string use in uses) {
             var icon = DetailItem(use, 28, $"use_{use}");
