@@ -24,25 +24,30 @@ public partial class Game {
             Hosted.Player = home;
         }
         int fee = GeologicalSurveyReview.SamplePrice;
-        int original = guest.Backpack[Inventory.Coins];
+        int original = Drop(guest, Inventory.Coins);
         int paid = fee - (int)System.Math.Min(Hosted.SpendableBankCoins, fee);
-        Require(paid > original, "the guest should need more coins at the start of the survey check");
+        Require(paid > 0, "the bank should need coins from the guest for this survey check");
+        Signal("geological-survey-ready");
         await Signaled("geological-survey-insufficient-coins");
         Give(guest, Inventory.Coins, fee);
         var order = await Until(() => Hosted.GeologicalSurveys.Pending, pending => pending != null, "the guest's paid survey reaching the server", 10);
-        Require(order!.Value.Paid == fee && guest.Backpack[Inventory.Coins] == original + fee - paid, "the server must charge the buyer's quote once");
+        Require(order!.Value.Paid == fee && guest.Backpack[Inventory.Coins] == fee - paid, "the server must charge the buyer's quote once");
         await Signaled("geological-survey-pending");
         Require(Hosted.GeologicalSurveys.Publish(order.Value), "the staged successful visit must publish the pending report");
         await Until(() => world.GeologicalSurveys.At(order.Value.ZoneId) is { Published: true }, "the host window receiving the report");
         await Signaled("geological-survey-report");
         Drop(guest, Inventory.Coins, fee - paid);
+        Give(guest, Inventory.Coins, original);
     }
 
     private async Task GuestReadsTheGeologicalSurvey() {
         await CloseWithEsc();
+        await Signaled("geological-survey-ready");
+        await Until(() => world.Coins == 0, "the guest seeing the survey fixture's empty backpack", 5);
         var map = (Button)hotbar.FindChild("land_ownership", true, false)!;
         await Until(map.IsVisibleInTree, "Land ownership becoming available to the guest", 5);
         await Click(map);
+        await Click((Control)landOwnership.FindChild("land_ownership_whole", true, false)!);
         await Click((Control)landOwnership.FindChild("geological_survey", true, false)!);
         var chart = (LandOwnershipChart)landOwnership.FindChild("land_ownership_chart", true, false)!;
         var iron = GeologicalSurveyReview.InlandIronCliff;

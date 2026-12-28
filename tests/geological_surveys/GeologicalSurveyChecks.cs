@@ -33,9 +33,14 @@ internal static class GeologicalSurveyChecks {
         Require(!world.GeologicalSurveys.Order(point, fee) && world.Coins == 15, "a repeated order must not be charged");
         var pending = new GeologicalSurveyOrder(zone, 1, fee);
         Require(world.GeologicalSurveys.Pending == pending && world.GeologicalSurveys.Report(zone).Length == 0, "the paid order must await publication");
+        world.Construction.Build(ThingKind.Chest, point.Round());
+        var purchase = LandClaims.At(point)!;
+        Give(world, Inventory.Coins, purchase.Price);
+        Require(world.LandClaims.Buy(purchase.Id, point), "the settlement can buy the claim while its survey is pending");
 
         var resumed = EmptyWorld(data);
         resumed.Deserialize(world.Serialize());
+        Require(resumed.LandClaims.Owns(purchase), "the purchased claim must survive reloading alongside its pending survey");
         Require(resumed.GeologicalSurveys.Pending == pending && resumed.Coins == 15, "the paid pending order must survive a reload");
         Require(resumed.GeologicalSurveys.Publish(pending) && resumed.GeologicalSurveys.At(zone) is { Published: true }
             && resumed.GeologicalSurveys.Report(zone).Length == 0, "a published survey can confirm a zone has no mine sites");
