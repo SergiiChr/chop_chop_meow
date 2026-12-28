@@ -8,6 +8,7 @@ public sealed class ActorState {
     internal AimGait? HeavyCarryFeet;
     internal int CarriedLog;
     internal bool FarEnd;
+    internal RescueCarryView? RescueCarry;
     public Vector2 Position;
     /// <summary>How high the ground under the actor lies against the valley floor: a cave's floor, or zero on the surface.</summary>
     public float Ground;

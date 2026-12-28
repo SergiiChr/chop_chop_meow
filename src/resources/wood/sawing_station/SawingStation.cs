@@ -96,7 +96,7 @@ public sealed class SawingStation(World world) {
     private bool Available(PlayerState player) =>
         player.Health > 0 && player.RespawnIn <= 0 && player.CaveFloor == null && !player.Mauled && !player.TemperatureCollapsed &&
         !player.BoarHit.HasValue && player.DiaryFinding == DiaryFind.None && player.Sheltered == 0 && !world.Workshops.Building(player) &&
-        player.FishingCast == null && player.HeavyCarryId == 0 && player.BoatId == 0 && player.PierShed == 0 && player.SleepingAt == 0 && player.Door == Doorway.None &&
+        player.FishingCast == null && player.HeavyCarryId == 0 && world.Rescue.PatientOf(player) == null && player.BoatId == 0 && player.PierShed == 0 && player.SleepingAt == 0 && player.Door == Doorway.None &&
         player.SurfaceCrossing.Crossing == null && !player.Sprinting && player.GatherTarget == 0 && player.Swing == null &&
         player.DigAttempt == 0 && player.PourAttempt == 0 && player.TorchKindling <= 0 && player.FuseKindling <= 0 && Barrel.In(player.Backpack) == null;
 

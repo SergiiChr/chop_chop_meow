@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty, WinterFood }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty, WinterFood, StairwayToHeaven }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -16,6 +16,7 @@ public sealed record Goal(GoalId Id, string Title, string Description, params st
 public sealed class Goals(World world) {
     internal const string OreSeen = "ore_seen";
     public const int WinterFoodTargetDays = SeasonCalendar.DaysPerSeason;
+    internal const string StairwayToHeavenReview = "review_stairway_to_heaven";
 
     private static readonly Goal[] entries = [
         new(GoalId.Campfire, "Light in the dark", "Build and light a campfire. Fire keeps wolves back until five or more are near.", ThingKind.Campfire.Id()),
@@ -31,6 +32,7 @@ public sealed class Goals(World world) {
         new(GoalId.Mines, "Infinite power", "", [ThingKind.Mine.Id(), .. Cliff.Ores.Select(World.ResourceItem)]),
         new(GoalId.Diary, "A success story", "Find all the diary pages."),
         new(GoalId.Lantern, "A safe light", "You burn yourself with a torch in tight spaces. Make a lantern for a safe source of light.", Lanterns.Item),
+        new(GoalId.StairwayToHeaven, "Stairway to heaven", "Find the dry clearing at the foot of the valley's western rock face. Build Mountain stairs from one landing to the next until you reach the opening in the volcano's rim. Obtain Sulfur. The yellow deposits on the crater floor can be gathered by hand.", ThingKind.MountainStairs.Id(), SulfurDeposit.Item),
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
         new(GoalId.PrivateProperty, "Private property", "Can't just build stuff wherever you please. Buy new land to expand your build area."),
         new(GoalId.WinterFood, "Winter is coming", $"Stock up on food to last you the whole winter ({WinterFoodTargetDays} days)."),
@@ -47,6 +49,7 @@ public sealed class Goals(World world) {
             GoalId.Mines => Status(GoalId.SteelParts) == GoalStatus.Completed,
             GoalId.Diary => Diary.Started(world.Me),
             GoalId.Lantern => world.Me.CaveBurns > 0,
+            GoalId.StairwayToHeaven => world.Reached(StairwayToHeavenReview),
             GoalId.BuildTunnel => world.Reached(TunnelProject.Discovery),
             GoalId.PrivateProperty => world.Reached(LandClaims.PrivateProperty),
             GoalId.WinterFood => world.Day >= SeasonCalendar.FirstDayOf(Season.Autumn),
@@ -67,6 +70,7 @@ public sealed class Goals(World world) {
             GoalId.Mines => MinesComplete,
             GoalId.Diary => Diary.FoundDays(world.Me) == DiaryDay.All.Length,
             GoalId.Lantern => world.Reached(Lanterns.Item),
+            GoalId.StairwayToHeaven => world.HadItself(SulfurDeposit.Item),
             GoalId.BuildTunnel => world.Tunnel.Stage == TunnelStage.Complete,
             GoalId.PrivateProperty => false,
             GoalId.WinterFood => CannedFoodDays >= WinterFoodTargetDays,

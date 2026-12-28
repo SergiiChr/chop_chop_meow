@@ -131,6 +131,12 @@ The post-collapse exposure clock pauses in shade, shelter or night. Body tempera
 Winter outdoor exposure cools the player. Cold collapse uses the same recovery, with a burning campfire or cabin as the source of warmth. The cold onset and lethal durations are only set in test fixtures.
 The save keeps the exposure times and collapse cause. The separate temperature update sends the collapse cause to the window. Movement, world actions and prediction stop while the player is unconscious.
 `TemperatureCollapse.TryMove` lets a rescue move the same unconscious player onto walkable ground or into a cabin with room. Exposure is sampled again at the new position on the next tick.
+`TemperatureRescue` reserves a single carrier for a living, unconscious player. A worker with Medical duty walks to the player and looks for reachable shade or suitable warmth. Another player steers their own carry and can set the player down outdoors or through a cabin door.
+For cold rescue, the worker looks for open places within reach of lit campfires as well as cabin doors.
+The simulation moves the player and the carrier together and accounts for the height the body is carried at when it samples shade.
+Both carriers bend to lift the player and walk with one arm under the backpack and the other under the knees.
+The player's eyes stay closed, their free arm and boots sway with the walk, and the carrier lowers them onto their side when setting them down outside.
+The player update holds the carrier while a carry is in progress. Loading a save puts the unconscious player down at the saved position and retains the worker's Medical duty assignment.
 The temperature gauge shares the needs' vial outline. Its fill is blue near the cold end, muted lavender-gray at comfort and red near the hot end.
 The filled triangle shows the direction of change, and the compact tooltip updates while open.
 
@@ -262,6 +268,7 @@ Simulation and data:
 | `src/packing/Packing.cs` | Packing stations |
 | `src/jobs/Jobs.cs` | The jobs and their table, a worker's job list with its haul groups, and adding, moving and grouping its entries |
 | `src/jobs/WorkerJobs.cs` | A worker's job list read top down, the round each job is done for, deliveries, and the bellows and fire jobs |
+| `src/actors/player/temperature/rescue/TemperatureRescue.cs`, `src/actors/player/temperature/rescue/RescueCarryView.cs` | Carries the same unconscious player to shade or warmth and draws them in the carrier's arms |
 | `src/actors/workers/medical_leave/MedicalLeave.cs` | Schedules paid days of recovery in Town from a worker's missing health |
 | `src/jobs/heavy_carry/HeavyCarry.cs`, `src/jobs/heavy_carry/HeavyCarryRoute.cs` | Reserve both ends of a heavy load, join the carry, then route and move the load and carriers as one. |
 | `src/jobs/hauling/Hauling.cs`, `src/jobs/hauling/Carry.cs` | The Haul job: the best carry across a haul job's places, the carry in hand and what a hauler says |
@@ -1116,6 +1123,8 @@ The first steel bar reveals Too soft and the first steel parts reveal Infinite p
 The first time a player sees a mineable ore deposit, the server records the discovery in `SaveState.Milestones` and
 Steel tools appears for the settlement.
 Finding loose ore on the ground leaves that goal hidden.
+In the Stairway to heaven review fixture, the Goal Log points out the western rock face and describes building Mountain stairs to the crater.
+The fixture reveals the goal through its own milestone. The settlement's first obtained Sulfur completes it, whether gathered by hand or produced at the quarry.
 
 The first autumn dawn reveals Winter is coming. The goal reads the saved day and the local player's backpack, including contents of carried crates.
 Every item marked canned in the item table contributes what eating it from empty would restore, including the extra hunger from Well fed.
@@ -2909,7 +2918,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a version 45, 46, 47 or 48 save forward, back it up and set the copy's top-level `Version` to `49`. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from any version between 45 and 53 forward, back it up and set the copy's top-level `Version` to `54`. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 

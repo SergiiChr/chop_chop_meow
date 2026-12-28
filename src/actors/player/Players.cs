@@ -143,6 +143,9 @@ public sealed partial class World {
             case Verb.JoinSawingStation: if (t != null) SawingStation.Join(t, c.Count); break;
             case Verb.LeaveSawingStation: if (t != null) SawingStation.Leave(t); break;
             case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;
+            case Verb.MedicalDuty: if (w != null) Rescue.SetMedicalDuty(w, c.Count == 1); break;
+            case Verb.LiftPatient: Rescue.Lift(c.Target); break;
+            case Verb.SetDownPatient: Rescue.SetDown(c.Target); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.BuyLandClaim: LandClaims.Buy(c.Target, c.At); break;
             case Verb.BeginDig: Holes.Begin(c.At, c.Count); break;
@@ -492,6 +495,7 @@ public sealed partial class World {
         ReleaseFor(p);
         HeavyCarry.Release(p);
         SawingStation.Leave(p);
+        Rescue.Release(p);
         Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);

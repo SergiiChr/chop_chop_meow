@@ -18,6 +18,7 @@ internal static class SawingStationChecks {
         Test(CheckCrewDeliversAWholeLogAndBothWorkersSaw, data);
         Test(CheckTwoPlayersSawFromOppositeEnds, data);
         Test(CheckTakingTheJointSawPausesWorkAtAnAdjacentAnvil, data);
+        Test(CheckLiftingACollapsedPlayerLetsGoOfTheJointSaw, data);
         Test(CheckAnInterruptedJointCutSurvivesLoading, data);
         Test(d => SawingThroughput.Compare(d, Clearing), data);
     }
@@ -235,6 +236,28 @@ internal static class SawingStationChecks {
         SafeTick(world, .25f);
         Require(station.Sawing.Seconds == sawn && !station.Sawing.Cutting && anvil.Progress > hammered,
             "leaving one end should pause the cut and let the same player resume hammering");
+    }
+
+    private static void CheckLiftingACollapsedPlayerLetsGoOfTheJointSaw(GameData data) {
+        var world = EmptyWorld(data);
+        var station = PlaceSawingStation(world, Clearing);
+        station.Sawing = new(21, 20, 0, 0, 0, false);
+        world.Player = SawingStation.Stand(station, 0);
+        world.SawingStation.Join(station, 0);
+        world.As(world.Arrive("other-joint-saw-operator", 12), () => {
+            world.Player = SawingStation.Stand(station, 1);
+            world.SawingStation.Join(station, 1);
+        });
+        SafeTick(world, .3f);
+        Require(station.Sawing.Cutting, "both players should be sawing before the collapse");
+        var patient = world.Arrive("collapsed-neighbor", 13);
+        patient.Pos = world.Player + Vector2.Up * .5f;
+        patient.TemperatureCollapse = TemperatureCollapseCause.Cold;
+        Require(world.Rescue.Lift(patient.Id), "the operator should be able to lift the collapsed player beside them");
+        float sawn = station.Sawing.Seconds;
+        SafeTick(world, .3f);
+        Require(patient.RescueCarrier == world.Me.Id && station.Sawing is { First: 0, Cutting: false } && station.Sawing.Seconds == sawn,
+            "carrying the player should let go of the joint saw and pause the cut");
     }
 
     private static void CheckAnInterruptedJointCutSurvivesLoading(GameData data) {

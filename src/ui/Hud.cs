@@ -76,6 +76,14 @@ public partial class ModeLabel : VBoxContainer {
     private readonly Label title = Style.Outlined(new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
     private readonly GridContainer pipeKeys = new() { Columns = 2, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
     private ClickMode shown = new ClickMode.Normal();
+    private (bool Hover, bool Carrying) rescueShown;
+    private readonly HBoxContainer rescueShortcut = new() {
+        SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
+        MouseFilter = MouseFilterEnum.Ignore,
+        Visible = false
+    };
+    private readonly Label rescueAction = Style.Outlined(Style.Text("", 15, Style.Rim));
+    internal bool HoveringPatient { get; set; }
 
     public ModeLabel(UiKit kit, PlayerControl player) {
         world = kit.World; this.player = player;
@@ -88,13 +96,22 @@ public partial class ModeLabel : VBoxContainer {
             pipeKeys.AddChild(Style.Outlined(Style.Text(action, 15, Style.Rim)));
         }
         AddChild(pipeKeys);
+        var mouse = Style.Glyph("line_mouse", 24, Style.Rim);
+        mouse.FlipH = true;
+        rescueShortcut.AddChild(mouse);
+        rescueShortcut.AddChild(rescueAction);
+        AddChild(rescueShortcut);
     }
 
     public void Refresh() {
-        if (player.Mode == shown) return;
+        var rescue = (Hover: HoveringPatient, Carrying: world.Rescue.PatientOf(world.Me) != null);
+        if (player.Mode == shown && rescue == rescueShown) return;
         shown = player.Mode;
+        rescueShown = rescue;
+        rescueShortcut.Visible = rescue.Hover || rescue.Carrying;
+        rescueAction.Text = rescue.Carrying ? "Bring them inside an unlocked cabin" : "Carry the collapsed player";
         pipeKeys.Visible = shown.Placing == ThingKind.SteelPiping;
-        title.Text = shown switch {
+        title.Text = rescue.Carrying ? "Carrying the collapsed player · Esc to set down" : shown switch {
             { Placing: ThingKind.SteelPiping } => "Place steel piping",
             ClickMode.Assign => "Click on a resource for a worker to gather. Or choose one from the list.",
             ClickMode.Remove { Layer: Layer.Underground } => "REMOVE · Underground · Right click for surface · Esc to finish",
@@ -113,7 +130,7 @@ public partial class ModeLabel : VBoxContainer {
 /// <summary>The respawn countdown and what happened to the player.</summary>
 public partial class DeathLabel : Label {
     private readonly World world;
-    private (bool Dead, bool Mauled, bool Drowned, bool Impaled, bool PlayingImpale, int Seconds, TemperatureCollapseCause Collapse, bool Recovering) shown;
+    private (bool Dead, bool Mauled, bool Drowned, bool Impaled, bool PlayingImpale, int Seconds, TemperatureCollapseCause Collapse, bool Recovering, bool Carried) shown;
 
     public DeathLabel(World world) {
         this.world = world;
@@ -128,11 +145,14 @@ public partial class DeathLabel : Label {
         var temperature = world.Temperature;
         var impale = world.Deaths.RecentImpale;
         var now = (world.Dead, world.Mauled, world.Me.Drowned, Impaled: impale.HasValue,
-            PlayingImpale: impale?.ImpalePlaying(world.Time) == true, Seconds: (int)MathF.Ceiling(world.RespawnIn), temperature.Collapse, temperature.Recovering);
+            PlayingImpale: impale?.ImpalePlaying(world.Time) == true, Seconds: (int)MathF.Ceiling(world.RespawnIn), temperature.Collapse, temperature.Recovering, Carried: world.Me.RescueCarrier != 0);
         if (now == shown) return;
         shown = now;
         string cause = now.Impaled ? "The stag impaled you\n" : now.Drowned ? "You drowned\n" : now.Mauled ? "" : "You collapsed\n";
         Text = now.Dead ? (now.PlayingImpale ? "" : $"{cause}Respawning in {now.Seconds}s") : now.Collapse switch {
+            TemperatureCollapseCause.Heat when now.Carried && !now.Recovering => "Being carried",
+            TemperatureCollapseCause.Cold when now.Carried && !now.Recovering => "Collapsed from cold\nBeing carried",
+            TemperatureCollapseCause.Heat when now.Recovering => "Cooling down",
             TemperatureCollapseCause.Cold => now.Recovering ? "Collapsed from cold\nWarming up" : "Collapsed from cold\nWarmth from a fire or cabin can help",
             _ => ""
         };
