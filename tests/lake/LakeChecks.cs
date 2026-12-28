@@ -25,6 +25,7 @@ public static class LakeChecks {
         Give(world, Water.Empty, 1);
         SkipClock(world, 90 * data.DaySeconds);
         Require(world.Season == Season.Winter, "the lake should be in winter");
+        Require(world.GatherBlock(lake, worker: true) == null, "existing worker lake assignments should still be accepted");
         world.Gather(lake, data.GatherSeconds);
         Require(world.Backpack[Water.Empty] == 1, "unbroken winter ice should keep water out of the bottle");
     }

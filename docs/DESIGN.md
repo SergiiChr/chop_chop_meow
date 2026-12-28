@@ -110,6 +110,7 @@ The season and its day come from the same world clock that a save keeps and the 
 When a world is started, loaded or received from the server, its current season is available from `World.Season`.
 The window reads that season for the clock and landscape.
 In winter `LakeIce` covers the freshwater lake. Its open holes are saved and sent to guests, and every dawn freezes them over.
+Save version 55 protects the hole positions. An earlier build that loaded a save with open ice holes would drop them when it saved again. To bring a version 54 save forward, back it up and set the copy's top-level `Version` to `55`.
 At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.Damage` before anyone can harvest them.
 The same rule applies when an authoritative world loads a winter save.
 `World.BerriesCanRegrow` prevents replenishment in winter. Berries already on the bush can still be picked.

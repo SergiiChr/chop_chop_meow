@@ -442,7 +442,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 54;
+    public int Version { get; set; } = 55;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -1229,7 +1229,7 @@ public sealed partial class World {
         }
     }
     public string? GatherBlock(Thing t, bool worker = false, int iceSite = -1) {
-        if (t.Kind == ThingKind.Water && LakeIce.Frozen && !LakeIce.Open(iceSite)) return "The lake is frozen.";
+        if (t.Kind == ThingKind.Water && !worker && LakeIce.Frozen && !LakeIce.Open(iceSite)) return "The lake is frozen.";
         if (t.Kind == ThingKind.Water && !worker && Water.FindBottle(S.Backpack) == null && Vessels.Count(S.Backpack, Water.Empty, Water.Liquid, Water.Capacity) > 0 && !Water.HasBucketRoom(S.Backpack)) return "Your bottles are filled.";
         if (t.Kind == ThingKind.MountainStairs) return MountainStairs.BuildBlock(t);
         if (t.Kind == ThingKind.Mine) return Mines.WorkBlock(t);

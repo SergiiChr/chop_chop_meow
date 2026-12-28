@@ -2301,7 +2301,7 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from any version between 45 and 53 forward, back it up and set the copy's top-level `Version` to `54`.
+To bring a save from any version between 45 and 54 forward, back it up and set the copy's top-level `Version` to `55`. The lake starts with all ice holes closed.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 
