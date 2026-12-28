@@ -801,7 +801,10 @@ public partial class Game {
         await Until(() => !coal.Lit, "the light on coal going out again", RecipeMap.LitSeconds + 2);
         await Click((Control)recipeMap.NodeOf("crate")!.FindChild("slot", true, false));
         Require(recipeMap.Chosen == "crate" && ((Label)recipeMap.FindChild("detail_name", true, false)).Text == "Wood crate" && HasLabel((Node)recipeMap.FindChild("map_details", true, false), "6 Wood"), "A click on the crate must show its name and the six Wood it requires.");
-        await Click((Control)recipeMap.NodeOf("planks")!.FindChild("slot", true, false));
+        var planks = recipeMap.NodeOf("planks")!;
+        Require(planks.FindChild("source", true, false) is Label { Text: "Saw a Log" } source && source.GetLineCount() == 1,
+            "The Wood planks card must show the short sawing instruction on one line.");
+        await Click((Control)planks.FindChild("slot", true, false));
         Require(HasLabel((Node)recipeMap.FindChild("map_details", true, false), "Saw a grounded Log with a handheld saw"), "Wood planks must show how to saw them from a Log.");
         await Click((Control)recipeMap.NodeOf("tin_can")!.FindChild("slot", true, false));
         // Ten seconds, halved by the bench and divided by the steel hammer's 1.8.

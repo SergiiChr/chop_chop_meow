@@ -151,7 +151,7 @@ public sealed partial class GameData {
     public Dictionary<string, SourceDef> Sources { get; } = new() {
         [Inventory.Coins] = new() { How = "Sell goods for money" },
         ["wood"] = new() { CardHow = "Split Logs", How = "Cut a fallen trunk into Logs and split a grounded Log with an axe. You can also pick up sticks or dig up stumps" },
-        ["planks"] = new() { How = "Saw a grounded Log with a handheld saw", Also = new() { HandheldSaw.Item } },
+        ["planks"] = new() { CardHow = "Saw a Log", How = "Saw a grounded Log with a handheld saw", Also = new() { HandheldSaw.Item } },
         ["acorn"] = new() { How = "Chop trees or gather leaves" },
         [HandheldSaw.Item] = new() { How = "Buy one from Town through the Trading post", From = new() { Inventory.Coins } },
         ["stone"] = new() { How = "Pick up or mine" },
