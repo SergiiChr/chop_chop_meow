@@ -595,7 +595,7 @@ Taking down a cabin returns its barrel with its water.
 A steel bucket of water or jam is drunk or eaten from the same way, a liter at a time.
 Keep the empty bottle after drinking and refill it at the lake; without a bottle, drink directly from a fresh water source for one liter, taking the same gathering time.
 The lake freezes in winter and you and your workers can walk across it. Hold the gather button over the ice with a pickaxe in your backpack to break an ice hole. Release and hold again over open water to fill a vessel or drink.
-Open ice holes keep people from stepping into them and freeze over at dawn. When the lake thaws, anyone over deep water goes back to the bank.
+Open ice holes keep people from stepping into them and freeze over at dawn. When the lake thaws, anyone over deep water goes back to the bank, along with recovery boxes, bodies and spent casings.
 Water collectors and water haulers use open ice holes in winter. A hauler can also fill from a placed barrel.
 Filling a bottle takes the same time as one gather action.
 Empty or filled replacements can be bought individually.

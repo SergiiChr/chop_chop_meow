@@ -96,7 +96,7 @@ public sealed class LakeIce {
     private void OnSeasonChanged(Season season) {
         Refreeze();
         if (season != Season.Spring) return;
-        // When the ice goes, give anyone over the deep water a place on the bank.
+        // When the ice goes, give anyone over the deep water, and whatever they left there, a place on the bank.
         foreach (var player in world.Players) TakeToBank(player);
         foreach (var player in world.S.Absent.Values) TakeToBank(player);
         foreach (var worker in world.Workers) {
@@ -118,6 +118,10 @@ public sealed class LakeIce {
             wolf.Route.Clear();
             wolf.Jump = null;
         }
+        // Nobody can wade out to these until the next winter.
+        foreach (var thing in world.Things)
+            if (thing.Kind is ThingKind.Grave or ThingKind.HumanCorpse or ThingKind.WolfCorpse or ThingKind.SpentCasing
+                && thing.CaveFloor == null && Terrain.InLake(thing.Pos, -Terrain.Wade)) thing.Pos = Bank(thing.Pos);
     }
 
     private void TakeToBank(PlayerState player) {

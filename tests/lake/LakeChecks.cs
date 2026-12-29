@@ -65,9 +65,12 @@ public static class LakeChecks {
         Require(world.Player.DistanceTo(Terrain.Lake) < .11f && world.WaterDepth(world.Player) == 0,
             "the player should walk out over the center of the frozen lake without wading");
         var worker = AddWorker(world, world.Player + Vector2.Right);
+        var box = world.Add(ThingKind.Grave, Terrain.Lake);
+        box.Inventory.Add("wood", 1);
         RunUntilDawn(world);
         Require(!world.CanStand(Terrain.Lake) && world.CanStandDry(world.Player) && world.CanStandDry(worker.Pos),
             "the thaw should return people over deep water to dry shore");
+        Require(world.CanStandDry(box.Pos) && box.Inventory["wood"] == 1, "a recovery box left on the ice should reach dry shore at the thaw with its contents");
     }
 
     private static void CheckWorkerCollectsFromAnIceHoleAndReturnsWithWater(GameData data) {
