@@ -80,6 +80,7 @@ public sealed class Construction(World world) {
         bool below = world.Caves.Underground;
         if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
         if (!below && !portable && !digging && LandBlocks(kind, p, rotation)) return LandClaims.OutsideOwnedLand;
+        if (!below && OverlapsGeologistTent(kind, p, rotation)) return "Leave the geologist's tent clear.";
         if (kind == ThingKind.SteelPiping) {
             if (!Enum.IsDefined(pipeShape)) return "Choose a pipe shape.";
             var tile = Terrain.TileAt(p);
@@ -234,6 +235,27 @@ public sealed class Construction(World world) {
             foreach (var (spot, _) in spots)
                 if (Tent.NearPost(offset + spot.Rotated(rotation), ApproachRoom)) return true;
         return false;
+    }
+
+    private bool OverlapsGeologistTent(ThingKind kind, Vector2 at, float rotation) {
+        if (world.GeologicalSurveys.Tent is not Vector2 center) return false;
+        var half = new Vector2(GeologistVisit.TentHalfWidth, GeologistVisit.TentHalfLength);
+        var area = new Rect2(center - half, half * 2).Grow(.1f);
+        if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, area);
+        if (kind == ThingKind.Pier) return PierSite.FootprintAt(PierSite.Snap(at)).Intersects(area);
+        if (kind == ThingKind.MountainStairs)
+            return world.MountainStairs.PlanAt(at, rotation).EdgeDistance(center) < area.Size.Length() / 2;
+        if (kind == ThingKind.Tent) return Tent.RoofAt(at).Intersects(area);
+        if (kind == ThingKind.StrawBed) {
+            var bed = new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength);
+            return WorkshopSite.OnMap(at, rotation, new Rect2(-bed, bed * 2)).Intersects(area);
+        }
+        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping || IsZone(kind)) {
+            float extent = IsZone(kind) ? World.Footprint(kind) : .5f;
+            return new Rect2(at - Vector2.One * extent, Vector2.One * (extent * 2)).Intersects(area);
+        }
+        return WorkshopSite.Touches(area, at, World.Footprint(kind)) || kind == ThingKind.Reinforced
+            && WorkshopSite.Touches(area, at + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius);
     }
 
     private static bool TooClose(Thing t, ThingKind kind, Vector2 at, float rotation) {

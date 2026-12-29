@@ -1498,9 +1498,9 @@ Unexplored ground hides claim boundaries and details. Explored ground, purchased
 
 Switch the Land ownership map to **Geological survey** and select an explored part of a survey zone. Each zone covers a quarter of a claim, including claims that still belong to the state.
 **Order survey** costs 100 coins from the settlement bank first, then from your backpack, and starts **Accommodate the geologist**.
-The geologist arrives the next day. Open an unlocked cabin with a free place and choose **Offer cabin to the geologist**, or look for the tent near the starting camp. A lit campfire can keep wolves away from the tent.
+The geologist arrives the next day. Open an unlocked cabin with a free place and choose **Offer cabin to the geologist**, or look for the tent near the starting camp. A lit campfire can keep wolves away. The tent's ground is available for building again when the geologist leaves it.
 The map marks the geologist's lodging with **G** during the visit. If the geologist survives the night, everyone in the settlement can select the zone again to read the report at dawn.
-If the geologist dies, the survey fails. The map shows the temporary surcharge and the dawn when it expires. The settlement can order the failed zone again.
+If the geologist dies, the survey fails and the settlement can order the zone again. When a surcharge applies, the map shows its amount and the dawn when it expires.
 Numbered map markers show the mine entrances. The report gives the maximum recoverable amount of each ore inside each mine, based on its original reserves. A zone with no mine sites says so.
 
 ### Build a tunnel

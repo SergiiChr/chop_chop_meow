@@ -12,6 +12,7 @@ internal static class GeologicalSurveyChecks {
         Test(CheckAReportPublishesTheMinesInItsZoneAndSurvivesReload, data);
         Test(CheckTheGeologistStaysInAnOfferedCabinAndUsesOnePlaceUntilMorning, data);
         Test(CheckKeepingTheCampfireLitProtectsTheGeologistInTheirTent, data);
+        Test(CheckBuildingKeepsTheVisitingGeologistsTentClear, data);
         Test(CheckAWolfKillingTheGeologistFailsTheVisitAndRaisesThePriceTemporarily, GameData.Create(GeologicalSurveyReview.SampleSurcharge));
         Test(CheckABlastKillingTheGeologistInsideACabinFailsTheVisit, data);
     }
@@ -129,6 +130,28 @@ internal static class GeologicalSurveyChecks {
         while (world.Day == day) world.Tick(.25f);
         Require(world.GeologicalSurveys.At(order.ZoneId) is { Published: true } && world.GeologicalSurveys.Surcharge == null,
             "the geologist protected by a campfire should survive the night and publish at dawn");
+    }
+
+    private static void CheckBuildingKeepsTheVisitingGeologistsTentClear(GameData data) {
+        var world = EmptyWorld(data);
+        ShutDens(world);
+        OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        var campsite = world.GeologicalSurveys.Tent!.Value;
+        world.Player = campsite + Vector2.Right * 2;
+        Give(world, "wood", 24);
+
+        Require(world.Construction.Build(ThingKind.Chest, campsite) == null && world.Backpack["wood"] == 24,
+            "trying to build inside the visitor's tent must leave it intact and cost nothing");
+        Vector2 edge = campsite + Vector2.Left * (GeologistVisit.TentHalfWidth + .2f);
+        Require(world.Construction.Build(ThingKind.Chest, edge) == null && world.Backpack["wood"] == 24,
+            "a building outside the tent with an overlapping footprint must also be refused");
+        Require(world.Construction.Build(ThingKind.Chest, campsite + Vector2.Down * 2.5f) != null,
+            "a building clear of the tent and within reach must still be allowed");
+
+        RunUntilDawn(world);
+        Require(world.Construction.Build(ThingKind.Chest, campsite) != null,
+            "the geologist's departure must make the ground where the tent stood buildable again");
     }
 
     private static void CheckAWolfKillingTheGeologistFailsTheVisitAndRaisesThePriceTemporarily(GameData data) {
