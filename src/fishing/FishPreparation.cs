@@ -1,6 +1,6 @@
 namespace ChopChopMeow;
 
-/// <summary>The food and station recipes made from the common rod catch.</summary>
+/// <summary>The food and station recipes made from Raw fish caught by rod or net.</summary>
 internal static class FishPreparation {
     internal const string CookedFish = "cooked_fish", CannedFish = "canned_fish";
     internal const string CookedColor = "ac7650", CannedColor = "608ba3";

@@ -24,7 +24,7 @@ internal static class FishPreparationChecks {
         Require(data.MadeFrom(CookedFish) == FishingRod.RawFish && data.MadeFrom(CannedFish) == CookedFish,
             "the Recipe map should link Raw fish through Cooked fish to Canned fish");
         var world = FishingRodSteps.AtLakeBank(data, out var lakeSchool);
-        Give(world, FishingRod.Worm, 12);
+        FishingRodSteps.LoadWorms(world, 12);
         Give(world, FishingRod.NettleFishLine, 12);
         FishPreparationSteps.CatchOne(world, lakeSchool);
         world.Player = Terrain.Point(Terrain.Waterline(-12) - 1, -12);
