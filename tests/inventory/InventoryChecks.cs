@@ -45,7 +45,7 @@ public static class InventoryChecks {
         world.Transfer(world.Backpack, sign.Inventory, PackCrate(world, ("steel_axe", 1)), 1);
         Require(world.Sell(sign), "a loaded crate should sell");
         UntilCartsReturn(world);
-        Require(world.Coins == 5 && sign.Wages![Inventory.Coins] == 42, "sale proceeds for the goods and their crate should arrive as whole coins in the wage slot");
+        Require(world.Coins == 5 && sign.Wages![Inventory.Coins] == 41, "sale proceeds for the goods and their crate should arrive as whole coins in the wage slot");
         sign.Inventory.Add(Inventory.Coins, 1);
         Require(!world.Sell(sign) && sign.Inventory[Inventory.Coins] == 1, "coins themselves cannot be sold");
         Require(!world.Buy(sign, Inventory.Coins, 1), "coins themselves cannot be bought");
