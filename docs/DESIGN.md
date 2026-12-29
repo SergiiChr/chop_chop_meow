@@ -2326,6 +2326,7 @@ Building a link between lines that contain different liquids is refused.
 `SteelPipes.BurstWetPipes` checks for uninsulated pipes holding water during winter before plumbing runs and after it moves liquids.
 A burst spills the section's water, removes its connections and highlights the pipe orange in the underground view.
 Empty, insulated and jam-filled sections stay intact. The showcase can fit insulation to verify the protected run.
+The bank-side pump supplies the same network when the lake is frozen. Shutting a farm's irrigation valve stops its sprinkler demand, so the line below it can still fill and burst.
 Repair duty uses the map index of the damaged pipe as its target. Workers fetch a hammer and do the shared Repair work from the surface.
 Completing the repair restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.

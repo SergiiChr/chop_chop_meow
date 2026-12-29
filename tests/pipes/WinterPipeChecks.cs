@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text.Json.Nodes;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -10,7 +11,83 @@ using static WorldSteps;
 internal static class WinterPipeChecks {
     public static void Run(GameData data) {
         Test(CheckWinterBurstsOnlyWaterFilledSections, data);
+        Test(CheckClosingTheFarmValveDoesNotProtectItsSupplyPipe, data);
+        Test(CheckAnActiveWinterSupplyBurstsTheSameRepairedPipeAgain, data);
         Test(CheckWorkerRepairsTwoBurstsAndRestoresFlowAfterLoading, data);
+        Test(CheckExistingPipesLoadWithoutWinterFields, data);
+    }
+
+    private static void CheckAnActiveWinterSupplyBurstsTheSameRepairedPipeAgain(GameData data) {
+        var world = EmptyWorld(data);
+        var source = world.Add(ThingKind.Barrel, PumpTile);
+        InstallPlumbing(world, source);
+        LayPipe(world, PumpTile);
+        LayPipe(world, JunctionTile);
+        world.SteelPipes.Insulate(PumpTile);
+        source.Inventory.Add(Water.Liquid, 20);
+        SkipClock(world, 90 * data.DaySeconds - world.Time);
+        Work(world, 3, () => world.SteelPipes.Broken(JunctionTile));
+        Require(world.SteelPipes.Broken(JunctionTile), "the barrel should fill its insulated pipe and burst the bare neighbor in winter");
+
+        world.Player = JunctionTile + Vector2.Down;
+        world.Look();
+        var worker = AddWorker(world, world.Player);
+        worker.Tool = "steel_hammer";
+        world.SetPipeRepairDuty(worker, JunctionTile, true);
+        for (int cycle = 0; cycle < 2; cycle++) {
+            Work(world, 10, () => !world.SteelPipes.Broken(JunctionTile));
+            Require(!world.SteelPipes.Broken(JunctionTile) && world.SteelPipes.ConnectionMask(JunctionTile) != 0,
+                "Repair duty should reopen the same tile without a new assignment");
+            Work(world, 2, () => world.SteelPipes.Broken(JunctionTile));
+            Require(world.SteelPipes.Broken(JunctionTile) && world.PipeReading(JunctionTile) == (0, 0)
+                && World.HasPipeRepairDuty(worker, JunctionTile), "the active barrel should refill and burst the repaired tile without another stroke or assignment");
+        }
+    }
+
+    private static void CheckClosingTheFarmValveDoesNotProtectItsSupplyPipe(GameData data) {
+        var world = EmptyWorld(data);
+        var bank = Terrain.WaterPoint(Terrain.Lake + Vector2.Up);
+        var intake = Terrain.TileAt(bank + Vector2.Down * 1.1f);
+        var fork = intake + Vector2I.Up * 2;
+        var farmTile = fork + Vector2I.Left * 2;
+        var barrelTile = fork + Vector2I.Right * 2;
+        world.Player = (Vector2)intake + World.BellowsStand;
+        Give(world, world.Data.Buildings[ThingKind.Pump].Cost);
+        var pump = world.Construction.Build(ThingKind.Pump, intake);
+        Require(pump != null, "build the hand pump with its intake in the lake and its handle on the bank");
+        var farm = world.Add(ThingKind.Farm, farmTile);
+        var barrel = world.Add(ThingKind.Barrel, barrelTile);
+        InstallPlumbing(world, farm);
+        world.Farms.SetValve(farm, closed: true);
+        InstallPlumbing(world, barrel);
+        LayPipe(world, intake, Mathf.Pi / 2);
+        LayPipe(world, intake + Vector2I.Up, Mathf.Pi / 2);
+        LayPipe(world, fork, shape: PipeShape.Tee);
+        LayPipe(world, farmTile + Vector2I.Right);
+        LayPipe(world, farmTile);
+        LayPipe(world, barrelTile + Vector2I.Left);
+        LayPipe(world, barrelTile);
+        foreach (var tile in new[] { intake, intake + Vector2I.Up, fork, barrelTile + Vector2I.Left, barrelTile })
+            world.SteelPipes.Insulate(tile);
+
+        SkipClock(world, 90 * data.DaySeconds - world.Time - 10);
+        PumpFully(world, pump!, pump!.ToWorld(World.BellowsStand));
+        SafeTick(world, 8);
+        Require(farm.FarmValveClosed && !farm.ReceivingWater && world.PipeReading(farmTile).Liters == 1,
+            "the closed valve should stop sprinklers while its bare supply line fills");
+        RunUntilDawn(world);
+        Require(world.LakeIce.Frozen && !world.LakeIce.IsOpenHole(intake) && world.SteelPipes.Broken(farmTile),
+            "the full bare tile at the closed valve should burst when the lake freezes");
+
+        world.Player = farm.Pos + Vector2.Up;
+        world.Farms.SetValve(farm, closed: false);
+        int before = barrel.Inventory[Water.Liquid];
+        PumpFully(world, pump!, pump!.ToWorld(World.BellowsStand));
+        SafeTick(world, 3);
+        Require(!farm.FarmValveClosed && !farm.ReceivingWater && world.PipeReading(farmTile) == (0, 0),
+            "reopening the valve should not bypass the broken pipe");
+        Require(barrel.Inventory[Water.Liquid] > before && world.PipeReading(intake).Liters == 1,
+            "the hand pump should send more water from under solid ice through the insulated run");
     }
 
     private static void CheckWinterBurstsOnlyWaterFilledSections(GameData data) {
@@ -75,8 +152,16 @@ internal static class WinterPipeChecks {
             "the same worker should keep two separate Repair duties for nearby pipe tiles");
         Work(world, 1);
         Require(world.SteelPipes.Broken(JunctionTile) && worker.Tool == "", "without a hammer the worker should wait");
+        Work(world, 11, () => pump.FlowRate == 0);
 
         rack.Inventory.Add("steel_hammer", 1);
+        Work(world, 15, () => !world.SteelPipes.Broken(JunctionTile));
+        Require(!world.SteelPipes.Broken(JunctionTile) && world.SteelPipes.Broken(second),
+            "repairing the first tile in winter should leave the next burst in the ground");
+        PumpFully(world, pump);
+        SafeTick(world, .25f);
+        Require(world.SteelPipes.Broken(JunctionTile), "new winter water should burst the repaired bare tile again");
+
         SkipClock(world, 120 * data.DaySeconds - world.Time);
         Work(world, 12, () => worker.WorkState == WorkerWorkState.Repairing);
         Require(worker.Tool == "steel_hammer" && worker.WorkState == WorkerWorkState.Repairing,
@@ -102,5 +187,20 @@ internal static class WinterPipeChecks {
         world.Player = second + Vector2.Down;
         Require(world.Construction.TakeUpPipe(second) && !World.HasPipeRepairDuty(loadedWorker, second)
             && World.HasPipeRepairDuty(loadedWorker, JunctionTile), "taking up a pipe should remove only the duty on that tile");
+    }
+
+    private static void CheckExistingPipesLoadWithoutWinterFields(GameData data) {
+        var (world, pump, barrel) = PumpAndBarrel(data);
+        PumpFully(world, pump);
+        Work(world, 3);
+        var prior = JsonNode.Parse(world.Serialize())!.AsObject();
+        // Exercise a disposable save with the same fields as before pipe winter damage.
+        Require(prior.Remove("PipeRepairs"), "the save fixture must contain the repair field it removes");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(prior.ToJsonString());
+        var pipe = loaded.PipeReading(EastTankTile);
+        Require(loaded.SteelPipes.Laid(EastTankTile) && !loaded.SteelPipes.Broken(EastTankTile) && !loaded.SteelPipes.Insulated(EastTankTile)
+            && pipe.Liters == 1 && pipe.FlowRate > 0 && loaded.Find(barrel.Id)?.Inventory[Water.Liquid] == barrel.Inventory[Water.Liquid],
+            "an existing save should keep its connected pipes, standing water, pressure and stored water");
     }
 }

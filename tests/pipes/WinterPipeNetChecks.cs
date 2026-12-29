@@ -18,8 +18,8 @@ public partial class Game {
 
     private async Task HostRepairsTheBurstPipe(PlayerState guest) {
         var host = Hosted;
-        float restoreTime = host.Time;
         var stood = host.Player;
+        Require(host.Season == Season.Winter, "the winter pipes scene should follow the lake ice scene");
         host.Player = NetWinterInlet + Vector2I.Down;
         host.Look();
         LayPipe(host, NetWinterInlet);
@@ -27,16 +27,14 @@ public partial class Game {
         host.SteelPipes.Insulate(NetWinterInlet);
         var pump = host.Add(ThingKind.Pump, NetWinterInlet);
         PumpFully(host, pump);
-        host.Tick(2);
-        Require(host.PipeReading(NetWinterPipe).Liters == 1, "the ordinary pump should fill the guest's pipe before the cold");
-        SkipClock(host, (90.12f * host.Data.DaySeconds) - host.Time);
-        host.Tick(.1f);
+        host.Tick(12, sleeping: true);
+        Require(host.SteelPipes.Broken(NetWinterPipe) && pump.FlowRate == 0,
+            "the winter supply should burst the bare tile, then the pump should lose its pressure before repair");
         var worker = AddWorker(host, NetWinterPipe + Vector2I.Down);
         worker.Tool = "steel_hammer";
         host.Player = stood;
         Signal("burst-pipe-worker", worker.Id.ToString(CultureInfo.InvariantCulture));
         await Until(() => World.HasPipeRepairDuty(worker, NetWinterPipe), "the guest assigning Repair on the pipe tile", 6);
-        SkipClock(host, (120.12f * host.Data.DaySeconds) - host.Time);
         await Signaled("guest-saw-pipe-repaired");
         Require(!host.SteelPipes.Broken(NetWinterPipe) && host.SteelPipes.ConnectionMask(NetWinterPipe) != 0,
             "the guest should see the same repaired pipe and connected run as the host");
@@ -48,7 +46,6 @@ public partial class Game {
         Require(host.Construction.TakeUpPipe(NetWinterInlet) && host.Construction.TakeUpPipe(NetWinterPipe), "the host should be able to remove the fixture pipes");
         Drop(host, "steel_pipe", 2);
         host.Player = stood;
-        SkipClock(host, restoreTime - host.Time);
     }
 
     private async Task GuestAssignsRepairOnTheBurstPipe() {

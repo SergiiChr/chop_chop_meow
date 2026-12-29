@@ -104,7 +104,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
-| `--showcase --winter-pipes-review winter --cave-map` | Inspect an ordinary lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run. The fixture fits insulation on one run. |
+| `--showcase --winter-pipes-review winter --cave-map` | Inspect a lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run, or `valve` to inspect a farm with a closed irrigation valve at the end of the burst run. The fixture fits insulation on one run. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -1382,6 +1382,7 @@ Burst sections show in orange underground. Insulated sections carrying water sho
 Select a burst section and open **Worker assignment** to give a worker **Repair** duty there.
 The worker brings a hammer and repairs that section from above. Once every burst in a run is repaired, the run can carry water again.
 A bare section bursts again if it takes on water in winter. The winter pipe showcase supplies insulation for its protected run.
+A closed irrigation valve stops the sprinklers. Water can still fill and burst a bare pipe below that plot.
 
 ## Caves
 
