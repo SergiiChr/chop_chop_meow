@@ -95,14 +95,17 @@ public static class BerryPlantingChecks {
 
     private static void CheckDeerBrowsePlantedBushesAndLeaveHoofprintsOvernight(GameData data) {
         var world = EmptyWorld(data);
+        KeepDeerInMountains(world);
+        SkipClock(world, data.DaySeconds * .20f);
         var at = NearCamp.Round();
         EquipShovel(world);
         world.Player = at + Vector2.Right;
         var bush = PlantABerryBush(world, DigHole(world, at));
         world.Player = at + Terrain.Seaward * 12;
-        SafeTick(world, 100);
-        Require(world.Deer.Hoofprints.Count == 0, "deer should leave a growing bush alone");
-        SkipClock(world, 2 * data.DaySeconds);
+        // Start the first visit just before the bush's second full day, so the clock jump cannot age a visitor out.
+        SkipClock(world, 2 * data.DaySeconds - 5);
+        SafeTick(world, 4);
+        Require(bush.Remaining == 0 && world.Deer.Hoofprints.Count == 0, "the growing bush should have no berries or hoofprints");
         var trail = UntilHoofprints(world, bush);
         Require(bush.Remaining == 21 && trail.Pos.DistanceTo(bush.Pos) <= 1.25f,
             "a deer should take three berries from a mature planted bush and leave hoofprints within reach");
