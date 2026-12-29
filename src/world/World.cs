@@ -442,7 +442,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 57;
+    public int Version { get; set; } = 58;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -491,6 +491,8 @@ public sealed class SaveState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HashSet<int>? UsedSaltpeterSites { get; set; }
     /// <summary>Bats in each habitat at the last dawn.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int[]? BatPopulations { get; set; }
+    /// <summary>The tiles of open ice holes, cleared at dawn.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HashSet<int>? LakeIceHoles { get; set; }
     [JsonIgnore] public Inventory Backpack { get => Actor.Backpack; set => Actor.Backpack = value; }
     public Dictionary<string, float> Demand { get; set; } = new();
     /// <summary>Sale prices as last reported by someone arriving from Town, and when that was.</summary>
@@ -618,6 +620,7 @@ public sealed partial class World {
         Owls = new Owls(this);
         Firebugs = new Firebugs(this); Replaced += Firebugs.Reset;
         Deer = new DeerHabitat(this); Replaced += Deer.Reset;
+        LakeIce = new LakeIce(this);
         Diary = new Diary(this); Replaced += Diary.Reset;
         Lanterns = new Lanterns(this);
         LeafSpots = new LeafSpots(this); Replaced += LeafSpots.Reset;
@@ -766,6 +769,7 @@ public sealed partial class World {
     public int Day => DayAt(S.Time);
     private int DayAt(float time) => (int)(time / Data.DaySeconds) + 1;
     public Season Season => SeasonCalendar.OnDay(Day);
+    public LakeIce LakeIce { get; }
     public int DayInSeason => SeasonCalendar.DayInSeason(Day);
     /// <summary>Raised by the simulation at the first dawn of a season, before the new day's work.</summary>
     public event Action<Season>? SeasonChanged;
@@ -1068,7 +1072,8 @@ public sealed partial class World {
         return true;
     }
     internal bool GroundOpen(Vector2 p) => !Tunnel.RubbleBlocks(p)
-        && (Tunnel.Stands(p) || Open(p) || Mines.PassageAt(p) != null || WalkingSurfaces.HeightAt(p, out _) != null);
+        && (LakeIce.Frozen && Terrain.InLake(p) ? !LakeIce.IsOpenHole(p) && Open(p, frozenLake: true)
+            : Tunnel.Stands(p) || Open(p) || Mines.PassageAt(p) != null || WalkingSurfaces.HeightAt(p, out _) != null);
 
     /// <summary>The walkable surface at a foot. A foot hanging past an edge keeps its supported height over unwalkable water.</summary>
     internal float WalkingHeight(Vector2 p, float? offEdge = null) => WalkingHeight(p, out _, offEdge);
@@ -1076,6 +1081,10 @@ public sealed partial class World {
     internal float WalkingHeight(Vector2 p, out bool nearSteps, float? offEdge = null) {
         if (Tunnel.Stands(p)) { nearSteps = false; return TunnelTerrain.Floor; }
         if (Mines.PassageAt(p) != null) { nearSteps = false; return 0; }
+        if (LakeIce.Frozen && Terrain.InLake(p)) {
+            nearSteps = true;
+            return LakeIce.IsOpenHole(p) ? offEdge ?? -Terrain.BedDepth(p) : LakeIce.Level;
+        }
         var built = WalkingSurfaces.HeightAt(p, out bool nearBuilt);
         float straw = StrawBed.Height(this, p, out bool nearBed);
         bool badlands = BadlandsTerrain.Contains(p);
@@ -1089,16 +1098,16 @@ public sealed partial class World {
     /// <summary>Metres of water over the ground a walker stands on at a point: the lake, a Badlands river or the sea at this tide, and none on built decking.</summary>
     public float WaterDepth(Vector2 p) {
         if (BadlandsTerrain.Contains(p)) return Math.Max(0, BadlandsTerrain.WaterLevel - BadlandsTerrain.Height(p));
-        if (Terrain.InLake(p)) return Terrain.LakeLevel + Terrain.FloorDepth(p);
+        if (Terrain.InLake(p)) return !LakeIce.Frozen || LakeIce.IsOpenHole(p) ? Terrain.LakeLevel + Terrain.FloorDepth(p) : 0;
         float sea = Beach.Depth(p);
         return sea > 0 && WalkingSurfaces.HeightAt(p, out _) == null ? sea : 0;
     }
     /// <summary>The share of their pace a walker keeps at a point: less the deeper the water they wade through.</summary>
     public float WadingPace(Vector2 p) => Wading.Pace(WaterDepth(p));
     /// <summary>Walkable ground ignoring buildings: inside the valley, off the water but for the lake's shallows, and clear of cliff walls and their outcrops.</summary>
-    internal static bool Open(Vector2 p) {
+    internal static bool Open(Vector2 p, bool frozenLake = false) {
         if (BadlandsTerrain.Contains(p)) return BadlandsTerrain.Open(p);
-        if (!Terrain.Open(p)) return false;
+        if (!Terrain.Open(p, frozenLake)) return false;
         foreach (var c in Cliff.All) if (c.DistanceTo(p) < Cliff.Depth) return false;
         return !InOutcrop(p);
     }
@@ -1227,7 +1236,12 @@ public sealed partial class World {
             if (crossing.HandsFull && !toldHandsFull) Say(SurfaceCrossing.HandsFullText);
         }
     }
-    public string? GatherBlock(Thing t, bool worker = false) {
+    public string? GatherBlock(Thing t, bool worker = false, int iceOrder = 0) {
+        if (t.Kind == ThingKind.Water && !worker && LakeIce.Frozen) {
+            int site = LakeIce.SiteOfOrder(iceOrder);
+            if (iceOrder < 0 && LakeIce.ValidSite(site)) return LakeIce.BreakBlock(site);
+            if (!LakeIce.Open(site)) return "Collect water through an open ice hole.";
+        }
         if (t.Kind == ThingKind.Water && !worker && Water.FindBottle(S.Backpack) == null && Vessels.Count(S.Backpack, Water.Empty, Water.Liquid, Water.Capacity) > 0 && !Water.HasBucketRoom(S.Backpack)) return "Your bottles are filled.";
         if (t.Kind == ThingKind.MountainStairs) return MountainStairs.BuildBlock(t);
         if (t.Kind == ThingKind.Mine) return Mines.WorkBlock(t);
@@ -1277,9 +1291,13 @@ public sealed partial class World {
     public static string ResourceItem(ThingKind kind) => GatherRules.Of(kind)?.Item ?? kind.Id();
     /// <summary>Seconds to gather one piece of a kind with a tool, or by hand with none.</summary>
     internal float GatherTime(ThingKind kind, string? tool) => Data.GatherSeconds / Speed(tool) * (tool == null ? GatherRules.Of(kind)?.ByHand ?? 1 : 1);
-    public void Gather(Thing t, float dt) {
+    public void Gather(Thing t, float dt, int iceOrder = 0) {
         // A loose piece is a single pick-up; anything else the host works on for as long as the player holds on to it.
         if (Busy()) { ResetGather(); return; }
+        int iceSite = LakeIce.SiteOfOrder(iceOrder);
+        int shoreSite = t.Kind == ThingKind.Water && LakeIce.Frozen && LakeIce.ValidSite(iceSite) ? iceOrder : 0;
+        if (S.Actor.LakeIceGatherOrder != shoreSite) gatherClock = 0;
+        S.Actor.LakeIceGatherOrder = shoreSite;
         if (t.TakenWhole ? Forwarded(Verb.PickUp, t.Id) : Remote) { S.Actor.GatherTarget = t.TakenWhole ? 0 : t.Id; return; }
         // Set again below only while this gather stings.
         S.Actor.Stung = false;
@@ -1289,10 +1307,15 @@ public sealed partial class World {
         playerBusy = true;
         bool sawing = HandheldSaw.Selected(t, S.Actor.Selected);
         if (!sawing) S.Actor.Sawing = default;
-        if (!sawing && !Near(t)) { gatherClock = 0; return; }
+        if (!sawing && !(shoreSite == 0 ? Near(t) : Near(t, shoreSite < 0 ? LakeIce.PickReach : LakeIce.Reach, LakeIce.Center(iceSite)))) { gatherClock = 0; return; }
         if (t.IsPage) { Diary.PickUp(t); return; }
-        var blocked = GatherBlock(t);
+        var blocked = GatherBlock(t, iceOrder: shoreSite);
         if (blocked != null) { gatherClock = 0; S.Actor.Sawing = default; return; }
+        if (shoreSite < 0) {
+            gatherClock += dt * Speed(BestTool(Mines.DiggingTool));
+            if (gatherClock >= Data.GatherSeconds) { gatherClock = 0; LakeIce.Break(iceSite); }
+            return;
+        }
         if (sawing) {
             gatherClock = 0;
             HandheldSaw.Work(this, t, dt);
@@ -1322,7 +1345,7 @@ public sealed partial class World {
         gatherClock = 0;
         if (t.Kind == ThingKind.Water) {
             var result = Water.CollectWater(this, t);
-            if (result != WaterCollectResult.NoChange) { Got(Water.Full); Play("gather_water", Player); }
+            if (result != WaterCollectResult.NoChange) { Got(Water.Full); Play("gather_water", shoreSite == 0 ? Player : LakeIce.Center(iceSite)); }
             return;
         }
         if (t.Kind == ThingKind.Tree) {
@@ -1356,7 +1379,7 @@ public sealed partial class World {
     }
     /// <summary>Stops the acting player's gather; only the host clears their sting, which a guest's copy shows as the host sends it.</summary>
     public void ResetGather() {
-        gatherClock = 0; S.Actor.GatherTarget = 0;
+        gatherClock = 0; S.Actor.GatherTarget = 0; S.Actor.LakeIceGatherOrder = 0;
         S.Actor.Sawing = default;
         if (!Remote) S.Actor.Stung = false;
     }
@@ -3429,7 +3452,10 @@ public sealed partial class World {
         for (int i = S.LogSplits.Count - 1; i >= 0; i--)
             if (Time - S.LogSplits[i].At > LogSplit.FreshFor) S.LogSplits.RemoveAt(i);
         Workshops.BeginTick();
-        if (SeasonChanged is { } changed && SeasonCalendar.OnDay(DayAt(before)) != Season) changed(Season);
+        if (patrolDawn) {
+            if (SeasonCalendar.OnDay(previousDay) != Season) SeasonChanged?.Invoke(Season);
+            else LakeIce.Refreeze();
+        }
         Firebugs.Age();
         Beach.Tick(before);
         Boats.Tick(dt);
@@ -3644,7 +3670,7 @@ public sealed partial class World {
         FishNets.Tick();
         if (S.Actor.Id != LocalId) {
             // A guest's window sends the gather they hold until word that they are busy, such as with a find's pop-up, reaches it: until then it stops without a word.
-            if (!Occupied && Find(S.Actor.GatherTarget) is { IsLoose: false } held) Gather(held, dt);
+            if (!Occupied && Find(S.Actor.GatherTarget) is { IsLoose: false } held) Gather(held, dt, S.Actor.LakeIceGatherOrder);
             else { S.Actor.Stung = false; S.Actor.Sawing = default; }
         }
         Holes.Work(dt);
@@ -3813,7 +3839,8 @@ public sealed partial class World {
     /// The crafting queue must hold only recipes made by hand.
     /// </summary>
     private bool ValidPlayer(PlayerState p) {
-        if (p.HotbarSlots == null || p.Crafting == null || p.Making == null || !ValidInventory(p.Backpack, true) || !p.Backpack.ValidFor(Inventory.Carrier.Player)) return false;
+        if (p.HotbarSlots == null || p.Crafting == null || p.Making == null || !ValidInventory(p.Backpack, true) || !p.Backpack.ValidFor(Inventory.Carrier.Player)
+            || p.LakeIceGatherOrder is < -LakeIce.TileLimit or > LakeIce.TileLimit) return false;
         foreach (var q in p.Crafting)
             if (q == null || !Hand(q.Recipe) || q.Count is <= 0 or > MaxQueued || q.SulfurPaidBatches < 0
                 || q.SulfurPaidBatches > q.Count || q.SulfurPaidBatches > 0 && q.Recipe != Explosives.Powder) return false;
@@ -3909,6 +3936,8 @@ public sealed partial class World {
     public void Deserialize(string json) {
         var loaded = JsonSerializer.Deserialize<SaveState>(json, GameData.Json) ?? throw new InvalidOperationException("Invalid save.");
         if (loaded.Version != new SaveState().Version) throw new InvalidOperationException("This save is from another version of the game and cannot be loaded. Start a new game.");
+        if (!LakeIce.ValidSaved(loaded.LakeIceHoles) || loaded.LakeIceHoles is { Count: > 0 } && SeasonCalendar.OnDay(DayAt(loaded.Time)) != Season.Winter)
+            throw new InvalidOperationException("This save holds invalid ice holes.");
         if (loaded.Things == null || loaded.Workers == null || loaded.Orders == null || loaded.Ferries == null || loaded.Wolves == null || loaded.Demand == null || loaded.Milestones == null || loaded.Obtained == null || loaded.Prices == null
             || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand) || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes) || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.BadlandsExplored is { } fog && fog.Length != BadlandsExploration.Bytes || loaded.Absent.Count == 0)
             throw new InvalidOperationException("Unsupported or incomplete save.");

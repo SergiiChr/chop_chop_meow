@@ -14,6 +14,7 @@ internal static class FishingRodChecks {
         Test(CheckOneRopeMakesFiveLengthsOfLine, data);
         Test(CheckTheRodHoldsOneKindOfLure, data);
         Test(CheckLureAndBiteTiming, data);
+        Test(CheckLakeCastingResumesAtThaw, data);
         Test(CheckASuccessfulReelAwardsOneFishAndClearsTheCatch, data);
         Test(CheckTheSameRodStaysSnappedThroughStorageAndLoading, data);
         Test(CheckLandAndPierCastsUseTheSameWaterTargets, data);
@@ -104,6 +105,19 @@ internal static class FishingRodChecks {
         FishingRodSteps.CastAndWaitForBite(world, school);
         SafeTick(world, 2);
         Require(!world.FishingRod.Reel() && world.Backpack[FishingRod.RawFish] == 0, "the bite should get away when the time runs out");
+    }
+
+    private static void CheckLakeCastingResumesAtThaw(GameData data) {
+        var world = FishingRodSteps.AtLakeBank(data, out var school);
+        string rod = world.InHand;
+        FishingRodSteps.LoadWorms(world, 1);
+        SkipClock(world, 120 * data.DaySeconds - world.Time - 2);
+        Require(world.Season == Season.Winter && world.FishSchools.Target(school, 6) == null && !world.FishingRod.CastAt(school)
+            && world.FishingRod.LoadedLure(rod).Count == 1, "the frozen lake should refuse a cast without spending the lure");
+        RunUntilDawn(world);
+        Require(world.Season == Season.Spring && world.FishSchools.Target(school, 6) is { Access: FishingAccess.LakeBank }
+            && world.FishingRod.CastAt(school) && world.FishingRod.LoadedLure(rod).Count == 0,
+            "a cast from the bank should use its lure once the lake thaws");
     }
 
     private static void CheckASuccessfulReelAwardsOneFishAndClearsTheCatch(GameData data) {

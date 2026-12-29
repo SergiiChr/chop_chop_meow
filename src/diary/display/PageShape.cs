@@ -96,9 +96,14 @@ public static class PageShape {
         static Vector3 Ink(float x, float z) => new(x, Lift + .0015f + Curl(x, z), z);
     }
 
-    /// <summary>Bobs and slowly turns the sheet of a page floating on the lake, at <paramref name="time"/> on the view's clock.</summary>
-    public static void Float(PageProp page, int id, float time) {
+    /// <summary>Rests the sheet on the ice or bobs and turns it on the water at <paramref name="time"/> on the view's clock.</summary>
+    public static void Float(PageProp page, int id, float time, bool frozen) {
         float phase = Thing.Variation(id, 31) * MathF.Tau;
+        if (frozen) {
+            page.Sheet.Position = new Vector3(0, LakeIce.Level - Lift + .005f, 0);
+            page.Sheet.Rotation = new Vector3(0, phase, 0);
+            return;
+        }
         page.Sheet.Position = new Vector3(0, LakeAppearance.Level - Lift + .006f * MathF.Sin(time * 1.7f + phase), 0);
         page.Sheet.Rotation = new Vector3(.04f * MathF.Sin(time * 1.3f + phase), time * .05f + phase, .04f * MathF.Sin(time * 1.1f));
     }

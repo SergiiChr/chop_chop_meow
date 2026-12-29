@@ -281,6 +281,7 @@ Cabins, being downed and underground pipe work use the overhead view.
 
 Point at a building, resource or worker to see its name.
 At the lake's edge the label reads “Collect water”.
+In winter, point at a spot on the lake to see “Break ice” on a place you can work, or “Collect water” over an open ice hole.
 Click a target to open its panel.
 
 ### Status bar
@@ -593,6 +594,9 @@ When players wake, any water left in the barrel goes to their thirst in the same
 Taking down a cabin returns its barrel with its water.
 A steel bucket of water or jam is drunk or eaten from the same way, a liter at a time.
 Keep the empty bottle after drinking and refill it at the lake; without a bottle, drink directly from a fresh water source for one liter, taking the same gathering time.
+The lake freezes in winter and you and your workers can walk across it. Hold the gather button over the ice with a pickaxe in your backpack to break an ice hole. Release and hold again over open water to fill a vessel or drink.
+Open ice holes keep people from stepping into them and freeze over at dawn. When the lake thaws, anyone over deep water goes back to the bank, along with recovery boxes, bodies and spent casings.
+Water collectors and water haulers use open ice holes in winter. A hauler can also fill from a placed barrel.
 Filling a bottle takes the same time as one gather action.
 Empty or filled replacements can be bought individually.
 Craft an empty bottle at a bench from one steel sheet and one wood part with a steel hammer.
@@ -682,6 +686,7 @@ Dig or gather leaves to find an occasional worm. A live firebug caught with the 
 Use right mouse on the Fishing rod in the backpack or hotbar to open its Lure slot. It takes one stack of worms or one stack of live firebugs.
 Shift-click a lure in the backpack to load its stack. To switch lures, take the current stack out by clicking the Lure slot.
 Equip the Fishing rod and use right mouse on water to cast with the loaded lure. The player flicks the rod forward and the bobber arcs out to the water.
+The lake is closed to rod fishing until it thaws.
 You can cast from a lake bank, the sea shore, a finished Pier, or either seat of a rowboat.
 
 Aim for the circling fish shadows. Each cast uses one lure, and water outside a school gives no bite.
@@ -1315,7 +1320,7 @@ Select the pump and click **Pump** or press **Space**.
 Your character walks around obstacles to the handle on the bank if needed, then pumps once.
 Moving yourself or changing the selection cancels the walk.
 Aim at the pump to select it, including its thin lever and piston.
-Aim beside it to collect water.
+Aim beside it to collect water when the shore is open. The pump draws water from below the ice all winter.
 You can also assign a worker the **Pump** job.
 The pressure gauge reads from 0 to 5 L/s.
 Each short tick is half a liter per second, the gain from one stroke.
@@ -2309,7 +2314,8 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from any version between 45 and 56 forward, back it up and set the copy's top-level `Version` to `57`. Keep exposed mine deposits and their remaining ore as saved.
+To bring a save from any version between 45 and 57 forward, back it up and set the copy's top-level `Version` to `58`. Keep exposed mine deposits and their remaining ore as saved.
+The lake starts with all ice holes closed.
 Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe. Test the copy before replacing a slot.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.

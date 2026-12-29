@@ -179,7 +179,7 @@ public sealed class FishSchools(World world) {
         var origin = world.Player;
         if (!float.IsFinite(reach) || reach <= 0 || origin.DistanceTo(at) > reach || world.Downed
             || world.Caves.Underground || world.Sheltered != 0 || world.S.Actor.SurfaceCrossing.Crossing != null
-            || WaterAt(at) is not FishingWater water) return null;
+            || WaterAt(at) is not FishingWater water || water == FishingWater.Lake && world.LakeIce.Frozen) return null;
         if (world.S.Actor.BoatId != 0) {
             if (water != FishingWater.Sea || world.S.Actor.BoatStep != BoatStep.None
                 || world.Find(world.S.Actor.BoatId)?.Boat is not { LaunchLeft: <= 0 }) return null;

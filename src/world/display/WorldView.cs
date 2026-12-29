@@ -303,6 +303,7 @@ public partial class WorldView : Node3D {
         if (t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse)
             return To3(t.Pos);
         if (World.Tunnel.Stands(t.Pos)) return To3(t.Pos, TunnelTerrain.Floor);
+        if (World.LakeIce.Frozen && Terrain.InLake(t.Pos) && !World.LakeIce.IsOpenHole(t.Pos)) return To3(t.Pos, LakeIce.Level);
         return MountainFloor(t.Pos) is float height ? To3(t.Pos, height) : StandsAt(t.Pos);
     }
 
@@ -314,7 +315,9 @@ public partial class WorldView : Node3D {
         if (state.Surface.Ready) return;
         var p = rig.Root.Position;
         var at = new Vector2(p.X, p.Z);
-        if (World.WalkingSurfaces.HeightAt(at, out _) is float height)
+        if (World.LakeIce.Frozen && Terrain.InLake(at) && !World.LakeIce.IsOpenHole(at))
+            rig.Root.Position = p with { Y = p.Y - StandsAt(at).Y + LakeIce.Level };
+        else if (World.WalkingSurfaces.HeightAt(at, out _) is float height)
             rig.Root.Position = p with { Y = p.Y - StandsAt(at).Y + height };
     }
 
@@ -1112,7 +1115,8 @@ public partial class WorldView : Node3D {
         }
         if (best != null) return World.Caves.PageOn(best) ?? best;
         if (wideTreeBase != null) { nearest = wideTreeBaseDistance; return wideTreeBase; }
-        if (!CoveredView && GroundPoint(origin, direction, 0, out var point) && Terrain.WaterRing(point) && World.Sees(point)) {
+        if (!CoveredView && GroundPoint(origin, direction, World.LakeIce.Frozen ? LakeIce.Level : 0, out var point)
+            && (Terrain.WaterRing(point) || World.LakeIce.Frozen && Terrain.InLake(point)) && World.Sees(point)) {
             foreach (var thing in World.ThingsOf(ThingKind.Water)) {
                 nearest = origin.DistanceTo(To3(point));
                 return thing;
@@ -1315,6 +1319,7 @@ public partial class WorldView : Node3D {
         ShowCaves(dt);
         SyncSeason();
         if (worldReplaced) fishNets.ResetLandings();
+        lakeIce.Sync(World.LakeIce);
         SyncThings(dt);
         if (moved) {
             ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
@@ -1466,7 +1471,9 @@ public partial class WorldView : Node3D {
         bool moving = World.Me.SurfaceCrossing.LandingMovement ?? (World.Player.DistanceSquaredTo(player.Position) > .000001f);
         ActorAction action = ActorAnimation.PlayerAction(GatheringTarget?.Kind, Gathering, moving, World.S.Backpack, World.Me.Sprinting, World.CraftRate > 0 ? HandRecipe(World.Me) : null, Fitting(GatheringTarget), World.Me.Selected);
         Thing? subject = Gathering ? GatheringTarget : null;
-        Vector2 target = GatherFacing(subject, World.Player, action);
+        int iceOrder = subject?.Kind == ThingKind.Water ? World.Me.LakeIceGatherOrder : 0;
+        if (!moving && iceOrder < 0) action = ActorAction.SteelMine;
+        Vector2 target = iceOrder != 0 ? LakeIce.Center(LakeIce.SiteOfOrder(iceOrder)) : GatherFacing(subject, World.Player, action);
         // Under a low ceiling nobody jogs.
         if (World.Caves.Low && action is ActorAction.Jog or ActorAction.Run) action = ActorAction.Walk;
         player.Wade(WadingAt(World.Me), dt);
@@ -1532,7 +1539,8 @@ public partial class WorldView : Node3D {
             player.Yaw = ActorAnimation.Yaw(FirstPersonForward, player.Yaw);
             player.Turning.Hold(player.Yaw);
         }
-        player.Mark = split == null ? Mark(subject, player, action) : LogSplitMark(player, split);
+        player.Mark = subject?.Kind == ThingKind.Water && action == ActorAction.SteelMine ? To3(target, LakeIce.Level)
+            : split == null ? Mark(subject, player, action) : LogSplitMark(player, split);
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
         PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
@@ -1597,6 +1605,7 @@ public partial class WorldView : Node3D {
             else if (atRubble || assignment?.Kind == ThingKind.Tunnel && work is ActorAction.Mine or ActorAction.SteelMine or ActorAction.Dig)
                 facing = worker.Pos + TunnelTerrain.Inward;
             else if (worker.TunnelStone && work == ActorAction.Carry) facing = worker.Pos;
+            if (assignment?.Kind == ThingKind.Water && worker.WorkState == WorkerWorkState.Gathering && World.LakeIce.HoleInReach(worker.Pos) is Vector2 gatheringHole) facing = gatheringHole;
             if (assignment is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) facing = PierSite.ConstructionTarget(assignment);
             if (assignment is { Kind: ThingKind.MountainStairs } && work is ActorAction.Hammer or ActorAction.SteelMine) facing = GatherFacing(assignment, worker.Pos);
             // A passenger looks the way the ferry's bow points: at the landing.
@@ -1650,6 +1659,7 @@ public partial class WorldView : Node3D {
                     ThingKind.Barrel when worker.WaterAction == WorkerWaterAction.Fill => To3(waterTarget.Pos) + VesselShape.BarrelSpout.Rotated(Vector3.Up, -waterTarget.Rotation),
                     ThingKind.Barrel => To3(waterTarget.Pos) + VesselShape.BarrelFillOpening.Rotated(Vector3.Up, -waterTarget.Rotation),
                     ThingKind.Farm => To3(BarrelHaul.FarmPourPoint(waterTarget, worker.FarmWaterStop)) + Vector3.Up * .03f,
+                    ThingKind.Water when World.LakeIce.HoleInReach(worker.Pos) is Vector2 hole => To3(hole, Terrain.LakeLevel),
                     ThingKind.Water => To3(Terrain.WaterPoint(worker.Pos) - (worker.Pos - Terrain.Lake).Normalized() * .45f),
                     _ => To3(waterTarget.Pos)
                 };
@@ -1810,13 +1820,16 @@ public partial class WorldView : Node3D {
                 ? (report.Valid ? report.MovingOn : landing)
                 : p.Pos.DistanceSquaredTo(state.Position) > .000001f;
             var target = World.Find(p.GatherTarget) ?? GroundHoles.AnimationTarget(p);
+            int iceOrder = target?.Kind == ThingKind.Water ? p.LakeIceGatherOrder : 0;
+            var iceAt = iceOrder != 0 ? LakeIce.Center(LakeIce.SiteOfOrder(iceOrder)) : (Vector2?)null;
             bool gathering = target != null && (HandheldSaw.Selected(target, p.Selected)
                 ? target is { HeavyOrderBy: 0, HeavyCarried: false } && HandheldSaw.DryFooting(World, p.Pos)
                     && HandheldSaw.Stand(World, target, p.Pos) is Vector2 stand && p.Pos.DistanceTo(stand) <= HandheldSaw.ServerReach
-                : p.Pos.DistanceTo(World.GatherAt(target, p.Pos)) < 2.5f);
-            var action = ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target), p.Selected);
+                : p.Pos.DistanceTo(iceAt ?? World.GatherAt(target, p.Pos)) <= (iceOrder < 0 ? LakeIce.PickReach : LakeIce.Reach));
+            var action = gathering && !moving && iceOrder < 0 ? ActorAction.SteelMine
+                : ActorAnimation.PlayerAction(target?.Kind, gathering, moving, p.Backpack, p.Sprinting, HandRecipe(p), Fitting(target), p.Selected);
             var subject = gathering ? target : null;
-            var facing = GatherFacing(subject, p.Pos, action);
+            var facing = gathering && iceAt is Vector2 hole ? hole : GatherFacing(subject, p.Pos, action);
             if (other.PulseRemaining > 0 && (!moving || ActorAnimation.SwingsOnTheMove(other.Pulse))) {
                 action = other.Pulse; facing = other.PulseTarget;
                 subject = ActorAnimation.SwingsOnTheMove(action) ? null : ThingAt(facing);
@@ -1874,7 +1887,8 @@ public partial class WorldView : Node3D {
             state.Update(at, action, facing, stopped ? 0 : dt, heavy != null || aims || split != null || (door?.Backing ?? steered),
                 ActorAnimation.SwingsOnTheMove(action) ? facing : null, playedTime: saw != null ? JointSawTime(saw, p.Id) : split?.SwingTime ?? KindlingTime(action, p),
                 paced: door == null && heavy == null ? SurfaceStep.Paced(at, null, World.ReportedCrossings.GetValueOrDefault(p.Id)) : null);
-            state.Mark = split == null ? Mark(subject, state, action) : LogSplitMark(state, split);
+            state.Mark = subject?.Kind == ThingKind.Water && action == ActorAction.SteelMine ? To3(facing, LakeIce.Level)
+                : split == null ? Mark(subject, state, action) : LogSplitMark(state, split);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
             PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
@@ -2897,8 +2911,9 @@ public partial class WorldView : Node3D {
                 if (find.Page != null) find.Page.Visible = Diary.Left(World.Me, t.Kind == ThingKind.CaveAshes ? DiaryFind.Ashes : DiaryFind.Droppings);
                 break;
             case PageProp page when t.Kind == ThingKind.FloatingPage:
-                prop.Root.Position = To3(World.Diary.At(t));
-                PageShape.Float(page, t.Id, Elapsed);
+                var drift = World.Diary.At(t);
+                prop.Root.Position = To3(drift);
+                PageShape.Float(page, t.Id, Elapsed, World.LakeIce.Frozen && !World.LakeIce.IsOpenHole(drift));
                 break;
             case PageProp page when page.Fall < PageShape.FallSeconds:
                 PageShape.Fly(page, t.Id, dt);
@@ -4016,11 +4031,20 @@ public partial class WorldView : Node3D {
         if (hovered != null) {
             float top = 0;
             foreach (var hit in HitsOf(hovered)) top = Math.Max(top, hit.Top);
-            var at = hovered.Kind == ThingKind.Water ? Terrain.WaterPoint(ToWorld(Mouse))
+            var iceAt = hovered.Kind == ThingKind.Water && World.LakeIce.Frozen ? ToWorld(Mouse, LakeIce.Level) : (Vector2?)null;
+            int iceSite = iceAt is Vector2 point ? LakeIce.SiteAt(point) : -1;
+            bool openHole = iceAt is Vector2 atPointer && World.LakeIce.IsOpenHole(atPointer);
+            bool iceTarget = openHole || LakeIce.ValidSite(iceSite) && !World.LakeIce.Open(iceSite);
+            var at = hovered.Kind == ThingKind.Water ? iceTarget ? LakeIce.Center(iceSite) : Terrain.WaterPoint(ToWorld(Mouse))
                 : hovered is { Kind: ThingKind.Pier, PierStage: PierStage.Open } ? PierSite.ToWorld(hovered, PierSite.Shed)
                 : PointerAnchor(hovered);
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
-            string title = hovered.Kind == ThingKind.Pile && InSight(hovered) ? World.PileTitle(hovered) : WorldModels.Label(World.Data, hovered);
+            string title = hovered.Kind switch {
+                ThingKind.Pile when InSight(hovered) => World.PileTitle(hovered),
+                ThingKind.Water when iceTarget && !openHole => "Break ice",
+                ThingKind.Water when World.LakeIce.Frozen && !openHole => "Lake ice",
+                _ => WorldModels.Label(World.Data, hovered),
+            };
             float ground = hovered.Kind is ThingKind.SulfurDeposit or ThingKind.SulfurQuarry ? RestsAt(hovered).Y : hovered.CaveFloor ?? 0;
             Tag(Screen(at, ground + top + .2f) - new Vector2(0, 8), title);
         }
