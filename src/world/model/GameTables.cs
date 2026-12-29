@@ -30,7 +30,7 @@ public sealed partial class GameData {
             [Water.Empty] = new() { Price = 10.5f, Buys = 1 },
             [FishingRod.Item] = new() { Price = 20, Buys = 1 },
         },
-        CratePrice = 3.15f,
+        CratePrice = 2.85f,
     };
     public Dictionary<string, int> PierMaterials { get; } = new() { ["planks"] = 100, ["stone_brick"] = 100 };
     public Dictionary<string, int> MountainStairMaterials { get; } = new() { ["stone"] = 16 };

@@ -82,7 +82,7 @@ public partial class Game {
         int before = world.DayRevenue;
         Require(world.DailyWages == 0 && BankRevenue() == ($"+{before}", Style.Warn), "With no sale today the bank must show today's coins in red, under the wages.");
         CartsReturn();
-        // A crate of 12 berries at 0.82 and the crate at 3.15 pay 12 coins.
+        // A crate of 12 berries at 0.82 and the crate at 2.85 pay 12 coins.
         await Until(() => BankRevenue() == ($"+{before + 12}", Style.Ready), "the bank showing the sale's 12 coins in green, above no wages", 2);
         RemoveThings(Hosted, t => t == sign); Drop(Hosted, Inventory.Coins, 999);
         await CloseWithEsc();
