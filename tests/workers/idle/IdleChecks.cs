@@ -21,7 +21,7 @@ internal static class IdleChecks {
 
     private static void CheckWorkerWithNothingToDoSitsAtTheNearestCampfire(GameData data) {
         var world = FundedWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks", "steel_chisel");
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts", "steel_chisel");
         world.Add(ThingKind.Signpost, new Vector2(24, 10));
         var near = world.Add(ThingKind.Campfire, new Vector2(10, 18));
         world.Add(ThingKind.Campfire, new Vector2(30, 30));
@@ -64,7 +64,7 @@ internal static class IdleChecks {
     private static void CheckCampfireBurnsWithNoWoodWhileWorkersSitAndGoesOutAfter(GameData data) {
         var world = FundedWorld(data);
         var fire = world.Add(ThingKind.Campfire, new Vector2(20, 20));
-        var bench = Bench(world, new Vector2(10, 10), "planks", "steel_chisel");
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts", "steel_chisel");
         var crafter = Staff(world, bench, JobKind.Produce);
         Require(fire.Burn == 0 && fire.Inventory["wood"] == 0, "the campfire should start out with no wood and unlit");
         Work(world, 60, () => Seated(crafter));
@@ -92,7 +92,7 @@ internal static class IdleChecks {
 
     private static void CheckWorkerWithNothingToDoWaitsAtTheTradingPost(GameData data) {
         var world = EmptyWorld(data);
-        var bench = Bench(world, new Vector2(10, 10), "planks", "steel_chisel");
+        var bench = Bench(world, new Vector2(10, 10), "wood_parts", "steel_chisel");
         var post = world.Add(ThingKind.Signpost, new Vector2(24, 10));
         var crafter = Staff(world, bench, JobKind.Produce);
         Work(world, 60, () => crafter.Pos.DistanceTo(post.Pos) < 3);

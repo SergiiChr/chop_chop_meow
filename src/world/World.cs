@@ -442,11 +442,12 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 55;
+    public int Version { get; set; } = 58;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
     public List<TradeOrder> Orders { get; set; } = new();
+    public List<GeologicalSurveyOrder> GeologicalSurveyOrders { get; set; } = new();
     /// <summary>The ferries to Town: one for each finished Pier, or one off the open shore.</summary>
     public List<FerryState> Ferries { get; set; } = new();
     public List<Wolf> Wolves { get; set; } = new();
@@ -598,6 +599,7 @@ public sealed partial class World {
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Workshops = new Workshops(this); Tunnel = new TunnelProject(this);
         SulfurQuarry = new SulfurQuarry(this);
         LandClaims = new LandClaims(this);
+        GeologicalSurveys = new GeologicalSurveys(this);
         MountainStairs = new MountainStairs(this);
         WalkingSurfaces.Add(Piers); WalkingSurfaces.Add(MountainStairs); WalkingSurfaces.Add(new VolcanoCrater(SulfurQuarry));
         Boats = new Boats(this); Ferries = new Ferries(this); Carts = new Carts(this);
@@ -650,6 +652,7 @@ public sealed partial class World {
     /// <summary>Putting buildings, yards and crates up and taking buildings down.</summary>
     public Construction Construction { get; }
     public LandClaims LandClaims { get; }
+    public GeologicalSurveys GeologicalSurveys { get; }
     public HeavyCarry HeavyCarry { get; }
     public SawingStation SawingStation { get; }
     public TemperatureRescue Rescue { get; }
@@ -3944,6 +3947,8 @@ public sealed partial class World {
         RebuildAllStacks(loaded);
         if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HandheldSaw.Valid(t) || !SawingStation.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk or ThingKind.LoosePlanks) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
+        if (!ChopChopMeow.GeologicalSurveys.Valid(loaded.GeologicalSurveyOrders, (int)(loaded.Time / Data.DaySeconds) + 1))
+            throw new InvalidOperationException("The save has invalid geological survey orders.");
         if (loaded.RatBurrows == null || loaded.RatNight < 0 || loaded.RatNight > (int)(loaded.Time / Data.DaySeconds) + 1
             || loaded.RatBurrows.Any(b => b == null || !b.Valid() || b.Id >= loaded.NextId)
             || loaded.RatBurrows.Select(b => b.Id).Distinct().Count() != loaded.RatBurrows.Count)

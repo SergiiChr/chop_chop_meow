@@ -25,6 +25,7 @@ public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte LogSplits = (byte)'n';
     public const byte Owl = (byte)'l';
     public const byte LakeIce = (byte)'L';
+    public const byte Surveys = (byte)'S';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>
@@ -63,7 +64,7 @@ public sealed class WorldUpdates {
     private static readonly JsonSerializerOptions Compact = new(GameData.Json) { WriteIndented = false };
     // Entries shared separately from the state, the fog each machine works out, the wolves inside the dens, which no window shows, and the server's saltpeter site history.
     // The clock has a small entry of its own: a guest copies a changed entry whole, and the clock changes on every update.
-    public static readonly HashSet<string> OutsideStateEntry = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.ValleyDeer), nameof(SaveState.DeerHoofprints), nameof(SaveState.Boars), nameof(SaveState.RatBurrows), nameof(SaveState.Owls), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.FishNets), nameof(SaveState.Explored), nameof(SaveState.BadlandsExplored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.FishSchoolRelocations), nameof(SaveState.UsedSaltpeterSites), nameof(SaveState.LakeIceHoles) }.ToHashSet();
+    public static readonly HashSet<string> OutsideStateEntry = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.ValleyDeer), nameof(SaveState.DeerHoofprints), nameof(SaveState.Boars), nameof(SaveState.RatBurrows), nameof(SaveState.Owls), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.FishNets), nameof(SaveState.Explored), nameof(SaveState.BadlandsExplored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.FishSchoolRelocations), nameof(SaveState.UsedSaltpeterSites), nameof(SaveState.GeologicalSurveyOrders), nameof(SaveState.LakeIceHoles) }.ToHashSet();
     // Other shared fields travel together in the state entry.
     private static readonly JsonSerializerOptions Rest = new(Compact) {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver {
@@ -137,6 +138,7 @@ public sealed class WorldUpdates {
         Keep(snapshot, new EntryKey(EntryKey.Paths, 0));
         Write(snapshot, new EntryKey(EntryKey.Sand, 0), s.StrippedSand, UpdateJson.Default.HashSetInt32);
         Write(snapshot, new EntryKey(EntryKey.FishSchoolRelocations, 0), s.FishSchoolRelocations, UpdateJson.Default.DictionaryInt32FishSchoolRelocation);
+        Write(snapshot, new EntryKey(EntryKey.Surveys, 0), s.GeologicalSurveyOrders, UpdateJson.Default.ListGeologicalSurveyOrder);
         if (s.LogSplits.Count > 0) Write(snapshot, new EntryKey(EntryKey.LogSplits, 0), s.LogSplits, UpdateJson.Default.ListLogSplit);
         if (s.LakeIceHoles is { Count: > 0 } holes) Write(snapshot, new EntryKey(EntryKey.LakeIce, 0), holes, UpdateJson.Default.HashSetInt32);
         Write(snapshot, new EntryKey(EntryKey.Pipes, 0), s.SteelPipes, UpdateJson.Default.DictionaryInt32PipeTile);

@@ -23,7 +23,7 @@ internal static class MedicalLeaveChecks {
         var worker = world.Hire(post);
         Require(worker != null, "The post must hire a worker for the paid medical leave check.");
         UntilAshore(world, worker);
-        var bench = Bench(world, post.Pos + Vector2.Right * 5, "planks", "stone_chisel");
+        var bench = Bench(world, post.Pos + Vector2.Right * 5, "wood_parts", "stone_chisel");
         world.SetDuty(worker, bench, JobKind.Produce, true);
         world.SetDuty(worker, post, JobKind.Deliveries, true);
         string jobs = JobsText(worker);
@@ -46,8 +46,8 @@ internal static class MedicalLeaveChecks {
         UntilAshore(world, worker);
         Require(JobsText(worker) == jobs && world.OnDuty(worker), "The returning worker must be back on duty with the same job list.");
         bench.Inventory.Add("wood", 1);
-        Work(world, 100, () => bench.Inventory["planks"] > 0);
-        Require(bench.Inventory["planks"] == 4, "The returning worker must pick up their former production job and make a batch of planks.");
+        Work(world, 100, () => bench.Inventory["wood_parts"] > 0);
+        Require(bench.Inventory["wood_parts"] == 2, "The returning worker must pick up their former production job and make a batch of Wood parts.");
     }
 
     private static void CheckOnlyWholeTenPointHealthLossesCount(GameData data) {

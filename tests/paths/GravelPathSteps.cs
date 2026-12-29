@@ -46,7 +46,7 @@ internal static class GravelPathSteps {
     public static (World World, Worker Worker) WorkerSentAlongARow(GameData data, Vector2I from, int tiles, int benchAfter) {
         var world = WorldSteps.WorkDay(data);
         LayRow(world, from, tiles);
-        var bench = WorkerSteps.Bench(world, from + new Vector2(benchAfter, 0), "planks", "stone_chisel");
+        var bench = WorkerSteps.Bench(world, from + new Vector2(benchAfter, 0), "wood_parts", "stone_chisel");
         bench.Inventory.Add("wood", 4);
         var worker = AddWorker(world, from);
         worker.Wage = 18;

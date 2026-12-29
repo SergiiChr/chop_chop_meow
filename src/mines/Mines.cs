@@ -97,8 +97,13 @@ public sealed class Mines(World world) {
     }
 
     internal bool HasExposedOre(Thing mine) {
-        foreach (var deposit in world.ThingsOf(Cliff.Nearest(mine.Pos).Ore))
-            if (deposit.MineDepositOf == mine.Id && deposit.Remaining > 0) return true;
+        var cliff = Cliff.Nearest(mine.Pos);
+        if (HasExposedOre(mine.Id, cliff.Ore)) return true;
+        return cliff.DeepOre is ThingKind deepOre && HasExposedOre(mine.Id, deepOre);
+    }
+
+    private bool HasExposedOre(int mineId, ThingKind ore) {
+        foreach (var deposit in world.ThingsOf(ore)) if (deposit.MineDepositOf == mineId && deposit.Remaining > 0) return true;
         return false;
     }
 

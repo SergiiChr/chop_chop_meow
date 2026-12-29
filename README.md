@@ -80,6 +80,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-play roost1` | Start at the campfire room's bat roost. `roost2` starts at the inland bat roost. Add `--cave-first-person --cave-look-up 65` to look up at the ceiling from the player's eyes. `--bat-nights 8` runs eight dawns before opening the view and reports the valley's bat population and new saltpeter deposits at each dawn. `--bat-logged` clears its trees before the first of those dawns. `--cave-play salt-new` starts beside the last new deposit with a pickaxe. |
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
 | `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
+| `--showcase --geological-survey order` | Open Land ownership in the Badlands to try a paid survey and a claim purchase with fixture coins. Use `--geological-survey report` to add a published report in Valley Zone 1. |
 | `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast den` starts at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--strike` starts with the charge unlit and has the player squat by it and light it with flint and steel, `--panel` opens the charge's panel and `--blast-near` stands the player in reach |
 | `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across. |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
@@ -776,7 +777,7 @@ A leaf spot holds one or two acorns and replaces one every ten in-game days unti
 
 ## Progression
 
-The opening progression prioritizes water, shelter and fire, then hand gathering with the starting steel axe: chisel, planks, mallet, bench and crates; sell berries at a trading post for the first pickaxe; then work toward steel.
+In a new settlement, secure water, shelter and fire first. Fell a tree with the starting axe, cut its fallen trunk into Logs and split a grounded Log into Wood. Build a Crafting bench from split Wood. Knap a Stone chisel to carve Wood parts for a Wooden mallet, then use the mallet at the bench to make Wood crates. Fill the crates with berries and sell them at the Trading post. Buy a handheld saw for Wood planks or a steel pickaxe to start mining.
 
 ### Buildings
 
@@ -799,7 +800,7 @@ The overhead camera lifts the roof while you stand under it so you can see and s
 | Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
 | Trading post | 10 wood, 4 stone |
-| Crafting bench | 10 planks |
+| Crafting bench | 10 Wood |
 | Tool station | 8 planks, 4 stone |
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
@@ -896,7 +897,7 @@ the mortar: walking stands you up and pauses it until you stop.
 Recipes are grouped by what they make; one that needs a tool you do not carry names it on its card.
 
 A stone chisel takes 2 stone and no tool.
-With a chisel you carve planks (1 wood → 4), wood parts (1 wood → 2), a wooden mallet and torches (3 wood).
+With a chisel you carve Wood parts (1 Wood → 2), a Wooden mallet (1 Wood part) and torches (3 Wood).
 
 ### Recipe map
 
@@ -941,15 +942,15 @@ An item discovered while the map is open reveals its name and icon without reope
 
 ### Crafting bench
 
-The crafting bench costs 10 planks, works twice as fast and must be worked like the anvil, by you or an assigned worker.
+The rough-hewn Crafting bench costs 10 Wood. It works twice as fast as hand crafting and needs you or an assigned worker.
 It has a chisel slot, a hammer slot and a mortar slot, and a slotted tool's speed multiplies its rate.
 You can also work the bench with a tool from your backpack, and the faster of that and the slotted one counts; a worker needs the tool slotted.
 
-It makes what the menu's chisel makes (planks, wood parts, the mallet, torches and the mortar), plus these, all with any hammer:
+Use a chisel to carve Wood parts, a Wooden mallet, torches or a mortar. Use a hammer for these recipes:
 
 | Recipe | Takes |
 | --- | --- |
-| Crate | 6 planks |
+| Wood crate | 6 Wood |
 | Steel axe, pickaxe, shovel, hammer | see Steel tools below |
 | Steel chisel | 1 steel part + 1 wood part |
 | Rake | 1 steel part + 2 wood parts |
@@ -1252,6 +1253,7 @@ To make Wood planks, buy a handheld saw from the Trading post and take it from t
 For a review with separate, disposable save slots, run `./build.py play -- --sawing-station-preview --file-prefix sawing-review-`.
 The preview makes the plan available without a material cost.
 With the preview off, the plan stays out of Building plans and the Recipe map. A saved hotbar binding is unavailable until the preview is enabled again.
+With the preview on, the Wood planks entry in the Recipe map also links to the Sawing station.
 Turn it to leave dry, level ground at both ends and space beside the feed rollers.
 
 Select a whole Log and choose **Carry with a worker** or **Send two workers**, then select the Sawing station.
@@ -1492,6 +1494,13 @@ The bank pays first and any remaining cost comes from the buyer's backpack.
 Once bought, the claim shows **Your land** and everyone in the settlement can build there.
 Unexplored ground hides claim boundaries and details. Explored ground, purchased claims and the badge stay available when you save and return.
 
+### Geological survey
+
+Switch the Land ownership map to **Geological survey** and select an explored part of a survey zone. Each zone covers a quarter of a claim, including claims that still belong to the state.
+**Order survey** costs 100 coins from the settlement bank first, then from your backpack. The map shows the survey as pending until its report is published. Everyone in the settlement can read a published report by selecting its zone again.
+The order requires survey delivery to be available. The standalone map shows the price and leaves ordering disabled until the geologist visit is available.
+Numbered map markers show the mine entrances. The report gives the maximum recoverable amount of each ore inside each mine, based on its original reserves. A zone with no mine sites says so.
+
 ### Build a tunnel
 
 Timed building jobs show the total working days for one builder above a bar that fills as the crew works.
@@ -1658,7 +1667,7 @@ A cart rolls round buildings and takes a Pier's stairs. One with no way through 
 Coins are a backpack item that stacks to 1000.
 Town orders are paid from carried coins. Hiring and land claims are paid from the bank first, then carried coins.
 
-Sale proceeds land in the wage slot between the input and output boxes, which holds any number of coins.
+Sale proceeds land in the **Bank** at the top left of the screen. Stand beside a Trading post and Shift-click the Bank's coin slot to take the sale proceeds into your backpack and use them for purchases.
 Daily wages are paid from the wage slot first and then from your backpack.
 The slot only holds coins, and you can move coins in or out by hand.
 
@@ -1781,6 +1790,7 @@ Workers fetch their hammer or pickaxe from a tool station.
 Once the frame is fitted, hold the right mouse button on the rock face with a pickaxe or assign up to three workers to Mine.
 Each piece of stone opens another quarter metre of passage until it reaches 30 metres from the entrance.
 As the face advances, it exposes individual ore deposits along the sides of the passage.
+The two inland iron and coal mines share both ores deep in the rock as you open new layers. Already exposed deposits keep their ore.
 Work each exposed deposit with a pickaxe to take ore into your backpack, or assign a worker to gather it and carry it to accepting storage.
 Once the passage is fully excavated and those deposits are spent, the mine is exhausted.
 You can follow the face as it moves. The mine panel shows the length of the passage, its stone output, and a lit hard hat for each miner at the face.
@@ -2304,7 +2314,9 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from any version between 45 and 54 forward, back it up and set the copy's top-level `Version` to `55`. The lake starts with all ice holes closed.
+To bring a save from any version between 45 and 57 forward, back it up and set the copy's top-level `Version` to `58`. Keep exposed mine deposits and their remaining ore as saved.
+The lake starts with all ice holes closed.
+Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe. Test the copy before replacing a slot.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

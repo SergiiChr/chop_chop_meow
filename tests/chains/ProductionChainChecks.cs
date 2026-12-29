@@ -21,7 +21,7 @@ public static class ProductionChainChecks {
         var site = new ChainSite(world);
         var meat = site.AddSettlement(Products);
         site.AddGatherers();
-        site.AddCrateBenches();
+        site.AddCrateBench();
         site.AddCannedStewChain();
         var farms = site.AddBreadChain();
         site.AddSteelPickChain();

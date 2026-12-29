@@ -203,8 +203,8 @@ public static class TradeChecks {
         UntilCartsReturn(world);
         int paid = sign.Wages![Inventory.Coins] + sign.Output[Inventory.Coins];
         Require(world.Coins + paid < 20000, "buying tools and selling them straight back must lose coins");
-        // 12 axes at 39 coins and the crate at 3.15, rounded down.
-        Require(paid == 471, $"a sale should pay every unit of a crate at the pre-sale price: {paid} coins");
+        // 12 axes at 39 coins and the crate at 2.85, rounded down.
+        Require(paid == 470, $"a sale should pay every unit of a crate at the pre-sale price: {paid} coins");
     }
 
     private static void CheckTownSellsSeedsAndFertilizerByTheCrate(GameData data) {
@@ -264,15 +264,15 @@ public static class TradeChecks {
         // Donated goods ride along for nothing: the crate alone is paid for.
         world.Transfer(world.Backpack, sign.Inventory, chisel, 1);
         Require(world.Sell(sign), "a cart should take a crate of goods Town does not buy");
-        Require(world.Orders.Last().Value == 3, "donated goods should pay nothing beyond the crate");
+        Require(world.Orders.Last().Value == (int)data.Market.CratePrice, "donated goods should pay nothing beyond the crate");
         var said = new List<string>(); world.Notify = said.Add;
         UntilCartsReturn(world);
         Require(said.Any(m => m.EndsWith("Donated 1 Steel chisel.")), "the returning cart should say what was donated");
         SetCoins(world, 1000);
         Require(world.Buy(sign, "canned_meat_stew", 2), "boxed goods should be bought from the post");
         Require(world.Orders.Last().Crates == 2, "boxed goods should be bought by the crate");
-        // A crate of 12 at 12.15 each plus its crate at 3.15 is 148.95; a quarter more, rounded up, is 187.
-        Require(world.Coins == 1000 - 2 * 187, "boxed goods should cost the crate price");
+        // A crate of 12 at 12.15 each plus its crate at 2.85 is 148.65; a quarter more, rounded up, is 186.
+        Require(world.Coins == 1000 - 2 * 186, "boxed goods should cost the crate price");
         Require(world.LotPrice("canned_meat_stew") > data.Market.Buys["canned_meat_stew"] * world.UnitPrice("canned_meat_stew", false), "a bought crate costs more than its contents would sell for");
         UntilCartsReturn(world);
         var bought = sign.Output!.Items.Keys.Where(World.IsCrate).ToList();
