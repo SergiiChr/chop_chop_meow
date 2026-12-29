@@ -138,20 +138,32 @@ internal static class GeologicalSurveyChecks {
         OrderGeologicalSurvey(world);
         RunUntilDawn(world);
         var campsite = world.GeologicalSurveys.Tent!.Value;
+        var entrance = world.GeologicalSurveys.Outside!.Pos;
         world.Player = campsite + Vector2.Right * 2;
         Give(world, "wood", 24);
+        Give(world, "stone", 4);
 
         Require(world.Construction.Build(ThingKind.Chest, campsite) == null && world.Backpack["wood"] == 24,
             "trying to build inside the visitor's tent must leave it intact and cost nothing");
         Vector2 edge = campsite + Vector2.Left * (GeologistVisit.TentHalfWidth + .2f);
         Require(world.Construction.Build(ThingKind.Chest, edge) == null && world.Backpack["wood"] == 24,
             "a building outside the tent with an overlapping footprint must also be refused");
-        Require(world.Construction.Build(ThingKind.Chest, campsite + Vector2.Down * 2.5f) != null,
-            "a building clear of the tent and within reach must still be allowed");
+        Require(world.Construction.Build(ThingKind.Campfire, entrance.Round()) == null
+            && world.Backpack["wood"] == 24 && world.Backpack["stone"] == 4,
+            "placing a campfire at the geologist's standing point must be refused without spending materials");
+        Require(world.Construction.Build(ThingKind.Campfire, campsite + Vector2.Down * 3) != null && world.Protected(entrance),
+            "a campfire clear of the visitor must still be buildable and protect the tent");
 
         RunUntilDawn(world);
         Require(world.Construction.Build(ThingKind.Chest, campsite) != null,
             "the geologist's departure must make the ground where the tent stood buildable again");
+
+        var campWithFire = EmptyWorld(data);
+        campWithFire.Add(ThingKind.Campfire, entrance.Round());
+        OrderGeologicalSurvey(campWithFire);
+        RunUntilDawn(campWithFire);
+        Require(campWithFire.GeologicalSurveys.Tent is { } newCampsite && newCampsite != campsite,
+            "the geologist must choose a different campsite when an existing campfire would overlap the entrance");
     }
 
     private static void CheckAWolfKillingTheGeologistFailsTheVisitAndRaisesThePriceTemporarily(GameData data) {

@@ -115,10 +115,17 @@ public sealed class GeologicalSurveys(World world) {
         return origin;
     }
 
-    private bool Fits(Vector2 at) => Terrain.LevelGroundAround(at) && world.CanStandDry(at)
-        && world.CanStandDry(at + new Vector2(-TentHalfWidth, -TentHalfLength)) && world.CanStandDry(at + new Vector2(TentHalfWidth, -TentHalfLength))
-        && world.CanStandDry(at + new Vector2(-TentHalfWidth, TentHalfLength)) && world.CanStandDry(at + new Vector2(TentHalfWidth, TentHalfLength))
-        && world.CanStandDry(at + Vector2.Down * TentDoor);
+    private bool Fits(Vector2 at) {
+        var entrance = at + Vector2.Down * TentDoor;
+        if (!Terrain.LevelGroundAround(at) || !world.CanStandDry(at) || !world.CanStandDry(entrance)
+            || !world.CanStandDry(at + new Vector2(-TentHalfWidth, -TentHalfLength)) || !world.CanStandDry(at + new Vector2(TentHalfWidth, -TentHalfLength))
+            || !world.CanStandDry(at + new Vector2(-TentHalfWidth, TentHalfLength)) || !world.CanStandDry(at + new Vector2(TentHalfWidth, TentHalfLength))) return false;
+        // Campfires are walkable but the geologist stays at the entrance for the visit.
+        float clearance = World.Footprint(ThingKind.Campfire) + CaveMap.BodyRadius;
+        foreach (var fire in world.ThingsOf(ThingKind.Campfire))
+            if (fire.CaveFloor == null && fire.Pos.DistanceSquaredTo(entrance) < clearance * clearance) return false;
+        return true;
+    }
 
     internal void Died(Worker geologist) {
         if (Visit.Geologist != geologist || Pending is not GeologicalSurveyOrder order) return;

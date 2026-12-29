@@ -239,6 +239,7 @@ public sealed class Construction(World world) {
 
     private bool OverlapsGeologistTent(ThingKind kind, Vector2 at, float rotation) {
         if (world.GeologicalSurveys.Tent is not Vector2 center) return false;
+        if (NearApproach(kind, at, rotation, center + Vector2.Down * GeologistVisit.TentDoor)) return true;
         var half = new Vector2(GeologistVisit.TentHalfWidth, GeologistVisit.TentHalfLength);
         var area = new Rect2(center - half, half * 2).Grow(.1f);
         if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, area);

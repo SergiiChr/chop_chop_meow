@@ -3236,7 +3236,7 @@ The order command checks the chosen point against the server's exploration map. 
 `GeologicalSurveys.Order` checks that the quote still matches and the settlement has room for a pending order before spending coins from the bank, then the acting player's backpack.
 `GeologicalSurveyOrder` records the zone, day, paid price and outcome. A pending order activates **Accommodate the geologist**.
 On the next dawn the geologist takes an offered cabin if it is unlocked and still has room. While the geologist is inside, they use one of its places. Otherwise they pitch a tent near the starting camp. The settlement can offer an available cabin after the tent goes up.
-An unoccupied wolf may hunt the geologist outside the cabin. Campfire light deters wolves under the same rules as for players. Construction leaves the geologist's tent clear for as long as it stands.
+An unoccupied wolf may hunt the geologist outside the cabin. Campfire light deters wolves under the same rules as for players. Construction leaves the tent and its entrance clear for as long as the tent stands. The geologist places the tent so their standing point at the entrance clears existing campfires.
 `GeologicalSurveys.Publish` marks the matching pending order published on the following dawn if the geologist survives. A death fails the order and starts any configured surcharge from that day. A failed zone can be ordered again.
 The server saves the geologist's lodging, health and most recent loss and sends the visit with the order records. The base quote is 100 coins.
 `GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
