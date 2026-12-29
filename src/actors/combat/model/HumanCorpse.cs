@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace ChopChopMeow;
 
 /// <summary>
-/// The appearance and timing of a player or worker's corpse.
+/// The appearance and timing of a person's corpse.
 /// <paramref name="FallYaw"/> is the way they fell from the ground's X axis toward its Y axis, in radians.
 /// <paramref name="DiedAt"/> is world time at death.
 /// <paramref name="VisibleAfter"/> delays drawing a corpse while the original actor is still shown lying there.
@@ -18,5 +18,5 @@ public readonly record struct HumanCorpse(HumanCorpseKind Kind, int Shirt, float
     internal bool ImpalePlaying(float now) => ImpalingStag > 0 && now - DiedAt < DeerDefense.ImpaleSeconds;
 }
 
-public enum HumanCorpseKind { Player, Worker }
+public enum HumanCorpseKind { Player, Worker, Geologist }
 public enum HumanCorpseStart { Standing, Seated, Prone }

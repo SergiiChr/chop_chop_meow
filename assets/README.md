@@ -227,7 +227,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 ### People and animals
 
 - `src/actors/display/HumanShape.cs` — the common neutral torso and continuous skinned limb profiles for players,
-  workers and couriers. It shares five neutral mesh resources (hips, torso, leg, left arm and right arm) across all
+  workers, couriers and the geologist. It shares five neutral mesh resources (hips, torso, leg, left arm and right arm) across all
   human roles and player shirt colors. Each actor keeps its own skeletons and pose. Cached three-color texture palettes
   preserve sleeve/skin, trousers/boots and sole transitions using the fade-compatible StandardMaterial3D path.
   It also holds the dancers' shared slim build, with a shaped face, defined shoulders, tapered arms, rounded thighs,
@@ -238,6 +238,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   `JoinedTrunk` holds the trunk's rings and where the limbs meet them.
 - `src/ActorShape.cs` — profile, skinning and curved strap builders. Outfit colors use cached palette materials rather than duplicating body geometry. These meshes are cached across actors while each rig poses its own joints.
 - `CourierShape` — fits a reflective hi-vis vest and curved cap to the same core, with the common face details.
+- `src/geological_surveys/display/GeologistShape.cs` — a broad felt field hat with a leather band, a short beard and a teal canvas satchel slung over the rust-red shirt. Leather loops secure the rolled map and rock hammer to the satchel.
 - `RatModel` shares low-poly body and tail meshes with separate paws for the running gait and a head for feeding.
   `RatBurrowModel` makes the bare earth rim and shaded opening, which shrink together after the resident leaves.
 - `OwlModel` uses broad, jointed wings, a pale face and a short tail fan. The feet swing forward as the owl reaches a rat, and the wings flap as it climbs away.

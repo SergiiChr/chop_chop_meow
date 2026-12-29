@@ -188,6 +188,15 @@ internal static class GeologicalSurveyChecks {
         var resumed = EmptyWorld(data);
         resumed.Deserialize(world.Serialize());
         Require(resumed.GeologicalSurveys.Surcharge == (25, 4L), "retrying and reloading must retain the surcharge");
+        var remains = resumed.Things.Single(thing => thing.HumanCorpse?.ActorId == geologist.Id);
+        RequireReadsBackAs(new WorldUpdates().Capture(resumed), new EntryKey(EntryKey.Thing, remains.Id), remains);
+        var body = (HumanCorpseProp)WorldModels.Build(remains);
+        try {
+            float width = ModelSteps.AllMeshes(body.Rig.Head).Max(part => part.Mesh!.GetAabb().Size.X);
+            Require(width > .4f, $"the geologist should still wear the broad field hat after a fatal bite and reload, found {width:0.00} m");
+            int triangles = ModelSteps.Triangles(body.Rig.Root, visibleOnly: true);
+            Require(triangles <= 5000, $"the geologist and worn equipment should fit the person budget, found {triangles} triangles");
+        } finally { body.Root.Free(); }
         RunUntilDawn(resumed);
         Require(resumed.GeologicalSurveys.Price == 125 && resumed.GeologicalSurveys.Report(order.ZoneId).Length == 0,
             "the surcharge and withheld report must remain the morning after the loss");
@@ -206,6 +215,8 @@ internal static class GeologicalSurveyChecks {
         ExplosiveSteps.SetOff(world, charge, Terrain.Spawn + Vector2.Down * 6);
         Require(world.GeologicalSurveys.At(order.ZoneId) is { Failed: true } && world.GeologicalSurveys.Visit.LastFailureDay == world.Day,
             "a lethal blast should fail the survey even when the geologist is in a cabin");
+        Require(world.Explosives.Recent.Single().Victims.Any(victim => victim.Kind == BlastVictimKind.Geologist),
+            "the blast must show the geologist in their own clothes");
         RunUntilDawn(world);
         Require(world.GeologicalSurveys.Report(order.ZoneId).Length == 0, "the failed visit cannot publish at dawn");
     }

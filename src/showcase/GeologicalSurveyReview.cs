@@ -28,12 +28,27 @@ internal partial class GeologicalSurveyReview : Node {
         var post = world.Add(ThingKind.Signpost, Terrain.Spawn + new Vector2(2, 2));
         post.Wages!.Add(Inventory.Coins, 60);
         world.S.Backpack.Add(Inventory.Coins, IsVisit(scene) ? fee * 2 : LandClaims.At(badlands)!.Price + fee);
-        if (scene == "report") {
+        if (scene is "report" or "geologist") {
             if (!world.GeologicalSurveys.Order(world.Player, fee)) throw new InvalidOperationException("Could not order the review survey.");
-            for (int dawn = 1; dawn <= 2; dawn++) {
-                world.S.Time = world.Data.DaySeconds * dawn - .25f;
-                world.Tick(.25f, sleeping: true);
+            world.S.Time = world.Data.DaySeconds - .25f;
+            world.Tick(.25f, sleeping: true);
+            if (scene == "geologist") {
+                // Keep the low camera angles clear of the trees between the lens and the tent.
+                var at = world.GeologicalSurveys.Outside!.Pos;
+                world.S.Things.RemoveAll(ThingKind.Tree, tree => tree.Pos.DistanceTo(at) < 24);
+                world.Player = Terrain.Spawn;
+                world.Look();
+                world.S.Time = world.Data.DaySeconds * (1 + Launch.Number("--day-phase", .25f));
+                view.CameraOn = at;
+                view.ReviewPlayerHidden = true;
+                view.ReviewCameraLift = .85f;
+                view.Zoom = Launch.Number("--zoom", 4);
+                view.CameraPitch = Launch.Number("--camera-pitch", 22);
+                view.CameraTurn = Launch.Number("--camera-turn", -72);
+                return;
             }
+            world.S.Time = world.Data.DaySeconds * 2 - .25f;
+            world.Tick(.25f, sleeping: true);
             if (world.GeologicalSurveys.Pending != null) throw new InvalidOperationException("Could not stage the geological survey report.");
         }
         if (!IsVisit(scene)) { world.Player = badlands; return; }

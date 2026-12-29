@@ -105,7 +105,11 @@ internal sealed class HumanCorpseProp : Prop {
     internal HumanCorpseProp(Thing thing) {
         var corpse = thing.HumanCorpse;
         string? shirt = corpse is { Kind: HumanCorpseKind.Player } player ? WorldView.Shirts[player.Shirt] : null;
-        var skin = shirt != null ? ActorSkin.Player : ActorSkin.Worker;
+        var skin = corpse?.Kind switch {
+            HumanCorpseKind.Player => ActorSkin.Player,
+            HumanCorpseKind.Geologist => ActorSkin.Geologist,
+            _ => ActorSkin.Worker
+        };
         lostHands = corpse?.Wound == Wound.BothHands;
         impaled = corpse is { ImpalingStag: > 0 };
         rig = new ActorRig(skin, shirt, lostHands);

@@ -1572,11 +1572,14 @@ public partial class WorldView : Node3D {
         int people = workers.Count + (geologist == null ? 0 : 1);
         for (int i = 0; i < people; i++) {
             var worker = i < workers.Count ? workers[i] : geologist!;
-            if (!crew.TryGetValue(worker.Id, out var entry)) {
-                var rig = new ActorRig(ActorSkin.Worker);
+            var skin = worker == geologist ? ActorSkin.Geologist : ActorSkin.Worker;
+            // Loading another settlement can give the same id to a different person.
+            if (!crew.TryGetValue(worker.Id, out var entry) || entry.Rig.Skin != skin) {
+                entry.Rig?.Root.QueueFree();
+                var rig = new ActorRig(skin);
                 entry = (rig, new ActorState { Position = worker.Pos }, new TunnelCrewView(rig), new SulfurQuarryCrewView(rig));
                 CaveMouthLight.Receive(rig.Root);
-                scene.AddChild(entry.Rig.Root); crew.Add(worker.Id, entry);
+                scene.AddChild(entry.Rig.Root); crew[worker.Id] = entry;
             }
             var state = entry.State;
             if (worldReplaced) { state.Surface = default; entry.Tunnel.Reset(); }
@@ -3314,7 +3317,7 @@ public partial class WorldView : Node3D {
     }
 
     private readonly List<Thing> structures = new();
-    /// <summary>Trees in front of the player, a worker or a structure turn see-through instead of hiding them.</summary>
+    /// <summary>Trees in front of a person or a structure turn see-through instead of hiding them.</summary>
     private void FadeCanopies(float dt) {
         // The film's camera stands among the trees, where nothing needs seeing through.
         if (filming || FirstPerson) return;
@@ -3336,6 +3339,7 @@ public partial class WorldView : Node3D {
 
     private bool CoversSomething(Thing tree, float ppu) {
         if (!World.Dead && TreeCoversPerson(tree, World.Player, ppu)) return true;
+        if (World.GeologicalSurveys.Outside is Worker geologist && World.Sees(geologist) && TreeCoversPerson(tree, geologist.Pos, ppu)) return true;
         foreach (var w in World.Workers) if (World.Sees(w) && TreeCoversPerson(tree, w.Pos, ppu)) return true;
         foreach (var p in World.Players) if (p != World.Me && p.RespawnIn <= 0 && World.Sees(p.Pos) && TreeCoversPerson(tree, p.Pos, ppu)) return true;
         foreach (var o in structures) if (Covers(tree, o, ppu)) return true;

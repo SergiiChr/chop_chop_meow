@@ -14,10 +14,11 @@ internal sealed class CombatCorpses(World world) {
             new HumanCorpse(HumanCorpseKind.Player, victim.Shirt, fallToward.Angle(), world.Time, visibleAfter, start, victim.Id, wound, impalingStag));
 
     internal Thing Leave(Worker victim, Vector2 fallToward, Wound wound = Wound.None) {
+        var kind = victim == world.GeologicalSurveys.Visit.Geologist ? HumanCorpseKind.Geologist : HumanCorpseKind.Worker;
         var start = victim.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching
             ? HumanCorpseStart.Seated : HumanCorpseStart.Standing;
         return Leave(victim.Pos, null,
-            new HumanCorpse(HumanCorpseKind.Worker, 0, fallToward.Angle(), world.Time, Start: start, ActorId: victim.Id, Wound: wound));
+            new HumanCorpse(kind, 0, fallToward.Angle(), world.Time, Start: start, ActorId: victim.Id, Wound: wound));
     }
 
     private Thing Leave(Vector2 at, float? floor, HumanCorpse body) {
@@ -101,7 +102,7 @@ internal sealed class CombatCorpses(World world) {
             body.Kind != HumanCorpseKind.Player || thing.CaveFloor != null || body.VisibleAfter != 0 || body.Wound != Wound.None)) return false;
         return body.Kind switch {
             HumanCorpseKind.Player => body.Shirt is >= 0 and < 4,
-            HumanCorpseKind.Worker => body.Shirt == 0 && body.VisibleAfter == 0 && thing.CaveFloor == null && body.Wound != Wound.BothHands,
+            HumanCorpseKind.Worker or HumanCorpseKind.Geologist => body.Shirt == 0 && body.VisibleAfter == 0 && thing.CaveFloor == null && body.Wound != Wound.BothHands,
             _ => false
         };
     }
