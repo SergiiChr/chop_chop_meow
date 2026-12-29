@@ -90,7 +90,11 @@ public sealed class LakeIce {
     internal void Refreeze() {
         if (world.S.LakeIceHoles == null) return;
         world.S.LakeIceHoles = null;
-        foreach (var player in world.Players) if (player.LakeIceGatherOrder != 0) player.GatherClock = 0;
+        foreach (var player in world.Players) {
+            if (player.LakeIceGatherOrder != 0) player.GatherClock = 0;
+            if (player.FishingCast is { Water: FishingWater.Lake }) player.FishingCast = null;
+            if (player.FishingCatch is { Water: FishingWater.Lake }) player.FishingCatch = null;
+        }
     }
 
     private void OnSeasonChanged(Season season) {

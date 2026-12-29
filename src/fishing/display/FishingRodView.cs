@@ -93,7 +93,8 @@ internal sealed class FishingRodView {
         var direction = Direction(forward, pitch);
         var tip = PoseRod(forward, direction, grip);
 
-        var at = fighting ? cast.At + delta.Normalized().Rotated(Mathf.Pi / 2) * (.24f * MathF.Sin(time * 22)) : cast.At;
+        bool throughIce = cast.Water == FishingWater.Lake && world.LakeIce.Frozen;
+        var at = fighting && !throughIce ? cast.At + delta.Normalized().Rotated(Mathf.Pi / 2) * (.24f * MathF.Sin(time * 22)) : cast.At;
         float level = WaterLevel(world, cast.Water, at);
         float bob = cast.Stage == FishingStage.Bite ? BiteBob(time) : .14f + .025f * MathF.Sin(time * 5);
         var contact = new Vector3(at.X, level + WaterContact, at.Y);
@@ -136,8 +137,9 @@ internal sealed class FishingRodView {
         float level = WaterLevel(world, caught.Water, caught.At);
         var water = new Vector3(caught.X, level + BiteBob(caught.StartedAt), caught.Y);
         var lifted = tip - Vector3.Up * .42f;
-        var end = water.Lerp(lifted with { Y = water.Y }, Mathf.SmoothStep(0, .88f, age));
-        end.Y = Mathf.Lerp(water.Y, lifted.Y, Mathf.SmoothStep(.38f, .98f, age));
+        bool throughIce = caught.Water == FishingWater.Lake && world.LakeIce.Frozen;
+        var end = water.Lerp(lifted with { Y = water.Y }, Mathf.SmoothStep(throughIce ? .58f : 0, .88f, age));
+        end.Y = Mathf.Lerp(water.Y, lifted.Y, throughIce ? Mathf.SmoothStep(.12f, .57f, age) : Mathf.SmoothStep(.38f, .98f, age));
         end = end.Lerp(grip + forward * .08f, Mathf.SmoothStep(1.05f, FishingCatch.Seconds, age));
         floatBody.GlobalPosition = end;
         floatBody.Show(); line.Show(); worm.Hide(); firebug.Hide();

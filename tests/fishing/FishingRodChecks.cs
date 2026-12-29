@@ -14,6 +14,8 @@ internal static class FishingRodChecks {
         Test(CheckOneRopeMakesFiveLengthsOfLine, data);
         Test(CheckTheRodHoldsOneKindOfLure, data);
         Test(CheckLureAndBiteTiming, data);
+        Test(CheckThePlayerCatchesFishThroughAnIceHole, data);
+        Test(CheckDawnEndsACastThroughAnIceHole, data);
         Test(CheckLakeCastingResumesAtThaw, data);
         Test(CheckASuccessfulReelAwardsOneFishAndClearsTheCatch, data);
         Test(CheckTheSameRodStaysSnappedThroughStorageAndLoading, data);
@@ -107,6 +109,44 @@ internal static class FishingRodChecks {
         Require(!world.FishingRod.Reel() && world.Backpack[FishingRod.RawFish] == 0, "the bite should get away when the time runs out");
     }
 
+    private static void CheckThePlayerCatchesFishThroughAnIceHole(GameData data) {
+        var world = FishingRodSteps.OnWinterLake(data, out var hole);
+        string rod = world.InHand;
+        FishingRodSteps.LoadWorms(world, 3);
+        Require(!world.FishingRod.CastAt(hole) && world.FishingRod.LoadedLure(rod).Count == 3,
+            "solid ice over the school should reject the cast without spending a worm");
+        FishingRodSteps.BreakIceOverSchool(world, hole);
+        var rim = hole + Vector2.Right * .46f;
+        Require(!world.FishingRod.CastAt(rim) && world.FishingRod.LoadedLure(rod).Count == 3,
+            "solid ice beside the opening should reject the cast without spending a worm");
+        FishingRodSteps.CastAndWaitForBite(world, hole);
+        Require(world.FishingRod.Reel() && world.Backpack[FishingRod.RawFish] == 1 && world.FishingRod.LoadedLure(rod).Count == 2,
+            "reeling during a bite through the ice should yield one Raw fish and use one worm");
+
+        string save = world.Serialize();
+        RunUntilDawn(world);
+        Require(!world.LakeIce.IsOpenHole(hole), "the original hole should close before the save is loaded");
+        world.Deserialize(save);
+        Require(world.LakeIce.IsOpenHole(hole) && world.FishingRod.Cast == null && world.Me.FishingCatch == null
+            && world.Backpack[FishingRod.RawFish] == 1 && world.FishingRod.LoadedLure(rod).Count == 2,
+            "loading should restore the hole, catch and remaining worms without replaying the reel");
+        Require(world.FishingRod.CastAt(hole), "the restored ice hole should still accept a cast");
+    }
+
+    private static void CheckDawnEndsACastThroughAnIceHole(GameData data) {
+        var world = FishingRodSteps.OnWinterLake(data, out var hole, secondsToDawn: .25f);
+        string rod = world.InHand;
+        FishingRodSteps.LoadWorms(world, 2);
+        FishingRodSteps.BreakIceOverSchool(world, hole);
+        Require(world.FishingRod.CastAt(hole) && world.FishingRod.Cast is { Stage: FishingStage.Waiting },
+            "the player should have a live cast in the ice hole just before dawn");
+        RunUntilDawn(world);
+        Require(world.Season == Season.Winter && !world.LakeIce.IsOpenHole(hole) && world.FishingRod.Cast == null,
+            "the hole should freeze over and end the cast at dawn");
+        Require(!world.FishingRod.Reel() && !world.FishingRod.CastAt(hole) && world.Backpack[FishingRod.RawFish] == 0
+            && world.FishingRod.LoadedLure(rod).Count == 1, "the closed hole should prevent a catch or a new cast without spending the remaining worm");
+    }
+
     private static void CheckLakeCastingResumesAtThaw(GameData data) {
         var world = FishingRodSteps.AtLakeBank(data, out var school);
         string rod = world.InHand;
@@ -115,7 +155,7 @@ internal static class FishingRodChecks {
         Require(world.Season == Season.Winter && world.FishSchools.Target(school, 6) == null && !world.FishingRod.CastAt(school)
             && world.FishingRod.LoadedLure(rod).Count == 1, "the frozen lake should refuse a cast without spending the lure");
         RunUntilDawn(world);
-        Require(world.Season == Season.Spring && world.FishSchools.Target(school, 6) is { Access: FishingAccess.LakeBank }
+        Require(world.Season == Season.Spring && world.FishSchools.Target(school, 6) is { Access: FishingAccess.LakeOnFoot }
             && world.FishingRod.CastAt(school) && world.FishingRod.LoadedLure(rod).Count == 0,
             "a cast from the bank should use its lure once the lake thaws");
     }

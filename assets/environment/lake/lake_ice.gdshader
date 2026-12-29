@@ -1,11 +1,15 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://assets/environment/lake/waves.gdshaderinc"
+#include "res://assets/environment/lake/fish_schools.gdshaderinc"
+
 uniform sampler2D open_holes : filter_nearest, repeat_disable;
 uniform vec2 mask_offset;
 uniform float hole_radius;
 
 varying vec2 lake_at;
+varying vec2 world_at;
 
 vec2 hash_point(vec2 p) {
 	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
@@ -38,6 +42,7 @@ float seams(vec2 at) {
 
 void vertex() {
 	lake_at = VERTEX.xz;
+	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
 void fragment() {
@@ -57,7 +62,8 @@ void fragment() {
 	float frost = max(smoothstep(0.35, 0.73, drift + grain * 0.09) * 0.65, smoothstep(0.83, 1.0, UV.y) * (0.54 + drift * 0.42));
 	float seam = 1.0 - smoothstep(0.007, 0.030, seams(lake_at * 0.48));
 	vec3 ice = mix(vec3(0.27, 0.45, 0.53), vec3(0.69, 0.78, 0.81), frost);
-	ALBEDO = mix(ice + grain * 0.037, vec3(0.67, 0.81, 0.85), seam * 0.53 + rim * 0.43);
+	vec3 color = mix(ice + grain * 0.037, vec3(0.67, 0.81, 0.85), seam * 0.53 + rim * 0.43);
+	ALBEDO = color * (1.0 - fish_school_shadow(world_at, now()) * mix(0.78, 0.32, frost));
 	ROUGHNESS = mix(0.25, 0.68, max(frost, rim));
 	SPECULAR = 0.34;
 }

@@ -337,6 +337,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 ### Nature
 
+- The winter lake's ice shader draws the same fish school shadows as the water, softened by frost.
 - `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` — the nettle, whose leaves are cut out of the
   texture of Poly Haven's photoscanned Nettle Plant at its lightest level of detail, drawn 1.6 times lighter and a little
   greener.

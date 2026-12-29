@@ -24,7 +24,7 @@ internal static class FishSchoolChecks {
         var bank = Terrain.WaterPoint(Terrain.Lake + Terrain.Seaward);
         var school = bank - Terrain.Seaward * 4;
         world.Player = bank;
-        Require(world.FishSchools.Target(school, 6) is { Access: FishingAccess.LakeBank, Water: FishingWater.Lake, School: not null },
+        Require(world.FishSchools.Target(school, 6) is { Access: FishingAccess.LakeOnFoot, Water: FishingWater.Lake, School: not null },
             "the bank should reach a school near the south edge of the lake");
         Require(world.FishSchools.Target(bank - Terrain.Seaward, 6) is { School: null },
             "water beside the school should be a valid target with no school");

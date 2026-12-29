@@ -34,6 +34,7 @@ public partial class WorldView : Node3D {
     public Thing? GatheringTarget;
     public Vector2? DiggingAt;
     public string? SelectedTool;
+    internal bool RodInHand;
     public bool Paused;
     private bool worldReplaced;
     private readonly CombatReactions combatReactions = new();
@@ -797,9 +798,9 @@ public partial class WorldView : Node3D {
         return fishNets.Pick(camera, screen);
     }
 
-    /// <summary>The point on the water surface seen under the pointer, using the sea's current tide.</summary>
+    /// <summary>The point under the pointer on lake water, lake ice or the sea at its current tide.</summary>
     internal bool TryFishingPoint(Vector2 screen, out Vector2 at) {
-        if (TryGroundPoint(screen, out at, Terrain.LakeLevel) && Terrain.InLake(at)) return true;
+        if (TryGroundPoint(screen, out at, World.LakeIce.Frozen ? LakeIce.Level : Terrain.LakeLevel) && Terrain.InLake(at)) return true;
         return TryGroundPoint(screen, out at, Beach.LevelAtTide(World.Beach.Tide));
     }
 
@@ -1319,7 +1320,7 @@ public partial class WorldView : Node3D {
         ShowCaves(dt);
         SyncSeason();
         if (worldReplaced) fishNets.ResetLandings();
-        lakeIce.Sync(World.LakeIce);
+        lakeIce.Sync(World);
         SyncThings(dt);
         if (moved) {
             ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
@@ -4041,7 +4042,8 @@ public partial class WorldView : Node3D {
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
             string title = hovered.Kind switch {
                 ThingKind.Pile when InSight(hovered) => World.PileTitle(hovered),
-                ThingKind.Water when iceTarget && !openHole => "Break ice",
+                ThingKind.Water when openHole && RodInHand => "Cast into ice hole",
+                ThingKind.Water when iceTarget && !openHole && !RodInHand => "Break ice",
                 ThingKind.Water when World.LakeIce.Frozen && !openHole => "Lake ice",
                 _ => WorldModels.Label(World.Data, hovered),
             };

@@ -43,7 +43,7 @@ internal static class LakeDressing {
             float angle = (float)rng.NextDouble() * Mathf.Tau, r = Terrain.Shore(angle) - 1 - (float)rng.NextDouble() * 3;
             LilyPad(lilyPads, at + new Vector3(MathF.Cos(angle) * r, LakeAppearance.Level + .01f, MathF.Sin(angle) * r), lilyPad);
         }
-        return (fish, new LakeIceAppearance(parent, warm, water, lilyPads));
+        return (fish, new LakeIceAppearance(parent, warm, water, lilyPads, still));
     }
 
     /// <summary>

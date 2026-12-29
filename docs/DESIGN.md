@@ -1067,7 +1067,7 @@ Outside winter, every point on the lake shore is a collection target.
 In winter ice covers the lake and gives players and workers a walkable surface. An open ice hole blocks walking through its opening.
 A held gather on solid ice with a pickaxe breaks through a lake tile. A separate gather over open water drinks or fills a vessel. The client sends the target tile and action to the server, which checks the tool, surface and reach.
 Water collectors and water haulers use reachable ice holes, and haulers can also fill at placed barrels. At thaw, anyone over the deep lake returns to the bank, and recovery boxes, bodies and spent casings go there too.
-`LakeIce.IsOpenHole` checks whether a point falls within the open water of an ice hole. `FishSchools.Target` rejects casts into the winter lake until it thaws.
+`LakeIce.IsOpenHole` checks whether a point falls within the open water of an ice hole. Gathering water and casting a Fishing rod both check the opening.
 Stations hold water (`Water.Liquid`) and jam (`BerryJam.Liquid`) in liters, with drawn droplet icons.
 Stations and barrels hold liquids loose. The canning station uses one liter of jam and one tin can per batch.
 `GameData.Vessels` lists each refillable vessel with each liquid it holds (`VesselDef`: the empty container's item, the liquid, its liters, and the look and name at each fill), and `src/items/containers/Pouring.cs` holds the rules for all of them.
@@ -2829,7 +2829,8 @@ A player wading near a school sends the fish away from the player. They spread s
 The old spot becomes open water as soon as the fish leave. The new spot becomes fishable when they regroup and stays there until disturbed again.
 The server shares and saves each school's route and departure time. The window follows that route as the world clock advances.
 
-`FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access from a lake bank, sea shore, finished Pier or rowboat seat.
+`FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access on foot at the lake or sea shore, from a finished Pier or from a rowboat seat.
+In winter, the lake's fish shadows show through the ice and casts land only at points within an open ice hole.
 It checks the sea at the current tide and refuses the deck itself as a water target.
 A missing target means the cast is invalid. A reachable target with no school is open water and gets no bite.
 `FishSchools.WaterAt` checks which body of water covers a point, and `FishSchools.SchoolAt` finds the school containing a point in that water.
@@ -2841,6 +2842,7 @@ Town sells the Fishing rod by the unit. A delivered rod has its own inventory ke
 Digging ground, digging up an object, and gathering from a leaf spot each give the player a chance to find a worm.
 Right-clicking a carried rod opens the Lure slot. It takes one stack of worms or live firebugs, and a player can return the stack to the backpack before loading a different lure.
 `FishingRod.MoveLure` moves the lures without changing a firebug's expiry time. `FishingRod.CastAt` uses one loaded lure when `FishSchools.Target` accepts the cast, including into open water.
+Aiming onto solid ice keeps the lure. When ice holes close at dawn, the server clears the casts and reel animations at the lake.
 The bite shows **Reel in** and the time remaining.
 Reeling during the bite window gives one Raw fish, from either the lake or sea.
 Reeling a larger fish starts a brief fight and commits the snapped line to the rod. Reeling before the bite or missing the bite leaves no catch.

@@ -282,6 +282,7 @@ Cabins, being downed and underground pipe work use the overhead view.
 Point at a building, resource or worker to see its name.
 At the lake's edge the label reads “Collect water”.
 In winter, point at a spot on the lake to see “Break ice” on a place you can work, or “Collect water” over an open ice hole.
+With a Fishing rod equipped, an open ice hole reads “Cast into ice hole”.
 Click a target to open its panel.
 
 ### Status bar
@@ -686,8 +687,10 @@ Dig or gather leaves to find an occasional worm. A live firebug caught with the 
 Use right mouse on the Fishing rod in the backpack or hotbar to open its Lure slot. It takes one stack of worms or one stack of live firebugs.
 Shift-click a lure in the backpack to load its stack. To switch lures, take the current stack out by clicking the Lure slot.
 Equip the Fishing rod and use right mouse on water to cast with the loaded lure. The player flicks the rod forward and the bobber arcs out to the water.
-The lake is closed to rod fishing until it thaws.
 You can cast from a lake bank, the sea shore, a finished Pier, or either seat of a rowboat.
+In winter, look for moving fish shadows under the ice, then break an ice hole over the school with a pickaxe.
+Equip the rod and cast through the opening. A cast aimed at solid ice keeps the lure in the rod.
+An ice hole freezes over at dawn and ends any cast through it.
 
 Aim for the circling fish shadows. Each cast uses one lure, and water outside a school gives no bite.
 When the bobber dips and **Reel in** appears, use right mouse before the bar runs out to catch a Raw fish.
