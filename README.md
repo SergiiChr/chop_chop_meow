@@ -282,7 +282,7 @@ Cabins, being downed and underground pipe work use the overhead view.
 Point at a building, resource or worker to see its name.
 At the lake's edge the label reads “Collect water”.
 In winter, point at a spot on the lake to see “Break ice” on a place you can work, or “Collect water” over an open ice hole.
-With a Fishing rod ready to cast, an open ice hole reads “Cast into ice hole”.
+With a Fishing rod equipped, the opening reads “Ice hole”.
 Click a target to open its panel.
 
 ### Status bar

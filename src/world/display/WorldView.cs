@@ -4042,7 +4042,7 @@ public partial class WorldView : Node3D {
             if (hovered is { Kind: ThingKind.Pier, PierStage: not PierStage.Open }) top = .3f;
             string title = hovered.Kind switch {
                 ThingKind.Pile when InSight(hovered) => World.PileTitle(hovered),
-                ThingKind.Water when openHole && RodInHand => World.Me.FishingCast == null ? "Cast into ice hole" : "Ice hole",
+                ThingKind.Water when openHole && RodInHand => "Ice hole",
                 ThingKind.Water when iceTarget && !openHole && !RodInHand => "Break ice",
                 ThingKind.Water when World.LakeIce.Frozen && !openHole => "Lake ice",
                 _ => WorldModels.Label(World.Data, hovered),
