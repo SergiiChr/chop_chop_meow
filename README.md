@@ -2316,9 +2316,10 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from any version between 45 and 57 forward, back it up and set the copy's top-level `Version` to `58`. Keep exposed mine deposits and their remaining ore as saved.
-The lake starts with all ice holes closed.
-Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe. Test the copy before replacing a slot.
+To bring a save from versions 45 through 58 forward, back it up and set the copy's top-level `Version` to `61`. Keep exposed mine deposits and their remaining ore as saved.
+In a save from before version 58, the lake starts with all ice holes closed. Keep any ice holes saved by version 58.
+Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe.
+For an older showcase save with a published report, replace `"Published": true` with `"Status": 1` in that survey order on the copy. Test the copy before replacing a slot.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

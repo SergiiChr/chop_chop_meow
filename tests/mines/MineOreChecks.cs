@@ -154,7 +154,13 @@ internal static class MineOreChecks {
         var ore = restored.Find(partial.Id)!;
         Require(workingMine.MineExcavated == 108 && restored.Find(spent.Id) is { Kind: ThingKind.Iron, Remaining: 0 }
             && ore is { Kind: ThingKind.Iron, Remaining: 89 }, "the deep deposits must load at their original IDs with the same ore and quantities");
-        var report = MineOre.MaximumRecoverableAt(restored, iron);
+        restored.Player = iron.MineSpot + iron.Face * 5;
+        restored.Look();
+        Require(restored.GeologicalSurveys.Order(restored.Player, 100), "the settlement can order a survey of the restored mine's zone");
+        int zone = restored.GeologicalSurveys.Pending!.Value.ZoneId;
+        RunUntilDawn(restored);
+        RunUntilDawn(restored);
+        var report = restored.GeologicalSurveys.Report(zone).Single(site => site.Position == iron.MineSpot).Reserve;
         Require(report.Count == 1 && report.GetValueOrDefault("iron_ore") == 1072,
             "the report must count the original iron deposits, including the one already spent");
         Require(WorkOreToExhaustion(restored, workingMine, ore) == 89, "the saved deep deposit must let the player mine its remaining iron");

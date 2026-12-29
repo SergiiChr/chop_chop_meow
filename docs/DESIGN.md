@@ -2929,7 +2929,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from any version between 45 and 57 forward, back it up, set the copy's top-level `Version` to `58` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `61` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3241,7 +3241,8 @@ An unoccupied wolf may hunt the geologist outside the cabin. Campfire light dete
 The server saves the geologist's lodging, health and most recent loss and sends the visit with the order records. The base quote is 100 coins.
 `GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
 The report marks sites even beyond existing exploration within its zone. Terrain fog stays in place.
-In a save from version 54 or earlier, pending and published surveys start empty when absent. `MineOre.Valid` accepts the original ore in previously exposed deep layers, keeping deposit IDs, remaining quantities and excavation depth.
+In a save from before version 61, the visit starts empty when absent. For a published report in an older showcase save, replace its `"Published": true` with `"Status": 1` on the copy.
+`MineOre.Valid` accepts the original ore in previously exposed deep layers, keeping deposit IDs, remaining quantities and excavation depth.
 
 ### Caves
 

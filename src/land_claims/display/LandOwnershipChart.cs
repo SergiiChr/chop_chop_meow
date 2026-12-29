@@ -255,11 +255,11 @@ internal partial class LandOwnershipChart : Control {
             DrawCircle(at, 4, Style.Rim, antialiased: true);
         }
         if (surveying) {
-            if (geologist is Vector2 lodging && world.Explored(lodging.Round())) {
-                var center = Project(lodging);
-                DrawCircle(center, 9, Fog, antialiased: true);
-                DrawCircle(center, 7, SurveyLine, antialiased: true);
-                DrawString(Style.Head, center + new Vector2(-4, 4), "G", fontSize: 12, modulate: Fog);
+            if (geologist is Vector2 lodging && world.Explored(lodging.Round()) && ViewportRect.HasPoint(Project(lodging))) {
+                var at = Project(lodging);
+                DrawCircle(at, 11, MarkerRim, antialiased: true);
+                DrawCircle(at, 9, SurveyLine, antialiased: true);
+                DrawString(Style.Head, at + new Vector2(-4, 5), "G", fontSize: 13, modulate: MarkerRim);
             }
             for (int i = 0; i < surveySites.Length; i++) {
                 var at = Project(surveySites[i].Position);
