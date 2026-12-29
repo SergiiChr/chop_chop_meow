@@ -57,7 +57,7 @@ internal sealed class ChainSite(World world) {
         spare.Inventory.Add("steel_pick", 1); spare.Inventory.Add("rake", 1); spare.Inventory.Add(Bucket.Item, 2);
         Place(ThingKind.Campfire);
 
-        foreach (string item in new[] { "planks", "crate", "iron_bar", "tin_bar", "tin_sheet", "steel_bar", "steel_parts", "wood_parts", "tin_can",
+        foreach (string item in new[] { "crate", "iron_bar", "tin_bar", "tin_sheet", "steel_bar", "steel_parts", "wood_parts", "tin_can",
                      "raw_meat", "meat_stew", "canned_meat_stew", "wheat", "wheat_seeds", "grass", "fertilizer", "flour", "dough", "bread", "steel_pick" }) Store(item);
         var empties = Place(ThingKind.Pile); empties.Inventory.Add("empty_bottle", 8);
         TakeEverything(world, Place(ThingKind.Chest));
@@ -80,8 +80,7 @@ internal sealed class ChainSite(World world) {
     }
 
     /// <summary>Crates from wood.</summary>
-    public void AddCrateBenches() {
-        Employ(Place(ThingKind.Bench, "planks", "steel_chisel"), JobKind.Produce, JobKind.Haul);
+    public void AddCrateBench() {
         Employ(Place(ThingKind.Bench, "crate", "steel_hammer"), JobKind.Produce, JobKind.Haul);
     }
 

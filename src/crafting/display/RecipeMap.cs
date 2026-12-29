@@ -285,6 +285,12 @@ public partial class RecipeMap : Control {
         if (building == null) {
             var madeAt = Fact(details, recipe == null ? "Source" : "Made at");
             madeAt.AddChild(Style.Text(MadeAt(item), 16, Style.Ink, wrap: true));
+            if (item == HandheldSaw.Planks && nodes.ContainsKey(ThingKind.SawingStation.Id())) {
+                var alternate = Fact(details, "Also made at");
+                var station = new HBoxContainer(); alternate.AddChild(station);
+                station.AddChild(DetailItem(ThingKind.SawingStation.Id(), 28, "also_made_at_sawing_station", showDetails: true));
+                station.AddChild(Style.Text(data.Name(ThingKind.SawingStation), 15, Style.Ink));
+            }
         }
         if (building == null) {
             if (recipe?.Byproduct is { } extra) {
@@ -319,9 +325,11 @@ public partial class RecipeMap : Control {
             ? data.Recipes.Values.Where(r => r.Station == at.Kind).SelectMany(r => r.Products)
             : data.UsedFor(item, includeMapForms: true).Concat(buildings[item].Select(product => product.Id)))
             .Select(data.MapEntryOf).Where(use => use != item).Distinct().ToList();
+        bool sawingStation = building?.Kind == ThingKind.SawingStation;
+        if (sawingStation) uses.Add(HandheldSaw.Planks);
         var used = Flow(Fact(details, building == null ? "Used for" : "Recipes")); used.Name = "detail_uses";
         foreach (string use in uses) {
-            var icon = DetailItem(use, 28, $"use_{use}");
+            var icon = DetailItem(use, 28, $"use_{use}", showDetails: sawingStation);
             used.AddChild(icon);
             if (uses.Count != 1) continue;
             void AddName() => used.AddChild(Style.Text(data.NameOnMap(use), 15, Style.Ink));
@@ -332,8 +340,8 @@ public partial class RecipeMap : Control {
     }
 
     /// <summary>A detail thumbnail keeps its icon size and also lets Alt-click follow that item.</summary>
-    private MapItemLink DetailItem(string item, int size, string name) {
-        var icon = new MapItemLink(world, item, "Click to find it on the map") {
+    private MapItemLink DetailItem(string item, int size, string name, bool showDetails = false) {
+        var icon = new MapItemLink(world, item, showDetails ? "Open its details on the map" : "Click to find it on the map") {
             Name = name,
             ExpandIcon = true,
             CustomMinimumSize = new Vector2(size, size),
@@ -355,7 +363,10 @@ public partial class RecipeMap : Control {
             icon.SelfModulate = icon.Tint;
             hidden.Visible = !icon.Shown;
         };
-        icon.Pressed += () => Jump(item);
+        icon.Pressed += () => {
+            if (showDetails) Choose(item);
+            Jump(item);
+        };
         return icon;
     }
 

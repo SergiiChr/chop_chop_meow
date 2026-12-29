@@ -1012,9 +1012,9 @@ The intended fresh-start loop starts by securing water, shelter and fire, then u
 
 1. Collect water, wood, stone and berries; build a cabin and campfire before dusk.
 2. Fell trees with the starting steel axe, cut the fallen trunks into Logs and split grounded Logs into Wood. Pick up loose stones and gather berries by hand.
-3. Knap a stone chisel, then carve planks and a mallet.
-4. Build a crafting bench and make crates there.
-5. Build a trading post and sell crates of berries for a steel pickaxe.
+3. Build the rough-hewn Crafting bench with 10 Wood. Knap a Stone chisel and carve Wood parts for a Wooden mallet.
+4. Use the Wooden mallet at the bench to make a Wood crate from 6 Wood.
+5. Build a Trading post and sell crates of berries for a handheld saw and a steel pickaxe. Saw grounded Logs for Wood planks.
 6. Mine iron and coal, and smelt iron in a stone furnace.
 7. Build and operate a reinforced furnace (`reinforced`) to make steel.
 8. Buy a steel hammer with more crates of berries, slot it in the anvil, hammer steel into steel parts there and make
@@ -1969,7 +1969,7 @@ Every tool and its parts stay reachable, which `CheckEverythingIsReachableFromFr
 - a chisel is always 2 stone away;
 - a mallet is a wood part;
 - neither is sellable;
-- the first pickaxe or a lost axe is bought with coins from berry crates.
+- the handheld saw, the first pickaxe or a lost axe is bought with coins from berry crates.
 
 ### Crafting and stations
 
@@ -2920,7 +2920,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-The earlier conversion from versions 45 through 53 to version 54 changes the top-level `Version`. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from any version between 45 and 56 forward, back it up, set the copy's top-level `Version` to `57` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3230,7 +3230,7 @@ After a successful visit, `GeologicalSurveys.Publish` marks the matching pending
 The server accepts orders only when the game has survey delivery available. The showcase and multiplayer checks supply publication explicitly through a staged successful visit.
 `GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
 The report marks sites even beyond existing exploration within its zone. Terrain fog stays in place.
-To bring a version 54 save to version 56, back it up and change only the top-level `Version` on a copy. Pending and published surveys start empty when absent. `MineOre.Valid` accepts the original ore in previously exposed deep layers, keeping deposit IDs, remaining quantities and excavation depth.
+In a save from version 54 or earlier, pending and published surveys start empty when absent. `MineOre.Valid` accepts the original ore in previously exposed deep layers, keeping deposit IDs, remaining quantities and excavation depth.
 
 ### Caves
 

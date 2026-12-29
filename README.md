@@ -772,7 +772,7 @@ A leaf spot holds one or two acorns and replaces one every ten in-game days unti
 
 ## Progression
 
-The opening progression prioritizes water, shelter and fire, then hand gathering with the starting steel axe: chisel, planks, mallet, bench and crates; sell berries at a trading post for the first pickaxe; then work toward steel.
+In a new settlement, secure water, shelter and fire first. Fell a tree with the starting axe, cut its fallen trunk into Logs and split a grounded Log into Wood. Build a Crafting bench from split Wood. Knap a Stone chisel to carve Wood parts for a Wooden mallet, then use the mallet at the bench to make Wood crates. Fill the crates with berries and sell them at the Trading post. Buy a handheld saw for Wood planks or a steel pickaxe to start mining.
 
 ### Buildings
 
@@ -795,7 +795,7 @@ The overhead camera lifts the roof while you stand under it so you can see and s
 | Farm plot | 8 wood |
 | Gravel path, one tile | 4 gravel |
 | Trading post | 10 wood, 4 stone |
-| Crafting bench | 10 planks |
+| Crafting bench | 10 Wood |
 | Tool station | 8 planks, 4 stone |
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
@@ -892,7 +892,7 @@ the mortar: walking stands you up and pauses it until you stop.
 Recipes are grouped by what they make; one that needs a tool you do not carry names it on its card.
 
 A stone chisel takes 2 stone and no tool.
-With a chisel you carve planks (1 wood → 4), wood parts (1 wood → 2), a wooden mallet and torches (3 wood).
+With a chisel you carve Wood parts (1 Wood → 2), a Wooden mallet (1 Wood part) and torches (3 Wood).
 
 ### Recipe map
 
@@ -937,15 +937,15 @@ An item discovered while the map is open reveals its name and icon without reope
 
 ### Crafting bench
 
-The crafting bench costs 10 planks, works twice as fast and must be worked like the anvil, by you or an assigned worker.
+The rough-hewn Crafting bench costs 10 Wood. It works twice as fast as hand crafting and needs you or an assigned worker.
 It has a chisel slot, a hammer slot and a mortar slot, and a slotted tool's speed multiplies its rate.
 You can also work the bench with a tool from your backpack, and the faster of that and the slotted one counts; a worker needs the tool slotted.
 
-It makes what the menu's chisel makes (planks, wood parts, the mallet, torches and the mortar), plus these, all with any hammer:
+Use a chisel to carve Wood parts, a Wooden mallet, torches or a mortar. Use a hammer for these recipes:
 
 | Recipe | Takes |
 | --- | --- |
-| Crate | 6 planks |
+| Wood crate | 6 Wood |
 | Steel axe, pickaxe, shovel, hammer | see Steel tools below |
 | Steel chisel | 1 steel part + 1 wood part |
 | Rake | 1 steel part + 2 wood parts |
@@ -1248,6 +1248,7 @@ To make Wood planks, buy a handheld saw from the Trading post and take it from t
 For a review with separate, disposable save slots, run `./build.py play -- --sawing-station-preview --file-prefix sawing-review-`.
 The preview makes the plan available without a material cost.
 With the preview off, the plan stays out of Building plans and the Recipe map. A saved hotbar binding is unavailable until the preview is enabled again.
+With the preview on, the Wood planks entry in the Recipe map also links to the Sawing station.
 Turn it to leave dry, level ground at both ends and space beside the feed rollers.
 
 Select a whole Log and choose **Carry with a worker** or **Send two workers**, then select the Sawing station.
@@ -1661,7 +1662,7 @@ A cart rolls round buildings and takes a Pier's stairs. One with no way through 
 Coins are a backpack item that stacks to 1000.
 Town orders are paid from carried coins. Hiring and land claims are paid from the bank first, then carried coins.
 
-Sale proceeds land in the wage slot between the input and output boxes, which holds any number of coins.
+Sale proceeds land in the **Bank** at the top left of the screen. Stand beside a Trading post and Shift-click the Bank's coin slot to take the sale proceeds into your backpack and use them for purchases.
 Daily wages are paid from the wage slot first and then from your backpack.
 The slot only holds coins, and you can move coins in or out by hand.
 
@@ -2308,8 +2309,8 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a version 54 save forward, back it up and set the copy's top-level `Version` to `56`. Keep every other field as saved, including exposed mine deposits and their remaining ore. Test the copy before replacing a slot.
-The earlier conversion from versions 45 through 53 to version 54 changes the top-level version.
+To bring a save from any version between 45 and 56 forward, back it up and set the copy's top-level `Version` to `57`. Keep exposed mine deposits and their remaining ore as saved.
+Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe. Test the copy before replacing a slot.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

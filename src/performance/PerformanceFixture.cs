@@ -55,7 +55,7 @@ internal static class PerformanceFixture {
         }
 
         var bench = Place(ThingKind.Bench, new Vector2(0, -4));
-        world.SetRecipe(bench, "planks");
+        world.SetRecipe(bench, "wood_parts");
         bench.Tools!.Add("steel_chisel", 1);
         bench.Inventory.Add("wood", 64);
 

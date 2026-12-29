@@ -12,6 +12,7 @@ public partial class Game {
         int active = world.ActiveHotbar;
         int slot = active == 7 ? 8 : 7;
         string plan = ThingKind.SawingStation.Id(), previous = world.HotbarItem(slot);
+        Achieve(Hosted, HandheldSaw.Planks);
         SetHotbarSlot(Hosted, slot, plan);
         await Until(() => world.HotbarItem(slot) == plan, "the saved plan reaching the hotbar");
         await KeyStroke(Key.B);
@@ -32,6 +33,11 @@ public partial class Game {
         await CloseWithEsc();
         await Click(hotbar.Buttons[slot], alt: true);
         Require(recipeMap.Visible && recipeMap.Chosen == plan, "the enabled plan should open its Recipe map entry");
+        await Click((Control)recipeMap.FindChild("use_planks", true, false));
+        Require(recipeMap.Chosen == HandheldSaw.Planks && recipeMap.FindChild("also_made_at_sawing_station", true, false) != null,
+            "the enabled preview should link the Sawing station and its Wood planks");
+        await Click((Control)recipeMap.FindChild("also_made_at_sawing_station", true, false));
+        Require(recipeMap.Chosen == plan, "the alternate source should link back to the Sawing station");
         await KeyStroke(Key.Escape);
         await KeyStroke(Key.Key1 + slot);
         Require(player.Mode.Placing == ThingKind.SawingStation, "the preserved hotbar binding should start placing when the preview is enabled");
