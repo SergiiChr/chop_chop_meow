@@ -282,7 +282,7 @@ Cabins, being downed and underground pipe work use the overhead view.
 Point at a building, resource or worker to see its name.
 At the lake's edge the label reads “Collect water”.
 In winter, point at a spot on the lake to see “Break ice” on a place you can work, or “Collect water” over an open ice hole.
-With a Fishing rod equipped, an open ice hole reads “Cast into ice hole”.
+With a Fishing rod ready to cast, an open ice hole reads “Cast into ice hole”.
 Click a target to open its panel.
 
 ### Status bar
@@ -692,7 +692,7 @@ In winter, look for moving fish shadows under the ice, then break an ice hole ov
 Equip the rod and cast through the opening. A cast aimed at solid ice keeps the lure in the rod.
 An ice hole freezes over at dawn and ends any cast through it.
 
-Aim for the circling fish shadows. Each cast uses one lure, and water outside a school gives no bite.
+Aim for the circling fish shadows. Each cast that lands in water uses one lure. Water outside a school gives no bite.
 When the bobber dips and **Reel in** appears, use right mouse before the bar runs out to catch a Raw fish.
 On a successful reel, the player winds the handle, lifts the fish out of the water, and brings it to hand.
 The lake and sea give the same Raw fish.
