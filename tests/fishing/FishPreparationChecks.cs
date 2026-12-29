@@ -9,6 +9,7 @@ internal static class FishPreparationChecks {
     public static void Run(GameData data) {
         Test(CheckUnapprovedFishRecipesAndTradeStayOutOfSettlementPlay, data);
         Test(CheckLakeAndSeaFishCookAndCanForThePersonalWinterSupply);
+        Test(CheckANetCatchCooksAndRestoresHunger);
         Test(CheckACollectedCanReachesOnlyTheGuestsBackpackUpdate);
     }
 
@@ -55,11 +56,41 @@ internal static class FishPreparationChecks {
         Require(world.Backpack[CannedFish] == 2 && world.Goals.CannedFoodDays == 1.5,
             "two cans at 75 hunger each should cover 1.5 days once in the backpack");
         string save = world.Serialize();
+        SetNeeds(world, hunger: 10);
         world.Consume(CannedFish);
-        Require(world.Goals.CannedFoodDays == .75, "eating one can should take its 0.75 days out of the supply");
+        Require(world.Hunger == 85 && world.Goals.CannedFoodDays == .75,
+            "eating one fixture can should restore 75 hunger and take its 0.75 days out of the supply");
         world.Deserialize(save);
         Require(world.Backpack[CannedFish] == 2 && world.Goals.CannedFoodDays == 1.5,
             "loading should restore both cans and the personal supply they cover");
+    }
+
+    private static void CheckANetCatchCooksAndRestoresHunger() {
+        var world = EmptyWorld(GameData.Create(FishPreparationSteps.BalanceFixture));
+        var pier = PlaceFinishedPier(world);
+        var boat = FishNetSteps.DockBoat(world, pier);
+        Give(world, FishNets.Item);
+        world.SelectInHand(FishNets.Item);
+        FishNetSteps.Board(world, boat);
+        FishNetSteps.RowToSchool(world, boat, pier);
+        Require(world.FishNets.Set(FishNetSteps.School), "the player should be able to set a net in the sea school");
+        var net = world.FishNets.Deployed[0];
+        SkipClock(world, world.Data.HourSeconds);
+        Require(world.FishNets.Retrieve(net.Id) && world.Backpack[FishingRod.RawFish] == 4, "a full net should land four Raw fish");
+        FishNetSteps.RowToPier(world, boat, pier);
+
+        var table = world.Add(ThingKind.Cooktable, Terrain.Spawn);
+        world.Player = table.Pos + Vector2.One;
+        Give(world, "wood");
+        world.QueueBatch(table, CookedFish);
+        SafeTick(world, 30, until: () => table.Inventory[CookedFish] == 2);
+        world.Collect(table);
+        Require(world.Backpack[FishingRod.RawFish] == 2 && world.Backpack[CookedFish] == 2,
+            "the Cooking table should take two fish from the net catch and yield two portions");
+        SetNeeds(world, hunger: 10);
+        world.Consume(CookedFish);
+        Require(world.Hunger == 60 && world.Backpack[CookedFish] == 1 && world.Goals.CannedFoodDays == 0,
+            "eating one fixture portion of Cooked fish should restore 50 hunger and add no winter credit");
     }
 
     private static void CheckACollectedCanReachesOnlyTheGuestsBackpackUpdate() {
