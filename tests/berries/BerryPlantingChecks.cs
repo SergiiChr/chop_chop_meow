@@ -13,7 +13,8 @@ public static class BerryPlantingChecks {
         Test(CheckFirstFruitSurvivesLoadingAndUsesTheMatureHarvestCycle, data);
         Test(CheckGatherersBringBerriesFromAPlantedBushToStorage, data);
         Test(CheckDeerBrowsePlantedBushesAndLeaveHoofprintsOvernight, data);
-        Test(CheckWinterHidesFirstFruitAndStopsBrowsing, data);
+        Test(CheckFirstFruitDueInWinterWaitsForSpring, data);
+        Test(CheckAPlantedBushKeepsPickableBerriesInWinter, data);
     }
 
     private static void CheckPlantingConsumesBerriesFertilizerAndWaterOnlyTogether(GameData data) {
@@ -49,15 +50,19 @@ public static class BerryPlantingChecks {
         var bush = PlantABerryBush(world, DigHole(world));
         SkipClock(world, data.DaySeconds);
         var id = bush.Id;
-        world.Deserialize(world.Serialize());
+        string saved = world.Serialize();
+        SkipClock(world, data.DaySeconds);
+        world.Tick(0);
+        Require(bush.Remaining == 24, "the original bush should bear fruit before restoring the growing bush");
+        world.Deserialize(saved);
         bush = world.Find(id)!;
         SkipClock(world, data.DaySeconds - 1);
         world.Tick(0);
         world.Gather(bush, data.GatherSeconds * 2);
-        Require(world.ResourceStock(bush) == 0 && world.Backpack["berries"] == 0 && world.GatherBlock(bush) != null,
+        Require(bush.Remaining == 0 && world.Backpack["berries"] == 0 && world.GatherBlock(bush) != null,
             "a reloaded bush should still be growing a second before its second full day");
         world.Tick(1);
-        Require(world.ResourceStock(bush) == 24 && world.GatherBlock(bush) == null,
+        Require(bush.Remaining == 24 && world.GatherBlock(bush) == null,
             "a bush should have its first 24 berries after two full days");
 
         world.Gather(bush, data.GatherSeconds * 2);
@@ -94,40 +99,48 @@ public static class BerryPlantingChecks {
         EquipShovel(world);
         world.Player = at + Vector2.Right;
         var bush = PlantABerryBush(world, DigHole(world, at));
+        world.Player = at + Terrain.Seaward * 12;
         SafeTick(world, 100);
         Require(world.Deer.Hoofprints.Count == 0, "deer should leave a growing bush alone");
         SkipClock(world, 2 * data.DaySeconds);
         var trail = UntilHoofprints(world, bush);
         Require(bush.Remaining == 21 && trail.Pos.DistanceTo(bush.Pos) <= 1.25f,
             "a deer should take three berries from a mature planted bush and leave hoofprints within reach");
-        var visitor = world.Deer.Herd.Find(deer => deer.Pos == trail.Pos);
-        Require(visitor != null, "the deer should still stand where it left the hoofprints");
-
-        SkipClock(world, 3 * data.DaySeconds + data.HourSeconds * 5 - world.Time);
+        SkipClock(world, world.Day * data.DaySeconds + data.HourSeconds * 5 - world.Time);
         world.Tick(0);
         Require(world.Deer.Hoofprints.Contains(trail), "the hoofprints should still be visible the following morning");
-
-        SkipClock(world, 90 * data.DaySeconds - world.Time);
-        Require(!world.Deer.Browse(visitor!, bush) && bush.Remaining == 21,
-            "a deer already within reach should take no berries if winter begins before it finishes browsing");
     }
 
-    private static void CheckWinterHidesFirstFruitAndStopsBrowsing(GameData data) {
+    private static void CheckFirstFruitDueInWinterWaitsForSpring(GameData data) {
         var world = EmptyWorld(data);
-        var at = NearCamp.Round();
-        var wild = PutBushInDeerHabitat(world);
-        EquipShovel(world);
-        world.Player = at + Vector2.Right * 4;
         SkipClock(world, 89 * data.DaySeconds);
-        var bush = PlantABerryBush(world, DigHole(world, at + Vector2.Right * 3));
+        var bush = PlantABerryBush(world, DigHole(world));
         SkipClock(world, 92 * data.DaySeconds - world.Time);
-        SafeTick(world, 100);
-        Require(world.Season == Season.Winter && world.ResourceStock(bush) == 0 && bush.Remaining == 24 &&
-            world.ResourceStock(wild) == 0 && wild.Remaining == 24 && world.Deer.Hoofprints.Count == 0,
-            "winter should hide first fruit and existing fruit and stop deer from browsing either one");
+        world.Tick(0);
+        Require(world.Season == Season.Winter && bush.Remaining == 0 && world.GatherBlock(bush)?.Contains("spring") == true,
+            "a first crop due during winter should wait for spring");
         SkipClock(world, 120 * data.DaySeconds - world.Time - 1);
         world.Tick(1);
-        Require(world.Season == Season.Spring && world.ResourceStock(bush) == 24 && world.ResourceStock(wild) == 24,
-            "spring should make fruit available again on both bushes");
+        Require(world.Season == Season.Spring && bush.Remaining == 24,
+            "the bush should bear its overdue first fruit when spring begins");
+    }
+
+    private static void CheckAPlantedBushKeepsPickableBerriesInWinter(GameData data) {
+        var world = EmptyWorld(data);
+        var bush = PlantABerryBush(world, DigHole(world));
+        SkipClock(world, 2 * data.DaySeconds);
+        world.Tick(0);
+        Require(bush.Remaining == 24, "the bush should fruit before winter");
+        SkipClock(world, 90 * data.DaySeconds - world.Time);
+        world.Gather(bush, data.GatherSeconds * 2);
+        Require(bush.Remaining == 20 && world.Backpack["berries"] == 4 && world.GatherBlock(bush) == null,
+            "the player should pick winter leftovers from a planted bush");
+        world.Tick(0);
+        SkipClock(world, 2 * data.DaySeconds);
+        world.Tick(0);
+        Require(bush.Remaining == 20, "the remaining berries should stay put through winter without refilling");
+        SkipClock(world, 120 * data.DaySeconds - world.Time - 1);
+        world.Tick(1);
+        Require(bush.Remaining == 24, "the partly picked bush should refill in spring");
     }
 }

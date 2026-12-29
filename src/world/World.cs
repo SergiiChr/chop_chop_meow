@@ -1262,7 +1262,8 @@ public sealed partial class World {
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
         if (t.Kind == ThingKind.Log && (t.HeavyOrderBy != 0 || t.HeavyCarried)) return "Put the Log down before working it.";
         if (!t.IsResource) return "Select a natural resource.";
-        if (t.FirstBerryFruitAt > 0) return "The berry bush is still growing.";
+        if (t.FirstBerryFruitAt > 0)
+            return !BerriesCanRegrow && Time >= t.FirstBerryFruitAt ? "The bush bears its first berries in spring." : "The berry bush is still growing.";
         if (t.Remaining <= 0) return t.Kind switch {
             ThingKind.Berries when !BerriesCanRegrow => "Picked clean. Berries grow again in spring.",
             ThingKind.Berries => Phrase("Picked clean. The bush fruits again within ", Number(Data.BerryRegrowHours), " hours."),

@@ -5,7 +5,7 @@ internal static class BerryPlanting {
     private const int BerriesNeeded = 10, FertilizerNeeded = 1, DaysToFirstFruit = 2;
     private const string Berries = "berries", Fertilizer = "fertilizer";
 
-    /// <summary>Uses a hole in reach, the planting supplies and an initial watering from a carried vessel.</summary>
+    /// <summary>Plants in a fixture using a hole in reach, the planting supplies and water from a carried vessel.</summary>
     internal static Thing? Plant(World world, Thing hole, string waterVessel, int waterNeeded) {
         if (world.Remote || world.Busy() || hole.Kind != ThingKind.Hole || hole.CaveFloor != null ||
             world.Find(hole.Id) != hole || !world.Reaches(hole) || waterNeeded <= 0) return null;
@@ -29,15 +29,16 @@ internal static class BerryPlanting {
 
     internal static void Tick(World world) {
         float now = world.Time;
+        bool canGrow = world.BerriesCanRegrow;
         foreach (var bush in world.ThingsOf(ThingKind.Berries)) {
             if (bush.FirstBerryFruitAt > 0) {
-                if (now < bush.FirstBerryFruitAt) continue;
+                if (!canGrow || now < bush.FirstBerryFruitAt) continue;
                 bush.FirstBerryFruitAt = 0;
                 bush.Remaining = World.BushBerries;
             } else if (bush.Remaining < World.BushBerries) {
-                // Later crops return a day after the first berry is taken, even if the bush was never picked clean.
+                // Start the timer at the first pick. If it comes due in winter, the bush refills in spring.
                 if (bush.Regrow == 0) bush.Regrow = now + world.Data.BerryRegrowSeconds;
-                else if (now >= bush.Regrow) { bush.Regrow = 0; bush.Remaining = World.BushBerries; }
+                else if (canGrow && now >= bush.Regrow) { bush.Regrow = 0; bush.Remaining = World.BushBerries; }
             }
         }
     }
