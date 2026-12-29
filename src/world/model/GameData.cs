@@ -285,9 +285,11 @@ public sealed partial class GameData {
     /// <summary>A worker's time on duty in a day: dawn to dusk, less lunch and the ferry in.</summary>
     public float WorkdaySeconds => DuskStarts * DaySeconds - HourSeconds - MorningFerrySeconds;
     public static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
+    /// <summary>Whether this game has a delivery path for paid geological surveys.</summary>
+    internal bool GeologicalSurveyDeliveryAvailable { get; private init; }
     /// <summary>The game's values, checked to fit together.</summary>
-    public static GameData Create() {
-        var data = new GameData();
+    public static GameData Create(bool geologicalSurveyDeliveryAvailable = false) {
+        var data = new GameData { GeologicalSurveyDeliveryAvailable = geologicalSurveyDeliveryAvailable };
         data.Validate();
         Inventory.Unstacked.Clear(); Inventory.Expiring.Clear(); Item.Holders.Clear();
         Item.Holders.Add(World.Crate); Item.Holders.Add(Barrel.Item);
@@ -299,6 +301,7 @@ public sealed partial class GameData {
         return data;
     }
     private void Validate() {
+        if (GeologicalSurveyPrice <= 0) throw new InvalidOperationException("A geological survey must cost coins.");
         if (DaySeconds <= 0 || MorningFerrySeconds <= 0 || GatherSeconds <= 0 || DuskStarts <= 0 || NightStarts >= 1 || LunchHour < 6 || LunchHour + 1 > 6 + DuskStarts * 24 || RespawnSeconds < 0 || HungerHours <= 0 || ThirstHours <= 0 || CampfireHours <= 0 || MoonCycleDays <= 0 || BerryRegrowHours <= 0 || SightRadius <= 0 || CrateCapacity <= 0 || PackSeconds <= 0 || BenchSpeed <= 0 || SprintSpeed < 1 || SprintDrain < 1 || WalkSpeed <= 0 || GravelSpeed < 1 || WolfChase <= 1 || WolvesPerDen < 1 || WolfHealth <= 0 || WolfBite <= 0 || WolfTrot <= 0 || WolfSightRange <= 0 || WolfSightRange >= SmellRadius || HowlRadius <= 0 || LoneHowlSeconds <= 0 || PackHowlSeconds <= 0 || WolfRetreatStarts <= NightStarts || !Items.ContainsKey(World.Crate) || !Items.ContainsKey(Water.Empty) || !Items.ContainsKey(Water.Full))
             throw new InvalidOperationException("Invalid time or economy balance in GameData.");
         foreach (var tier in Enum.GetValues<WorkerTier>())

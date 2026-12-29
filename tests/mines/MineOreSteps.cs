@@ -4,6 +4,15 @@ using static SetupSteps;
 
 /// <summary>Hands-on work at a face and the ore it uncovers.</summary>
 internal static class MineOreSteps {
+    public static void ExcavateAndCollectStone(World world, Thing mine) {
+        while (mine.MineExcavated < MinePassage.ExcavationLimit) {
+            ExcavateLayer(world, mine);
+            world.Player = Mines.Door(mine);
+            Require(world.Transfer(mine.Output!, world.Backpack, "stone", 1) == 1, "stone must be takeable at the entrance");
+            Drop(world, "stone");
+        }
+    }
+
     public static void ExcavateLayer(World world, Thing mine) {
         var passage = new MinePassage(mine);
         world.Player = passage.At(passage.OpenLength - MinePassage.StandBack);

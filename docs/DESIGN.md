@@ -348,6 +348,7 @@ UI and input:
 | `src/buildings/stations/display/RecipeDetails.cs` | A recipe's details shown larger beside the panel when the player selects a recipe card |
 | `src/crafting/display/RecipeMap.cs` | The Recipe map overlay, category layout and item details |
 | `src/land_claims/display/LandOwnershipMap.cs`, `src/land_claims/display/LandOwnershipChart.cs` | The Land ownership overlay, explored terrain, claim boundaries and hovered claim details |
+| `src/geological_surveys/GeologicalSurveys.cs`, `src/geological_surveys/display/GeologicalSurveyPanel.cs` | Paid survey orders, the publication hook and the report alongside the Land ownership map |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
@@ -2741,13 +2742,14 @@ The passage uses the same daylight through the mouth as the utility tunnel. Step
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
 `Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
-`MineOre` keeps the cliff's ore type and a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
+`MineOre` gives each cliff a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
+In each inland iron or coal mine, the two deepest deposits hold the other ore. The first cliffs of each ore keep all eight deposits of their surface ore.
 The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
 Two surface deposits at each cliff preserve access before the frame is fitted.
 An advancing face exposes each interior deposit at a fixed depth and puts no ore into the stone output.
 A player works the deposit with a pickaxe from inside the passage. A worker assigned to Gather goes through the entrance, works the deposit and carries its ore to accepting storage.
 If an object blocks the centre of the passage beside the deposit, the worker looks for another clear stance within pickaxe reach inside the same mine.
-`MineOre.MaximumRecoverableAt` gives the survey the original mine reserve by item at a `Cliff`. Surface ore and loose pieces are outside that reserve.
+`MineOre.MaximumRecoverableAt` gives the survey the original mine reserve by item at a `Cliff`. Exposed deposits retain their ore, including when an older inland mine exposed the cliff's original ore in a deep layer. The report counts the original reserve of each deposit even after it is spent. Surface ore and loose pieces are outside that reserve.
 A surface deposit's loose chips come out of its supply.
 The host saves and sends `Thing.MineExcavated`, partial face work in `Thing.Progress`, and each exposed deposit's remaining ore and `Thing.MineDepositOf`.
 Spent deposits keep their records. A fully excavated passage with no ore left is exhausted.
@@ -2918,7 +2920,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from any version between 45 and 53 forward, back it up and set the copy's top-level `Version` to `54`. Workers in a save from before version 48 start without an active fishing trip.
+The earlier conversion from versions 45 through 53 to version 54 changes the top-level `Version`. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3217,6 +3219,18 @@ The first Badlands build attempt stamps the **Land ownership** badge into the to
 It draws claim boundaries only where their inside edge has been explored.
 `LandClaims.Buy` verifies the selected point and claim ID on the server and pays the claim's price from the bank first and the acting player's backpack second.
 The settlement's purchased claim IDs travel in the shared network state and are saved with the settlement.
+
+### Geological survey
+
+`SurveyZone` uses the claim returned by `LandClaims.At` and divides its bounds into four quarters. A stable zone ID combines the claim ID and the quarter.
+The order command checks the chosen point against the server's exploration map. It uses the same rules for all claim owners.
+`GeologicalSurveys.Order` checks that the quote still matches and the settlement has room for a pending order before spending coins from the bank, then the acting player's backpack.
+`GeologicalSurveyOrder` records the zone, day and price. The server saves and sends those records separately from other settlement changes.
+After a successful visit, `GeologicalSurveys.Publish` marks the matching pending order published and tells the settlement. The order uses the 100-coin base price. The visit schedule is separate from publication.
+The server accepts orders only when the game has survey delivery available. The showcase and multiplayer checks supply publication explicitly through a staged successful visit.
+`GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
+The report marks sites even beyond existing exploration within its zone. Terrain fog stays in place.
+To bring a version 54 save to version 56, back it up and change only the top-level `Version` on a copy. Pending and published surveys start empty when absent. `MineOre.Valid` accepts the original ore in previously exposed deep layers, keeping deposit IDs, remaining quantities and excavation depth.
 
 ### Caves
 
