@@ -13,8 +13,10 @@ internal static class WinterPipeChecks {
         Test(CheckWinterBurstsOnlyWaterFilledSections, data);
         Test(CheckClosingTheFarmValveDoesNotProtectItsSupplyPipe, data);
         Test(CheckAnActiveWinterSupplyBurstsTheSameRepairedPipeAgain, data);
+        Test(CheckWorkerReachesAPipeBelowAPlumbedCabin, data);
+        Test(CheckWorkerRepairsAPumpIntakeAtTheFrozenLake, data);
         Test(CheckWorkerRepairsTwoBurstsAndRestoresFlowAfterLoading, data);
-        Test(CheckExistingPipesLoadWithoutWinterFields, data);
+        Test(CheckVersion58PipesLoadAfterUpdatingADisposableCopy, data);
     }
 
     private static void CheckAnActiveWinterSupplyBurstsTheSameRepairedPipeAgain(GameData data) {
@@ -189,18 +191,86 @@ internal static class WinterPipeChecks {
             && World.HasPipeRepairDuty(loadedWorker, JunctionTile), "taking up a pipe should remove only the duty on that tile");
     }
 
-    private static void CheckExistingPipesLoadWithoutWinterFields(GameData data) {
-        var (world, pump, barrel) = PumpAndBarrel(data);
+    private static void CheckWorkerReachesAPipeBelowAPlumbedCabin(GameData data) {
+        var (world, pump, _) = PumpAndBarrel(data);
+        var cabin = ExtendSouth(world, ThingKind.Hut);
+        foreach (var tile in new[] { PumpTile, JunctionTile, JunctionTile + Vector2I.Down })
+            world.SteelPipes.Insulate(tile);
         PumpFully(world, pump);
         Work(world, 3);
+        Require(world.PipeReading(SouthTankTile).Liters == 1, "the pump should fill the inlet under the cabin");
+        SkipClock(world, 90 * data.DaySeconds - world.Time);
+        world.Tick(.1f);
+        Require(world.SteelPipes.Broken(SouthTankTile), "the cabin's inlet should burst in winter");
+
+        SkipClock(world, 120.12f * data.DaySeconds - world.Time);
+        world.Player = cabin.Pos + Vector2.Left * 3;
+        world.Look();
+        var worker = AddWorker(world, world.Player);
+        worker.Tool = "steel_hammer";
+        Give(world, Inventory.Coins, worker.Wage);
+        world.SetPipeRepairDuty(worker, SouthTankTile, true);
+        Work(world, 14, () => !world.SteelPipes.Broken(SouthTankTile));
+        Require(!world.SteelPipes.Broken(SouthTankTile) && world.CanStand(worker.Pos)
+            && worker.Pos.DistanceTo(cabin.ToWorld(BarrelHaul.LadderApproach)) < .11f,
+            $"the worker should repair the tile from outside the cabin. Worker status: {worker.Status}.");
+        PumpFully(world, pump);
+        Require(world.PipeReading(SouthTankTile).FlowRate == 5, "the repaired cabin inlet should regain the pump's pressure");
+    }
+
+    private static void CheckWorkerRepairsAPumpIntakeAtTheFrozenLake(GameData data) {
+        var world = EmptyWorld(data);
+        var bank = Terrain.WaterPoint(Terrain.Lake + Vector2.Up);
+        var intake = Terrain.TileAt(bank + Vector2.Down * 1.1f);
+        world.Player = (Vector2)intake + World.BellowsStand;
+        Give(world, world.Data.Buildings[ThingKind.Pump].Cost);
+        var pump = world.Construction.Build(ThingKind.Pump, intake);
+        Require(pump != null, "the pump should have its intake in the lake and its handle on the bank");
+        LayPipe(world, intake);
+
+        SkipClock(world, 90.12f * data.DaySeconds - world.Time);
+        world.Pump(pump!);
+        Work(world, 3, () => world.SteelPipes.Broken(intake) && pump!.FlowRate == 0);
+        Require(world.LakeIce.Frozen && world.SteelPipes.Broken(intake) && pump!.FlowRate == 0,
+            "the bare intake should burst under the ice before the pump loses its pressure");
+        world.Look();
+        var worker = AddWorker(world, world.Player + Vector2.Up);
+        worker.Tool = "steel_hammer";
+        Give(world, Inventory.Coins, worker.Wage);
+        world.SetPipeRepairDuty(worker, intake, true);
+        Work(world, 14, () => !world.SteelPipes.Broken(intake));
+        Require(!world.SteelPipes.Broken(intake) && world.CanStand(worker.Pos),
+            $"the worker should be able to reach and repair the lake inlet. Worker status: {worker.Status}.");
+    }
+
+    private static void CheckVersion58PipesLoadAfterUpdatingADisposableCopy(GameData data) {
+        var (world, pump, barrel) = PumpAndBarrel(data);
+        var jam = PumpTile + Vector2I.Down * 3;
+        LayPipe(world, jam);
+        var jamBarrel = world.Add(ThingKind.Barrel, jam);
+        InstallPlumbing(world, jamBarrel);
+        jamBarrel.Inventory.Add(BerryJam.Liquid, 4);
+        PumpFully(world, pump);
+        Work(world, 3);
+        SkipClock(world, 90.12f * data.DaySeconds - world.Time);
+        var hole = Terrain.Lake.Round();
+        world.LakeIce.Break(LakeIce.SiteAt(hole));
         var prior = JsonNode.Parse(world.Serialize())!.AsObject();
-        // Exercise a disposable save with the same fields as before pipe winter damage.
+        Require(prior["Version"]?.GetValue<int>() == 63, "a save with winter pipe state should be protected by version 63");
+        prior["Version"] = 58;
         Require(prior.Remove("PipeRepairs"), "the save fixture must contain the repair field it removes");
+        var upgraded = prior.DeepClone();
+        upgraded["Version"] = 63;
         var loaded = EmptyWorld(data);
-        loaded.Deserialize(prior.ToJsonString());
+        loaded.Deserialize(upgraded.ToJsonString());
+        Require(prior["Version"]?.GetValue<int>() == 58, "preparing the upgraded copy should preserve the starting save");
         var pipe = loaded.PipeReading(EastTankTile);
         Require(loaded.SteelPipes.Laid(EastTankTile) && !loaded.SteelPipes.Broken(EastTankTile) && !loaded.SteelPipes.Insulated(EastTankTile)
-            && pipe.Liters == 1 && pipe.FlowRate > 0 && loaded.Find(barrel.Id)?.Inventory[Water.Liquid] == barrel.Inventory[Water.Liquid],
-            "an existing save should keep its connected pipes, standing water, pressure and stored water");
+            && pipe.Liters == 1 && pipe.FlowRate > 0 && loaded.Find(barrel.Id)?.Inventory[Water.Liquid] == barrel.Inventory[Water.Liquid]
+            && loaded.PipeLiquid(jam) == BerryJam.Liquid && loaded.LakeIce.IsOpenHole(hole),
+            "an existing save should keep its connected pipes, standing water, pressure, stored water, jam and open ice hole");
+        loaded.Tick(.05f);
+        Require(loaded.SteelPipes.Broken(EastTankTile) && !loaded.SteelPipes.Broken(jam),
+            "after loading a winter settlement, ordinary simulation should burst the bare water pipe and spare the jam pipe");
     }
 }

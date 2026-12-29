@@ -1380,7 +1380,8 @@ In winter, water in an uninsulated steel pipe freezes and bursts that section.
 It spills its water and stops flow through that tile until repaired. Empty pipes, insulated pipes and pipes holding jam stay intact.
 Burst sections show in orange underground. Insulated sections carrying water show in teal.
 Select a burst section and open **Worker assignment** to give a worker **Repair** duty there.
-The worker brings a hammer and repairs that section from above. Once every burst in a run is repaired, the run can carry water again.
+The worker brings a hammer and repairs that section from above. For pipes under a cabin, they work beside its outside plumbing.
+Once every burst in a run is repaired, the run can carry water again.
 A bare section bursts again if it takes on water in winter. The winter pipe showcase supplies insulation for its protected run.
 A closed irrigation valve stops the sprinklers. Water can still fill and burst a bare pipe below that plot.
 
@@ -2323,9 +2324,12 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from any version between 45 and 57 forward, back it up and set the copy's top-level `Version` to `58`. Keep exposed mine deposits and their remaining ore as saved.
-The lake starts with all ice holes closed.
-Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe. Test the copy before replacing a slot.
+To bring a version 58 save forward, back it up and set only the copy's top-level `Version` to `63`.
+Existing pipes start intact and uninsulated. Standing water, jam and open ice holes come forward with the copy.
+Winter can burst a wet bare pipe on the first tick after loading.
+For saves from versions 45 to 57, first prepare a version 58 copy. Keep exposed mine deposits and their remaining ore as saved.
+The lake starts with all ice holes closed. Clear the removed Wood planks recipe from crafting queues and set benches that made it to another recipe.
+Then update the version 58 copy to 63 and test it before replacing a slot.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

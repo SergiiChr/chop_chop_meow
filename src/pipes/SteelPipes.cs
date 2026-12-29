@@ -8,6 +8,7 @@ namespace ChopChopMeow;
 public sealed class SteelPipes(World world) {
     public const double Capacity = 1;
     private const float RepairSeconds = 6;
+    private const float AccessReach = .1f;
     private const int East = 1 << 0, South = 1 << 2, West = 1 << 4, North = 1 << 6;
     private static readonly (Vector2I Offset, int Port, int Opposite)[] SideDirections = [
         (Vector2I.Right, East, West), (Vector2I.Down, South, North),
@@ -149,13 +150,22 @@ public sealed class SteelPipes(World world) {
             worker.Status = "Waiting for the pipe lines to hold the same liquid";
             return false;
         }
-        if (!world.Repairs.WorkAt(worker, at, World.WalkReach, "steel pipe", work, dt)) return false;
+        var access = CabinRepairAccess(at);
+        if (!world.Repairs.WorkAt(worker, access ?? at, access.HasValue ? AccessReach : World.WalkReach, "steel pipe", work, dt, exact: access.HasValue)) return false;
         if (worker.WorkState == WorkerWorkState.Repairing) worker.RepairPipeIndex = index;
         if (!work.Needed) {
             world.S.PipeRepairs.Remove(index);
             revision++;
         }
         return true;
+    }
+
+    /// <summary>A pipe under a cabin is reached from the outside where its plumbing rises.</summary>
+    private Vector2? CabinRepairAccess(Vector2I tile) {
+        float radius = World.Footprint(ThingKind.Hut);
+        foreach (var cabin in world.ThingsOf(ThingKind.Hut))
+            if (cabin.Pos.DistanceSquaredTo(tile) < radius * radius) return cabin.ToWorld(BarrelHaul.LadderApproach);
+        return null;
     }
 
     /// <summary>Applying repair progress from the host only changes connections when a tile breaks or is fixed.</summary>

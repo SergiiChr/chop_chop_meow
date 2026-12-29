@@ -2328,7 +2328,12 @@ A burst spills the section's water, removes its connections and highlights the p
 Empty, insulated and jam-filled sections stay intact. The showcase can fit insulation to verify the protected run.
 The bank-side pump supplies the same network when the lake is frozen. Shutting a farm's irrigation valve stops its sprinkler demand, so the line below it can still fill and burst.
 Repair duty uses the map index of the damaged pipe as its target. Workers fetch a hammer and do the shared Repair work from the surface.
+A cabin blocks the ground above its pipes, so workers use its outside plumbing approach to reach those tiles.
 Completing the repair restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
+Save version 63 protects insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
+To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `63` on a disposable copy.
+Leave `SteelPipes`, `PipeWater`, `PipeJam`, `LakeIceHoles` and worker jobs as saved. The new fields default to intact, uninsulated pipes and no pipe Repair duties.
+Verify the copy on a headless server before replacing the slot and keep the original backup.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.
 A barrel supplies 1 L/s plus 0.1 L/s per liter it holds, filling its pipe line even without a receiver.
 A supply barrel keeps its liquid in the line rather than taking it back when the barrel empties.
@@ -2937,7 +2942,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from any version between 45 and 57 forward, back it up, set the copy's top-level `Version` to `58` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
+To prepare a save from versions 45 to 57 for the version 58 format, back it up, set the copy's top-level `Version` to `58` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip. Then follow the version 58 upgrade under [Steel pipes](#steel-pipes).
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
