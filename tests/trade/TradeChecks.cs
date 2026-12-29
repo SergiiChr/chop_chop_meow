@@ -264,7 +264,7 @@ public static class TradeChecks {
         // Donated goods ride along for nothing: the crate alone is paid for.
         world.Transfer(world.Backpack, sign.Inventory, chisel, 1);
         Require(world.Sell(sign), "a cart should take a crate of goods Town does not buy");
-        Require(world.Orders.Last().Value == 3, "donated goods should pay nothing beyond the crate");
+        Require(world.Orders.Last().Value == (int)data.Market.CratePrice, "donated goods should pay nothing beyond the crate");
         var said = new List<string>(); world.Notify = said.Add;
         UntilCartsReturn(world);
         Require(said.Any(m => m.EndsWith("Donated 1 Steel chisel.")), "the returning cart should say what was donated");

@@ -10,7 +10,10 @@ public partial class LandOwnershipMap : Control {
     private static readonly StyleBoxFlat KeyCard = Style.Flat(Style.Line, 12, 15, new Color(Style.Rim, .42f), 1);
     private readonly LandOwnershipChart chart;
     private readonly Label claimName, owner, price, hint, funds;
-    private readonly Button centerOnPlayer, buy;
+    private readonly Button centerOnPlayer, buy, surveyMode;
+    private readonly VBoxContainer claimDetails;
+    private readonly GeologicalSurveyPanel survey;
+    private readonly Control surveyKey;
     private readonly World world;
     private (LandClaim? Claim, bool Owned, bool Selected, long Bank, int Coins)? shown;
 
@@ -37,6 +40,10 @@ public partial class LandOwnershipMap : Control {
         var title = Style.Heading(Title, 34);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(title);
+        if (GeologicalSurveyReview.Active)
+            header.AddChild(Style.Text("Survey fixture", 17, Style.Rim));
+        surveyMode = MapButton(kit, GeologicalSurveyPanel.Title, "geological_survey", ToggleSurvey);
+        header.AddChild(surveyMode);
         header.AddChild(kit.HeaderButton("close", "Close · Esc", Close, Style.CloseRound, "land_ownership_close"));
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -76,7 +83,13 @@ public partial class LandOwnershipMap : Control {
         var sidebar = new VBoxContainer { CustomMinimumSize = new Vector2(308, 0) };
         sidebar.AddThemeConstantOverride("separation", 12);
         body.AddChild(sidebar);
-        var details = Card(sidebar, Style.Well);
+        var card = Card(sidebar, Style.Well);
+        claimDetails = new VBoxContainer();
+        claimDetails.AddThemeConstantOverride("separation", 9);
+        card.AddChild(claimDetails);
+        survey = new GeologicalSurveyPanel(kit, chart);
+        card.AddChild(survey);
+        var details = claimDetails;
         details.AddChild(Style.WellLabel("Claim details"));
         claimName = Style.Text("", 26, Style.Ink, Style.Head, wrap: true);
         owner = Style.Text("", 17, Style.Ink);
@@ -96,6 +109,8 @@ public partial class LandOwnershipMap : Control {
         KeyRow(key, LandOwnershipChart.Owned, "Your land");
         KeyRow(key, LandOwnershipChart.StateProperty, "State property");
         KeyRow(key, LandOwnershipChart.Fog, "Unexplored", filled: true);
+        surveyKey = KeyRow(key, LandOwnershipChart.SurveyLine, "Survey zone");
+        surveyKey.Hide();
 
         kit.HoldWhile(() => Visible);
         kit.World.Replaced += Close;
@@ -107,13 +122,31 @@ public partial class LandOwnershipMap : Control {
         Refresh();
     }
 
-    public void Close() => Hide();
+    public void Close() {
+        if (survey.Visible) ToggleSurvey();
+        Hide();
+    }
 
     public void Refresh() {
         if (!Visible) return;
         chart.Refresh();
         RefreshDetails();
+        survey.Refresh();
         centerOnPlayer.Disabled = world.Caves.Underground;
+    }
+
+    private void ToggleSurvey() {
+        if (survey.Visible) {
+            survey.Close();
+            claimDetails.Show();
+            surveyKey.Hide();
+            surveyMode.Text = GeologicalSurveyPanel.Title;
+        } else {
+            claimDetails.Hide();
+            survey.Open();
+            surveyKey.Show();
+            surveyMode.Text = "Land claims";
+        }
     }
 
     private void BuyClaim() {
@@ -160,7 +193,7 @@ public partial class LandOwnershipMap : Control {
         return column;
     }
 
-    private static void KeyRow(VBoxContainer key, Color color, string text, bool circle = false, bool filled = false) {
+    private static Control KeyRow(VBoxContainer key, Color color, string text, bool circle = false, bool filled = false) {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", 10);
         key.AddChild(row);
@@ -168,5 +201,6 @@ public partial class LandOwnershipMap : Control {
         swatch.AddThemeStyleboxOverride("panel", Style.Flat(circle || filled ? color : Colors.Transparent, circle ? 9 : 3, 0, filled ? Style.Enamel : color, 2));
         row.AddChild(swatch);
         row.AddChild(Style.Text(text, 17, Style.Rim));
+        return row;
     }
 }

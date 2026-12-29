@@ -828,6 +828,11 @@ public partial class Net : Node {
             s.FishNets = deployed;
         }
         if (Changed(entries, new EntryKey(EntryKey.Paths, 0)) is byte[] paths) s.GravelPaths = WorldUpdates.Read<List<int>>(paths);
+        if (Changed(entries, new EntryKey(EntryKey.Surveys, 0)) is byte[] surveys) {
+            var orders = WorldUpdates.Read<List<GeologicalSurveyOrder>>(surveys);
+            if (!GeologicalSurveys.Valid(orders, World.Day)) throw new JsonException("Invalid geological survey orders.");
+            s.GeologicalSurveyOrders = orders;
+        }
         if (Changed(entries, new EntryKey(EntryKey.Sand, 0)) is byte[] sand) {
             var squares = WorldUpdates.Read<HashSet<int>>(sand);
             if (!Beach.Valid(squares)) throw new JsonException("Invalid stripped beach sand.");
