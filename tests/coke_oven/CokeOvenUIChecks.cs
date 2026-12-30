@@ -37,8 +37,9 @@ public partial class Game {
             "the window receiving the player's hatch-loading action", 4);
         await Until(() => world.Find(oven.Id)?.Processing == true, "the batch running after the player loads it", 8);
         await CloseWithEsc();
-        RemoveThings(Hosted, t => t == oven);
         await WarpAndWait(home);
+        await Until(() => oven.CokeOvenLoading == null, "the server clearing the load after the player leaves the steps");
+        RemoveThings(Hosted, t => t == oven);
     }
     private async Task CheckMetalworkingShowsTheListingThenLetsThePlayerReadTheDeliveredBook() {
         const string book = Schematics.MetalworkingBook;
@@ -82,17 +83,19 @@ public partial class Game {
     private async Task CheckOvenPlanInRecipeMap(bool known) {
         string oven = ThingKind.BeehiveCokeOven.Id();
         await OpenRecipeMap();
+        Require((recipeMap.NodeOf(oven) != null) == known,
+            "The Recipe map should include the oven only after Metalworking is read.");
         await Click(RecipeMapCard("stone_brick"), alt: true);
         await ItemTreeShows("stone_brick");
-        Require(ItemTreeCard(oven) is MapItemLink plan && plan.Shown == known,
-            "The Stone brick item tree must show the oven's name and icon only once Metalworking is read.");
-        await Click(ItemTreeCard(oven)!);
-        var details = recipeMap.FindChild("map_details", true, false);
-        Require(recipeMap.Chosen == oven && (known
-            ? HasLabel(details, "Beehive coke oven") && HasLabel(details, "Not built yet")
-                && HasLabel(details, "24 Stone brick") && HasLabel(details, "4 Iron bar")
-            : HasLabel(details, "Discover this item to see its details.") && !HasLabel(details, "Not built yet")),
-            "The map should hide the locked plan's details and show the complete build cost after reading.");
+        var plan = ItemTreeCard(oven);
+        if (known) {
+            Require(plan is MapItemLink { Shown: true }, "The learned oven should be in the Stone brick item tree.");
+            await Click(plan!);
+            var details = recipeMap.FindChild("map_details", true, false);
+            Require(recipeMap.Chosen == oven && HasLabel(details, "Beehive coke oven") && HasLabel(details, "Not built yet")
+                && HasLabel(details, "24 Stone brick") && HasLabel(details, "4 Iron bar"),
+                "The learned oven should show its complete build cost.");
+        } else Require(plan == null, "The Stone brick item tree should omit the locked oven.");
         await KeyStroke(Key.Escape);
     }
 

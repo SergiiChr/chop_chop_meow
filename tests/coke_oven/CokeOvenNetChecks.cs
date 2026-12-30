@@ -34,13 +34,12 @@ public partial class Game {
 
         oven = Hosted.Add(ThingKind.BeehiveCokeOven, guestStart + new Vector2(-2.5f, -2.5f));
         oven.Inventory.Add("coal", 4);
-        float clock = Hosted.Time;
-        SkipClock(Hosted, (.12f - Hosted.DayPhase) * Hosted.Data.DaySeconds);
+        if (Hosted.Dusk) SkipClock(Hosted, (1.12f - Hosted.DayPhase) * Hosted.Data.DaySeconds);
+        SkipLunch();
         var worker = Loader(Hosted, oven, WorkerTier.Base, fall: true);
         worker.Pos = BeehiveCokeOven.Stand(oven);
         await Until(() => !Hosted.Workers.Contains(worker), "the oven removing its worker after the fatal slip", 10);
         await Signaled("coke-oven-guest-saw-fall");
-        SkipClock(Hosted, clock - Hosted.Time);
         RemoveThings(Hosted, t => t == oven);
     }
 
