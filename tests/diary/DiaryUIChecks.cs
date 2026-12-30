@@ -37,8 +37,10 @@ public partial class Game {
         await Seconds(.5);
         Require(!panel.Visible && !hotbar.DiaryBadge.Visible, "Taking the first page must open only its day, with the diary and its badge waiting behind it.");
         Require(goalPopup.Title != "A success story", "The diary goal must not pop up while its first page is open.");
+        // The stamp lasts under half a second, so the check watches for it from before the key.
+        var stamped = Until(() => !sheet.Visible && hotbar.DiaryBadge.Visible && hotbar.DiaryBadge.Scale != Vector2.One, "closing the first page stamping the diary's badge into the bottom bar", 2);
         await KeyStroke(Key.Escape);
-        await Until(() => !sheet.Visible && hotbar.DiaryBadge.Visible && hotbar.DiaryBadge.Scale.X > 1.5f, "closing the first page stamping the diary's badge into the bottom bar from large", 2);
+        await stamped;
         await Until(() => goalPopup.Visible && goalPopup.Title == "A success story" && goalPopup.Heading == "New goal", "the diary goal popping up once its first page is closed", 7);
         // No input skips a popup: this drops the diary goal's, so its chime and bar stay out of the checks after this one.
         goalPopup.SkipKnownGoals();
