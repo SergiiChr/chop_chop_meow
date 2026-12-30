@@ -690,6 +690,7 @@ The welcome is a guest's first update, with the fog uncovered so far.
   Observers align the landing wolf and its target to the same update. The target keeps their own movement input.
   A reliable sound message carries the first-hit effect even when the update showing the wince is lost.
 - The whole world after a long stall, or a change too large for one packet, goes reliably on a third channel, so messages and actions never wait behind it.
+  Each is sent once and later updates build on it. Repeating it until the guest confirms it would fill the line and hold up the actions too.
 - Guests merge entries into their copy in place, so panels and the view keep their objects, and touch only entries that differ from what they show. A change to numbers alone is set directly (`WorldUpdates.SetNumbers`); anything else reads the entry whole.
 - The server writes every entry for each update and compares the bytes. With 876 things that costs 0.7 ms of its own process; marking what changed would save most of it, and one mutation missed would leave a guest's copy wrong without a sound.
 - A player keeps only the updates the server can still build on: confirmations only move forward, so nothing older than the update just taken's baseline is needed.
