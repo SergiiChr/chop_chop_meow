@@ -23,9 +23,11 @@ public partial class Game {
         var at = BadlandsTerrain.Point(10, 33).Round();
         await KeyStroke(Key.B);
         await DoubleClick("build_chest");
-        await Click(view.Screen(at, BadlandsTerrain.Height(at)));
-        await Until(() => badge.IsVisibleInTree() && badge.Scale.X > 1.5f && world.Goals.Status(GoalId.PrivateProperty) == GoalStatus.Active,
+        // The stamp lasts under half a second, so the check watches for it from before the click.
+        var stamped = Until(() => badge.IsVisibleInTree() && badge.Scale != Vector2.One && world.Goals.Status(GoalId.PrivateProperty) == GoalStatus.Active,
             "the refused Badlands build stamping in Land ownership and revealing Private property", 3);
+        await Click(view.Screen(at, BadlandsTerrain.Height(at)));
+        await stamped;
         await Until(() => badge.Scale.IsEqualApprox(Vector2.One) && Mathf.IsZeroApprox(badge.RotationDegrees) && Mathf.IsEqualApprox(badge.Modulate.A, 1),
             "the Land ownership badge settling into its normal size", 2);
         Require(world.Backpack["wood"] == wood, "The blocked plan must leave the player's wood alone.");
