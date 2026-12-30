@@ -12,7 +12,7 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
 
     public override void _Ready() {
         var at = Terrain.Spawn + new Vector2(0, -3);
-        world.S.Time = world.Data.DaySeconds * .22f;
+        world.S.Time = world.Data.DaySeconds * .14f;
         world.S.Things.RemoveAll(t => t.Kind != ThingKind.Water && !t.IsPage && t.Pos.DistanceSquaredTo(at) < 64);
         world.S.Workers.Clear();
         var outcome = mode is "spill" or "skilled" ? CastingOutcome.Spill
