@@ -114,6 +114,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--mountain-stairs") is string stairs) { MountainStairsReview.Show(world, view, panel, ui, stairs); return; }
         if (Launch.Value("--volcano-crater") is string crater) { VolcanoCraterReview.Show(world, view, panel, ui, crater); return; }
         if (Launch.Value("--blast") is string blast) { BlastReview(blast); return; }
+        if (Launch.Value("--lake-ice") is string ice) { LakeIceReview(ice); return; }
         if (Launch.Value("--fish-school-scatter") is string water) { FishSchoolReview(water == "sea"); return; }
         if (Launch.Value("--world-map") is string half) { WorldMap(half); return; }
         if (Launch.Has("--brickwork")) { BrickworkReview(); return; }
@@ -141,6 +142,35 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         if (Launch.Value("--wolf-scene") is string wolves) view.AddChild(new WolfReview { World = world, View = view, Cabin = world.Things.First(t => t.Kind == ThingKind.Hut), Scene = wolves });
         if (Launch.Value("--shotgun-scene") is string shotgun) view.AddChild(new ShotgunReview { World = world, View = view, Panel = panel, Scene = shotgun });
+    }
+
+    /// <summary>Holds the camera over the lake, a closing hole, or the player on thin ice.</summary>
+    private void LakeIceReview(string scene) {
+        var at = Terrain.Lake.Round();
+        float winter = (SeasonCalendar.FirstDayOf(Season.Winter) - 1) * world.Data.DaySeconds;
+        world.Player = at;
+        world.S.Time = winter + world.Data.DaySeconds * 1.22f;
+        if (scene == "hole") {
+            world.S.Time = winter + 5 * world.Data.DaySeconds - 2;
+            world.Player = at + Vector2.Right;
+            world.LakeIce.Break(LakeIce.SiteAt(at));
+        } else if (scene == "freeze") {
+            world.Player = Terrain.WaterPoint(Terrain.Spawn);
+            world.S.Time = winter - 1;
+            // Advance the calendar by two seconds per frame for a time-lapse of both days.
+            view.GetTree().ProcessFrame += () => {
+                if (world.Time < winter + 2 * world.Data.DaySeconds) world.S.Time += 2;
+            };
+        }
+        world.Look();
+        view.EnvironmentReview = true;
+        view.EnvironmentCenter = scene == "freeze" ? Terrain.Lake : at;
+        view.LitAt = world.Data.DaySeconds * .24f;
+        view.CameraPitch = Launch.Number("--camera-pitch", 46);
+        view.CameraTurn = Launch.Number("--camera-turn", 0);
+        view.Zoom = Launch.Number("--zoom", scene == "freeze" ? .56f : 4);
+        panel.Close();
+        ui.Visible = false;
     }
 
     /// <summary>Walks a player in from a bank or flooded beach while the camera holds the water in view.</summary>

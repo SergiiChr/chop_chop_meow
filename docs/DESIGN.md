@@ -109,8 +109,8 @@ The season and its day come from the same world clock that a save keeps and the 
 `World.SeasonChanged` runs on the simulation's first tick in a new season, after the clock advances and before dawn and outdoor work.
 When a world is started, loaded or received from the server, its current season is available from `World.Season`.
 The window reads that season for the clock and landscape.
-In winter `LakeIce` covers the freshwater lake. Its open holes are saved and sent to guests, and every dawn freezes them over.
-Save version 58 protects the hole positions. An earlier build that loaded a save with open ice holes would drop them when it saved again.
+The winter lake freezes from the shore to the center during the first day. Each point takes another day to gain its full thickness.
+Saves and network updates carry the open holes, the day each rim started to refreeze, cracks underfoot and a fall in progress.
 At winter dawn `Farms.ApplySeason` kills growing and ripe crops through `Farms.Damage` before anyone can harvest them.
 The same rule applies when an authoritative world loads a winter save.
 `World.BerriesCanRegrow` prevents replenishment in winter. Berries already on the bush can still be picked.
@@ -526,7 +526,8 @@ Rendering and sound:
 | `src/fishing/display/FishNetLandingView.cs`, `src/fishing/display/FishNetView.cs` | The net entering the sea, its spray and foam, and the float that marks the deployed net |
 | `src/fishing/display/FishNetShape.cs` | The folded Nettle fish net |
 | `src/world/environments/water/display/LakeAppearance.cs` | The lake and sea surfaces, their tiles, the water and lily pad materials, and the water's clock |
-| `src/world/environments/water/LakeIce.cs`, `src/world/environments/water/display/LakeIceAppearance.cs` | The winter lake's ice holes, and the ice surface showing where they are open |
+| `src/world/environments/water/LakeIce.cs`, `src/world/environments/water/display/LakeIceAppearance.cs` | The lake freezing from the shore, ice holes, thin ice and the nearest safe place for a recovery box |
+| `src/world/environments/water/model/IceCrack.cs`, `src/world/environments/water/model/IceFall.cs`, `src/actors/player/display/IceFallView.cs` | Weight on cracked ice and the struggle to climb out after it breaks |
 | `src/world/environments/water/display/ShorelineAppearance.cs` | The sand and stony bank strips along the lake and the coast, and the coast's water |
 | `src/world/environments/water/model/OffshoreWater.cs` | The swell beyond the ferry lanes, the change in its wave height and the end of navigable sea |
 | `src/world/environments/water/display/LakeDressing.cs` | The lake's bank, water, stones, reeds and lily pads |
@@ -1073,10 +1074,17 @@ Loading or coming into view shows the current cut or finished stack directly.
 The player starts with one refillable bottle (`src/items/containers/bottles/Water.cs`); the player-facing rules are in [README.md](../README.md#food-water-and-time).
 Filling it or drinking straight from the source takes one `GatherSeconds`.
 Outside winter, every point on the lake shore is a collection target.
-In winter ice covers the lake and gives players and workers a walkable surface. An open ice hole blocks walking through its opening.
+The ice front follows the lake's shoreline inward. A patch supports feet once covered. Open ice holes block walking.
+At dawn each hole stops accepting casts and water collection. Its rim advances to the center in one game hour, or 35 seconds. The center stays impassable as long as water shows.
+The same 24 game hours of thickening apply to the lake and to the fresh ice over each hole.
+Only players crack thin ice, and only beyond the wading shallows.
+A patch remembers how long it has borne weight. Leaving stops that clock. Returning to the same patch before it thickens resumes it.
+After three seconds the patch breaks. Every player bearing weight there falls through and loses control.
+Two attempts to push up against the rim break it away. Four seconds after falling in, the player drowns, even if they disconnected.
+The recovery box rests one metre beyond the nearest safe footing on the ice or bank.
 A held gather on solid ice with a pickaxe breaks through a lake tile. A separate gather over open water drinks or fills a vessel. The client sends the target tile and action to the server, which checks the tool, surface and reach.
 Water collectors and water haulers use reachable ice holes, and haulers can also fill at placed barrels. At thaw, anyone over the deep lake returns to the bank, and recovery boxes, bodies and spent casings go there too.
-`LakeIce.IsOpenHole` checks whether a point falls within the open water of an ice hole. `FishSchools.Target` rejects casts into the winter lake until it thaws.
+`LakeIce.IsOpenHole` checks whether a point falls within the open water of an ice hole. Gathering water and casting a Fishing rod both check the opening.
 Stations hold water (`Water.Liquid`) and jam (`BerryJam.Liquid`) in liters, with drawn droplet icons.
 Stations and barrels hold liquids loose. The canning station uses one liter of jam and one tin can per batch.
 `GameData.Vessels` lists each refillable vessel with each liquid it holds (`VesselDef`: the empty container's item, the liquid, its liters, and the look and name at each fill), and `src/items/containers/Pouring.cs` holds the rules for all of them.
@@ -2341,8 +2349,8 @@ Repair duty uses the damaged pipe's map index as its target. A worker fetches a 
 A cabin blocks the ground above its pipes, so workers open the ground next to its ladder. The same repair progress drives the excavation and poses on the host, for guests and after loading.
 The excavation follows the ends that match on neighboring tiles. It shows adjoining pipes entering the soil even where a burst has stopped flow between them.
 Backfilling completes the repair and restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
-Save version 66 protects insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
-To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `66` on a disposable copy.
+Save version 67 protects insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
+To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `67` on a disposable copy.
 Leave `SteelPipes`, `PipeWater`, `PipeJam`, `LakeIceHoles` and worker jobs as saved. The new fields default to intact, uninsulated pipes and no pipe Repair duties.
 Verify the copy on a headless server before replacing the slot and keep the original backup.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.
@@ -2854,7 +2862,8 @@ A player wading near a school sends the fish away from the player. They spread s
 The old spot becomes open water as soon as the fish leave. The new spot becomes fishable when they regroup and stays there until disturbed again.
 The server shares and saves each school's route and departure time. The window follows that route as the world clock advances.
 
-`FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access from a lake bank, sea shore, finished Pier or rowboat seat.
+`FishSchools.Target` takes a world point and the tackle's reach in metres, then tests the acting player's access on foot at the lake or sea shore, from a finished Pier or from a rowboat seat.
+In winter, the lake's fish shadows show through the ice and casts land only at points within an open ice hole.
 It checks the sea at the current tide and refuses the deck itself as a water target.
 A missing target means the cast is invalid. A reachable target with no school is open water and gets no bite.
 `FishSchools.WaterAt` checks which body of water covers a point, and `FishSchools.SchoolAt` finds the school containing a point in that water.
@@ -2866,6 +2875,7 @@ Town sells the Fishing rod by the unit. A delivered rod has its own inventory ke
 Digging ground, digging up an object, and gathering from a leaf spot each give the player a chance to find a worm.
 Right-clicking a carried rod opens the Lure slot. It takes one stack of worms or live firebugs, and a player can return the stack to the backpack before loading a different lure.
 `FishingRod.MoveLure` moves the lures without changing a firebug's expiry time. `FishingRod.CastAt` uses one loaded lure when `FishSchools.Target` accepts the cast, including into open water.
+Aiming onto solid ice keeps the lure. When ice holes start closing at dawn, the server clears the casts and reel animations at the lake.
 The bite shows **Reel in** and the time remaining.
 Reeling during the bite window gives one Raw fish, from either the lake or sea.
 Reeling a larger fish starts a brief fight and commits the snapped line to the rod. Reeling before the bite or missing the bite leaves no catch.
@@ -2873,6 +2883,7 @@ Reeling a larger fish starts a brief fight and commits the snapped line to the r
 The server checks access, the selected rod and the bite window. Updates carry the cast point, start time, lure and bite deadline, and the backpack update carries the rod's line.
 `FishingRodView` uses the shared start time to draw the hand lifting, the rod flicking forward and the bobber and lure arcing to the selected point. The line runs from the rod tip to the bobber throughout the cast.
 On a successful reel the host adds the Raw fish to the backpack and shares a `FishingCatch` with its point and start time. The handle turns, the line shortens, and the fish comes up to the player's hand.
+At an ice hole, the fish rises through the opening before it moves toward the player's hand.
 An active cast or reel animation ends when a save loads or its player leaves. The rod's condition, remaining lures and caught fish carry over.
 
 ### Staged assembly panels
@@ -2953,7 +2964,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `66` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `67` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 

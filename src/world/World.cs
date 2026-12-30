@@ -446,7 +446,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 66;
+    public int Version { get; set; } = 67;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -498,6 +498,9 @@ public sealed class SaveState {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int[]? BatPopulations { get; set; }
     /// <summary>The tiles of open ice holes, cleared at dawn.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HashSet<int>? LakeIceHoles { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<int, IceCrack>? IceCracks { get; set; }
+    /// <summary>Winter day when each closed ice hole started freezing from its rim.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<int, int>? RefreezingIce { get; set; }
     [JsonIgnore] public Inventory Backpack { get => Actor.Backpack; set => Actor.Backpack = value; }
     public Dictionary<string, float> Demand { get; set; } = new();
     /// <summary>Sale prices as last reported by someone arriving from Town, and when that was.</summary>
@@ -807,7 +810,7 @@ public sealed partial class World {
     public bool Sees(Worker w) => !Ferries.Hides(w) && Sees(w.Pos);
     public bool Dead => S.RespawnIn > 0;
     /// <summary>Dead, pinned by a wolf or unconscious from temperature: the player cannot move or act.</summary>
-    public bool Downed => Dead || S.Mauled || S.Actor.TemperatureCollapsed;
+    public bool Downed => Dead || S.Mauled || S.Actor.TemperatureCollapsed || S.Actor.IceFall.HasValue;
     /// <summary>Whether the acting player is taken up by something else, downed or at a cabin door, so they can do nothing else.</summary>
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
@@ -1079,7 +1082,7 @@ public sealed partial class World {
         return true;
     }
     internal bool GroundOpen(Vector2 p) => !Tunnel.RubbleBlocks(p)
-        && (LakeIce.Frozen && Terrain.InLake(p) ? !LakeIce.IsOpenHole(p) && Open(p, frozenLake: true)
+        && (LakeIce.Frozen && Terrain.InLake(p) ? LakeIce.Walkable(p) && Open(p, frozenLake: true)
             : Tunnel.Stands(p) || Open(p) || Mines.PassageAt(p) != null || WalkingSurfaces.HeightAt(p, out _) != null);
 
     /// <summary>The walkable surface at a foot. A foot hanging past an edge keeps its supported height over unwalkable water.</summary>
@@ -1090,7 +1093,7 @@ public sealed partial class World {
         if (Mines.PassageAt(p) != null) { nearSteps = false; return 0; }
         if (LakeIce.Frozen && Terrain.InLake(p)) {
             nearSteps = true;
-            return LakeIce.IsOpenHole(p) ? offEdge ?? -Terrain.BedDepth(p) : LakeIce.Level;
+            return LakeIce.Covered(p) ? LakeIce.Level : offEdge ?? -Terrain.BedDepth(p);
         }
         var built = WalkingSurfaces.HeightAt(p, out bool nearBuilt);
         float straw = StrawBed.Height(this, p, out bool nearBed);
@@ -1105,7 +1108,7 @@ public sealed partial class World {
     /// <summary>Metres of water over the ground a walker stands on at a point: the lake, a Badlands river or the sea at this tide, and none on built decking.</summary>
     public float WaterDepth(Vector2 p) {
         if (BadlandsTerrain.Contains(p)) return Math.Max(0, BadlandsTerrain.WaterLevel - BadlandsTerrain.Height(p));
-        if (Terrain.InLake(p)) return !LakeIce.Frozen || LakeIce.IsOpenHole(p) ? Terrain.LakeLevel + Terrain.FloorDepth(p) : 0;
+        if (Terrain.InLake(p)) return LakeIce.Covered(p) ? 0 : Terrain.LakeLevel + Terrain.FloorDepth(p);
         float sea = Beach.Depth(p);
         return sea > 0 && WalkingSurfaces.HeightAt(p, out _) == null ? sea : 0;
     }
@@ -3486,6 +3489,7 @@ public sealed partial class World {
         if (!sleeping && !Sleep.AdvancingTime) S.PlaySeconds += dt;
         // A wolf whose player left the game goes back to patrolling.
         foreach (var wolf in S.Wolves) if (wolf.Target != 0 && wolf.CaveFloor == null && PlayerById(wolf.Target) == null) WolfPatrols.Patrol(wolf, wolf.Heading);
+        LakeIce.Tick(before);
         acting.Clear(); acting.AddRange(S.Players);
         foreach (var p in acting) using (ActAs(p)) NeedsTick(dt);
         KeepHolds();
@@ -3585,8 +3589,8 @@ public sealed partial class World {
         foreach (var p in acting)
             using (ActAs(p)) {
                 if (!sleeping) Doorways.Tick(dt);
-                if (p.CaveFloor != null) {
-                    // Valley wolves cannot reach a player in the caves.
+                if (p.CaveFloor != null || p.IceFall.HasValue) {
+                    // Valley wolves cannot reach a player in the caves or under the ice.
                 } else if ((patrolDawn || !patrolsOutside) && !HuntedOutside(p)) {
                     if (!Dead) S.Mauled = false;
                 } else if (!sleeping || Sleep.Recovering && (p.SleepingAt != 0 || Doorways.Indoors(p))) {
@@ -3675,6 +3679,7 @@ public sealed partial class World {
     /// The acting player's clocks, hunger and thirst, and the torch in hand; a remote player's held gather also runs here.
     /// </summary>
     private void NeedsTick(float dt) {
+        if (S.Actor.IceFall.HasValue) return;
         attackClock = Math.Max(0, attackClock - dt);
         MoveFromBoarHit(dt);
         Lanterns.KeepInHand(S.Actor);
@@ -3711,7 +3716,7 @@ public sealed partial class World {
         Caves.Tick(dt);
         if (!Dead && S.Health > 0) {
             switch (TemperatureCollapse.Tick(S.Actor, dt)) {
-                case TemperatureCollapse.Change.Collapsed: FallFromTemperature(); break;
+                case TemperatureCollapse.Change.Collapsed: StopForFall(); break;
                 case TemperatureCollapse.Change.Recovered: Rescue.Release(S.Actor); Say("You regain consciousness."); break;
                 case TemperatureCollapse.Change.Died:
                     S.Health = 0;
@@ -3723,7 +3728,7 @@ public sealed partial class World {
         if (S.TorchLit && (S.Torch -= dt) <= 0) { S.Torch = 0; PutOutTorch(); S.Backpack.Remove(TorchItem, 1); Say("Your torch burned out."); } else if (S.Torch > 0 && S.Backpack[TorchItem] == 0) { bool lit = S.TorchLit || S.TorchKindling > 0; S.Torch = 0; PutOutTorch(); if (lit) Say("Your torch went out as it left the backpack."); }
     }
 
-    private void FallFromTemperature() {
+    internal void StopForFall() {
         var p = S.Actor;
         var at = BodyOf(p);
         Rescue.Release(p);
@@ -3853,7 +3858,10 @@ public sealed partial class World {
     /// Whether a player from a save or a joining guest carries only known items and has needs, torch and respawn timer within their limits.
     /// The crafting queue must hold only recipes made by hand.
     /// </summary>
-    private bool ValidPlayer(PlayerState p) {
+    private bool ValidPlayer(PlayerState p, float time) {
+        if (p.IceFall is { } fall && (!fall.Start.IsFinite() || !Terrain.InLake(fall.Start, -Terrain.Wade)
+            || LakeIce.Center(LakeIce.SiteAt(fall.Start)) != p.Pos || !(time - fall.StartedAt is >= 0 and < IceFall.Seconds)
+            || p.CaveFloor != null || p.BoatId != 0 || p.Health <= 0 || p.RespawnIn > 0)) return false;
         if (p.HotbarSlots == null || p.Crafting == null || p.Making == null || !ValidInventory(p.Backpack, true) || !p.Backpack.ValidFor(Inventory.Carrier.Player)
             || p.LakeIceGatherOrder is < -LakeIce.TileLimit or > LakeIce.TileLimit) return false;
         foreach (var q in p.Crafting)
@@ -3951,7 +3959,7 @@ public sealed partial class World {
     public void Deserialize(string json) {
         var loaded = JsonSerializer.Deserialize<SaveState>(json, GameData.Json) ?? throw new InvalidOperationException("Invalid save.");
         if (loaded.Version != new SaveState().Version) throw new InvalidOperationException("This save is from another version of the game and cannot be loaded. Start a new game.");
-        if (!LakeIce.ValidSaved(loaded.LakeIceHoles) || loaded.LakeIceHoles is { Count: > 0 } && SeasonCalendar.OnDay(DayAt(loaded.Time)) != Season.Winter)
+        if (!LakeIce.ValidSaved(loaded, DayAt(loaded.Time)))
             throw new InvalidOperationException("This save holds invalid ice holes.");
         if (loaded.Things == null || loaded.Workers == null || loaded.Orders == null || loaded.Ferries == null || loaded.Wolves == null || loaded.Demand == null || loaded.Milestones == null || loaded.Obtained == null || loaded.Prices == null
             || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand)
@@ -3981,7 +3989,7 @@ public sealed partial class World {
             throw new InvalidOperationException("This save holds an invalid wolf in a den.");
         if (loaded.Boars == null || loaded.Boars.Any(b => b == null || !b.Valid()) || loaded.Boars.Select(b => b.Id).Distinct().Count() != loaded.Boars.Count)
             throw new InvalidOperationException("This save holds an invalid Badlands boar.");
-        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId) || !BoatFishing.Valid(loaded) || !ChopChopMeow.LandClaims.ValidPurchases(loaded.PurchasedLandClaims)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
+        if (loaded.Absent.Values.Any(p => p == null || !ValidPlayer(p, loaded.Time) || !Diary.Valid(p, loaded)) || !ValidSettlement(loaded) || !Boats.Valid(loaded) || !Ferries.Valid(loaded) || !FishNets.Valid(loaded.FishNets, loaded.NextId) || !BoatFishing.Valid(loaded) || !ChopChopMeow.LandClaims.ValidPurchases(loaded.PurchasedLandClaims)) throw new InvalidOperationException("This save holds unknown items or values out of range and cannot be loaded.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
         Farms.ApplySeason(Season);

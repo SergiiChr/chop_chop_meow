@@ -130,7 +130,7 @@ public partial class ModeLabel : VBoxContainer {
 /// <summary>The respawn countdown and what happened to the player.</summary>
 public partial class DeathLabel : Label {
     private readonly World world;
-    private (bool Dead, bool Mauled, bool Drowned, bool Impaled, bool PlayingImpale, int Seconds, TemperatureCollapseCause Collapse, bool Recovering, bool Carried) shown;
+    private (bool Dead, bool Mauled, bool Drowned, bool Cracking, bool Impaled, bool PlayingImpale, int Seconds, TemperatureCollapseCause Collapse, bool Recovering, bool Carried) shown;
 
     public DeathLabel(World world) {
         this.world = world;
@@ -144,12 +144,13 @@ public partial class DeathLabel : Label {
     public void Refresh() {
         var temperature = world.Temperature;
         var impale = world.Deaths.RecentImpale;
-        var now = (world.Dead, world.Mauled, world.Me.Drowned, Impaled: impale.HasValue,
+        var now = (world.Dead, world.Mauled, world.Me.Drowned, Cracking: !world.Downed && !world.Caves.Underground && world.LakeIce.Thin(world.Player), Impaled: impale.HasValue,
             PlayingImpale: impale?.ImpalePlaying(world.Time) == true, Seconds: (int)MathF.Ceiling(world.RespawnIn), temperature.Collapse, temperature.Recovering, Carried: world.Me.RescueCarrier != 0);
         if (now == shown) return;
+        if (shown.Cracking != now.Cracking) Position += Vector2.Up * (now.Cracking ? 105 : -105);
         shown = now;
         string cause = now.Impaled ? "The stag impaled you\n" : now.Drowned ? "You drowned\n" : now.Mauled ? "" : "You collapsed\n";
-        Text = now.Dead ? (now.PlayingImpale ? "" : $"{cause}Respawning in {now.Seconds}s") : now.Collapse switch {
+        Text = now.Cracking ? "Thin ice is cracking!\nMove away!" : now.Dead ? (now.PlayingImpale ? "" : $"{cause}Respawning in {now.Seconds}s") : now.Collapse switch {
             TemperatureCollapseCause.Heat when now.Carried && !now.Recovering => "Being carried",
             TemperatureCollapseCause.Cold when now.Carried && !now.Recovering => "Collapsed from cold\nBeing carried",
             TemperatureCollapseCause.Heat when now.Recovering => "Cooling down",

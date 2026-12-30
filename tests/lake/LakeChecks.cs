@@ -9,6 +9,15 @@ using static WorldSteps;
 /// <summary>Checks of the lake: water from anywhere on its shore, and its shallows, where people wade but nothing is worked from.</summary>
 public static class LakeChecks {
     public static void Run(GameData data) {
+        Test(CheckWinterIceReachesTheBankBeforeTheCenter, data);
+        Test(CheckRefreezingClosesTheRimBeforeTheCenterAndSurvivesLoading, data);
+        Test(CheckSteppingAwayLeavesTheCracksBehind, data);
+        Test(CheckThinIceGivesWayAndThePlayerDrowns, data);
+        Test(CheckTheShallowsAndIceAFullDayOldHoldThePlayer, data);
+        Test(CheckARefrozenHoleCanBreakAgainAndLeavesTheBoxOnThickIce, data);
+        Test(CheckCracksSurviveLoadingAndTwoPlayersCanFallTogether, data);
+        Test(CheckTheHandsBraceOnTheRimBeforeEachSlip);
+        Test(CheckWalkingOnThinIceAllocatesNothing, data);
         Test(CheckEveryPartOfTheShoreFillsABottleOrQuenchesThirst, data);
         Test(CheckUnbrokenWinterIceKeepsWaterOutOfTheBottle, data);
         Test(CheckTheSameIceHoleCanBeUsedAfterLoadingUntilTheNextDawn, data);
@@ -17,6 +26,159 @@ public static class LakeChecks {
         Test(CheckTheBankSidePumpPutsWaterIntoAPipeUnderUnbrokenIce, data);
         Test(CheckEveryoneWadesTwoMetresIntoTheLake, data);
         Test(CheckBuildingsAreWorkedFromDryGroundOnly, data);
+    }
+
+    private static void CheckWinterIceReachesTheBankBeforeTheCenter(GameData data) {
+        var world = EmptyWorld(data);
+        SkipClock(world, 90 * data.DaySeconds - world.Time - 1);
+        RunUntilDawn(world);
+        Require(!world.CanStand(Terrain.Lake) && world.WaterDepth(Terrain.Lake) > 0,
+            "the center should still be open water when winter begins");
+        var bank = Terrain.WaterPoint(Terrain.Lake + Vector2.Right);
+        SkipClock(world, data.DaySeconds / 2);
+        var edge = bank - Vector2.Right * 4;
+        Require(world.CanStand(edge) && world.WaterDepth(edge) == 0 && !world.CanStand(Terrain.Lake),
+            "the outer ice should support a walker while the middle is still water");
+        SkipClock(world, data.DaySeconds / 2 + 1);
+        Require(world.CanStand(Terrain.Lake) && world.WaterDepth(Terrain.Lake) == 0,
+            "the freeze should reach the center");
+    }
+
+    private static void CheckRefreezingClosesTheRimBeforeTheCenterAndSurvivesLoading(GameData data) {
+        var world = FishingRodSteps.OnWinterLake(data, out var hole, secondsToDawn: 1);
+        FishingRodSteps.BreakIceOverSchool(world, hole);
+        var insideRim = hole + Vector2.Left * .34f;
+        Require(!world.CanStand(insideRim), "the hole must start fully open");
+        RunUntilDawn(world);
+        SafeTick(world, data.HourSeconds / 2);
+        Require(world.CanStand(insideRim) && !world.CanStand(hole) && world.WaterDepth(hole) > 0,
+            "a new rim should carry feet while water still shows at the center");
+        var save = world.Serialize();
+        SafeTick(world, data.HourSeconds / 2 + 1);
+        Require(world.CanStand(hole), "ice should close over the center last");
+        world.Deserialize(save);
+        Require(world.CanStand(insideRim) && !world.CanStand(hole), "loading should restore the partial opening");
+        SafeTick(world, data.HourSeconds / 2 + 1);
+        Require(world.CanStand(hole), "the restored opening should finish closing");
+    }
+
+    private static void CheckSteppingAwayLeavesTheCracksBehind(GameData data) {
+        var world = EmptyWorld(data);
+        SkipClock(world, 91 * data.DaySeconds - world.Time + 10);
+        world.Player = Terrain.Lake.Round();
+        var crack = world.Player;
+        SafeTick(world, 2);
+        for (int step = 0; step < 15; step++) world.MovePlayer(Vector2.Right * .1f);
+        SafeTick(world, 1.5f);
+        Require(!world.Downed && world.Player.DistanceTo(crack) > 1, "moving to fresh ice should buy time");
+        for (int step = 0; step < 15; step++) world.MovePlayer(Vector2.Left * .1f);
+        SafeTick(world, 1.3f);
+        Require(world.Downed && !world.Dead, "returning to weakened ice should break it sooner");
+    }
+
+    private static void CheckThinIceGivesWayAndThePlayerDrowns(GameData data) {
+        var world = EmptyWorld(data);
+        SkipClock(world, 91 * data.DaySeconds - world.Time + 10);
+        var start = Terrain.Lake.Round();
+        world.Player = start;
+        Give(world, "wood", 3);
+        SafeTick(world, 2.8f);
+        Require(!world.Downed, "the player should have time to step off the cracking ice");
+        SafeTick(world, .4f);
+        Require(world.Downed && !world.Dead && !world.CanStand(start), "the ice should give way before the drowning");
+        var save = world.Serialize();
+        world.MovePlayer(Vector2.Right);
+        SafeTick(world, 3.5f);
+        Require(!world.Dead && world.Player == start, "walking must not escape the struggle");
+        SafeTick(world, .6f);
+        Require(world.Dead && world.Me.Drowned && world.Backpack["wood"] == 0, "the player should drown after struggling");
+        var boxes = world.ThingsOf(ThingKind.Grave);
+        Require(boxes.Count == 1 && boxes[0].Inventory["wood"] == 3 && world.CanStand(boxes[0].Pos)
+            && !Terrain.InLake(boxes[0].Pos, -1.1f), "the pack should be a metre beyond the start of the safe shallows");
+        world.Deserialize(save);
+        Require(world.Downed && !world.Dead && world.Backpack["wood"] == 3, "loading should resume the struggle");
+        SafeTick(world, 4);
+        Require(world.Dead && world.Me.Drowned && world.ThingsOf(ThingKind.Grave).Count == 1,
+            "the restored struggle should end once, leaving one recovery box");
+    }
+
+    private static void CheckTheShallowsAndIceAFullDayOldHoldThePlayer(GameData data) {
+        var world = EmptyWorld(data);
+        SkipClock(world, 90.5f * data.DaySeconds - world.Time);
+        var bank = Terrain.WaterPoint(Terrain.Lake + Vector2.Right);
+        world.Player = bank - Vector2.Right * 1.8f;
+        SafeTick(world, 9);
+        Require(!world.Downed && world.WaterDepth(world.Player) == 0, "a new sheet over the shallows should be safe");
+        SkipClock(world, 91.5f * data.DaySeconds - world.Time);
+        world.Player = bank - Vector2.Right * 4;
+        SafeTick(world, 9);
+        Require(!world.Downed, "the older outer ice should hold the player on the second day");
+        world.Player = Terrain.Lake.Round();
+        SafeTick(world, 2);
+        SkipClock(world, 92 * data.DaySeconds - world.Time);
+        SafeTick(world, 9);
+        Require(!world.Downed, "the last patch should stop cracking as it thickens");
+    }
+
+    private static void CheckARefrozenHoleCanBreakAgainAndLeavesTheBoxOnThickIce(GameData data) {
+        var world = FishingRodSteps.OnWinterLake(data, out var hole, secondsToDawn: 1);
+        FishingRodSteps.BreakIceOverSchool(world, hole);
+        RunUntilDawn(world);
+        SafeTick(world, 36);
+        world.Player = hole;
+        SafeTick(world, 7.2f);
+        var boxes = world.ThingsOf(ThingKind.Grave);
+        Require(world.Dead && world.LakeIce.IsOpenHole(hole) && boxes.Count == 1, "the new patch should break back into open water");
+        Require(boxes[0].Pos.DistanceTo(hole) is >= 1.42f and < 1.55f && world.CanStand(boxes[0].Pos),
+            "the box should be a metre beyond the fragile patch on the surrounding ice");
+        SafeTick(world, 31);
+        world.Player = boxes[0].Pos;
+        SafeTick(world, 8);
+        Require(!world.Downed && world.Near(boxes[0]), "the player should be able to stand at the box and recover their gear");
+    }
+
+    private static void CheckCracksSurviveLoadingAndTwoPlayersCanFallTogether(GameData data) {
+        var world = EmptyWorld(data);
+        SkipClock(world, 91.25f * data.DaySeconds - world.Time);
+        world.Player = Terrain.Lake.Round();
+        SafeTick(world, 2.5f);
+        var save = world.Serialize();
+        SafeTick(world, 1);
+        Require(world.Downed, "the first crack should have given way");
+        world.Deserialize(save);
+        var other = world.Arrive("second", 2);
+        other.Pos = world.Player;
+        SafeTick(world, .75f);
+        Require(world.Downed && other.IceFall.HasValue, "both players should fall through the same saved crack");
+        world.Depart(other.Id);
+        SafeTick(world, 4);
+        Require(world.Me.Drowned && world.Arrive("second", 3).Drowned, "disconnecting after the fall must not cancel drowning");
+    }
+
+    private static void CheckWalkingOnThinIceAllocatesNothing(GameData data) {
+        var world = EmptyWorld(data);
+        SkipClock(world, 91.2f * data.DaySeconds - world.Time);
+        var start = Terrain.Lake.Round();
+        world.Player = start;
+        float step = .08f;
+        AllocationChecks.Check("tick: walking on thin ice", () => {
+            if (Math.Abs(world.Player.X - start.X) > 2) step = -step;
+            world.MovePlayer(Vector2.Right * step);
+            world.Tick(1 / 60f);
+        }, warmup: 150, runs: 240);
+        Require(!world.Downed, "the player should still be crossing the ice");
+    }
+
+    private static void CheckTheHandsBraceOnTheRimBeforeEachSlip() {
+        foreach (float time in new[] { 1.0f, 1.2f, 1.38f, 2.25f, 2.5f, 2.64f }) {
+            var (pose, drop) = IceFallView.Struggle(time);
+            foreach (bool left in new[] { true, false }) {
+                var hand = ArmReach.FromTrunk(pose, ArmReach.PastFist(pose, left, 0));
+                float reach = new Vector2(hand.X, hand.Z).Length();
+                Require(Math.Abs(hand.Y - drop - .042f) < .005f && reach is > .38f and < .46f,
+                    $"the hand should press the rim at {time}s, but was {hand.Y - drop} m high at radius {reach}");
+            }
+        }
     }
 
     private static void CheckUnbrokenWinterIceKeepsWaterOutOfTheBottle(GameData data) {
@@ -40,7 +202,7 @@ public static class LakeChecks {
         var lake = world.Add(ThingKind.Water, shore, 9999);
         world.Player = shore;
         Give(world, Water.Empty, 1);
-        SkipClock(world, 91 * data.DaySeconds - world.Time - 2);
+        SkipClock(world, 94 * data.DaySeconds - world.Time - 2);
         world.Gather(lake, data.GatherSeconds, -(site + 1));
         Require(!world.LakeIce.IsOpenHole(hole), "bare hands should not open an ice hole");
         Give(world, "steel_pick", 1);
@@ -85,7 +247,7 @@ public static class LakeChecks {
         world.Player = bank;
         world.Look();
         world.GiveGatherOrder(worker, ThingKind.Water);
-        SkipClock(world, 90 * data.DaySeconds);
+        SkipClock(world, 93 * data.DaySeconds);
         Work(world, 5);
         Require(Vessels.Count(store.Inventory, Water.Empty, Water.Liquid, Water.Capacity) == 0 && worker.Bag.Count == 0,
             "a water collector should wait for an ice hole");

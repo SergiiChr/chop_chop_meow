@@ -25,6 +25,8 @@ public sealed class Deaths(World world) {
     }
 
     internal void Die(DeathCause cause, Vector2 fallAway = default, Wound wound = Wound.None, int impalingStag = 0) {
+        bool throughIce = S.Actor.IceFall.HasValue;
+        S.Actor.IceFall = null;
         bool blown = cause == DeathCause.Blast;
         bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer;
         bool overheated = cause == DeathCause.Temperature && S.Actor.TemperatureCollapse == TemperatureCollapseCause.Heat;
@@ -58,7 +60,7 @@ public sealed class Deaths(World world) {
             // Keep the pack with the thrown body until it lands, even if the player disconnects.
             if (corpse?.HumanCorpse is { ImpalingStag: > 0 }) corpse.Inventory = pack;
             else {
-                var box = RecoveryBox(world.Player + downed * 1.5f);
+                var box = RecoveryBox(throughIce ? world.LakeIce.RecoverySpot(world.Player) : world.Player + downed * 1.5f);
                 box.Inventory = pack;
                 box.HumanCorpseId = corpse?.Id ?? 0;
             }
@@ -88,8 +90,8 @@ public sealed class Deaths(World world) {
             return;
         }
         if (overheated) { world.Say("You died from overheating."); return; }
-        string location = aboard ? "where you boarded the boat" : "where you fell";
-        string causeText = cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
+        string location = throughIce ? "on safe ground" : aboard ? "where you boarded the boat" : "where you fell";
+        string causeText = throughIce ? "You fell through the ice and drowned." : cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
         world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
     }
 

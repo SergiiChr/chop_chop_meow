@@ -31,6 +31,7 @@ public sealed class ActorState {
     public float HipHeight;
     internal SurfaceStep Surface;
     internal BoarHitView? BoarHit;
+    internal IceFallView? IceFall;
     public ActorAction Action;
     public float Time;
     public float PreviousTime = -1;

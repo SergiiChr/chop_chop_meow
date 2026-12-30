@@ -14,6 +14,24 @@ internal static class FishingRodSteps {
         return world;
     }
 
+    internal static World OnWinterLake(GameData data, out Vector2 hole, float secondsToDawn = 30) {
+        var world = AtLakeBank(data, out var school);
+        hole = school.Round();
+        world.Player = hole + Vector2.Down;
+        SkipClock(world, 94 * data.DaySeconds - world.Time - secondsToDawn);
+        Require(world.Season == Season.Winter && world.CanStand(world.Player) && world.FishSchools.SchoolAt(FishingWater.Lake, hole) != null,
+            "the player should stand on solid ice by a school in winter");
+        return world;
+    }
+
+    internal static void BreakIceOverSchool(World world, Vector2 hole) {
+        var lake = world.Add(ThingKind.Water, Terrain.WaterPoint(hole), 9999);
+        Give(world, "steel_pick");
+        world.Gather(lake, world.Data.GatherSeconds, -(LakeIce.SiteAt(hole) + 1));
+        world.ResetGather();
+        Require(world.LakeIce.IsOpenHole(hole), "the player's pickaxe should open the ice hole");
+    }
+
     internal static void EquipWithWorm(World world) {
         var rod = GiveFishingRod(world);
         world.SelectInHand(rod);

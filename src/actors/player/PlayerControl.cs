@@ -742,7 +742,7 @@ public sealed class PlayerControl {
             int site = LakeIce.SiteAt(iceAt);
             if (LakeIce.ValidSite(site)) {
                 if (world.LakeIce.IsOpenHole(iceAt)) lakeIceOrder = site + 1;
-                else if (!world.LakeIce.Open(site)) lakeIceOrder = -(site + 1);
+                else if (world.LakeIce.Covered(LakeIce.Center(site))) lakeIceOrder = -(site + 1);
             }
         }
         if (t is { Kind: ThingKind.Lantern or ThingKind.ExplosiveCharge or ThingKind.TunnelSpot or ThingKind.TunnelFuse }

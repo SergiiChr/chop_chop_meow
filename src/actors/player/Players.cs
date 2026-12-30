@@ -131,7 +131,7 @@ public sealed partial class World {
 
     /// <summary>Host: runs a guest's action as that guest. The action checks reach and costs as it does for the host.</summary>
     public void Run(PlayerState p, Command c) {
-        if (p.TemperatureCollapsed && c.Verb is not (Verb.Release or Verb.CancelDig or Verb.CancelPour)) return;
+        if ((p.TemperatureCollapsed || p.IceFall.HasValue) && c.Verb is not (Verb.Release or Verb.CancelDig or Verb.CancelPour)) return;
         As(p, () => { if (c.Held || c.Spares) RunMarked(c); else Dispatch(c); });
     }
 
@@ -474,7 +474,7 @@ public sealed partial class World {
         p.Door = Doorway.None;
         Boats.Rejoin(p);
         if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor)) Caves.Leave(p);
-        if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
+        if (p.CaveFloor == null && p.Sheltered == 0 && p.BoatId == 0 && !p.IceFall.HasValue && !CanStand(p.Pos)) p.Pos = Terrain.Spawn;
         Forget(p);
         p.SleepingAt = 0;
         p.Mauled = false; p.GatherTarget = 0; p.LakeIceGatherOrder = 0; p.Selected = ""; p.Sprinting = false; p.Step = MoveStep.None; p.TorchKindling = 0; p.FuseKindling = 0;
