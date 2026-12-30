@@ -8,10 +8,10 @@ namespace ChopChopMeow;
 internal static class FishingGoodsShape {
     internal static readonly Vector3 FishMouth = new(-.305f, 0, 0);
 
-    internal static Node3D Fish() {
+    internal static Node3D Fish(bool cooked = false) {
         var root = new Node3D();
-        var scales = Mat("738e86", .4f, .15f);
-        var fin = Mat("839780", .6f);
+        var scales = cooked ? Mat(FishPreparation.CookedColor, .75f) : Mat("738e86", .4f, .15f);
+        var fin = Mat(cooked ? "794e36" : "839780", .6f);
         Sphere(root, .14f, Vector3.Zero, scales, new(2.2f, .8f, .55f), segments: 12);
         Cylinder(root, .05f, .022f, .17f, new(.26f, .005f, 0), scales, Vector3.Back * -90, 8);
         Box(root, new(.13f, .081f, .026f), new(.368f, .041f, 0), fin, Vector3.Back * 31);

@@ -288,8 +288,11 @@ public sealed partial class GameData {
     /// <summary>Whether this game has a delivery path for paid geological surveys.</summary>
     internal bool GeologicalSurveyDeliveryAvailable { get; private init; }
     /// <summary>The game's values, checked to fit together.</summary>
-    public static GameData Create(bool geologicalSurveyDeliveryAvailable = false) {
+    public static GameData Create(bool geologicalSurveyDeliveryAvailable = false) => Create(null, geologicalSurveyDeliveryAvailable);
+
+    internal static GameData Create(FishPreparationBalance? fishPreparation, bool geologicalSurveyDeliveryAvailable = false) {
         var data = new GameData { GeologicalSurveyDeliveryAvailable = geologicalSurveyDeliveryAvailable };
+        if (fishPreparation != null) FishPreparation.Register(data, fishPreparation);
         data.Validate();
         Inventory.Unstacked.Clear(); Inventory.Expiring.Clear(); Item.Holders.Clear();
         Item.Holders.Add(World.Crate); Item.Holders.Add(Barrel.Item);
