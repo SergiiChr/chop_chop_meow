@@ -53,12 +53,12 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
             var pan = new Transform3D(new Basis(Vector3.Right, .95f * feed), new Vector3(0, .89f + .11f * feed, .33f + .24f * feed));
             prop.Pan.GlobalTransform = rig.Root.GlobalTransform * pan;
             prop.PanStock.Visible = progress < .64f;
-            rig.ReachGripPair(pan * new Vector3(.185f, 0, -.119f), pan * new Vector3(-.185f, 0, -.119f), reach);
+            rig.ReachGrips(pan * new Vector3(.185f, 0, -.119f), pan * new Vector3(-.185f, 0, -.119f), reach);
         } else {
             var lever = pouring ? prop.Ladle : prop.ReturnLever;
             var left = pouring ? new Vector3(.93f, .08f, .01f) : new Vector3(-.375f, 0, -.14f);
             var right = pouring ? new Vector3(.93f, .08f, -.27f) : new Vector3(-.375f, 0, .14f);
-            rig.ReachGripPair(rig.Root.ToLocal(lever.ToGlobal(left)), rig.Root.ToLocal(lever.ToGlobal(right)), reach);
+            rig.ReachGrips(rig.Root.ToLocal(lever.ToGlobal(left)), rig.Root.ToLocal(lever.ToGlobal(right)), reach);
         }
     }
 

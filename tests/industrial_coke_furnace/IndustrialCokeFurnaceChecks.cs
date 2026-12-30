@@ -13,7 +13,7 @@ internal static class IndustrialCokeFurnaceChecks {
         Test(CheckAPlayerCanRemeltTheDefectiveCastingWithoutMoreSteelBars, data);
         Test(CheckASpillBurnsTheOperatorAndAnyoneNearbyAndLeavesSteelWaste, data);
         Test(CheckASkilledWorkerPreventsBothBurnsAndSpills, data);
-        Test(CheckAHaulerStocksTheFurnaceAndCarriesOutSteelWaste, data);
+        Test(CheckAHaulerMovesFinishedCokeIntoTheFurnaceAndCarriesOutSteelWaste, data);
         Test(CheckRefillingCanBurnAPlayerAndKeepsTheCharge, data);
         Test(CheckFurnaceRefillTicksAllocateNothing, data);
     }
@@ -71,6 +71,14 @@ internal static class IndustrialCokeFurnaceChecks {
             "The operator should visibly spend time refilling before the charge goes in.");
         world.Deserialize(world.Serialize());
         furnace = world.Find(furnace.Id)!;
+        Require(furnace.Casting is { Phase: CastingPhase.Refilling } && furnace.Progress > 0,
+            "Restoring the local player should read the saved refill progress.");
+        world.Vacate();
+        world.Claim("furnace-owner");
+        world.Arrive("furnace-owner", 42);
+        Require(furnace.Casting == null && furnace.Inventory["steel_bar"] == 6 && furnace.Inventory["coke"] == 1,
+            "Hosting a loaded save should release the old peer's refill and keep the whole charge.");
+        Start(world, furnace, CastingAction.Refill);
         ReachPour(world, furnace);
         Require(furnace.Inventory["coke"] == 0 && furnace.Inventory["steel_bar"] == 0, "Refilling should spend just one charge.");
         Start(world, furnace, CastingAction.Pour);
@@ -136,18 +144,22 @@ internal static class IndustrialCokeFurnaceChecks {
         Require(world.Backpack["steel_waste"] == 1, "Cooled Steel waste can be removed from the furnace.");
     }
 
-    private static void CheckAHaulerStocksTheFurnaceAndCarriesOutSteelWaste(GameData data) {
+    private static void CheckAHaulerMovesFinishedCokeIntoTheFurnaceAndCarriesOutSteelWaste(GameData data) {
         var world = EmptyWorld(data);
         var furnace = Furnace(world, CastingOutcome.Spill);
         var stock = TakeEverything(world, world.Add(ThingKind.Chest, furnace.Pos + Vector2.Left * 3.5f));
         stock.Inventory.Add("steel_bar", 6);
-        stock.Inventory.Add("coke", 1);
+        var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Right * 4.5f);
+        oven.Inventory.Add(BeehiveCokeOven.Coal, BeehiveCokeOven.CoalPerBatch);
+        var loader = AddWorker(world, BeehiveCokeOven.Stand(oven), WorkerTier.Skilled);
+        world.SetDuty(loader, oven, JobKind.LoadCokeOven, true);
         var hauler = AddWorker(world, stock.Pos);
         world.SetDuty(hauler, furnace, JobKind.Haul, true);
         Require(World.HasDuty(hauler, furnace.Id, JobKind.Haul), "A worker should accept the furnace hauling job.");
-        SafeTick(world, 20, until: () => furnace.Inventory["steel_bar"] == 6 && furnace.Inventory["coke"] == 1);
-        Require(furnace.Inventory["steel_bar"] == 6 && furnace.Inventory["coke"] == 1,
-            "A furnace hauler should bring both inputs from storage.");
+        SafeTick(world, 55, until: () => furnace.Inventory["steel_bar"] == 6 && furnace.Inventory[BeehiveCokeOven.Coke] > 0);
+        Require(furnace.Inventory["steel_bar"] == 6 && furnace.Inventory[BeehiveCokeOven.Coke] == BeehiveCokeOven.CokePerBatch
+            && oven.Rounds == 1 && oven.Inventory[BeehiveCokeOven.Coal] == 0,
+            "A furnace hauler should bring Steel bars from storage and Coke made in the oven.");
         Start(world, furnace, CastingAction.Refill);
         ReachPour(world, furnace);
         Start(world, furnace, CastingAction.Pour);

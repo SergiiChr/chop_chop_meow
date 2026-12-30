@@ -524,7 +524,11 @@ public sealed partial class World {
     /// <summary>Server: everyone leaves a world it has just made or loaded, to come back as each one joins.</summary>
     public void Vacate() {
         LocalId = 0;
-        foreach (var p in S.Players) { CokeOven.PausePlayerLoad(p); S.Absent[p.Key] = p; }
+        foreach (var p in S.Players) {
+            CokeOven.PausePlayerLoad(p);
+            CokeFurnace.ReleasePlayer(p.Id);
+            S.Absent[p.Key] = p;
+        }
         S.Players.Clear(); S.Actor = new PlayerState();
     }
 

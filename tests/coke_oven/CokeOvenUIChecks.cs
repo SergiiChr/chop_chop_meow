@@ -45,7 +45,7 @@ public partial class Game {
         const string book = Schematics.MetalworkingBook;
         var forgetMaterials = TemporarilyDiscover(Hosted, "stone_brick", "iron_bar");
         Settle();
-        await CheckOvenPlanInRecipeMap(known: false);
+        await CheckMetalworkingPlansInRecipeMap(known: false);
         var post = Hosted.Add(ThingKind.Signpost, world.Player + Vector2.Right * 1.4f);
         Hosted.Schematics.ReachTimberLimit();
         Settle();
@@ -67,35 +67,38 @@ public partial class Game {
         Require(HasLabel(details, "✓  Buy the book") && HasLabel(details, "○  Read the book"),
             "Delivery should keep the purchase visible and reveal Read the book.");
         await Click((Button)details.FindChild("read_metalworking_book", true, false));
-        await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven),
-            "one read unlocking the oven plan", 4);
+        await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven) && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace),
+            "one read unlocking both Metalworking plans", 4);
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "Metalworking")!);
         Require(HasLabel(details, "✓  Read the book") && HasLabel(details, "○  Build a Beehive coke oven"),
             "The Goal Log should keep the checked reading step and show the first build.");
         await KeyStroke(Key.Escape);
         await KeyStroke(Key.Escape);
-        await CheckOvenPlanInRecipeMap(known: true);
+        await CheckMetalworkingPlansInRecipeMap(known: true);
         forgetMaterials();
         RemoveThings(Hosted, t => t == post);
     }
 
-    private async Task CheckOvenPlanInRecipeMap(bool known) {
+    private async Task CheckMetalworkingPlansInRecipeMap(bool known) {
         string oven = ThingKind.BeehiveCokeOven.Id();
+        string furnace = ThingKind.IndustrialCokeFurnace.Id();
         await OpenRecipeMap();
-        Require((recipeMap.NodeOf(oven) != null) == known,
-            "The Recipe map should include the oven only after Metalworking is read.");
+        Require((recipeMap.NodeOf(oven) != null) == known && (recipeMap.NodeOf(furnace) != null) == known,
+            "The Recipe map should include both Metalworking plans only after the book is read.");
         await Click(RecipeMapCard("stone_brick"), alt: true);
         await ItemTreeShows("stone_brick");
         var plan = ItemTreeCard(oven);
         if (known) {
+            Require(ItemTreeCard(furnace) is MapItemLink { Shown: true },
+                "The learned furnace should be in the Stone brick item tree.");
             Require(plan is MapItemLink { Shown: true }, "The learned oven should be in the Stone brick item tree.");
             await Click(plan!);
             var details = recipeMap.FindChild("map_details", true, false);
             Require(recipeMap.Chosen == oven && HasLabel(details, "Beehive coke oven") && HasLabel(details, "Not built yet")
                 && HasLabel(details, "24 Stone brick") && HasLabel(details, "4 Iron bar"),
                 "The learned oven should show its complete build cost.");
-        } else Require(plan == null, "The Stone brick item tree should omit the locked oven.");
+        } else Require(plan == null && ItemTreeCard(furnace) == null, "The Stone brick item tree should omit both locked plans.");
         await KeyStroke(Key.Escape);
     }
 
