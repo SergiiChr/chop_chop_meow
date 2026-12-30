@@ -11,6 +11,7 @@ public partial class Game {
     private NetScene MineCaveInNetScene => new("mine-cave-in", null, HostChecksTheGuestSurvivesAMineCaveIn, GuestSeesTheMineCaveIn, Slow: true);
 
     private async Task HostChecksTheGuestWorksTheMine(PlayerState guest) {
+        MineCaveInSteps.SetCaveInRolls(Hosted);
         var cliff = Cliff.Of(ThingKind.Iron);
         var mine = Hosted.Add(ThingKind.Mine, cliff.MineSpot);
         OpenMine(mine);

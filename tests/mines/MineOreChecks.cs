@@ -178,6 +178,7 @@ internal static class MineOreChecks {
 
     private static void CheckADeepMineRestoresTheTimberGoalAndExposesItsRemainingOre(GameData data) {
         var world = FundedWorld(data);
+        MineCaveInSteps.SetCaveInRolls(world);
         var iron = GeologicalSurveyReview.InlandIronCliff;
         var mine = world.Add(ThingKind.Mine, iron.MineSpot);
         OpenMine(mine);
@@ -231,6 +232,7 @@ internal static class MineOreChecks {
         world.ResetGather();
         world.Gather(second, data.GatherSeconds);
         var resumed = EmptyWorld(data);
+        MineCaveInSteps.SetCaveInRolls(resumed);
         resumed.Deserialize(world.Serialize());
         Require(resumed.Find(first.Id)?.Remaining == 0 && resumed.Find(second.Id)?.Remaining == 130,
             "the same taken and untouched ore must survive a save and reload");
