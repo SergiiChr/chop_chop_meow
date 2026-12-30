@@ -99,7 +99,10 @@ internal partial class PipeLayerView : Node3D {
         composite.Transform = surface.GlobalTransform.TranslatedLocal(Vector3.Forward * 2);
         if (picture.Size != size) picture.Size = size;
         camera.Transform = surface.GlobalTransform;
-        camera.Size = surface.Size;
+        // The opening samples the buried picture at the same screen pixel in either view.
+        if (surface.Projection == Camera3D.ProjectionType.Perspective)
+            camera.SetPerspective(surface.Fov, surface.Near, surface.Far);
+        else camera.SetOrthogonal(surface.Size, surface.Near, surface.Far);
         camera.HOffset = surface.HOffset;
         camera.VOffset = surface.VOffset;
         if (!survey) return;

@@ -1383,7 +1383,8 @@ Select a burst section and open **Worker assignment** to give a worker **Repair*
 The worker brings a hammer, digs to expose the pipe, crouches to repair it and fills the hole. For pipes under a cabin, they open the ground beside its outside plumbing.
 The opening shows adjoining pipes where the run continues into the soil.
 Once every burst in a run is repaired, the run can carry water again.
-A bare section bursts again if it takes on water in winter. The winter pipe showcase supplies insulation for its protected run.
+A bare section bursts again if it takes on water in winter.
+Only the winter pipe showcase has a protected run. Players cannot install insulation yet.
 A closed irrigation valve stops the sprinklers. Water can still fill and burst a bare pipe below that plot.
 
 ## Caves

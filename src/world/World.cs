@@ -290,7 +290,7 @@ public sealed class Worker : ITraveller {
     internal float RescueRetry;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
-    /// <summary>The map index of the pipe the worker is hammering.</summary>
+    /// <summary>The map index of the pipe the worker is digging up, repairing or covering.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RepairPipeIndex { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
     [JsonIgnore] public JobKind? Doing { get; set; }
