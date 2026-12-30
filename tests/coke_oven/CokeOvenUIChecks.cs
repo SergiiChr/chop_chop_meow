@@ -90,7 +90,8 @@ public partial class Game {
         await ItemTreeShows("stone_brick");
         var plan = ItemTreeCard(oven);
         if (known) {
-            Require(ItemTreeCard(furnace) is MapItemLink { Shown: true },
+            var furnacePlan = ItemTreeCard(furnace);
+            Require(furnacePlan is MapItemLink { Shown: true },
                 "The learned furnace should be in the Stone brick item tree.");
             Require(plan is MapItemLink { Shown: true }, "The learned oven should be in the Stone brick item tree.");
             await Click(plan!);
@@ -98,6 +99,10 @@ public partial class Game {
             Require(recipeMap.Chosen == oven && HasLabel(details, "Beehive coke oven") && HasLabel(details, "Not built yet")
                 && HasLabel(details, "24 Stone brick") && HasLabel(details, "4 Iron bar"),
                 "The learned oven should show its complete build cost.");
+            await Click(furnacePlan!);
+            Require(recipeMap.Chosen == furnace && HasLabel(details, "Molds")
+                && details.FindChild("use_steel_beam", true, false) is MapItemLink { Shown: false },
+                "The learned furnace should indicate a mold while keeping the Steel beam hidden until the furnace is built.");
         } else Require(plan == null && ItemTreeCard(furnace) == null, "The Stone brick item tree should omit both locked plans.");
         await KeyStroke(Key.Escape);
     }
