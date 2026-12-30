@@ -512,6 +512,7 @@ Rendering and sound:
 | `src/actors/display/Footsteps.cs` | Which footstep sound the ground gives at a spot |
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
+| `src/fishing/FishPreparation.cs`, `src/fishing/model/FishPreparationBalance.cs` | Cooked fish and Canned fish, and the batch quantities and nutrition required to register their recipes |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
 | `src/fishing/BoatFishing.cs`, `src/fishing/model/BoatFishingTrip.cs` | A worker's round trip from a Pier to set or lift a net and bring the catch ashore |
@@ -2934,6 +2935,14 @@ Save version 48 protects a trip in progress after its duty was removed. If an un
 To bring a save from any version between 45 and 57 forward, back it up, set the copy's top-level `Version` to `58` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
+
+### Fish preparation
+
+With a fish preparation balance supplied, the Cooking table cooks Raw fish over fuel and the Canning station seals Cooked fish in tin cans over fuel.
+Rod and net catches supply the same Raw fish item.
+The Recipe map follows Raw fish through Cooked fish to Canned fish.
+Canned fish has the same canned food flag as jam and stew, so the personal winter supply reads its nutrition from the cans in the player's backpack.
+The check fixture supplies batch quantities and nutrition to exercise the two recipes. Settlement balance and Town trade rules for fish are open.
 
 ### Pier and dry dock
 

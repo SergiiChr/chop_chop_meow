@@ -49,6 +49,7 @@ public static class SimulationChecks {
         FishingRodChecks.Run(data);
         FishNetChecks.Run(data);
         BoatFishingChecks.Run(data);
+        FishPreparationChecks.Run(data);
         WadingChecks.Run(data);
         EconomyChecks.Run(data);
         AnimationChecks.Run(data);
