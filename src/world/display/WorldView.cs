@@ -645,7 +645,7 @@ public partial class WorldView : Node3D {
 
     /// <summary>Keeps the camera on the player; called before any projection so input sees the current frame.</summary>
     private void SyncCamera() {
-        var followed = World.Player;
+        var followed = World.Me.IceFall?.At(World.Player, World.Time) ?? World.Player;
         float seated = 1;
         if (World.Me.BoatId != 0 && PropOf(World.Me.BoatId) is BoatProp) {
             var feet = playerRig.Root.GlobalPosition;

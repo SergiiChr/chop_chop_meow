@@ -12,6 +12,7 @@ public partial class Game {
     private static Vector2 NetIceStand => NetIceHole + Vector2.Down;
     private NetScene LakeIceNetScene => new("lake ice", null, HostOpensAnIceHoleBeforeDawn, GuestSeesTheIceHoleOpenAndFreezeOver, Slow: true);
 
+    /// <summary>The guest uses the opening before dawn and sees the host fall through that same patch once it closes.</summary>
     private async Task HostOpensAnIceHoleBeforeDawn(PlayerState guest) {
         float beforeDawn = (Hosted.Day + 2) * Hosted.Data.DaySeconds - Hosted.Data.HourSeconds;
         SkipClock(Hosted, beforeDawn - Hosted.Time);

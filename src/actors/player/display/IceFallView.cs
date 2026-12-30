@@ -18,7 +18,7 @@ internal sealed class IceFallView {
             shown = fall;
             lastAge = age;
         }
-        var at = fall.Start.Lerp(player.Pos, Mathf.SmoothStep(0, .49f, age));
+        var at = fall.At(player.Pos, view.World.Time);
         var (pose, drop) = Struggle(age);
         state.Position = at;
         state.Yaw = yaw;

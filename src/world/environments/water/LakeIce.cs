@@ -156,11 +156,10 @@ public sealed class LakeIce {
 
     /// <summary>One clock per patch, shared by everyone on it. Stepping away stops the clock until someone returns.</summary>
     internal void Tick(float before) {
-        // Someone who broke through in winter's last seconds still goes under after the thaw.
-        if (!Frozen && !(world.Season == Season.Spring && world.DayInSeason == 1 && world.DayPhase * world.Data.DaySeconds <= IceFall.Seconds)) return;
+        // Finish a fall even if the lake thaws during the struggle.
         foreach (var player in world.Players) {
             if (player.IceFall.HasValue) { Struggle(player); continue; }
-            if (!OnThinIce(player)) continue;
+            if (!Frozen || !OnThinIce(player)) continue;
             int site = SiteAt(player.Pos);
             var cracks = world.S.IceCracks ??= [];
             if (cracks.TryGetValue(site, out var crack) && crack.Since > 0) continue;
