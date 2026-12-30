@@ -17,8 +17,9 @@ public partial class Game {
         Hosted.Schematics.ReachTimberLimit();
         TemporarilyDiscover(Hosted, book);
         Give(guest, book);
-        await Until(() => Hosted.Construction.PlanKnown(ThingKind.BeehiveCokeOven), "the guest's read teaching the host the plan");
-        Require(Hosted.Backpack[book] == 0, "The host should learn the plan without taking their own copy.");
+        await Until(() => Hosted.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
+            && Hosted.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "the guest's read teaching the host both plans");
+        Require(Hosted.Backpack[book] == 0, "The host should learn both plans without taking their own copy.");
 
         var guestStart = guest.Pos;
         var oven = Hosted.Add(ThingKind.BeehiveCokeOven, guestStart + new Vector2(-2.5f, -2.5f));
@@ -52,7 +53,8 @@ public partial class Game {
             Signal("coke-oven-guest-ready");
             await Until(() => world.Schematics.CanRead(Schematics.MetalworkingBook), "the guest receiving a readable book");
             world.Schematics.Read(Schematics.MetalworkingBook);
-            await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven), "the guest receiving the learned plan");
+            await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
+                && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "the guest receiving both learned plans");
             var manual = await Until(() => world.ThingsOf(ThingKind.BeehiveCokeOven).FirstOrDefault(),
                 t => t != null && world.Player.DistanceTo(BeehiveCokeOven.Stand(t) + Vector2.Down * 1.2f) < .1f,
                 "the guest standing beyond the loading steps");

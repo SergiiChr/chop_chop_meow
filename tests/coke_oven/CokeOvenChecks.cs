@@ -130,10 +130,14 @@ internal static class CokeOvenChecks {
         var mine = MineOreSteps.OpenIronMine(world);
         Give(world, "steel_pick");
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        MineOreSteps.ExcavateAndCollectStone(world, mine, 67);
+        Require(MineSupports.Length(mine) == 19.75f && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Hidden
+            && world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden, "Both goals should stay hidden just before the timber limit.");
         MineOreSteps.ExcavateAndCollectStone(world, mine, 68);
         world.Player = post.Pos;
-        Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.MetalworkingOrdered,
-            "Reaching the timber limit should reveal Buy the book.");
+        Require(MineSupports.Length(mine) == 20 && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active
+            && world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.MetalworkingOrdered,
+            "The 20 m excavation should reveal Steel supports and Buy the book together.");
         Require(world.Buy(post, book, 1) && world.Schematics.MetalworkingOrdered && !world.Schematics.MetalworkingDelivered,
             "Buying the book should place a Town order without delivering it or granting the plan.");
         world.Deserialize(world.Serialize());
