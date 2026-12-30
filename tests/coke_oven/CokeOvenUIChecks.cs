@@ -99,7 +99,7 @@ public partial class Game {
             Require(recipeMap.Chosen == oven && HasLabel(details, "Beehive coke oven") && HasLabel(details, "Not built yet")
                 && HasLabel(details, "24 Stone brick") && HasLabel(details, "4 Iron bar"),
                 "The learned oven should show its complete build cost.");
-            await Click(furnacePlan!);
+            await Click(RecipeMapCard(furnace));
             Require(recipeMap.Chosen == furnace && HasLabel(details, "Molds")
                 && details.FindChild("use_steel_beam", true, false) is MapItemLink { Shown: false },
                 "The learned furnace should indicate a mold while keeping the Steel beam hidden until the furnace is built.");
