@@ -301,6 +301,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost.
   Straight, tee, cross and elbow pieces meet side to side at the tile edge, with matching walls and bore.
   Storage piles show lighter tubes in stacked rows. [Plumbing design reference](../docs/art/plumbing-reference.webp).
+- `PipeExcavations` — the uneven cut through the turf above a burst pipe. The banks and loose clods beside the opening use the farm's soil scan.
+  The cut follows the pipe and exposes its couplings. The worker fills it with the piled earth after the repair.
 - `WaterPumpShape` — a bolted steel pressure chamber with a sliding piston, a straight hand lever, and a pivoting link.
   Its enclosed elbow meets the underground pipe beneath the center of the tile, and its needle reads pressure.
   The operator plants both boots and leans into the longer stroke, holding the handle through its slower return.

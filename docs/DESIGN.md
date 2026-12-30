@@ -207,6 +207,7 @@ Simulation and data:
 | `src/pipes/WaterPumps.cs` | Player and worker pump strokes, pressure loss and flow per simulation tick |
 | `src/pipes/display/PipeLayerView.cs`, `src/pipes/display/PipeGround.cs` | Underground view and placement preview |
 | `src/pipes/display/PipePanel.cs` | A laid pipe's condition, standing liquid, available flow and Repair duty |
+| `src/pipes/display/PipeExcavations.cs` | The surface opening, exposed pipe and backfill during Repair duty |
 | `src/pipes/display/WinterPipeReview.cs` | A lake pump and two runs for reviewing frost damage and Repair duty in the exported game |
 | `src/pipes/display/WaterPumpPanel.cs`, `src/pipes/display/PressureGauge.cs` | Pump control, job assignment and dial |
 | `src/pipes/display/WaterPumpProp.cs` | The pump handle's movement in the world |
@@ -2324,12 +2325,13 @@ Each pipe's liquid is saved and sent to guests separately from its shape, rotati
 Taking out a pipe spills the liquid it held, while the two sides keep theirs.
 Building a link between lines that contain different liquids is refused.
 `SteelPipes.BurstWetPipes` checks for uninsulated pipes holding water during winter before plumbing runs and after it moves liquids.
-A burst spills the section's water, removes its connections and highlights the pipe orange in the underground view.
+A burst spills the section's water, removes its connections and highlights the pipe orange in the underground view. A broken-pipe marker points out the tile underground and at the surface within sight.
 Empty, insulated and jam-filled sections stay intact. The showcase can fit insulation to verify the protected run.
 The bank-side pump supplies the same network when the lake is frozen. Shutting a farm's irrigation valve stops its sprinkler demand, so the line below it can still fill and burst.
-Repair duty uses the map index of the damaged pipe as its target. Workers fetch a hammer and do the shared Repair work from the surface.
-A cabin blocks the ground above its pipes, so workers use its outside plumbing approach to reach those tiles.
-Completing the repair restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
+Repair duty uses the damaged pipe's map index as its target. A worker fetches a hammer and digs beside the tile, crouches to fix the exposed section, then backfills the hole.
+A cabin blocks the ground above its pipes, so workers open the ground next to its ladder. The same repair progress drives the excavation and poses on the host, for guests and after loading.
+The excavation follows the ends that match on neighboring tiles. It shows adjoining pipes entering the soil even where a burst has stopped flow between them.
+Backfilling completes the repair and restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
 Save version 63 protects insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
 To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `63` on a disposable copy.
 Leave `SteelPipes`, `PipeWater`, `PipeJam`, `LakeIceHoles` and worker jobs as saved. The new fields default to intact, uninsulated pipes and no pipe Repair duties.

@@ -11,7 +11,8 @@ internal static class SteelPipeShape {
     private const int EastWest = East | West, NorthSouth = North | South;
     internal const float CenterHeight = .065f, OuterRadius = .047f;
     private const float InnerRadius = .033f;
-    private const float LooseEnd = .45f, JoinedEnd = .5f;
+    private const float LooseEnd = .45f;
+    internal const float JoinedEnd = .5f;
     internal const float LooseLength = LooseEnd * 2;
     private const int Sides = 8;
     private static readonly Color Steel = new("8e9fa8"), Inside = new("566872");
@@ -20,9 +21,10 @@ internal static class SteelPipeShape {
     private static readonly Vector2[] Circle = Ring(Sides);
     private static readonly Dictionary<(int Ports, int Links), ArrayMesh> Tiles = new();
     public static readonly StandardMaterial3D Finish = Vertex(Surface.Metal, .52f, .47f);
-    private static ArrayMesh? loose, heap;
+    private static ArrayMesh? loose, heap, continuation;
     public static Mesh Loose => loose ??= Straight(LooseEnd, LooseEnd, Circle, interior: true);
     public static Mesh Heap => heap ??= Straight(LooseEnd, LooseEnd, Ring(6), interior: false);
+    internal static Mesh BuriedContinuation => continuation ??= Straight(0, .145f, Circle, interior: false);
 
     private readonly record struct VertexAt(Vector3 Position, Vector3 Normal);
 

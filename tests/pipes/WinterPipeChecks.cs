@@ -130,6 +130,7 @@ internal static class WinterPipeChecks {
     private static void CheckWorkerRepairsTwoBurstsAndRestoresFlowAfterLoading(GameData data) {
         var (world, pump, barrel) = PumpAndBarrel(data);
         var second = EastTankTile + Vector2I.Left;
+        LayPipe(world, JunctionTile + Vector2I.Down);
         world.SteelPipes.Insulate(PumpTile);
         world.SteelPipes.Insulate(EastTankTile);
         var rack = world.Add(ThingKind.Toolstation, JunctionTile + Vector2I.Up * 2);
@@ -145,6 +146,9 @@ internal static class WinterPipeChecks {
         world.Tick(.1f);
         Require(world.SteelPipes.Broken(JunctionTile) && world.SteelPipes.Broken(second),
             "both bare pipe sections should rupture on entering winter");
+        Require(world.SteelPipes.LaidConnectionMask(JunctionTile, SteelPipes.PortMask(0, PipeShape.Cross)) == 0x11
+            && world.SteelPipes.ConnectionMask(JunctionTile) == 0,
+            "the excavation should show both in-line neighbors, including the burst one, while the touching crosswise pipe stays separate and flow stays cut off");
 
         world.Player = JunctionTile + Vector2.Down;
         world.Look();
@@ -165,19 +169,25 @@ internal static class WinterPipeChecks {
         Require(world.SteelPipes.Broken(JunctionTile), "new winter water should burst the repaired bare tile again");
 
         SkipClock(world, 120 * data.DaySeconds - world.Time);
-        Work(world, 12, () => worker.WorkState == WorkerWorkState.Repairing);
+        int index = Terrain.TileIndex(JunctionTile);
+        Work(world, 12, () => world.SteelPipes.Excavation(index) == 1);
         Require(worker.Tool == "steel_hammer" && worker.WorkState == WorkerWorkState.Repairing,
             "the worker should fetch a hammer and reach the first pipe");
+        Require(world.SteelPipes.StageOf(index) == SteelPipes.RepairStage.Repairing && world.SteelPipes.Excavation(index) == 1,
+            "the worker should open the ground before repairing the pipe");
         float remaining = world.SteelPipes.RepairSecondsLeft(JunctionTile);
         Require(remaining > 0 && remaining < world.SteelPipes.RepairSecondsLeft(second), "the worker should do some work on the first pipe before saving");
         var saved = world.Serialize();
         world.Deserialize(saved);
         var loadedWorker = world.Workers.Single(w => w.Id == worker.Id);
-        Require(world.SteelPipes.Insulated(PumpTile) && world.SteelPipes.RepairSecondsLeft(JunctionTile) == remaining
+        Require(world.SteelPipes.Insulated(PumpTile) && world.SteelPipes.RepairSecondsLeft(JunctionTile) == remaining && world.SteelPipes.Excavation(index) == 1
             && World.HasPipeRepairDuty(loadedWorker, JunctionTile) && World.HasPipeRepairDuty(loadedWorker, second),
-            "loading should restore the insulated pipe, unfinished repair, and both Repair duties");
+            "loading should restore the insulated pipe, open ground, unfinished repair and both Repair duties");
+        Work(world, 8, () => world.SteelPipes.Excavation(index) < 1);
+        Require(world.SteelPipes.StageOf(index) == SteelPipes.RepairStage.Backfilling && world.SteelPipes.Excavation(index) is > 0 and < 1
+            && world.PipeReading(JunctionTile) == (0, 0), "the pipe should stay disconnected while the worker fills the hole");
         Work(world, 20, () => !world.SteelPipes.Broken(second));
-        Require(!world.SteelPipes.Broken(JunctionTile) && !world.SteelPipes.Broken(second),
+        Require(!world.SteelPipes.Broken(JunctionTile) && !world.SteelPipes.Broken(second) && world.SteelPipes.Excavation(index) == 0,
             "a restored worker should finish repairs on both tiles in order");
 
         var loadedBarrel = world.Find(barrel.Id)!;

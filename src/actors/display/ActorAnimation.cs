@@ -74,7 +74,9 @@ public enum ActorAction {
     /// <summary>Leaning on a weapon station's press lever to hold it down, and letting it up between shells.</summary>
     PressLever,
     SawLog,
-    SawAtStation
+    SawAtStation,
+    RepairPipe,
+    BackfillPipe
 }
 
 /// <summary>
@@ -149,7 +151,7 @@ public static class ActorAnimation {
         ActorAction.Run => Sprinting.Cycle,
         ActorAction.SteelChop or ActorAction.SteelMine or ActorAction.CutGroundedWood or ActorAction.SteelAxeSwing or ActorAction.SteelAxeSweep or ActorAction.NetSwing => .8f,
         ActorAction.Gather => 1.2f,
-        ActorAction.Hammer => .6f,
+        ActorAction.Hammer or ActorAction.RepairPipe => .6f,
         ActorAction.Attack => .875f,
         ActorAction.Knock => Doorways.KnockSeconds / Doorways.Knocks,
         ActorAction.Brake => Momentum.BackSeconds + Momentum.TurnSeconds,
@@ -169,7 +171,7 @@ public static class ActorAnimation {
         ActorAction.Grind => 1.8f,
         ActorAction.TwistRope => 1.3f,
         ActorAction.CutStoneBricks => .8f,
-        ActorAction.Dig => 1.1f,
+        ActorAction.Dig or ActorAction.BackfillPipe => 1.1f,
         ActorAction.Rake => RakeStroke.Seconds,
         ActorAction.SawLog => SawStroke.Seconds,
         ActorAction.SawAtStation => SawingStation.StrokeSeconds,
@@ -239,11 +241,11 @@ public static class ActorAnimation {
     public static string? Tool(ActorAction action) => action switch {
         ActorAction.Chop or ActorAction.SteelChop or ActorAction.CutGroundedWood or ActorAction.AxeSwing or ActorAction.SteelAxeSwing or ActorAction.AxeSweep or ActorAction.SteelAxeSweep => "steel_axe",
         ActorAction.Mine or ActorAction.SteelMine => "steel_pick",
-        ActorAction.Hammer => "hammer",
+        ActorAction.Hammer or ActorAction.RepairPipe => "hammer",
         ActorAction.CutStoneBricks => "steel_chisel",
         ActorAction.Protest => "protest_sign",
         ActorAction.Grind => "mortar",
-        ActorAction.Dig => "steel_shovel",
+        ActorAction.Dig or ActorAction.BackfillPipe => "steel_shovel",
         ActorAction.Rake => "rake",
         ActorAction.SawLog => HandheldSaw.Item,
         ActorAction.NetSwing => "bug_net",
@@ -424,6 +426,15 @@ public static class ActorAnimation {
         (.22f, HammerHold with { Lean = 8, RaiseR = 120, ElbowR = 105 }),
         (HammerStrike, HammerHold with { Lean = 18, RaiseR = 58, ElbowR = 22 }),
         (.7f, HammerHold with { Lean = 18, RaiseR = 60, ElbowR = 24 }),
+    };
+    private static readonly Pose PipeHammerHold = Crouch with {
+        Hips = .36f, Lean = 34, Head = 29, RaiseL = 36, OutL = 12, ElbowL = 28, RaiseR = 53, OutR = -6, ElbowR = 46
+    };
+    private static readonly (float At, Pose Pose)[] PipeHammerKeys = {
+        (0, PipeHammerHold),
+        (.23f, PipeHammerHold with { Lean = 27, RaiseR = 88, ElbowR = 77 }),
+        (HammerStrike, PipeHammerHold with { Lean = 47, RaiseR = 38, ElbowR = 12 }),
+        (.71f, PipeHammerHold with { Lean = 43, RaiseR = 39, ElbowR = 18 }),
     };
     private static readonly Pose BrickHold = Stance with { Lean = 19, Head = 20, RaiseL = 50, OutL = -12, ElbowL = 48, RaiseR = 68, OutR = -10, ElbowR = 55 };
     private static readonly (float At, Pose Pose)[] BrickKeys = {
@@ -785,6 +796,9 @@ public static class ActorAnimation {
                 }
             case ActorAction.Dig:
                 return Dig(p, aim?.Mark is Vector3 spot ? aim.AimedDigKeys(new Vector2(spot.X, spot.Z)) : DigKeys);
+            case ActorAction.BackfillPipe:
+                // Pick the spoil up from the side and lower the blade into the opening.
+                return Dig(1 - p, aim?.Mark is Vector3 hole ? aim.AimedDigKeys(new Vector2(hole.X, hole.Z)) : DigKeys);
             case ActorAction.Attack:
                 return Keys(p, AttackKeys);
             case ActorAction.Kindle:
@@ -995,7 +1009,7 @@ public static class ActorAnimation {
             or ActorAction.Attack or ActorAction.Kindle or ActorAction.TorchSwing or ActorAction.Knock or ActorAction.Rake or ActorAction.NetSwing or ActorAction.TwistRope
             or ActorAction.Glassblow or ActorAction.PressLever or ActorAction.SawLog or ActorAction.SawAtStation => StanceFeet,
         ActorAction.Gather => SquatFeet,
-        ActorAction.Craft or ActorAction.KindleFuse => CraftFeet,
+        ActorAction.Craft or ActorAction.KindleFuse or ActorAction.RepairPipe => CraftFeet,
         ActorAction.Perch => PerchFeet,
         ActorAction.PickUp => TogetherFeet,
         _ => WeaponSwing.Of(action) != null ? StanceFeet : null
@@ -1437,6 +1451,7 @@ public static class ActorAnimation {
         new ToolSwing(MineKeys, 2, ActorRig.PickPoint, TwoHanded: true, ElbowMost));
     private static readonly Blow Hammering = new(new[] { ThingKind.Anvil, ThingKind.Bench, ThingKind.Pier, ThingKind.WeaponStation },
         new ToolSwing(HammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
+    private static readonly Blow HammeringPipe = new([], new ToolSwing(PipeHammerKeys, 2, ActorRig.HammerFace, TwoHanded: false, ElbowMost));
     private static readonly Blow CuttingStoneBricks = new(new[] { ThingKind.Bench },
         new ToolSwing(BrickKeys, 2, ActorRig.SteelChiselTip, TwoHanded: false, ElbowMost));
     private static readonly Blow Digging = new(new[] { ThingKind.Stump, ThingKind.Bush, ThingKind.Hole }, DigStrike, null);
@@ -1447,6 +1462,7 @@ public static class ActorAnimation {
         ActorAction.Mine or ActorAction.SteelMine => Picking,
         ActorAction.CutGroundedWood => CuttingGroundedWood,
         ActorAction.Hammer => Hammering,
+        ActorAction.RepairPipe => HammeringPipe,
         ActorAction.CutStoneBricks => CuttingStoneBricks,
         ActorAction.Dig => Digging,
         _ => null

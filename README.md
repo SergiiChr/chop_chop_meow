@@ -1378,9 +1378,10 @@ The remove tool still switches layers with right-click and takes up a pipe or a 
 
 In winter, water in an uninsulated steel pipe freezes and bursts that section.
 It spills its water and stops flow through that tile until repaired. Empty pipes, insulated pipes and pipes holding jam stay intact.
-Burst sections show in orange underground. Insulated sections carrying water show in teal.
+Burst sections show in orange underground and carry a broken-pipe marker. Their markers also show above ground within sight. Insulated sections carrying water show in teal.
 Select a burst section and open **Worker assignment** to give a worker **Repair** duty there.
-The worker brings a hammer and repairs that section from above. For pipes under a cabin, they work beside its outside plumbing.
+The worker brings a hammer, digs to expose the pipe, crouches to repair it and fills the hole. For pipes under a cabin, they open the ground beside its outside plumbing.
+The opening shows adjoining pipes where the run continues into the soil.
 Once every burst in a run is repaired, the run can carry water again.
 A bare section bursts again if it takes on water in winter. The winter pipe showcase supplies insulation for its protected run.
 A closed irrigation valve stops the sprinklers. Water can still fill and burst a bare pipe below that plot.

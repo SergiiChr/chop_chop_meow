@@ -8,7 +8,8 @@ namespace ChopChopMeow;
 public sealed class SteelPipes(World world) {
     public const double Capacity = 1;
     private const float RepairSeconds = 6;
-    private const float AccessReach = .1f;
+    internal const float DigSeconds = 1.5f, BackfillSeconds = 1.5f;
+    private const float AccessReach = .1f, StandDistance = .74f;
     private const int East = 1 << 0, South = 1 << 2, West = 1 << 4, North = 1 << 6;
     private static readonly (Vector2I Offset, int Port, int Opposite)[] SideDirections = [
         (Vector2I.Right, East, West), (Vector2I.Down, South, North),
@@ -65,6 +66,22 @@ public sealed class SteelPipes(World world) {
 
     internal bool Broken(int index) => world.S.PipeRepairs.ContainsKey(index);
 
+    internal Dictionary<int, RepairWork>.KeyCollection Bursts => world.S.PipeRepairs.Keys;
+
+    internal enum RepairStage { Digging, Repairing, Backfilling }
+
+    internal RepairStage StageOf(int index) => world.S.PipeRepairs[index].SecondsLeft switch {
+        > RepairSeconds - DigSeconds => RepairStage.Digging,
+        > BackfillSeconds => RepairStage.Repairing,
+        _ => RepairStage.Backfilling
+    };
+
+    /// <summary>How much ground is open above a pipe while its repair is in progress.</summary>
+    internal float Excavation(int index) {
+        if (!world.S.PipeRepairs.TryGetValue(index, out var work)) return 0;
+        return Mathf.Clamp(Mathf.Min((RepairSeconds - work.SecondsLeft) / DigSeconds, work.SecondsLeft / BackfillSeconds), 0, 1);
+    }
+
     internal static Vector2I Tile(int index) => new(index % Terrain.Size, index / Terrain.Size);
 
     /// <summary>The rotation of the pipe on this tile in radians from east toward south, or null if there is none.</summary>
@@ -90,12 +107,17 @@ public sealed class SteelPipes(World world) {
         PipeAt(tile) is PipeTile pipe && !Broken(tile) ? PreviewMask(tile, pipe.Rotation, pipe.Shape) : 0;
 
     /// <summary>Directions that laying this pipe on the tile would join to its neighbors, as bits clockwise from east.</summary>
-    public int PreviewMask(Vector2I tile, float rotation, PipeShape shape) {
+    public int PreviewMask(Vector2I tile, float rotation, PipeShape shape) => MatchingPorts(tile, PortMask(rotation, shape), intactOnly: true);
+
+    /// <summary>Where neighboring pipes meet this tile, even when a burst has stopped flow between them.</summary>
+    internal int LaidConnectionMask(Vector2I tile, int ports) => MatchingPorts(tile, ports, intactOnly: false);
+
+    private int MatchingPorts(Vector2I tile, int ports, bool intactOnly) {
         if (!Terrain.OnMap(tile)) return 0;
-        int ports = PortMask(rotation, shape), links = 0;
+        int links = 0;
         foreach (var (offset, port, opposite) in Sides) {
             var next = tile + offset;
-            if ((ports & port) == 0 || PipeAt(next) is not PipeTile other || Broken(Terrain.TileIndex(next))) continue;
+            if ((ports & port) == 0 || PipeAt(next) is not PipeTile other || intactOnly && Broken(Terrain.TileIndex(next))) continue;
             if ((PortMask(other.Rotation, other.Shape) & opposite) != 0) links |= port;
         }
         return links;
@@ -151,8 +173,16 @@ public sealed class SteelPipes(World world) {
             return false;
         }
         var access = CabinRepairAccess(at);
-        if (!world.Repairs.WorkAt(worker, access ?? at, access.HasValue ? AccessReach : World.WalkReach, "steel pipe", work, dt, exact: access.HasValue)) return false;
-        if (worker.WorkState == WorkerWorkState.Repairing) worker.RepairPipeIndex = index;
+        var stand = access?.Stand ?? ExcavationStand(worker, at);
+        if (!world.Repairs.WorkAt(worker, stand ?? at, stand.HasValue ? AccessReach : World.WalkReach, "steel pipe", work, dt, exact: stand.HasValue)) return false;
+        if (worker.WorkState == WorkerWorkState.Repairing && work.Needed) {
+            worker.RepairPipeIndex = index;
+            worker.Status = StageOf(index) switch {
+                RepairStage.Digging => "Digging up steel pipe",
+                RepairStage.Backfilling => "Filling the repair hole",
+                _ => "Repairing steel pipe"
+            };
+        }
         if (!work.Needed) {
             world.S.PipeRepairs.Remove(index);
             revision++;
@@ -160,11 +190,30 @@ public sealed class SteelPipes(World world) {
         return true;
     }
 
+    /// <summary>The ground opened to reach a buried pipe, including the outside of a cabin.</summary>
+    internal Vector2 ExcavationAt(int index) => CabinRepairAccess(Tile(index))?.Pit ?? Tile(index);
+
     /// <summary>A pipe under a cabin is reached from the outside where its plumbing rises.</summary>
-    private Vector2? CabinRepairAccess(Vector2I tile) {
+    private (Vector2 Stand, Vector2 Pit)? CabinRepairAccess(Vector2I tile) {
         float radius = World.Footprint(ThingKind.Hut);
         foreach (var cabin in world.ThingsOf(ThingKind.Hut))
-            if (cabin.Pos.DistanceSquaredTo(tile) < radius * radius) return cabin.ToWorld(BarrelHaul.LadderApproach);
+            if (cabin.Pos.DistanceSquaredTo(tile) < radius * radius) {
+                var stand = BarrelHaul.LadderApproach;
+                return (cabin.ToWorld(stand), cabin.ToWorld(stand + Vector2.Down * StandDistance));
+            }
+        return null;
+    }
+
+    private Vector2? ExcavationStand(Worker worker, Vector2 tile) {
+        if (Mathf.IsEqualApprox(worker.RouteTarget.DistanceSquaredTo(tile), StandDistance * StandDistance)
+            && world.CanStand(worker.RouteTarget)) return worker.RouteTarget;
+        var side = tile.DirectionTo(worker.Pos);
+        if (side == Vector2.Zero) side = Vector2.Down;
+        for (int turn = 0; turn < 8; turn++) {
+            int step = (turn + 1) / 2 * (turn % 2 == 0 ? -1 : 1);
+            var stand = tile + side.Rotated(step * Mathf.Pi / 4) * StandDistance;
+            if (world.CanStand(stand)) return stand;
+        }
         return null;
     }
 

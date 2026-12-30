@@ -9,12 +9,13 @@ internal partial class PipeLayerView : Node3D {
     private readonly MeshInstance3D composite;
     private readonly ShaderMaterial blend;
     private readonly Vector3[] feet = new Vector3[World.MaxWorkers + Net.MaxPlayers];
-    private static readonly StringName Feet = "feet", FootCount = "foot_count";
+    private static readonly StringName Feet = "feet", FootCount = "foot_count", Survey = "survey";
     private int footCount;
     private readonly SubViewport picture = new() { OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa2X, RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled };
     private readonly Camera3D camera = new() { Projection = Camera3D.ProjectionType.Orthogonal, Near = 1, Far = 200, Current = true };
     private readonly PipeGround ground = new();
     private readonly Node3D pipes = new() { Position = Vector3.Up * PipeGround.FloorY };
+    private readonly PipeExcavations excavations;
     private readonly Dictionary<int, MeshInstance3D> meshes = new();
     private readonly List<int> gone = new();
     private readonly Dictionary<Vector2I, MeshInstance3D> risers = new();
@@ -69,6 +70,7 @@ internal partial class PipeLayerView : Node3D {
         // Draw after the surface and before the fog of war. Its depth keeps the player and buildings legible.
         blend = new ShaderMaterial { Shader = new Shader { Code = CutawayShader }, RenderPriority = (int)Material.RenderPriorityMax - 2 };
         blend.SetShaderParameter("buried", picture.GetTexture());
+        excavations = new PipeExcavations(this, picture, blend);
         composite = new MeshInstance3D {
             MaterialOverride = blend,
             Mesh = new QuadMesh { Size = new Vector2(2, 2) },
@@ -78,13 +80,20 @@ internal partial class PipeLayerView : Node3D {
         AddChild(composite);
     }
 
-    public void Update(World world, List<Thing> known, List<Vector3> people, Camera3D surface, bool active, Vector2I? placing, float rotation,
+    public void Update(World world, List<Thing> known, List<Vector3> people, Camera3D surface, bool survey, bool showExcavations, Vector2I? placing, float rotation,
         PipeShape shape, Vector2I? removing) {
+        bool open = excavations.Sync(world, !survey && showExcavations);
+        bool active = survey || open;
         if (active != Visible) {
             Visible = active;
             picture.RenderTargetUpdateMode = active ? SubViewport.UpdateMode.Always : SubViewport.UpdateMode.Disabled;
         }
         if (!active) return;
+        if (ground.Visible != survey) {
+            composite.Visible = ground.Visible = pipes.Visible = survey;
+            blend.SetShaderParameter(Survey, survey);
+            if (!survey) ghost.Hide();
+        }
         UpdateFooting(people);
         var size = (Vector2I)GetViewport().GetVisibleRect().Size;
         composite.Transform = surface.GlobalTransform.TranslatedLocal(Vector3.Forward * 2);
@@ -93,6 +102,7 @@ internal partial class PipeLayerView : Node3D {
         camera.Size = surface.Size;
         camera.HOffset = surface.HOffset;
         camera.VOffset = surface.VOffset;
+        if (!survey) return;
         bool changed = revision != world.SteelPipes.Revision || explored != world.ExploredRevision;
         ground.Update(world, known, placing, changed);
         if (changed) {
@@ -226,8 +236,12 @@ internal partial class PipeLayerView : Node3D {
         uniform vec4 ink : source_color = vec4(0.28, 0.60, 0.99, 1.0);
         uniform vec3 feet[{{World.MaxWorkers + Net.MaxPlayers}}];
         uniform int foot_count;
+        uniform bool survey = true;
 
-        void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
+        void vertex() {
+            // A repair opens just the patch of ground the worker dug through.
+            POSITION = survey ? vec4(VERTEX.xy, 1.0, 1.0) : PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+        }
 
         void fragment() {
             float d = texture(depth, SCREEN_UV).r;
@@ -243,7 +257,8 @@ internal partial class PipeLayerView : Node3D {
             // Steel is opaque in the trench viewport. Earth is translucent so a wall above it can show through.
             float steel = smoothstep(0.96, 0.995, trench.a);
             float show = trench.a * mix(1.0 - 0.88 * above_ground, 1.0, steel);
-            if (steel > 0.01 && trench.r <= 1.45 * trench.g) {
+            if (!survey) show = trench.a * (1.0 - 0.98 * above_ground);
+            if (survey && steel > 0.01 && trench.r <= 1.45 * trench.g) {
                 vec2 px = 1.0 / vec2(textureSize(buried, 0));
                 float sides = min(texture(buried, SCREEN_UV + vec2(px.x, 0)).a, texture(buried, SCREEN_UV - vec2(px.x, 0)).a);
                 float ends = min(texture(buried, SCREEN_UV + vec2(0, px.y)).a, texture(buried, SCREEN_UV - vec2(0, px.y)).a);
@@ -256,10 +271,11 @@ internal partial class PipeLayerView : Node3D {
                 for (int i = 0; i < foot_count; i++) {
                     vec3 offset = surface - feet[i];
                     if (offset.y >= -0.22 && offset.y <= 2.2)
-                        show *= smoothstep(0.20, 0.54, dot(offset.xz, offset.xz));
+                        show *= survey ? smoothstep(0.20, 0.54, dot(offset.xz, offset.xz))
+                            : smoothstep(0.035, 0.13, dot(offset.xz, offset.xz));
                 }
             }
-            float opacity = mix(0.64, 1.0, show);
+            float opacity = survey ? mix(0.64, 1.0, show) : max(0.001, show);
             ALBEDO = (trench.rgb / max(0.01, trench.a)) * show / opacity;
             ALPHA = opacity;
         }

@@ -55,10 +55,15 @@ public partial class Game {
             && world.PipeReading(NetWinterPipe) == (0, 0) && world.Workers.Any(w => w.Id == workerId),
             "the host's burst, insulated inlet and worker reaching the guest", 7);
         float initial = world.SteelPipes.RepairSecondsLeft(NetWinterPipe);
+        int index = Terrain.TileIndex(NetWinterPipe);
         world.SetPipeRepairDuty(world.Workers.Single(w => w.Id == workerId), NetWinterPipe, true);
         await Until(() => world.SteelPipes.RepairSecondsLeft(NetWinterPipe) > 0 && world.SteelPipes.RepairSecondsLeft(NetWinterPipe) < initial,
             "progress on the host's pipe repair reaching the guest", 9);
+        await Until(() => world.SteelPipes.Excavation(index) == 1
+            && world.Workers.Any(w => w.Id == workerId && w.RepairPipeIndex == index),
+            "the guest seeing the worker repair the exposed pipe", 8);
         await Until(() => !world.SteelPipes.Broken(NetWinterPipe)
+            && world.SteelPipes.Excavation(index) == 0
             && world.SteelPipes.ConnectionMask(NetWinterPipe) != 0
             && world.Workers.Any(w => w.Id == workerId && World.HasPipeRepairDuty(w, NetWinterPipe)),
             "the guest seeing the restored connection and the worker's tile duty", 13);
