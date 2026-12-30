@@ -2867,7 +2867,7 @@ An unsupported section has a 30% chance, while a timber-supported section at or 
 `MineCaveIns` rolls this chance on the host. A cave-in closes the new section and destroys the nearest installed support.
 The new rubble face lies halfway from that support toward the next intact support or the portal. With no nearby installed support it lies halfway from the start of the new section to the portal.
 `MinePassage.Length` subtracts `Thing.MineRubble` from the deepest excavated ground. Ore records keep their IDs and amounts while covered, including spent deposits.
-The fall shifts players and workers off the closed floor, including players signed out in the passage. `WorkerSafety.Report` reports injuries to miners caught working at the face and sends the positional impact cue.
+The fall shifts players and workers off the closed floor, including players signed out in the passage. `WorkerSafety.Report` reports injuries to workers caught digging at the face or mining an ore deposit and sends the positional impact cue.
 The mine returns to Work safely at once. `Thing.MineLastIncidentDay` drives the entrance board and its text in the mine panel.
 The shovel clears one quarter-metre layer at a time without mining the same stone twice. Clearing uses the same support gates and `Mines.SectionOpened` risk as excavation.
 Progress saved within either kind of section does not emit the signal again. Reopening a section that has since collapsed can emit it again.

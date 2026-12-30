@@ -3161,7 +3161,6 @@ public sealed partial class World {
         exact ? at == waypoint : at.DistanceSquaredTo(waypoint) < WalkSearch.WaypointReach * WalkSearch.WaypointReach;
 
     private void WorkerTick(Worker w, float dt) {
-        if (w.Health <= 0) return;
         w.JobsBlocked = false;
         if (w.HeavyCarryId != 0 || Rescue.IsRescuing(w)) return;
         w.WorkState = WorkerWorkState.Idle;

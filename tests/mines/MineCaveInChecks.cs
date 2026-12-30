@@ -53,6 +53,12 @@ internal static class MineCaveInChecks {
             "the unsupported timber depth must still require steel after the fall");
         RunUntilDusk(world);
         Require(miner.MedicalLeaveReturnDay == world.Day + 4, "a worker at 70% health must receive three full days of medical leave");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        var restored = loaded.Workers.Single(w => w.Id == miner.Id);
+        Require(restored.Health == miner.Health && restored.MedicalLeaveReturnDay == miner.MedicalLeaveReturnDay
+            && restored.WageDue == miner.WageDue,
+            "a save must keep the miner's injury, medical leave and unsafe wage after a cave-in");
     }
 
     private static void CheckCoveredOreAndSupportsReturnThroughSafeClearing(GameData data) {
