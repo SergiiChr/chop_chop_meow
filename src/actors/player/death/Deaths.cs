@@ -92,7 +92,7 @@ public sealed class Deaths(World world) {
         if (overheated) { world.Say("You died from overheating."); return; }
         string location = throughIce ? "on safe ground" : aboard ? "where you boarded the boat" : "where you fell";
         string causeText = cause switch {
-            DeathCause.Drowning when throughIce => "You fell through the ice and drowned.",
+            _ when throughIce => "You fell through the ice and drowned.",
             DeathCause.Drowning => "The boat overturned and you drowned.",
             DeathCause.Burn => "You died from burns.",
             _ => "You collapsed."
