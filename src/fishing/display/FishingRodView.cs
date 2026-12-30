@@ -49,7 +49,7 @@ internal sealed class FishingRodView {
         : player.FishingCatch is { Boat: 0 } caught ? caught.At : null;
 
     internal void Sync(World world, PlayerState player, string? selected, ActorRig rig, bool usingOars = false) {
-        bool outside = rig.Root.Visible && player.CaveFloor == null && player.RespawnIn <= 0 && !player.Mauled
+        bool outside = rig.Root.Visible && player.CaveFloor == null && player.RespawnIn <= 0 && !player.Mauled && !player.IceFall.HasValue
             && player.SleepingAt == 0 && player.BoatStep == BoatStep.None && player.HeavyCarryId == 0 && world.Rescue.PatientOf(player) == null && !player.BoarHit.HasValue;
         var cast = outside ? player.FishingCast : null;
         rod.Visible = outside && !usingOars && HoldsRod(player, selected);

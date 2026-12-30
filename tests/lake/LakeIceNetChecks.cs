@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
@@ -9,11 +10,10 @@ namespace ChopChopMeow;
 public partial class Game {
     private static Vector2 NetIceHole => FishingSchool.Round();
     private static Vector2 NetIceStand => NetIceHole + Vector2.Down;
-    private NetScene LakeIceNetScene => new("lake ice", null, HostOpensAnIceHoleBeforeDawn, GuestSeesTheIceHoleOpenAndFreezeOver);
+    private NetScene LakeIceNetScene => new("lake ice", null, HostOpensAnIceHoleBeforeDawn, GuestSeesTheIceHoleOpenAndFreezeOver, Slow: true);
 
     private async Task HostOpensAnIceHoleBeforeDawn(PlayerState guest) {
-        float beforeDawn = Hosted.Day * Hosted.Data.DaySeconds - Hosted.Data.HourSeconds;
-        if (beforeDawn < Hosted.Time) beforeDawn += Hosted.Data.DaySeconds;
+        float beforeDawn = (Hosted.Day + 2) * Hosted.Data.DaySeconds - Hosted.Data.HourSeconds;
         SkipClock(Hosted, beforeDawn - Hosted.Time);
         Require(Hosted.Season == Season.Winter, "the lake ice scene should follow the earlier winter scenes");
         int dawn = Hosted.Day + 1;
@@ -45,6 +45,16 @@ public partial class Game {
         Require(Hosted.Day == dawn && !Hosted.LakeIce.IsOpenHole(NetIceHole) && guest.FishingCast == null,
             "the host should close the ice hole and end the guest's cast at dawn");
         await Signaled("guest-saw-cast-end");
+        SkipClock(Hosted, Hosted.Data.HourSeconds + 1);
+        Warp(Hosted, NetIceHole);
+        await Until(() => deathLabel.Text.Contains("Thin ice") && world.CanStand(NetIceHole), "the window warning the host on the refrozen hole", 3);
+        await Until(() => Hosted.Me.IceFall.HasValue && world.Me.IceFall == Hosted.Me.IceFall && view.PlayerRig.Root.Position.Y < -.7f,
+            "the host window drawing the struggle on the server clock", 5);
+        await Signaled("guest-saw-struggle");
+        await Until(() => Hosted.Me.Drowned && world.Me.Drowned && deathLabel.Text.Contains("You drowned"),
+            "the host seeing the drowning after the struggle", 6);
+        await Signaled("guest-saw-box");
+        SafeTick(Hosted, Hosted.Data.RespawnSeconds + 1, step: .2f, until: () => !Hosted.Dead);
         Hosted.As(guest, () => Hosted.SelectInHand(previous));
         Drop(guest, rod);
         Warp(guest, guestHome);
@@ -72,6 +82,14 @@ public partial class Game {
         Signal("guest-saw-cast-through-ice");
         await Until(() => world.Day == dawn && !world.LakeIce.IsOpenHole(NetIceHole) && world.FishingRod.Cast == null,
             "the guest to see the ice hole freeze over and the bobber disappear at dawn", 4);
+        Require(!world.CanStand(NetIceHole), "the guest should still see water inside the closing rim");
         Signal("guest-saw-cast-end");
+        await Until(() => world.LakeIce.Thin(NetIceHole) && world.CanStand(NetIceHole), "the opening covered with thin ice", 4);
+        var host = world.Players[0] == world.Me ? world.Players[1] : world.Players[0];
+        await Until(() => host.IceFall.HasValue && world.LakeIce.IsOpenHole(NetIceHole), "the host breaking through the new ice", 5);
+        Signal("guest-saw-struggle");
+        await Until(() => host.Drowned && world.ThingsOf(ThingKind.Grave).Any(box => box.Pos.DistanceTo(NetIceHole) is > 1 and < 2 && box.Inventory["steel_pick"] > 0),
+            "the guest seeing the drowned host's pack on safe ice", 6);
+        Signal("guest-saw-box");
     }
 }

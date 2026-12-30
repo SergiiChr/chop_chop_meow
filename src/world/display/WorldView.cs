@@ -218,7 +218,7 @@ public partial class WorldView : Node3D {
     private static readonly StandardMaterial3D Sparks = Flat(new Color("ffd27a"));
     private static readonly StandardMaterial3D GatherDust = Flat(new Color(.8f, .78f, .7f, .45f));
     private static readonly StandardMaterial3D Soil = Mat("5a4330", .95f);
-    private static readonly StandardMaterial3D Splash = Flat(new Color(.7f, .88f, .95f, .8f));
+    internal static readonly StandardMaterial3D Splash = Flat(new Color(.7f, .88f, .95f, .8f));
     private static readonly StandardMaterial3D Embers = Flat(new Color("ffb347"));
     private static readonly StandardMaterial3D FallDust = Flat(new Color(.7f, .66f, .52f, .45f));
     private static readonly StandardMaterial3D Cinders = Flat(new Color("ff9a3a"));
@@ -304,7 +304,7 @@ public partial class WorldView : Node3D {
         if (t.IsPage || t.Roams || t.Kind is ThingKind.Pump or ThingKind.Pier or ThingKind.Boat or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse)
             return To3(t.Pos);
         if (World.Tunnel.Stands(t.Pos)) return To3(t.Pos, TunnelTerrain.Floor);
-        if (World.LakeIce.Frozen && Terrain.InLake(t.Pos) && !World.LakeIce.IsOpenHole(t.Pos)) return To3(t.Pos, LakeIce.Level);
+        if (World.LakeIce.Covered(t.Pos)) return To3(t.Pos, LakeIce.Level);
         return MountainFloor(t.Pos) is float height ? To3(t.Pos, height) : StandsAt(t.Pos);
     }
 
@@ -316,7 +316,7 @@ public partial class WorldView : Node3D {
         if (state.Surface.Ready) return;
         var p = rig.Root.Position;
         var at = new Vector2(p.X, p.Z);
-        if (World.LakeIce.Frozen && Terrain.InLake(at) && !World.LakeIce.IsOpenHole(at))
+        if (World.LakeIce.Covered(at))
             rig.Root.Position = p with { Y = p.Y - StandsAt(at).Y + LakeIce.Level };
         else if (World.WalkingSurfaces.HeightAt(at, out _) is float height)
             rig.Root.Position = p with { Y = p.Y - StandsAt(at).Y + height };
@@ -1961,6 +1961,12 @@ public partial class WorldView : Node3D {
     private void PosePlayer(ActorRig rig, ActorState state, PlayerState who, ref (float PullL, float PullR) pull,
         float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt) {
         string? equipped = Lanterns.InHand(who);
+        if (who.IceFall is { } fall) {
+            (state.IceFall ??= new()).Show(rig, state, who, fall, this);
+            rig.Lanterns?.Sync(World, who, null, false, 0, state);
+            shotguns.Hide(who.Id);
+            return;
+        }
         if (who.BoarHit is { } hit && downed == 0) {
             (state.BoarHit ??= new()).Show(rig, state, World, who, hit);
             rig.Lanterns?.Sync(World, who, equipped, false, ActorRig.TorchLightEnergy(night), state);
@@ -2914,7 +2920,7 @@ public partial class WorldView : Node3D {
             case PageProp page when t.Kind == ThingKind.FloatingPage:
                 var drift = World.Diary.At(t);
                 prop.Root.Position = To3(drift);
-                PageShape.Float(page, t.Id, Elapsed, World.LakeIce.Frozen && !World.LakeIce.IsOpenHole(drift));
+                PageShape.Float(page, t.Id, Elapsed, World.LakeIce.Covered(drift));
                 break;
             case PageProp page when page.Fall < PageShape.FallSeconds:
                 PageShape.Fly(page, t.Id, dt);
@@ -3673,7 +3679,7 @@ public partial class WorldView : Node3D {
             playerRing.Visible = placeTile.Visible = tunnelOutline.Visible = false;
             return;
         }
-        playerRing.Visible = !World.Dead && Layer == Layer.Surface && !FirstPerson && !CoveredView && World.Me.BoatId == 0 && World.Me.PierShed == 0;
+        playerRing.Visible = !World.Dead && !World.Me.IceFall.HasValue && Layer == Layer.Surface && !FirstPerson && !CoveredView && World.Me.BoatId == 0 && World.Me.PierShed == 0;
         playerRing.Position = To3(World.Player, (player.Surface.Ready ? player.Surface.Height : World.WalkingHeight(World.Player)) + .015f);
         bool showTunnel = Placing == ThingKind.Tunnel && Layer == Layer.Surface && !belowShown && World.Tunnel.Stage == TunnelStage.Unmarked;
         if (tunnelOutline.Visible != showTunnel) tunnelOutline.Visible = showTunnel;
@@ -4035,7 +4041,7 @@ public partial class WorldView : Node3D {
             var iceAt = hovered.Kind == ThingKind.Water && World.LakeIce.Frozen ? ToWorld(Mouse, LakeIce.Level) : (Vector2?)null;
             int iceSite = iceAt is Vector2 point ? LakeIce.SiteAt(point) : -1;
             bool openHole = iceAt is Vector2 atPointer && World.LakeIce.IsOpenHole(atPointer);
-            bool iceTarget = openHole || LakeIce.ValidSite(iceSite) && !World.LakeIce.Open(iceSite);
+            bool iceTarget = openHole || World.LakeIce.CanBreak(iceSite);
             var at = hovered.Kind == ThingKind.Water ? iceTarget ? LakeIce.Center(iceSite) : Terrain.WaterPoint(ToWorld(Mouse))
                 : hovered is { Kind: ThingKind.Pier, PierStage: PierStage.Open } ? PierSite.ToWorld(hovered, PierSite.Shed)
                 : PointerAnchor(hovered);
@@ -4044,7 +4050,9 @@ public partial class WorldView : Node3D {
                 ThingKind.Pile when InSight(hovered) => World.PileTitle(hovered),
                 ThingKind.Water when openHole && RodInHand => "Ice hole",
                 ThingKind.Water when iceTarget && !openHole && !RodInHand => "Break ice",
-                ThingKind.Water when World.LakeIce.Frozen && !openHole => "Lake ice",
+                ThingKind.Water when iceAt is Vector2 pointOnIce && World.LakeIce.Thin(pointOnIce) => "Thin ice",
+                ThingKind.Water when iceAt is Vector2 frozen && World.LakeIce.Covered(frozen) => "Lake ice",
+                ThingKind.Water when World.LakeIce.Frozen && !openHole => "Freezing water",
                 _ => WorldModels.Label(World.Data, hovered),
             };
             float ground = hovered.Kind is ThingKind.SulfurDeposit or ThingKind.SulfurQuarry ? RestsAt(hovered).Y : hovered.CaveFloor ?? 0;

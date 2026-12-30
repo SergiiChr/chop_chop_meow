@@ -595,8 +595,17 @@ When players wake, any water left in the barrel goes to their thirst in the same
 Taking down a cabin returns its barrel with its water.
 A steel bucket of water or jam is drunk or eaten from the same way, a liter at a time.
 Keep the empty bottle after drinking and refill it at the lake; without a bottle, drink directly from a fresh water source for one liter, taking the same gathering time.
-The lake freezes in winter and you and your workers can walk across it. Hold the gather button over the ice with a pickaxe in your backpack to break an ice hole. Release and hold again over open water to fill a vessel or drink.
-Open ice holes keep people from stepping into them and freeze over at dawn. When the lake thaws, anyone over deep water goes back to the bank, along with recovery boxes, bodies and spent casings.
+The lake freezes from the bank to the center over the first winter day.
+The fresh ice is translucent. It thickens and turns frosty over the next day, starting at the bank.
+You and your workers can walk on ice. The shallows are safe.
+Over deeper water, thin ice cracks under your feet. Move onto thicker or less cracked ice within three seconds.
+The cracks stay behind until the ice thickens, so going back can make it break sooner.
+If you fall through, the rim breaks each time you try to climb out. After four seconds you drown.
+Your backpack goes into a recovery box one metre past the nearest safe footing on ice or on the bank.
+
+Hold the gather button over the ice with a pickaxe in your backpack to break an ice hole. Release and hold again over open water to fill a vessel or drink.
+An open ice hole blocks walking. At dawn it closes from the rim inward over 35 seconds, then thickens like the rest of the lake.
+When the lake thaws, anyone standing over deep water goes back to the bank, along with recovery boxes, bodies and spent casings.
 Water collectors and water haulers use open ice holes in winter. A hauler can also fill from a placed barrel.
 Filling a bottle takes the same time as one gather action.
 Empty or filled replacements can be bought individually.
@@ -690,7 +699,7 @@ Equip the Fishing rod and use right mouse on water to cast with the loaded lure.
 You can cast from a lake bank, the sea shore, a finished Pier, or either seat of a rowboat.
 In winter, look for moving fish shadows under the ice, then break an ice hole over the school with a pickaxe.
 Equip the rod and cast through the opening. A cast aimed at solid ice keeps the lure in the rod.
-An ice hole freezes over at dawn and ends any cast through it.
+A cast through an ice hole ends at dawn when the rim starts to freeze.
 
 Aim for the circling fish shadows. Each cast that lands in water uses one lure. Water outside a school gives no bite.
 When the bobber dips and **Reel in** appears, use right mouse before the bar runs out to catch a Raw fish.
@@ -2317,8 +2326,8 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from any version between 45 and 57 forward, back it up and set the copy's top-level `Version` to `58`. Keep exposed mine deposits and their remaining ore as saved.
-The lake starts with all ice holes closed.
+Back up saves before bringing them forward. For versions 45 through 58, set the copy's top-level `Version` to `62`.
+Keep exposed mine deposits, remaining ore and any open ice holes. On the first two days of winter, check where everyone stands before resuming play. Ice over deep water may still be forming or too thin to stand on.
 Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe. Test the copy before replacing a slot.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.

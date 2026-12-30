@@ -30,6 +30,8 @@ namespace ChopChopMeow;
 [JsonSerializable(typeof(Dictionary<int, PipeTile>))]
 [JsonSerializable(typeof(Dictionary<int, FishSchoolRelocation>))]
 [JsonSerializable(typeof(Dictionary<int, double>))]
+[JsonSerializable(typeof(Dictionary<int, int>))]
+[JsonSerializable(typeof(Dictionary<int, IceCrack>))]
 [JsonSerializable(typeof(HashSet<int>))]
 [JsonSerializable(typeof(List<GeologicalSurveyOrder>))]
 [JsonSerializable(typeof(CampfireMusicState))]

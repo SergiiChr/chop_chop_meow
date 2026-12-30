@@ -18,7 +18,7 @@ internal static class FishingRodSteps {
         var world = AtLakeBank(data, out var school);
         hole = school.Round();
         world.Player = hole + Vector2.Down;
-        SkipClock(world, 91 * data.DaySeconds - world.Time - secondsToDawn);
+        SkipClock(world, 94 * data.DaySeconds - world.Time - secondsToDawn);
         Require(world.Season == Season.Winter && world.CanStand(world.Player) && world.FishSchools.SchoolAt(FishingWater.Lake, hole) != null,
             "the player should stand on solid ice by a school in winter");
         return world;

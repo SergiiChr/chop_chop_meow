@@ -17,7 +17,38 @@ public sealed class LakeIce {
         world.SeasonChanged += OnSeasonChanged;
     }
 
+    internal int Revision { get; private set; }
     public bool Frozen => world.Season == Season.Winter;
+    internal const float FreezeHours = 24, HoleFreezeHours = 1, ThickenHours = 24;
+    internal float WinterHours => (world.DayInSeason - 1 + world.DayPhase) * 24;
+
+    /// <summary>Hours since ice reached the spot, negative over water. Each freeze travels inward along a radius.</summary>
+    private float Age(Vector2 at) {
+        if (!Frozen || !Terrain.InLake(at)) return -1;
+        float hours = WinterHours;
+        int site = SiteAt(at);
+        if (world.S.LakeIceHoles != null || world.S.RefreezingIce != null) {
+            var center = Center(site);
+            if (Covers(center, at)) {
+                if (Open(site)) return -1;
+                if (world.S.RefreezingIce?.TryGetValue(site, out int day) == true)
+                    return hours - (day - 1) * 24 - HoleFreezeHours * (1 - at.DistanceTo(center) / HoleRadius);
+            }
+        }
+        if (hours >= ThickenHours + FreezeHours) return ThickenHours;
+        var offset = at - Terrain.Lake;
+        return hours - FreezeHours * (1 - offset.Length() / Terrain.Shore(offset.Angle()));
+    }
+
+    internal bool Covered(Vector2 at) => Age(at) >= 0;
+
+    internal bool Walkable(Vector2 at) => Covered(at) || !Terrain.InLake(at, -Terrain.Wade)
+        && !IsOpenHole(at) && !(world.S.RefreezingIce?.ContainsKey(SiteAt(at)) == true && Covers(Center(SiteAt(at)), at));
+
+    internal bool Thin(Vector2 at) => Age(at) is >= 0 and < ThickenHours && Terrain.InLake(at, -Terrain.Wade);
+
+    internal bool CanBreak(int site) => ValidSite(site) && Covered(Center(site));
+
     internal HashSet<int>? OpenHoles => Frozen ? world.S.LakeIceHoles : null;
 
     /// <summary>Whether this exact spot is open water in a hole in the winter ice.</summary>
@@ -31,9 +62,17 @@ public sealed class LakeIce {
     internal static Vector2 Center(int site) => new(site % Terrain.Size, site / Terrain.Size);
     internal static int SiteOfOrder(int order) => (int)(Math.Abs((long)order) - 1);
     internal static bool ValidSite(int site) => (uint)site < TileLimit && Terrain.InLake(Center(site), -HoleRadius);
-    internal static bool ValidSaved(HashSet<int>? holes) {
-        if (holes == null) return true;
-        foreach (int site in holes) if (!ValidSite(site)) return false;
+    internal static bool ValidSaved(SaveState state, int day) {
+        if (state.LakeIceHoles == null && state.RefreezingIce == null && state.IceCracks == null) return true;
+        if (SeasonCalendar.OnDay(day) != Season.Winter) return false;
+        if (state.IceCracks is { } cracks)
+            foreach (var (site, crack) in cracks)
+                if (!ValidSite(site) || !(crack.Load is >= 0 and < IceCrack.Seconds) || !(crack.Since >= 0 && crack.Since <= state.Time)) return false;
+        if (state.LakeIceHoles is { } holes)
+            foreach (int site in holes) if (!ValidSite(site)) return false;
+        if (state.RefreezingIce is { } patches)
+            foreach (var (site, since) in patches)
+                if (!ValidSite(site) || state.LakeIceHoles?.Contains(site) == true || since < 2 || since > SeasonCalendar.DayInSeason(day)) return false;
         return true;
     }
 
@@ -70,6 +109,7 @@ public sealed class LakeIce {
 
     internal string? BreakBlock(int site) {
         if (Open(site)) return "The ice hole is open.";
+        if (!Covered(Center(site))) return "There is no ice here yet.";
         if (world.BestTool(Mines.DiggingTool) == null) return "A pickaxe is required to break the ice.";
         var at = Center(site);
         foreach (var player in world.Players)
@@ -83,12 +123,29 @@ public sealed class LakeIce {
     private static bool Covers(Vector2 at, Vector2 feet) => at.DistanceSquaredTo(feet) < HoleRadius * HoleRadius;
 
     internal void Break(int site) {
+        Revision++;
+        world.S.IceCracks?.Remove(site);
+        world.S.RefreezingIce?.Remove(site);
         (world.S.LakeIceHoles ??= []).Add(site);
         world.Play("mine_ore", Center(site));
     }
 
     internal void Refreeze() {
-        if (world.S.LakeIceHoles == null) return;
+        Revision++;
+        if (!Frozen) {
+            world.S.IceCracks = null;
+            world.S.RefreezingIce = null;
+        }
+        if (world.S.RefreezingIce is { } patches) {
+            foreach (var (site, since) in patches)
+                if ((world.DayInSeason - since) * 24 >= ThickenHours + HoleFreezeHours) patches.Remove(site);
+            if (patches.Count == 0) world.S.RefreezingIce = null;
+        }
+        if (world.S.LakeIceHoles is not { } holes) return;
+        if (Frozen) {
+            var closing = world.S.RefreezingIce ??= [];
+            foreach (int site in holes) closing[site] = world.DayInSeason;
+        }
         world.S.LakeIceHoles = null;
         foreach (var player in world.Players) {
             if (player.LakeIceGatherOrder != 0) player.GatherClock = 0;
@@ -96,6 +153,73 @@ public sealed class LakeIce {
             if (player.FishingCatch is { Water: FishingWater.Lake }) player.FishingCatch = null;
         }
     }
+
+    /// <summary>One clock per patch, shared by everyone on it. Stepping away stops the clock until someone returns.</summary>
+    internal void Tick(float before) {
+        // Someone who broke through in winter's last seconds still goes under after the thaw.
+        if (!Frozen && !(world.Season == Season.Spring && world.DayInSeason == 1 && world.DayPhase * world.Data.DaySeconds <= IceFall.Seconds)) return;
+        foreach (var player in world.Players) {
+            if (player.IceFall.HasValue) { Struggle(player); continue; }
+            if (!OnThinIce(player)) continue;
+            int site = SiteAt(player.Pos);
+            var cracks = world.S.IceCracks ??= [];
+            if (cracks.TryGetValue(site, out var crack) && crack.Since > 0) continue;
+            Revision++;
+            cracks[site] = crack with { Since = before };
+        }
+        foreach (var player in world.S.Absent.Values)
+            if (player.IceFall.HasValue) Struggle(player);
+        if (world.S.IceCracks is not { } active) return;
+        foreach (var (site, crack) in active) {
+            if (crack.Since == 0) {
+                if (Age(Center(site)) >= ThickenHours) { active.Remove(site); Revision++; }
+                continue;
+            }
+            float load = crack.Pressure(world.Time);
+            bool occupied = false;
+            foreach (var player in world.Players) {
+                if (SiteAt(player.Pos) != site || !OnThinIce(player)) continue;
+                occupied = true;
+                if (load < IceCrack.Seconds) continue;
+                using var acting = world.ActAs(player);
+                var feet = player.Pos;
+                world.StopForFall();
+                world.WolfPatrols.SendHome(player.Id);
+                player.IceFall = new(feet.X, feet.Y, world.Time);
+                player.Pos = Center(site);
+            }
+            if (occupied && load >= IceCrack.Seconds) Break(site);
+            else if (!occupied) {
+                active[site] = new(Math.Min(crack.Pressure(before), IceCrack.Seconds - .01f), 0);
+                Revision++;
+            }
+        }
+        if (active.Count == 0) world.S.IceCracks = null;
+    }
+
+    private bool OnThinIce(PlayerState player) => player.CaveFloor == null && player.RespawnIn <= 0
+        && player.BoatId == 0 && player.RescueCarrier == 0 && !player.Prone && Thin(player.Pos);
+
+    private void Struggle(PlayerState player) {
+        if (player.IceFall is { } fall && world.Time - fall.StartedAt >= IceFall.Seconds)
+            world.Deaths.Drown(player);
+    }
+
+    /// <summary>Search outwards from the break and put the box one metre beyond the first safe footing.</summary>
+    internal Vector2 RecoverySpot(Vector2 from) {
+        const int directions = 96;
+        for (int ring = 1; ring <= Terrain.LakeRadius * 20; ring++) {
+            for (int i = 0; i < directions; i++) {
+                var way = Vector2.FromAngle(i * Mathf.Tau / directions);
+                var edge = from + way * (ring * .1f);
+                if (!Safe(edge) || !Safe(edge + way * .5f) || !Safe(edge + way)) continue;
+                return edge + way;
+            }
+        }
+        return Bank(from);
+    }
+
+    private bool Safe(Vector2 at) => world.CanStand(at) && !Thin(at) && (!Terrain.InLake(at) || Covered(at));
 
     private void OnSeasonChanged(Season season) {
         Refreeze();
@@ -129,7 +253,7 @@ public sealed class LakeIce {
     }
 
     private void TakeToBank(PlayerState player) {
-        if (player.CaveFloor != null || !Terrain.InLake(player.Pos, -Terrain.Wade)) return;
+        if (player.IceFall.HasValue || player.CaveFloor != null || !Terrain.InLake(player.Pos, -Terrain.Wade)) return;
         player.Pos = Bank(player.Pos);
         player.SurfaceCrossing = default;
         player.Warp++;
