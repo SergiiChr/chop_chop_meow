@@ -107,6 +107,7 @@ public static class LakeChecks {
         var pump = world.Construction.Build(ThingKind.Pump, intake);
         Require(pump != null, "the pump must be built from the bank with its intake in the shallows");
         LayPipe(world, intake);
+        world.SteelPipes.Insulate(intake);
         SkipClock(world, 90 * data.DaySeconds);
         Require(world.Season == Season.Winter && !world.LakeIce.IsOpenHole(intake), "the pump's intake must be under ice");
         world.Pump(pump!);

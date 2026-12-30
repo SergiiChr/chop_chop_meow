@@ -1344,13 +1344,13 @@ public partial class WorldView : Node3D {
         UpdateMarkers();
         coast.Update(World.Beach, World.GravelPaths, terrainView);
         fishNets.Update(World, Layer == Layer.Surface, EnvironmentReview, coast);
-        if (Layer == Layer.Underground) {
+        if (Layer == Layer.Underground || World.SteelPipes.Bursts.Count > 0) {
             surfacePeople.Clear();
             AddFooting(playerRig);
             foreach (var entry in crew.Values) AddFooting(entry.Rig);
             foreach (var other in others.Values) AddFooting(other.Rig);
         }
-        pipeLayer.Update(World, known, surfacePeople, camera, Layer == Layer.Underground, PipePreviewTile,
+        pipeLayer.Update(World, known, surfacePeople, camera, Layer == Layer.Underground, !CoveredView && !EnvironmentReview, PipePreviewTile,
             PlacingRotation, PlacingPipeShape, removalMark.Shown.Pipe);
         // The sun and the light follow the game's own time.
         UpdateLighting(LitAt ?? World.Time);
@@ -1588,10 +1588,20 @@ public partial class WorldView : Node3D {
                 work = ActorAction.Glassblow; assignment = glassForge;
             }
             if (worker.WorkState != WorkerWorkState.Repairing && work is (ActorAction.Hammer or ActorAction.Pack or ActorAction.Grind or ActorAction.TwistRope) && assignment?.Processing != true && assignment?.Kind is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs)) work = ActorAction.Idle;
+            Vector2? excavation = null;
+            if (work == ActorAction.Hammer && worker.RepairPipeIndex is int pipe && World.SteelPipes.Broken(pipe)) {
+                excavation = World.SteelPipes.ExcavationAt(pipe);
+                work = World.SteelPipes.StageOf(pipe) switch {
+                    SteelPipes.RepairStage.Digging => ActorAction.Dig,
+                    SteelPipes.RepairStage.Backfilling => ActorAction.BackfillPipe,
+                    _ => ActorAction.RepairPipe
+                };
+            }
             var campfire = work is ActorAction.Sit or ActorAction.Perch ? CampfireMusicView.At(World, Sounds, worker) : default;
             // A protester turns the sign toward the camera.
             var facing = work == ActorAction.Protest ? worker.Pos + (FirstPerson ? Vector2.One : OverheadCamera.RotateGround(Vector2.One))
                 : work is ActorAction.Sit or ActorAction.Perch ? worker.Pos + Vector2.FromAngle(worker.LunchHeading) : work == ActorAction.Pack && assignment?.Kind == ThingKind.Packer ? worker.Pos + Vector2.Down.Rotated(assignment.Rotation)
+                : excavation is Vector2 openedAt ? openedAt
                 : assignment is { Kind: ThingKind.Mine } mine ? Mines.Facing(mine, worker.Pos) : assignment?.Pos ?? worker.Pos;
             bool atRubble = assignment?.Kind == ThingKind.Tunnel && worker.TunnelPile != 0 &&
                 worker.WorkState is WorkerWorkState.TunnelShoveling or WorkerWorkState.TunnelStepping or WorkerWorkState.TunnelPicking;
@@ -1640,6 +1650,13 @@ public partial class WorldView : Node3D {
                 state.Time = work == ActorAction.PickUp ? collection * ActorAnimation.Duration(work) : Math.Clamp(seconds, 0, SulfurQuarry.BreakSeconds);
             }
             state.Mark = workerSplit == null ? Mark(assignment, state, work) : LogSplitMark(state, workerSplit);
+            if (excavation is Vector2 workSite) {
+                float height = World.WalkingHeight(workSite);
+                if (work == ActorAction.RepairPipe) {
+                    var nearEdge = workSite.MoveToward(worker.Pos, .21f);
+                    state.Mark = To3(nearEdge, height - PipeExcavations.Depth + SteelPipeShape.CenterHeight + SteelPipeShape.OuterRadius + .05f);
+                } else state.Mark = To3(workSite, height);
+            }
             if (!(quarryWork && work == ActorAction.PickUp) && !quarryCarry && sulfurLoad == 0) entry.Quarry.Hide();
             bool waterTool = BarrelHaul.Vessel(worker.Tool);
             var toolUnit = waterTool ? worker.ToolSlot.Object(worker.Tool) : null;
@@ -3969,11 +3986,13 @@ public partial class WorldView : Node3D {
 
     private void PaintOverlay() {
         if (EnvironmentReview) { if (MapReview) PaintMapReview(); return; }
+        if (World == null) return;
         if (FirstPerson && MouseLook) {
             var center = GetViewport().GetVisibleRect().GetCenter();
             overlay.DrawCircle(center, 4, new Color(.12f, .18f, .15f, .9f), antialiased: true);
             overlay.DrawCircle(center, 2, TagText, antialiased: true);
         }
+        if (!HideMarkers && !CoveredView) PaintBurstPipes();
         if (Layer == Layer.Underground) {
             caveMap.Draw(overlay, GetViewport().GetVisibleRect(), screenOrigin, screenX, screenZ);
             var roosts = ValleyCaves.BatRoosts;
@@ -3999,7 +4018,6 @@ public partial class WorldView : Node3D {
             if (PointedPipe is Vector2I tile) Tag(Screen(tile, PipeGround.FloorY + .28f), "Steel pipe");
             return;
         }
-        if (World == null) return;
         if (AnimationReview) { PaintReview(); return; }
         foreach (var kind in World.StationKinds)
             foreach (var t in World.ThingsOf(kind)) {
@@ -4055,6 +4073,27 @@ public partial class WorldView : Node3D {
             if (!BehindCamera(at, feet.Y + 2.05f)) Tag(Screen(at, feet.Y + 2.05f), w.Name);
         }
     }
+
+    private void PaintBurstPipes() {
+        bool underground = Layer == Layer.Underground;
+        var frame = GetViewport().GetVisibleRect();
+        foreach (int index in World.SteelPipes.Bursts) {
+            var tile = SteelPipes.Tile(index);
+            if (underground ? !World.Explored(tile) : !World.Sees(tile)) continue;
+            float height = underground ? PipeGround.FloorY + .30f : World.WalkingHeight(tile) + .16f;
+            if (BehindCamera(tile, height)) continue;
+            var tip = Screen(tile, height);
+            var at = tip + Vector2.Up * 15;
+            if (!frame.HasPoint(at)) continue;
+            overlay.DrawLine(at, tip, BurstLine, 2, true);
+            overlay.DrawCircle(at, 10, BurstLine, antialiased: true);
+            overlay.DrawCircle(at, 8, BurstFill, antialiased: true);
+            overlay.DrawLine(at + new Vector2(4, -4), at + new Vector2(1, -1), BurstLine, 3.4f, true);
+            overlay.DrawLine(at + new Vector2(-1, 1), at + new Vector2(-4, 4), BurstLine, 3.4f, true);
+        }
+    }
+
+    private static readonly Color BurstFill = new("ffb053"), BurstLine = new("4e271d");
 }
 
 /// <summary>Draws the 2D overlay by overriding <c>_Draw</c>: a C# handler on the Draw signal allocates on every emission.</summary>

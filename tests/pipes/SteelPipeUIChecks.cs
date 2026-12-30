@@ -21,6 +21,51 @@ public partial class Game {
         await TestClean(CheckRiserReachesTheFittedBuildingOnASharedTile);
         await TestClean(CheckPuttingPipesInThePlumbingSlotInstallsAndRefundsThem);
         await TestClean(CheckSprinklersFollowWaterDelivery);
+        await TestClean(CheckRepairKeepsThePipeInTheOpeningInBothViews);
+    }
+
+    private async Task CheckRepairKeepsThePipeInTheOpeningInBothViews() {
+        var home = Hosted.Player;
+        var tile = Terrain.TileAt(home + view.FirstPersonForward * 3);
+        var pump = Hosted.Add(ThingKind.Pump, tile);
+        LayPipe(Hosted, tile);
+        PlumbingSteps.PumpFully(Hosted, pump);
+        Hosted.Player = home;
+        float before = Hosted.Time;
+        SkipClock(Hosted, 90.15f * Hosted.Data.DaySeconds - before);
+        Hosted.Tick(.1f);
+        SkipClock(Hosted, before - Hosted.Time);
+        RemoveThings(Hosted, t => t == pump);
+        var worker = AddWorker(Hosted, tile + Vector2.Down);
+        await Until(() => world.SteelPipes.Broken(tile) && world.Workers.Any(w => w.Id == worker.Id),
+            "the burst and the worker reaching the window", 2);
+        var layerButton = (Button)ui.FindChild("layer", true, false);
+        await Click(layerButton);
+        await Click(view.Screen(tile, PipeGround.FloorY + .065f));
+        Require(HasLabel(panel, "Burst"), "The damaged tile should show that the pipe has burst.");
+        await OpenWorkers();
+        await Click("job_repair"); await Click($"duty_{worker.Id}");
+        await Until(() => World.HasPipeRepairDuty(worker, tile), "assigning Repair to this pipe", 2);
+        await CloseWithEsc();
+        await Click(layerButton);
+        worker.Tool = "steel_hammer";
+        await Until(() => view.WorkerAnimation(worker.Id) == ActorAction.RepairPipe, "the worker crouching over the exposed pipe", 6);
+        // Pause the repair so the opening stays the same while changing cameras through the menus.
+        Hosted.SetPipeRepairDuty(worker, tile, false);
+        await Until(() => world.Workers.Any(w => w.Id == worker.Id && !World.HasPipeRepairDuty(w, tile)),
+            "taking away Repair duty before the worker fills the opening", 2);
+        var buried = view.FindChild("Underground", true, false).FindChildren("*", "Camera3D", true, false).Cast<Camera3D>().Single();
+        var at = WorldView.To3(tile, -.2f);
+        Require(buried.UnprojectPosition(at).DistanceTo(view.Screen(tile, at.Y)) < 1, "The overhead view should align the pipe with the opening.");
+        await ToggleFirstPersonPreviewInPauseMenu();
+        Require(view.FirstPerson && world.SteelPipes.Excavation(Terrain.TileIndex(tile)) == 1
+            && buried.UnprojectPosition(at).DistanceTo(view.Screen(tile, at.Y)) < 1, "The pipe should stay in the opening in first person.");
+        await ToggleFirstPersonPreviewInPauseMenu();
+        worker.Tool = "";
+        Hosted.Fire(worker);
+        Require(Hosted.Construction.TakeUpPipe(tile), "Taking up the unfinished pipe should close its opening.");
+        Drop(Hosted, "steel_pipe");
+        Settle();
     }
 
     private async Task CheckHeldPipePlanTurnsAndCyclesShapes() {

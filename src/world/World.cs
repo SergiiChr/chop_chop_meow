@@ -292,6 +292,8 @@ public sealed class Worker : ITraveller {
     internal float RescueRetry;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
+    /// <summary>The map index of the pipe the worker is digging up, repairing or covering.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RepairPipeIndex { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
     [JsonIgnore] public JobKind? Doing { get; set; }
     /// <summary>The worker's jobs and haul groups in the order they come first: the first that can be done is the one in hand.</summary>
@@ -444,7 +446,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 58;
+    public int Version { get; set; } = 65;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -549,8 +551,10 @@ public sealed class SaveState {
     public HashSet<int> StrippedSand { get; set; } = new();
     /// <summary>The latest move of each disturbed fish school, keyed by its starting spot.</summary>
     public Dictionary<int, FishSchoolRelocation> FishSchoolRelocations { get; set; } = new();
-    /// <summary>The shape and rotation of each steel pipe, keyed by the tile's place in the map's rows.</summary>
+    /// <summary>The shape, rotation and insulation of each steel pipe, keyed by the tile's place in the map's rows.</summary>
     public Dictionary<int, PipeTile> SteelPipes { get; set; } = new();
+    /// <summary>The repair work remaining on burst steel pipes, keyed by tile index.</summary>
+    public Dictionary<int, RepairWork> PipeRepairs { get; set; } = new();
     /// <summary>Liters in each wet steel pipe, keyed by its index in the map's rows.</summary>
     public Dictionary<int, double> PipeWater { get; set; } = new();
     public Dictionary<int, double> PipeJam { get; set; } = new();
@@ -3104,6 +3108,7 @@ public sealed partial class World {
         w.JobsBlocked = false;
         if (w.HeavyCarryId != 0 || Rescue.IsRescuing(w)) return;
         w.WorkState = WorkerWorkState.Idle;
+        w.RepairPipeIndex = null;
         w.LunchHeading = 0;
         if (w.FishingTrip is BoatFishingTrip trip) { BoatFishing.Tick(w, trip, dt); return; }
         if (w.SurfaceCrossing.Crossing != null) {
@@ -3937,7 +3942,9 @@ public sealed partial class World {
         if (!LakeIce.ValidSaved(loaded.LakeIceHoles) || loaded.LakeIceHoles is { Count: > 0 } && SeasonCalendar.OnDay(DayAt(loaded.Time)) != Season.Winter)
             throw new InvalidOperationException("This save holds invalid ice holes.");
         if (loaded.Things == null || loaded.Workers == null || loaded.Orders == null || loaded.Ferries == null || loaded.Wolves == null || loaded.Demand == null || loaded.Milestones == null || loaded.Obtained == null || loaded.Prices == null
-            || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand) || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes) || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.BadlandsExplored is { } fog && fog.Length != BadlandsExploration.Bytes || loaded.Absent.Count == 0)
+            || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand)
+            || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes, loaded.PipeRepairs)
+            || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.BadlandsExplored is { } fog && fog.Length != BadlandsExploration.Bytes || loaded.Absent.Count == 0)
             throw new InvalidOperationException("Unsupported or incomplete save.");
         loaded.Players = new();
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.

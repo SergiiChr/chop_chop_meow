@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 131;
+    private const int Protocol = 132;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -860,15 +860,18 @@ public partial class Net : Node {
             s.FishSchoolRelocations = relocations;
         }
         var pipes = Changed(entries, new EntryKey(EntryKey.Pipes, 0));
+        var repairs = Changed(entries, new EntryKey(EntryKey.PipeRepairs, 0));
         var wet = Changed(entries, new EntryKey(EntryKey.PipeWater, 0));
         var jam = Changed(entries, new EntryKey(EntryKey.PipeJam, 0));
-        if (pipes != null || wet != null || jam != null) {
+        if (pipes != null || wet != null || jam != null || repairs != null) {
             var layout = pipes == null ? s.SteelPipes : WorldUpdates.Read<Dictionary<int, PipeTile>>(pipes);
             var stored = wet == null ? s.PipeWater : WorldUpdates.Read<Dictionary<int, double>>(wet);
             var storedJam = jam == null ? s.PipeJam : WorldUpdates.Read<Dictionary<int, double>>(jam);
-            if (pipes != null && !SteelPipes.ValidLayout(layout) || !World.SteelPipes.ValidContents(stored, storedJam, layout))
-                throw new JsonException("Invalid steel pipes or their liquids.");
+            var work = repairs == null ? s.PipeRepairs : WorldUpdates.Read<Dictionary<int, RepairWork>>(repairs);
+            if (pipes != null && !SteelPipes.ValidLayout(layout) || !World.SteelPipes.ValidContents(stored, storedJam, layout, work))
+                throw new JsonException("Invalid steel pipes, liquids or repairs.");
             s.SteelPipes = layout; s.PipeWater = stored; s.PipeJam = storedJam;
+            if (repairs != null) World.SteelPipes.SyncRepairs(work);
         }
         var me = World.Me;
         // This machine walks its own player and keeps its selection; only a move the simulation made, such as a respawn, comes back.

@@ -202,11 +202,13 @@ Simulation and data:
 | `src/paths/WalkSearch.cs` | Finds routes around water and building footprints, over the valley and the Badlands |
 | `src/glass/GlassBlowing.cs` | Glass batches, worker readiness, temperature, and melting |
 | `src/pipes/SteelPipes.cs` | Steel pipe tiles beneath the surface, their shapes, rotations and shared connections |
-| `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Straight, tee, cross and elbow shapes, and tile rotation |
+| `src/pipes/model/PipeShape.cs`, `src/pipes/model/PipeTile.cs` | Pipe shape, rotation and insulation |
 | `src/pipes/Plumbing.cs` | Connected pipes, standing water and how buildings share and store the supply |
 | `src/pipes/WaterPumps.cs` | Player and worker pump strokes, pressure loss and flow per simulation tick |
 | `src/pipes/display/PipeLayerView.cs`, `src/pipes/display/PipeGround.cs` | Underground view and placement preview |
-| `src/pipes/display/PipePanel.cs` | A laid pipe's standing liquid and available flow rate |
+| `src/pipes/display/PipePanel.cs` | A laid pipe's condition, standing liquid, available flow and Repair duty |
+| `src/pipes/display/PipeExcavations.cs` | The surface opening, exposed pipe and backfill during Repair duty |
+| `src/pipes/display/WinterPipeReview.cs` | A lake pump and two runs for reviewing frost damage and Repair duty in the exported game |
 | `src/pipes/display/WaterPumpPanel.cs`, `src/pipes/display/PressureGauge.cs` | Pump control, job assignment and dial |
 | `src/pipes/display/WaterPumpProp.cs` | The pump handle's movement in the world |
 | `src/pipes/display/SteelPipeShape.cs`, `src/pipes/display/WaterPumpShape.cs` | Steel pipes, hand pump and lever |
@@ -2287,7 +2289,9 @@ ground match.
 ### Steel pipes
 
 `World.SteelPipes` keeps the underground pipe tiles apart from things on the ground and gravel paths.
-`SaveState.SteelPipes` records each occupied tile's place in the map's rows, pipe shape and rotation in radians.
+`SaveState.SteelPipes` records each occupied tile's place in the map's rows, pipe shape, rotation in radians and insulation.
+`SaveState.PipeRepairs` keeps the remaining work for each burst tile and travels in a separate network entry.
+Older pipe tiles load as intact and uninsulated.
 The tiles have a network update entry of their own (`EntryKey.Pipes`), so the guest receives them on joining and when
 they change.
 `SteelPipes.ConnectionMask` marks tiles that share a side and have pipe ends pointing toward each other.
@@ -2322,9 +2326,21 @@ Each running pump fills its own pipe first, then the connected pipes outward fro
 Connected buildings share the remaining water evenly.
 When a tank or recipe fills, its excess goes to other buildings that can take water.
 When pumps stop supplying water, consumers can still draw the water left in the pipes.
-Each pipe's liquid is saved and sent to guests separately from its shape and rotation.
+Each pipe's liquid is saved and sent to guests separately from its shape, rotation and insulation.
 Taking out a pipe spills the liquid it held, while the two sides keep theirs.
 Building a link between lines that contain different liquids is refused.
+`SteelPipes.BurstWetPipes` checks for uninsulated pipes holding water during winter before plumbing runs and after it moves liquids.
+A burst spills the section's water, removes its connections and highlights the pipe orange in the underground view. A broken-pipe marker points out the tile underground and at the surface within sight.
+Empty, insulated and jam-filled sections stay intact. The showcase can fit insulation to verify the protected run.
+The bank-side pump supplies the same network when the lake is frozen. Shutting a farm's irrigation valve stops its sprinkler demand, so the line below it can still fill and burst.
+Repair duty uses the damaged pipe's map index as its target. A worker fetches a hammer and digs beside the tile, crouches to fix the exposed section, then backfills the hole.
+A cabin blocks the ground above its pipes, so workers open the ground next to its ladder. The same repair progress drives the excavation and poses on the host, for guests and after loading.
+The excavation follows the ends that match on neighboring tiles. It shows adjoining pipes entering the soil even where a burst has stopped flow between them.
+Backfilling completes the repair and restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
+Save version 65 protects insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
+To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `65` on a disposable copy.
+Leave `SteelPipes`, `PipeWater`, `PipeJam`, `LakeIceHoles` and worker jobs as saved. The new fields default to intact, uninsulated pipes and no pipe Repair duties.
+Verify the copy on a headless server before replacing the slot and keep the original backup.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.
 A barrel supplies 1 L/s plus 0.1 L/s per liter it holds, filling its pipe line even without a receiver.
 A supply barrel keeps its liquid in the line rather than taking it back when the barrel empties.
@@ -2933,7 +2949,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from any version between 45 and 57 forward, back it up, set the copy's top-level `Version` to `58` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
+To prepare a save from versions 45 to 57 for the version 58 format, back it up, set the copy's top-level `Version` to `58` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip. Then follow the version 58 upgrade under [Steel pipes](#steel-pipes).
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
