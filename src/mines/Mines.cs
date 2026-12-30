@@ -292,6 +292,16 @@ public sealed class Mines(World world) {
         world.Say($"The {Name(mine)} is open. Excavate the rock face to expose ore deposits.");
     }
 
+    /// <summary>Reveals the goal from the depth already reached in a loaded settlement.</summary>
+    internal void RestoreTimberLimit() {
+        if (world.Schematics.MetalworkingRevealed) return;
+        foreach (var mine in world.ThingsOf(ThingKind.Mine)) {
+            if (mine.MineStage != MineStage.Open || MineSupports.Length(mine) < MineSupports.TimberLimit) continue;
+            world.Schematics.ReachTimberLimit();
+            return;
+        }
+    }
+
     internal void Tick(Thing mine) {
         if (mine.MineStage != MineStage.Marked || !mine.Inventory.Spend(world.Data.Mine.Materials)) return;
         mine.MineStage = MineStage.Supplied;

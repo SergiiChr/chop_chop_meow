@@ -51,6 +51,10 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         world.SetFilter(world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3 + cliff.Along * 2), Inventory.Everything, false, true);
         var entrance = new MinePassage(mine);
+        if (Launch.Has("--mine-trade")) {
+            world.Add(ThingKind.Signpost, entrance.At(-7.7f, -1.2f));
+            world.S.Backpack.Add(Inventory.Coins, 500);
+        }
         foreach (var w in world.Workers) world.Assign(w, null);
         if (!Launch.Has("--idle")) foreach (var w in world.Workers.Take(3)) {
             w.Passage = Passage.None;

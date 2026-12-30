@@ -4016,6 +4016,7 @@ public sealed partial class World {
         if (!BeehiveCokeOven.RestorePlayerLoads(loaded)) throw new InvalidOperationException("This save holds invalid oven operators.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
+        Mines.RestoreTimberLimit();
         Farms.ApplySeason(Season);
         Workshops.BeginTick();
         Bats.Initialize();

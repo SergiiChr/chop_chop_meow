@@ -53,10 +53,12 @@ internal static class MineSupportChecks {
         Work(world, 40, () => new MinePassage(mine).OpenLength > 20);
         Require(sections.SequenceEqual([new MineSection(20, .05f)]) && mine.MineTimberSupports == 0b1111,
             "digging past 20 m must fit timber at the next support point and give the new section one 5% chance");
+        Give(world, "wood", 1);
+        Require(world.Mines.Supply(mine, "wood", 1) == 1, "Supply should hold Wood for the remaining support");
         var loaded = EmptyWorld(data);
         loaded.Deserialize(world.Serialize());
-        Require(loaded.Find(mine.Id) is { MineTimberSupports: 0b1111, MineSafety: MineSafety.DigPastTimberLimit },
-            "loading must keep timber supports and the setting used to advance past the limit");
+        Require(loaded.Find(mine.Id) is { MineTimberSupports: 0b1111, MineSafety: MineSafety.DigPastTimberLimit } restored &&
+            restored.Inventory["wood"] == 1, "loading must keep timber supports, Supply and the setting used to advance past the limit");
     }
 
     private static void CheckAnAvailableMinerCanFitASupportWhenItsCarrierStrikes(GameData data) {
@@ -105,18 +107,27 @@ internal static class MineSupportChecks {
 
     private static void CheckWorkersInsideEitherUnsafeSettingEarnDoubleAtDawn(GameData data) {
         var world = FundedWorld(data);
+        var post = world.Add(ThingKind.Signpost, ByTheSea);
+        world.Player = post.Pos;
+        var first = world.Hire(post, WorkerTier.Skilled)!;
+        var second = world.Hire(post, WorkerTier.Motivated)!;
+        var outside = world.Hire(post, WorkerTier.Base)!;
+        // A worker from an earlier hire keeps the rate on their contract.
+        second.Wage = 27;
+        post.Wages!.Add(Inventory.Coins, 40);
         var mine = OpenIronMine(world);
         var passage = new MinePassage(mine);
-        var first = AddWorker(world, passage.At(1));
-        var second = AddWorker(world, passage.At(-2));
-        var outside = AddWorker(world, passage.At(-3));
+        first.Passage = second.Passage = outside.Passage = Passage.None;
+        first.Pos = passage.At(1);
+        second.Pos = passage.At(-2);
+        outside.Pos = passage.At(-3);
         world.Mines.SetSafety(mine, MineSafety.DigPastTimberLimit);
         first.Pos = passage.At(-4);
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         second.Pos = passage.At(1);
         Work(world, .25f);
         world.Mines.SetSafety(mine, MineSafety.WorkSafely);
-        Require(first.WageDue == 2 * first.Wage && second.WageDue == 2 * second.Wage && outside.WageDue == outside.Wage,
+        Require(first.WageDue == 100 && second.WageDue == 54 && outside.WageDue == 18,
             "both unsafe settings must double the whole wage for any worker inside, with no premium outside");
         int due = world.DailyWages;
         int coins = world.Coins;
@@ -125,8 +136,8 @@ internal static class MineSupportChecks {
         world.Deserialize(saved);
         Require(world.DailyWages == due, "loading must restore the whole day's premium even after Work safely is restored");
         RunUntilDawn(world);
-        Require(world.Coins == coins - due && world.Profits[^1] == -due &&
-            world.DailyWages == first.Wage + second.Wage + outside.Wage, "at dawn, charge the premium once and count it in the day's profit");
+        Require(world.WageCoins == 0 && world.Coins == coins - (due - 40) && world.Profits[^1] == -due && world.DailyWages == 95,
+            "at dawn, charge the premium once from the bank then the backpack, and count it in the day's profit");
     }
 
     private static void CheckAnUnpaidUnsafeWageBecomesTheFullStrikeDebt(GameData data) {

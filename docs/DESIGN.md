@@ -2183,10 +2183,10 @@ A fall loses the worker and that load. The worker drops the pan, catches the rim
 A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
-Both coke buildings use the Metalworking book as their schematic. `Schematics.ReachTimberLimit` is the call for the mining change when it opens the steel-support goal.
+Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
 The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
 The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.
-Reading records a settlement milestone used by both building plans. The current mine has no timber-depth limit, so the reveal call belongs to the mine support change.
+Reading records a settlement milestone used by both building plans.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.

@@ -127,7 +127,11 @@ internal static class CokeOvenChecks {
         Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden && !world.Buy(post, book, 1),
             "Town must refuse orders before the steel-support goal opens at the timber limit.");
 
-        world.Schematics.ReachTimberLimit();
+        var mine = MineOreSteps.OpenIronMine(world);
+        Give(world, "steel_pick");
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        MineOreSteps.ExcavateAndCollectStone(world, mine, 68);
+        world.Player = post.Pos;
         Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.MetalworkingOrdered,
             "Reaching the timber limit should reveal Buy the book.");
         Require(world.Buy(post, book, 1) && world.Schematics.MetalworkingOrdered && !world.Schematics.MetalworkingDelivered,

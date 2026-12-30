@@ -1,16 +1,28 @@
+using System.Text.Json.Nodes;
 using ChopChopMeow;
 using static Checks;
 using static SetupSteps;
 
 /// <summary>Hands-on work at a face and the ore it uncovers.</summary>
 internal static class MineOreSteps {
-    public static void ExcavateAndCollectStone(World world, Thing mine) {
-        while (mine.MineExcavated < MinePassage.ExcavationLimit) {
+    public static void ExcavateAndCollectStone(World world, Thing mine, int layers) {
+        while (mine.MineExcavated < layers) {
             ExcavateLayer(world, mine);
             world.Player = Mines.Door(mine);
             Require(world.Transfer(mine.Output!, world.Backpack, "stone", 1) == 1, "stone must be takeable at the entrance");
             Drop(world, "stone");
         }
+    }
+
+    /// <summary>A copy brought forward to the current version, with the milestone absent as in a mine dug before safety settings.</summary>
+    public static string CopyMineSaveBeforeSafety(World world) {
+        var copy = JsonNode.Parse(world.Serialize())!.AsObject();
+        var milestones = copy["Milestones"]!.AsArray();
+        int before = milestones.Count;
+        for (int i = milestones.Count - 1; i >= 0; i--)
+            if (milestones[i]!.GetValue<string>() == "mine_timber_limit") milestones.RemoveAt(i);
+        Require(milestones.Count == before - 1, "remove the timber-limit milestone to represent the earlier save");
+        return copy.ToJsonString(GameData.Json);
     }
 
     public static Thing OpenIronMine(World world) {
