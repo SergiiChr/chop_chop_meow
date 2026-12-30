@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The pack hunting a player in <paramref name="world"/>: each wolf howls, closes in, leaps, bites or pins, and backs off from firelight and torchlight.</summary>
+/// <summary>Wolves in <paramref name="world"/> chase, bite and pin a player or the visiting geologist.</summary>
 public sealed class WolfHunt(World world) {
     /// <summary>How far the player a wolf runs at may move before it looks for a new way around what blocks it.</summary>
     private const float RouteSlack = 2;
@@ -84,9 +84,9 @@ public sealed class WolfHunt(World world) {
         return true;
     }
 
-    /// <summary>Picks the side to run around the player after landing short, giving way to a nearby obstacle.</summary>
-    internal void CircleOnMiss(Wolf wolf) {
-        var away = AwayFromPlayer(wolf);
+    /// <summary>Picks the side to run around the prey after landing short, giving way to a nearby obstacle.</summary>
+    internal void CircleOnMiss(Wolf wolf, Vector2 prey) {
+        var away = AwayFrom(wolf, prey);
         int way = (wolf.Id & 1) == 0 ? 1 : -1;
         if (!world.CanStand(wolf.Pos + away.Rotated(way * Mathf.Pi / 4) * CircleClearance)) way = -way;
         wolf.Circle = way * CircleSeconds;
@@ -94,12 +94,12 @@ public sealed class WolfHunt(World world) {
     }
 
     /// <summary>
-    /// Runs diagonally out from the player and curves around them before coming back in for the next bite.
+    /// Runs diagonally out from the prey and curves around them before coming back in for the next bite.
     /// </summary>
-    private void Circle(Wolf wolf, float dt, float speed) {
+    private void Circle(Wolf wolf, Vector2 prey, float dt, float speed) {
         float left = Math.Abs(wolf.Circle), way = Math.Sign(wolf.Circle);
         float turn = Mathf.Lerp(Mathf.Pi / 4, Mathf.Pi * .63f, 1 - left / CircleSeconds);
-        var delta = AwayFromPlayer(wolf).Rotated(way * turn) * (dt * speed);
+        var delta = AwayFrom(wolf, prey).Rotated(way * turn) * (dt * speed);
         wolf.Pos = world.Slide(wolf.Pos, delta);
         wolf.Circle = way * Math.Max(0, left - dt);
     }
@@ -279,7 +279,7 @@ public sealed class WolfHunt(World world) {
             world.WolfSnap.Start(wolf, course, prey);
         } else if (wolf.Circle != 0) {
             wolf.Galloping = true;
-            Circle(wolf, dt, RunSpeed);
+            Circle(wolf, prey.Pos, dt, RunSpeed);
         } else if (!wolf.Aggressive && !wolf.Galloping
             && wolf.Pos.DistanceTo(prey.Pos) > world.Data.WolfSightRange) {
             // Out of the light a wolf closes in unseen, then sprints once it is near enough to see the player.
@@ -406,8 +406,10 @@ public sealed class WolfHunt(World world) {
 
     private static Vector2 Ground(Vector3 at) => new(at.X, at.Z);
 
-    /// <summary>The way a wolf backs off; one standing right on the player still has somewhere to go.</summary>
-    internal Vector2 AwayFromPlayer(Wolf wolf) => wolf.Pos == world.Player ? Vector2.Right : (wolf.Pos - world.Player).Normalized();
+    internal Vector2 AwayFromPlayer(Wolf wolf) => AwayFrom(wolf, world.Player);
+
+    /// <summary>Gives a wolf room to back off even when standing right on its prey.</summary>
+    private static Vector2 AwayFrom(Wolf wolf, Vector2 prey) => wolf.Pos == prey ? Vector2.Right : (wolf.Pos - prey).Normalized();
     private static bool AnyLeaping(List<Wolf> wolves) {
         foreach (var w in wolves) if (w.Leap > 0) return true;
         return false;

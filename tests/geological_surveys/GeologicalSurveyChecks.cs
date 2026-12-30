@@ -17,6 +17,7 @@ internal static class GeologicalSurveyChecks {
         Test(CheckTheGeologistFleesOnSightAndWalksBackToTheTent, data);
         Test(CheckWolvesBiteThenPinTheGeologistBelowHalfHealth, data);
         Test(CheckALeapingWolfFinishesItsBiteAfterLoading, data);
+        Test(CheckAWolfCirclesTheGeologistAfterMissingHim, data);
         Test(CheckKeepingTheCampfireLitProtectsTheGeologistInTheirTent, data);
         Test(CheckBuildingKeepsTheVisitingGeologistsTentClear, data);
         Test(CheckAWolfKillingTheGeologistFailsTheVisitAndRaisesThePriceTemporarily, GameData.Create(GeologicalSurveyReview.SampleSurcharge));
@@ -277,6 +278,21 @@ internal static class GeologicalSurveyChecks {
         Require(resumed.Wolves.Single().SnapTo == wolf.SnapTo, "an airborne wolf must remember the landing it chose");
         for (int i = 0; i < 20; i++) resumed.Tick(1f / 60);
         Require(resumed.GeologicalSurveys.Outside!.Health == 85, "the landing should deliver one bite after loading");
+    }
+
+    private static void CheckAWolfCirclesTheGeologistAfterMissingHim(GameData data) {
+        var world = EmptyWorld(data);
+        OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        ShutDens(world);
+        RunUntilNight(world);
+        var visitor = world.GeologicalSurveys.Outside!;
+        world.Player = visitor.Pos + Vector2.Right * 40;
+        var from = visitor.Pos + Vector2.Right * 3;
+        var wolf = PatrolWolf(world, new Wolf { Pos = from, Mode = WolfMode.Geologist, Aggressive = true, Circle = .75f });
+        world.Tick(.05f);
+        Require(wolf.Pos.X > from.X && wolf.Pos.Y != from.Y,
+            "after a miss the wolf should step diagonally out from the geologist, even with the player on the opposite side");
     }
 
     private static void CheckKeepingTheCampfireLitProtectsTheGeologistInTheirTent(GameData data) {

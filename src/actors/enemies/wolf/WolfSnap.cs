@@ -239,7 +239,7 @@ public sealed class WolfSnap(World world) {
             prey.WithinReach(wolf) && ClearTo(wolf.Pos, mark, steps) == mark;
         if (!hit) {
             wolf.Recover = MissRecovery;
-            if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf);
+            if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf, prey.Pos);
             return;
         }
         Bite(wolf, throat, mark, prey);
