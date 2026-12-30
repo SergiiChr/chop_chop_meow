@@ -51,6 +51,7 @@ public partial class WorldView : Node3D {
     /// <summary>One model of everything, drawn behind the ground for the first frames: a pipeline is built on its first draw, which stalls that frame, up to a second on a machine that has not played yet.</summary>
     private Node3D? warmStage;
     private Node3D geologistTent = null!;
+    private Vector2? dressedTent;
     private int warmFrames = 3;
     /// <summary>From the camera along its view: past the ground it looks at, by more than the tallest model, and still inside what it draws and casts shadows for.</summary>
     private const float WarmStageDepth = 85;
@@ -1565,6 +1566,7 @@ public partial class WorldView : Node3D {
         Groan(World.Me, null);
         UpdateOthers(dt);
         var tent = World.GeologicalSurveys.Tent;
+        if (dressedTent != tent) { dressedTent = tent; RefreshDressing(); }
         geologistTent.Visible = tent is Vector2 camp && DrawsAt(camp) && !belowShown;
         if (geologistTent.Visible) geologistTent.Position = StandsAt(tent!.Value);
         var workers = World.Workers;
@@ -1580,6 +1582,14 @@ public partial class WorldView : Node3D {
                 entry = (rig, new ActorState { Position = worker.Pos }, new TunnelCrewView(rig), new SulfurQuarryCrewView(rig));
                 CaveMouthLight.Receive(rig.Root);
                 scene.AddChild(entry.Rig.Root); crew[worker.Id] = entry;
+            }
+            if (worker == geologist) {
+                var rig = entry.Rig;
+                rig.Root.Visible = DrawsWorker(worker);
+                rig.Root.Position = StandsAt(worker.Pos);
+                rig.Fieldwork!.Show(rig, GeologistWalk.Clock(World), World.GeologicalSurveys.Visit.Camp?.Side ?? 0, World.Dusk,
+                    combatReactions.At(CombatantKind.Worker, worker.Id, Elapsed));
+                continue;
             }
             var state = entry.State;
             if (worldReplaced) { state.Surface = default; entry.Tunnel.Reset(); }

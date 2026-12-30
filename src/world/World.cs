@@ -3464,7 +3464,7 @@ public sealed partial class World {
         Boats.Tick(dt);
         if (!sleeping && !Sleep.AdvancingTime && dt > 0) FishSchools.Tick();
         Explosives.Tick(dt);
-        if (!Remote) GeologicalSurveys.Tick();
+        if (!Remote) GeologicalSurveys.Tick(before);
         int day = Day;
         bool dawn = day > S.WageDay;
         bool dusk = Dusk && !wasDusk;

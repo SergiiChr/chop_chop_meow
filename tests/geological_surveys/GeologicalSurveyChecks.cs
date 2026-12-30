@@ -8,6 +8,9 @@ using static WorldSteps;
 
 internal static class GeologicalSurveyChecks {
     internal static void Run(GameData data) {
+        Test(CheckTheGeologistWalksAroundAndReturnsThroughTheTentDoor, data);
+        Test(CheckTheTentLeavesRoomToWalkThroughTheFlaps);
+        Test(CheckTheGeologistKeepsTheirFootingAndWritesInTheNotebook);
         Test(CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst, data);
         Test(CheckAReportPublishesTheMinesInItsZoneAndSurvivesReload, data);
         Test(CheckTheGeologistStaysInAnOfferedCabinAndUsesOnePlaceUntilMorning, data);
@@ -15,6 +18,91 @@ internal static class GeologicalSurveyChecks {
         Test(CheckBuildingKeepsTheVisitingGeologistsTentClear, data);
         Test(CheckAWolfKillingTheGeologistFailsTheVisitAndRaisesThePriceTemporarily, GameData.Create(GeologicalSurveyReview.SampleSurcharge));
         Test(CheckABlastKillingTheGeologistInsideACabinFailsTheVisit, data);
+    }
+
+    private static void CheckTheGeologistWalksAroundAndReturnsThroughTheTentDoor(GameData data) {
+        var world = EmptyWorld(data);
+        OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        var center = world.GeologicalSurveys.Tent!.Value;
+        var entrance = world.GeologicalSurveys.Outside!.Pos;
+        var last = entrance;
+        var fire = world.Add(ThingKind.Campfire, entrance + new Vector2(1.5f, .75f));
+        bool explored = false, inside = false, returned = false;
+        for (int frame = 0; frame < 30 * 30; frame++) {
+            world.Tick(1f / 30);
+            var at = world.GeologicalSurveys.Outside!.Pos;
+            Require(world.GeologicalSurveys.Tent == center, "the tent must stay put while the geologist walks");
+            Require(at.DistanceTo(last) < .08f, "the geologist must walk between observations without jumping");
+            Require(at.DistanceTo(fire.Pos) > .65f, "the geologist should avoid walking into a fire beside the entrance");
+            if (at.X < center.X - 1) explored = true;
+            if (at.Y < center.Y + 1.1f) {
+                Require(Mathf.Abs(at.X - center.X) < .35f, "the geologist should enter between the flaps");
+                if (!inside) {
+                    RequireReadsBackAs(new WorldUpdates().Capture(world), new EntryKey(EntryKey.Geologist, 0), world.GeologicalSurveys.Visit);
+                    var resumed = EmptyWorld(data);
+                    resumed.Deserialize(world.Serialize());
+                    Require(resumed.GeologicalSurveys.Tent == center && resumed.GeologicalSurveys.Outside!.Pos == at,
+                        "reloading inside the tent must restore both the visitor and the tent");
+                    world = resumed;
+                }
+                inside = true;
+            }
+            if (inside && at.DistanceTo(entrance) < .1f) returned = true;
+            last = at;
+        }
+        Require(explored && inside && returned, "the geologist should walk around the campsite, enter the tent and come out again");
+    }
+
+    private static void CheckTheTentLeavesRoomToWalkThroughTheFlaps() {
+        var tent = GeologistTent.Make();
+        try {
+            var opening = new Aabb(new Vector3(-.32f, .05f, -.5f), new Vector3(.64f, 1.39f, 1.75f));
+            foreach (var part in ModelSteps.AllMeshes(tent))
+                foreach (var point in part.Mesh.GetFaces())
+                    Require(!opening.HasPoint(part.Transform * point), "poles and canvas must leave the geologist room to duck through the opening");
+            int triangles = ModelSteps.Triangles(tent);
+            Require(triangles <= 2500, $"the geologist's tent has {triangles} triangles, over the building budget");
+        } finally { tent.Free(); }
+    }
+
+    private static void CheckTheGeologistKeepsTheirFootingAndWritesInTheNotebook() {
+        var rig = new ActorRig(ActorSkin.Geologist);
+        try {
+            var work = rig.Fieldwork!;
+            bool wroteStanding = false, wroteWalking = false;
+            Vector3? lastHeel = null;
+            for (int frame = 0; frame < 24 * 60; frame++) {
+                float time = frame / 60f;
+                var at = GeologistWalk.At(time, 1);
+                rig.Root.Position = WorldView.To3(at.Offset);
+                work.Show(rig, time, 1, false);
+                var pose = rig.ShownPose;
+                Require(ArmReach.ToTrunk(pose, rig.Fist(true)).DistanceTo(work.NotebookGrip) < .003f,
+                    $"the left hand should support the notebook at frame {frame}");
+                Require(ArmReach.ToTrunk(pose, rig.Fist(false)).DistanceTo(work.PencilGrip) < .003f,
+                    $"the right hand should keep its grip on the pencil at frame {frame}");
+                if (work.TipOnPage) {
+                    if (time < 3) wroteStanding = true;
+                    if (time > 4.1f && time < 5.9f || time > 9.7f && time < 11.5f) wroteWalking = true;
+                }
+                var left = rig.BootSole(true);
+                var right = rig.BootSole(false);
+                Require(Mathf.Abs(Mathf.Min(left.Heel.Y, right.Heel.Y)) < .003f && left.Toe.Y > -.003f && right.Toe.Y > -.003f,
+                    $"at least one foot should be planted without a boot sinking at frame {frame}");
+                var heel = rig.Root.Transform * left.Heel;
+                if (lastHeel is Vector3 planted && heel.Y < .0001f)
+                    Require(heel.DistanceTo(planted) < .003f, $"the supporting boot must stay planted through frame {frame}");
+                lastHeel = heel.Y < .0001f ? heel : null;
+                if (at.Offset.Y < -.45f) {
+                    var crown = ArmReach.FromTrunk(pose, rig.Head.Transform * new Vector3(0, .34f, 0));
+                    Require(crown.Y < 1.53f, $"the geologist must duck under the fly at frame {frame}");
+                }
+            }
+            Require(wroteStanding && wroteWalking, "the pencil should touch the page both at rest and while walking");
+            int triangles = ModelSteps.Triangles(rig.Root, visibleOnly: true);
+            Require(triangles <= 5000, $"the geologist taking notes has {triangles} triangles, over the person budget");
+        } finally { rig.Root.Free(); }
     }
 
     private static void CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst(GameData data) {
@@ -119,6 +207,7 @@ internal static class GeologicalSurveyChecks {
             "the geologist should pitch a tent with no cabin offered");
         var at = world.GeologicalSurveys.Visit.Geologist!.Pos;
         RunUntilNight(world);
+        Require(world.GeologicalSurveys.Outside!.Pos == at, "the geologist must be back at the entrance by nightfall");
         var fire = world.Add(ThingKind.Campfire, at + Vector2.Up * 2);
         world.Player = fire.Pos + Vector2.Right;
         Give(world, "wood", 4);

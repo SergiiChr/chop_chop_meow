@@ -125,6 +125,7 @@ public partial class WorldView {
     private void RefreshDressing() {
         if (disturbanceTexture == null) return;
         Array.Clear(disturbed);
+        if (World.GeologicalSurveys.Tent is Vector2 camp) Stamp(disturbed, camp, 2.35f, 1);
         foreach (var cliff in Cliff.All) {
             var at = cliff.MineSpot; var outwards = cliff.Face;
             for (float d = -3; d < 2; d += .75f) Stamp(disturbed, at + outwards * d, 2.6f, .95f);
@@ -153,6 +154,7 @@ public partial class WorldView {
             sceneryShadeTexture.Update(sceneryShadeImage);
         }
         Array.Clear(objectShade);
+        if (World.GeologicalSurveys.Tent is Vector2 tent) ShadeObject(tent, 1.25f, .55f);
         foreach (var t in World.Things) ShadeThing(t);
         // The hollow is scorched earth, darkest in its middle.
         for (int den = 0; den < WolfPatrols.Dens.Length; den++) {

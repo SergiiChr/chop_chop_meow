@@ -1501,6 +1501,7 @@ Switch the Land ownership map to **Geological survey** and select an explored pa
 **Order survey** costs 100 coins from the settlement bank first, then from your backpack, and starts **Accommodate the geologist**.
 The geologist arrives the next day. Open an unlocked cabin with a free place and choose **Offer cabin to the geologist**, or look for the tent near the starting camp. A lit campfire can keep wolves away. The tent's ground is available for building again when the geologist leaves it.
 You can spot the geologist by the broad field hat, rust-red shirt and teal satchel with a rolled map and rock hammer.
+During the day the geologist walks around the campsite, takes notes and ducks in and out between the tent flaps. From dusk the geologist stays at the entrance.
 The map marks the geologist's lodging with **G** during the visit. If the geologist survives the night, everyone in the settlement can select the zone again to read the report at dawn.
 If the geologist dies, the survey fails and the settlement can order the zone again. When a surcharge applies, the map shows its amount and the dawn when it expires.
 Numbered map markers show the mine entrances. The report gives the maximum recoverable amount of each ore inside each mine, based on its original reserves. A zone with no mine sites says so.

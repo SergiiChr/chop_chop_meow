@@ -115,7 +115,7 @@ internal partial class LandOwnershipChart : Control {
         }
         Vector2? player = world.Caves.Underground ? null : world.Player;
         if (marker != player) { marker = player; QueueRedraw(); }
-        Vector2? lodging = world.GeologicalSurveys.Visit.Geologist?.Pos;
+        Vector2? lodging = world.GeologicalSurveys.Tent ?? world.GeologicalSurveys.Visit.Geologist?.Pos;
         if (geologist != lodging) { geologist = lodging; QueueRedraw(); }
     }
 

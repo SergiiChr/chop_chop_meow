@@ -14,7 +14,7 @@ public sealed class GeologicalSurveys(World world) {
 
     public GeologistVisit Visit => world.S.GeologistVisit;
     internal Worker? Outside => Visit.Cabin == 0 ? Visit.Geologist : null;
-    internal Vector2? Tent => Outside?.Pos - Vector2.Down * TentDoor;
+    internal Vector2? Tent => Visit.Camp is { } camp ? new Vector2(camp.X, camp.Y) : Outside?.Pos - Vector2.Down * TentDoor;
 
     public GeologicalSurveyOrder? Pending {
         get {
@@ -70,7 +70,7 @@ public sealed class GeologicalSurveys(World world) {
         return true;
     }
 
-    internal void Tick() {
+    internal void Tick(float before) {
         if (Pending is not GeologicalSurveyOrder order || world.Day <= order.OrderedDay) return;
         if (Visit.Geologist is not Worker geologist) {
             geologist = new Worker { Id = world.S.NextId++, Name = "Geologist" };
@@ -85,6 +85,7 @@ public sealed class GeologicalSurveys(World world) {
             return;
         }
         if ((long)world.Day >= (long)order.OrderedDay + 2) Publish(order);
+        else if (Tent is Vector2 center) Walk(geologist, center, before);
     }
 
     private void Lodge(Worker geologist, Thing cabin) {
@@ -98,8 +99,30 @@ public sealed class GeologicalSurveys(World world) {
     }
 
     private void Camp(Worker geologist) {
-        geologist.Pos = Campsite() + Vector2.Down * TentDoor;
+        var center = Campsite();
         world.S.GeologistVisit = new(0, 0, geologist, Visit.LastFailureDay);
+        Walk(geologist, center, world.Time);
+    }
+
+    private void Walk(Worker geologist, Vector2 center, float before) {
+        float time = GeologistWalk.Clock(world);
+        var entrance = center + Vector2.Down * TentDoor;
+        // A new building or fire can block a later circuit. Choose a clear side before setting out.
+        float last = before % world.Data.DaySeconds % GeologistWalk.Period;
+        if (Visit.Camp == null || last < 3 && time >= 3 && !world.Dusk) {
+            int first = (int)(world.Time % world.Data.DaySeconds / GeologistWalk.Period) % 2 == 0 ? 1 : -1;
+            int side = RoomToWalk(entrance, first) ? first : RoomToWalk(entrance, -first) ? -first : 0;
+            world.S.GeologistVisit = Visit with { Camp = new GeologistCamp((int)center.X, (int)center.Y, side) };
+        }
+        geologist.Pos = world.Dusk ? entrance : entrance + GeologistWalk.At(time, Visit.Camp!.Value.Side).Offset;
+    }
+
+    private bool RoomToWalk(Vector2 entrance, int side) {
+        for (int i = 1; i <= 5; i++) {
+            var at = entrance + GeologistWalk.At(4 + i * GeologistWalk.Step, side).Offset;
+            if (!world.CanStandDry(at) || OverlapsFire(at)) return false;
+        }
+        return true;
     }
 
     private Vector2 Campsite() {
@@ -120,11 +143,14 @@ public sealed class GeologicalSurveys(World world) {
         if (!Terrain.LevelGroundAround(at) || !world.CanStandDry(at) || !world.CanStandDry(entrance)
             || !world.CanStandDry(at + new Vector2(-TentHalfWidth, -TentHalfLength)) || !world.CanStandDry(at + new Vector2(TentHalfWidth, -TentHalfLength))
             || !world.CanStandDry(at + new Vector2(-TentHalfWidth, TentHalfLength)) || !world.CanStandDry(at + new Vector2(TentHalfWidth, TentHalfLength))) return false;
-        // Campfires are walkable but the geologist stays at the entrance for the visit.
+        return !OverlapsFire(entrance) && !OverlapsFire(at) && !OverlapsFire(at + Vector2.Down);
+    }
+
+    private bool OverlapsFire(Vector2 point) {
         float clearance = World.Footprint(ThingKind.Campfire) + CaveMap.BodyRadius;
         foreach (var fire in world.ThingsOf(ThingKind.Campfire))
-            if (fire.CaveFloor == null && fire.Pos.DistanceSquaredTo(entrance) < clearance * clearance) return false;
-        return true;
+            if (fire.CaveFloor == null && fire.Pos.DistanceSquaredTo(point) < clearance * clearance) return true;
+        return false;
     }
 
     internal void Died(Worker geologist) {
@@ -175,6 +201,8 @@ public sealed class GeologicalSurveys(World world) {
             pending = order;
         }
         if (visit.LastFailureDay < 0 || visit.LastFailureDay > day) return false;
+        if (visit.Camp is { } camp && (visit.Cabin != 0 || visit.Geologist == null || camp.Side is < -1 or > 1
+            || visit.Geologist.Pos.DistanceSquaredTo(new Vector2(camp.X, camp.Y)) > 9)) return false;
         if (visit.Geologist is not Worker geologist)
             return visit.Cabin == 0 && (visit.OfferedCabin == 0 || pending != null && CabinExists(visit.OfferedCabin))
                 && (pending == null || pending.Value.OrderedDay == day);

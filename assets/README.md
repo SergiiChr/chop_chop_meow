@@ -22,7 +22,7 @@ Buildings are DIY:
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
 - an open timber Tent with rope lashings and a thick pitched roof of overlapping leaf bunches
-- the visiting geologist's canvas ridge tent with two wood poles
+- the visiting geologist's canvas wall tent with tied flaps, guy ropes, stakes and a rolled blanket
 
 Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 
@@ -239,6 +239,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `src/ActorShape.cs` — profile, skinning and curved strap builders. Outfit colors use cached palette materials rather than duplicating body geometry. These meshes are cached across actors while each rig poses its own joints.
 - `CourierShape` — fits a reflective hi-vis vest and curved cap to the same core, with the common face details.
 - `src/geological_surveys/display/GeologistShape.cs` — a broad felt field hat with a leather band, a short beard and a teal canvas satchel slung over the rust-red shirt. Leather loops secure the rolled map and rock hammer to the satchel.
+- `src/geological_surveys/display/GeologistFieldwork.cs` — the geologist holds an open notebook and a pencil, follows the page with the pencil tip and bends under the tent roof.
 - `RatModel` shares low-poly body and tail meshes with separate paws for the running gait and a head for feeding.
   `RatBurrowModel` makes the bare earth rim and shaded opening, which shrink together after the resident leaves.
 - `OwlModel` uses broad, jointed wings, a pale face and a short tail fan. The feet swing forward as the owl reaches a rat, and the wings flap as it climbs away.

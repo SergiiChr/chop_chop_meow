@@ -352,6 +352,7 @@ UI and input:
 | `src/land_claims/display/LandOwnershipMap.cs`, `src/land_claims/display/LandOwnershipChart.cs` | The Land ownership overlay, explored terrain, claim boundaries and hovered claim details |
 | `src/geological_surveys/GeologicalSurveys.cs`, `src/geological_surveys/display/GeologicalSurveyPanel.cs` | Survey orders, the geologist's visit, the temporary surcharge and the report alongside the Land ownership map |
 | `src/geological_surveys/display/GeologistShape.cs`, `src/geological_surveys/display/GeologistTent.cs` | The visiting geologist's field outfit and canvas tent |
+| `src/geological_surveys/GeologistWalk.cs`, `src/geological_surveys/display/GeologistFieldwork.cs` | The geologist's route through camp, foot placement and note taking |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
@@ -3237,6 +3238,11 @@ The order command checks the chosen point against the server's exploration map. 
 `GeologicalSurveyOrder` records the zone, day, paid price and outcome. A pending order activates **Accommodate the geologist**.
 On the next dawn the geologist takes an offered cabin if it is unlocked and still has room. While the geologist is inside, they use one of its places. Otherwise they pitch a tent near the starting camp. The settlement can offer an available cabin after the tent goes up.
 The geologist wears a broad field hat, a rust-red shirt and a teal satchel carrying a rolled map and rock hammer. A body or blast keeps the geologist's appearance after the visit ends.
+The server keeps the tent in one place while the geologist takes notes and walks out to a clear side of camp and back, then ducks through the tied flaps and steps out again.
+The geologist tries the other side on the next walk and skips the outdoor walk if both paths are blocked.
+The map marks the lodging. Attacks follow the geologist's position.
+The window uses the shared clock to plant each foot on the route and guide the pencil across the notebook.
+By dusk the geologist is back at the entrance for the night.
 An unoccupied wolf may hunt the geologist outside the cabin. Campfire light deters wolves under the same rules as for players. Construction leaves the tent and its entrance clear for as long as the tent stands. The geologist places the tent so their standing point at the entrance clears existing campfires.
 `GeologicalSurveys.Publish` marks the matching pending order published on the following dawn if the geologist survives. A death fails the order and starts any configured surcharge from that day. A failed zone can be ordered again.
 The server saves the geologist's lodging, health and most recent loss and sends the visit with the order records. The base quote is 100 coins.

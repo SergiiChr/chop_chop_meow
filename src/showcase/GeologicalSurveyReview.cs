@@ -39,6 +39,7 @@ internal partial class GeologicalSurveyReview : Node {
                 world.Player = Terrain.Spawn;
                 world.Look();
                 world.S.Time = world.Data.DaySeconds * (1 + Launch.Number("--day-phase", .25f));
+                world.Tick(0);
                 view.CameraOn = at;
                 view.ReviewPlayerHidden = true;
                 view.ReviewCameraLift = .85f;

@@ -14,6 +14,7 @@ public enum ActorSkin { Player, Worker, Courier, Boss, Geologist }
 public sealed class ActorRig {
     public readonly Node3D Root = new();
     internal ActorSkin? Skin { get; }
+    internal GeologistFieldwork? Fieldwork { get; }
     /// <summary>How far out from the spine and up from the hips a shoulder sits, and the lengths from shoulder to elbow and elbow to fist, in metres.</summary>
     public const float ShoulderOut = .17f, ShoulderUp = .45f, UpperArm = .28f, Forearm = .27f;
     /// <summary>How far ahead of the forearm's line a held thing sits in the fist, in metres.</summary>
@@ -166,6 +167,7 @@ public sealed class ActorRig {
             case ActorSkin.Geologist:
                 BuildFace(worn.Skin, worn.Hair);
                 GeologistShape.Wear(head, torso, worn.Hair);
+                Fieldwork = new GeologistFieldwork(torso);
                 break;
             case ActorSkin.Courier:
                 BuildFace(worn.Skin, worn.Hair);
