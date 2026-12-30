@@ -23,9 +23,9 @@ public partial class Game {
         var guestStart = guest.Pos;
         var oven = Hosted.Add(ThingKind.BeehiveCokeOven, guestStart + new Vector2(-2.5f, -2.5f));
         oven.Inventory.Add("coal", 4);
-        Warp(guest, BeehiveCokeOven.Stand(oven));
+        Warp(guest, BeehiveCokeOven.Stand(oven) + Vector2.Down * 1.2f);
         await Until(() => oven.CokeOvenLoading is { Worker: false } loader && loader.OperatorId == guest.Id,
-            "the server assigning the load to the guest who used the hatch");
+            "the server assigning the load after the guest walks to the hatch", 8);
         await Signaled("coke-oven-guest-loaded");
         Warp(guest, guestStart);
         await Until(() => guest.LoadingCokeOvenId == 0 && oven.CokeOvenLoading == null,
@@ -54,9 +54,12 @@ public partial class Game {
             world.Schematics.Read(Schematics.MetalworkingBook);
             await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven), "the guest receiving the learned plan");
             var manual = await Until(() => world.ThingsOf(ThingKind.BeehiveCokeOven).FirstOrDefault(),
-                t => t != null && world.CokeOven.PlayerAtStand(t), "the guest by a stocked oven");
-            world.CokeOven.Load(manual!);
+                t => t != null && world.Player.DistanceTo(BeehiveCokeOven.Stand(t) + Vector2.Down * 1.2f) < .1f,
+                "the guest standing beyond the loading steps");
+            await ClickOn(manual!);
+            await Click("load_coke_oven");
             await Until(() => world.Find(manual!.Id)?.Processing == true, "the guest's load starting an unattended batch", 10);
+            await CloseWithEsc();
             Signal("coke-oven-guest-loaded");
             await Until(() => world.ThingsOf(ThingKind.BeehiveCokeOven).Any(t => t.CokeOvenLoading is { Worker: true, Progress: > 0 }),
                 "the guest receiving the worker's loading progress", 10);

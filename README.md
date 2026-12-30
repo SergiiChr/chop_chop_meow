@@ -1030,6 +1030,7 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 ### Beehive coke oven
 
 Leave dry ground around the brick dome and at its loading steps. Bring four Coal to the input slot and use **Load hatch**.
+The player walks to the steps if needed. Walking away before the pour leaves the Coal at the steps.
 Once the Coal is in the hatch, the oven makes three Coke on its own in 24 seconds.
 
 Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps and take finished Coke to storage.

@@ -77,7 +77,7 @@ internal sealed class BeehiveCokeOven(World world) {
             bool continuing = load.Worker ? worker?.WorkState == WorkerWorkState.LoadingCokeOven
                 && worker.Assignment == oven.Id && AtStand(oven, worker.Pos)
                 : paused || world.PlayerById(load.OperatorId) is { } player &&
-                    player.LoadingCokeOvenId == oven.Id && PlayerStillLoading(player, oven);
+                    player.LoadingCokeOvenId == oven.Id && PlayerStillLoading(player, oven, starting: load.Progress == 0);
             if (!continuing) { CancelLoad(oven); continue; }
             float progress = load.Progress + dt * (worker?.WorkRate ?? 1) / LoadingSeconds;
             if (!tipped && progress >= PourAt && !Pour(oven, worker)) continue;
@@ -149,9 +149,10 @@ internal sealed class BeehiveCokeOven(World world) {
         return true;
     }
 
-    private bool PlayerStillLoading(PlayerState player, Thing oven) {
+    private bool PlayerStillLoading(PlayerState player, Thing oven, bool starting = false) {
         using var acting = world.ActAs(player);
-        return PlayerAtStand(oven) && !player.Busy;
+        // A guest's load command can deliver their arrival at the steps on the same tick.
+        return PlayerAtStand(oven) && (starting || !player.Busy);
     }
 
     // A load's draw depends only on its oven and attempt number, so a save during loading keeps the same result.

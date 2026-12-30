@@ -15,6 +15,7 @@ internal static class CokeOvenChecks {
         Test(CheckLargeStructuresLeaveTheOvenLoadingStandClear);
         Test(CheckAnExistingSettlementLoadsWithoutOvenState, data);
         Test(CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence, data);
+        Test(CheckAGuestCanLoadOnArrivalAndCancelByMovingAgain, data);
         Test(CheckAWorkerHaulsCoalAndCokeAtEveryOvenRotation, data);
         Test(CheckASavedLoadResumesForTheSamePlayerOnANewPeer, data);
         Test(CheckAResumedPourSpendsCoalOnlyOnce, data);
@@ -154,6 +155,27 @@ internal static class CokeOvenChecks {
         world.Player = BeehiveCokeOven.Stand(oven);
         world.Collect(oven);
         Require(world.Backpack["coke"] == 3 && oven.Inventory["coke"] == 0, "The player should be able to collect the finished Coke.");
+    }
+
+    private static void CheckAGuestCanLoadOnArrivalAndCancelByMovingAgain(GameData data) {
+        var world = EmptyWorld(data);
+        var oven = Oven(world);
+        var stand = BeehiveCokeOven.Stand(oven);
+        oven.Inventory.Add("coal", 4);
+        var guest = world.Arrive("loader", 21);
+        world.As(guest, () => world.Player = stand + Vector2.Down);
+
+        // The action reports the guest's final position before the host processes the load command.
+        world.As(guest, () => world.MoveTo(stand));
+        world.Run(guest, new Command(Verb.LoadCokeOven, oven.Id, 0, "", 0, default));
+        Require(oven.CokeOvenLoading is { OperatorId: 21 }, "The host should accept the load as the guest reaches the stand.");
+        SafeTick(world, .25f);
+        Require(oven.CokeOvenLoading is { OperatorId: 21, Progress: > 0 }, "The host should keep loading after the guest's arrival tick.");
+
+        world.As(guest, () => world.MoveTo(stand + Vector2.Down * .1f));
+        SafeTick(world, .25f);
+        Require(oven.CokeOvenLoading == null && !oven.Processing && oven.Inventory["coal"] == 4,
+            "Moving again before the pour should cancel loading and leave all four Coal, even while the guest remains within reach.");
     }
 
     private static void CheckAWorkerHaulsCoalAndCokeAtEveryOvenRotation(GameData data) {
