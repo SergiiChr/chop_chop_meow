@@ -145,7 +145,7 @@ internal static class WinterPipeChecks {
         SkipClock(world, 90 * data.DaySeconds - world.Time);
         world.Tick(.1f);
         Require(world.SteelPipes.Broken(JunctionTile) && world.SteelPipes.Broken(second),
-            "both bare pipe sections should rupture on entering winter");
+            "both bare pipe sections should burst on entering winter");
         Require(world.SteelPipes.LaidConnectionMask(JunctionTile, SteelPipes.PortMask(0, PipeShape.Cross)) == 0x11
             && world.SteelPipes.ConnectionMask(JunctionTile) == 0,
             "the excavation should show both in-line neighbors, including the burst one, while the touching crosswise pipe stays separate and flow stays cut off");

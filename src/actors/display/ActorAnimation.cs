@@ -427,9 +427,7 @@ public static class ActorAnimation {
         (HammerStrike, HammerHold with { Lean = 18, RaiseR = 58, ElbowR = 22 }),
         (.7f, HammerHold with { Lean = 18, RaiseR = 60, ElbowR = 24 }),
     };
-    private static readonly Pose PipeHammerHold = Crouch with {
-        Hips = .36f, Lean = 34, Head = 29, RaiseL = 36, OutL = 12, ElbowL = 28, RaiseR = 53, OutR = -6, ElbowR = 46
-    };
+    private static readonly Pose PipeHammerHold = Crouch with { Hips = .36f, Lean = 34, Head = 29, RaiseL = 36, OutL = 12, ElbowL = 28, RaiseR = 53, OutR = -6, ElbowR = 46 };
     private static readonly (float At, Pose Pose)[] PipeHammerKeys = {
         (0, PipeHammerHold),
         (.23f, PipeHammerHold with { Lean = 27, RaiseR = 88, ElbowR = 77 }),
