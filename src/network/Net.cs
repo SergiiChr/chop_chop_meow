@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 124;
+    private const int Protocol = 131;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -747,6 +747,9 @@ public partial class Net : Node {
         return entries;
     }
 
+    /// <summary>How many updates were too big for one packet.</summary>
+    internal int BigUpdates { get; private set; }
+
     /// <summary>Server: sends each player what changed since the last update they confirmed.</summary>
     public void SendUpdates() {
         if (World.Players.Count == 0) return;
@@ -761,8 +764,10 @@ public partial class Net : Node {
             // Big updates go on their own reliable channel, so messages and actions never queue behind them.
             if (known == null) Log($"Server: player {p.Id} confirmed no recent update; sending the whole world, {delta.Length} bytes.");
             RpcId(p.Id, MethodName.RefreshReliably, sequence, known == null ? 0 : baseline, delta);
-            // The whole world is sure to arrive, so later updates build on it rather than sending it again until the guest confirms it.
-            if (known == null) acked[p.Id] = sequence;
+            // It is sure to arrive, so later updates build on it. Sending the same changes again until the guest confirms them
+            // would fill the line, and everything else reliable, such as a swing, would wait behind them.
+            acked[p.Id] = sequence;
+            BigUpdates++;
         }
     }
 

@@ -19,10 +19,10 @@ public partial class Game {
         DeerNetScene, DeerHuntingNetScene, HiringNetScene, MedicalLeaveNetScene, WorkerSafetyNetScene, OccupiedWorkSpotNetScene, CancelBatchNetScene, PickRecipeNetScene,
         BoatNetScene, BoatRecoveryNetScene, FishNetNetScene, PierNetScene, WorkshopNetScene, FishSchoolNetScene, FishingRodNetScene, SurfaceCrossingNetScene, GoalNetScene, MountainStairsNetScene, VolcanoCraterNetScene, SulfurQuarryNetScene, CampfireMusicNetScene,
         BoatFishingNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
-        FriendlyFireNetScene, SweepContactNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HandheldSawNetScene, HeavyCarryNetScene, SawingStationNetScene,
+        FriendlyFireNetScene, SweepContactNetScene, BigUpdateNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HandheldSawNetScene, HeavyCarryNetScene, SawingStationNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
         DiaryNetScene, TunnelNetScene, MineNetScene, LandClaimNetScene, GeologicalSurveyNetScene, IrrigationNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, PlayerTemperatureNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, OwlNetScene, RainNetScene, TentNetScene,
-        WinterFoodGoalNetScene, WinterEffectsNetScene, WolfDeerNetScene, TemperatureRescueNetScene, LakeIceNetScene,
+        WinterFoodGoalNetScene, WinterEffectsNetScene, WolfDeerNetScene, TemperatureRescueNetScene, LakeIceNetScene, BerryPlantingNetScene,
     ];
 
     private async void RunNetCheck(bool hosting) {

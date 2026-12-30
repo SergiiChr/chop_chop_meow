@@ -23,9 +23,16 @@ public partial class Game {
     private Task Until(Func<bool> done, string what, double seconds = 60, double pollingSeconds = 0, [CallerFilePath] string file = "") =>
         Until(done, static ready => ready, what, seconds, pollingSeconds, file);
 
+    /// <summary>
+    /// The least a network check waits for anything before it fails.
+    /// Its line loses packets, and each loss of the same message doubles the wait for the next try, so an order can take several seconds to land.
+    /// </summary>
+    private const double NetWaitSeconds = 10;
+
     /// <summary>Reads once per poll and returns the first value that meets the expectation. By default it polls every frame.</summary>
     private async Task<T> Until<T>(Func<T> read, Func<T, bool> done, string what, double seconds = 60, double pollingSeconds = 0, [CallerFilePath] string file = "") {
         WaitingFor(what);
+        if (Launch.Has("--net-check")) seconds = Math.Max(seconds, NetWaitSeconds);
         try {
             var (met, value) = await TryUntil(read, done, seconds, pollingSeconds);
             Require(met, $"{what} never happened within {seconds:g} s.", file);
@@ -186,9 +193,11 @@ public partial class Game {
     /// <summary>Notes a press at a window point once the frames after it have passed, by which time the game has handled it: parsed input waits for the next frame.</summary>
     private void Handled(Vector2 at) { lastClicked = at; lastClickAt = Time.GetTicksMsec(); }
 
-    private async Task Click(Vector2 point) {
+    /// <summary>Clicks a point on screen. A press <paramref name="atOnce"/> lands in this frame, before a worker can walk in front of a spot just picked.</summary>
+    private async Task Click(Vector2 point, bool atOnce = false) {
         var at = GetViewport().GetFinalTransform() * point;
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true });
+        if (atOnce) Input.FlushBufferedEvents();
         await Frames();
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = false });
         await Frames();
@@ -213,17 +222,18 @@ public partial class Game {
     }
 
     /// <summary>Double clicks a window point in the world, as <see cref="DoubleClick(Control)"/> does a control.</summary>
-    private async Task DoubleClick(Vector2 point) => await DoublePress(GetViewport().GetFinalTransform() * point);
+    private async Task DoubleClick(Vector2 point, bool atOnce = false) => await DoublePress(GetViewport().GetFinalTransform() * point, atOnce: atOnce);
 
     /// <summary>
     /// Two presses and releases at a window point, the second press flagged as a double click.
     /// Like a player's quick presses, each comes on the frame after the last without waiting for the server, so slow frames cannot push the
     /// second press past the double click's time; the frames after the last release wait for it.
     /// </summary>
-    private async Task DoublePress(Vector2 at, double gap = 0) {
+    private async Task DoublePress(Vector2 at, double gap = 0, bool atOnce = false) {
         foreach (bool second in new[] { false, true }) {
             if (second && gap > 0) await Task.Delay(TimeSpan.FromSeconds(gap));
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true, DoubleClick = second });
+            if (atOnce) Input.FlushBufferedEvents();
             await NextFrame();
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = false });
             await NextFrame();
@@ -308,10 +318,10 @@ public partial class Game {
     }
 
     /// <summary>Clicks a thing in the world where its model shows, clear of workers and of the panels over the world.</summary>
-    private async Task ClickOn(Thing thing) => await Click(await SpotOn(thing));
+    private async Task ClickOn(Thing thing) => await Click(await SpotOn(thing), atOnce: true);
 
     /// <summary>Double clicks a thing in the world where its model shows, clear of workers and of the panels over the world.</summary>
-    private async Task DoubleClickOn(Thing thing) => await DoubleClick(await SpotOn(thing));
+    private async Task DoubleClickOn(Thing thing) => await DoubleClick(await SpotOn(thing), atOnce: true);
 
     /// <summary>A point on a thing's model in the world that a click reaches, clear of workers and of the panels over it.</summary>
     private async Task<Vector2> SpotOn(Thing thing) {
