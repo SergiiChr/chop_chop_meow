@@ -65,9 +65,12 @@ public sealed class Construction(World world) {
     internal const float ResourceRoom = .65f, YardResourceRoom = .3f;
 
     /// <summary>Why the plan is unavailable before checking its site and materials.</summary>
-    internal string? PlanUnavailable(ThingKind kind) => kind == ThingKind.SawingStation && !world.SawingStation.Preview
-        ? "The Sawing station plan is unavailable." : !PlanKnown(kind) ? "This building needs its schematic." : null;
-    /// <summary>Whether the player can select the plan or place it through a hotbar or build command.</summary>
+    internal string? PlanUnavailable(ThingKind kind) {
+        if (kind == ThingKind.SawingStation && !world.SawingStation.Preview) return "The Sawing station plan is unavailable.";
+        return PlanKnown(kind) ? null : "This building needs its schematic.";
+    }
+
+    /// <summary>Whether the settlement has read any schematic required for the building.</summary>
     internal bool PlanKnown(ThingKind kind) => world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book);
 
     /// <summary>

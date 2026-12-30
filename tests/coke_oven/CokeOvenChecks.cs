@@ -11,6 +11,7 @@ internal static class CokeOvenChecks {
         Test(CheckOvenModelStaysWithinTheBuildingTriangleCeiling);
         Test(CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksThePlan, data);
         Test(CheckOvenPlanNeedsItsSchematicAndLeavesRoomAtAllFourRotations, data);
+        Test(CheckTheOvenUsesTheSettlementsOwnedLand, data);
         Test(CheckLargeStructuresLeaveTheOvenLoadingStandClear);
         Test(CheckAnExistingSettlementLoadsWithoutOvenState, data);
         Test(CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence, data);
@@ -74,6 +75,25 @@ internal static class CokeOvenChecks {
             Require(world.Construction.PlacementBlock(ThingKind.Chest, blocking) != null,
                 "A new solid building should not block the oven’s loading approach.");
         }
+    }
+
+    private static void CheckTheOvenUsesTheSettlementsOwnedLand(GameData data) {
+        const ThingKind kind = ThingKind.BeehiveCokeOven;
+        var world = EmptyWorld(data);
+        LearnOvenPlan(world);
+        Give(world, data.Buildings[kind].Cost);
+        SetCoins(world, 5_000);
+        world.Player = BadlandsTerrain.Point(9, 35);
+        world.Look();
+        var site = BadlandsTerrain.Point(10, 33).Round();
+
+        Require(world.Construction.PlacementBlock(kind, site) == LandClaims.OutsideOwnedLand && world.Construction.Build(kind, site) == null,
+            "The learned plan must still be refused on State property.");
+        Require(world.Backpack["stone_brick"] == 24 && world.Backpack["iron_bar"] == 4,
+            "An oven refused on State property must leave its materials in the backpack.");
+        Require(world.LandClaims.Buy(2, site), "The player should be able to buy the claim where the oven was refused.");
+        world.Deserialize(world.Serialize());
+        Require(world.Construction.Build(kind, site) != null, "The bought claim must let the oven go up after reloading.");
     }
 
     private static void CheckLargeStructuresLeaveTheOvenLoadingStandClear() {

@@ -11,19 +11,22 @@ internal static class CokeOvenSteps {
     internal static readonly Vector2 OvenSite = Terrain.Spawn + new Vector2(0, -3);
 
     internal static Thing Oven(World world, float rotation = 0) {
-        if (!world.Schematics.HasRead(Schematics.MetalworkingBook)) {
-            // The delivery trip is covered by the schematic check. Start the oven checks with the book in hand.
-            world.Schematics.ReachTimberLimit();
-            Give(world, Schematics.MetalworkingBook);
-            TemporarilyDiscover(world, Schematics.MetalworkingBook);
-            world.Schematics.Read(Schematics.MetalworkingBook);
-        }
-        Require(world.Construction.PlanKnown(ThingKind.BeehiveCokeOven), "The book should teach the oven plan.");
+        LearnOvenPlan(world);
         Give(world, world.Data.Buildings[ThingKind.BeehiveCokeOven].Cost);
         world.Player = OvenSite + new Vector2(2.6f, 1.4f);
         var oven = world.Construction.Build(ThingKind.BeehiveCokeOven, OvenSite, rotation);
         Require(oven != null, "A learned oven plan should place on dry ground with room to use the steps.");
         return oven!;
+    }
+
+    internal static void LearnOvenPlan(World world) {
+        if (world.Schematics.HasRead(Schematics.MetalworkingBook)) return;
+        // The delivery trip is covered by the schematic check. Start the oven checks with the book in hand.
+        world.Schematics.ReachTimberLimit();
+        Give(world, Schematics.MetalworkingBook);
+        TemporarilyDiscover(world, Schematics.MetalworkingBook);
+        world.Schematics.Read(Schematics.MetalworkingBook);
+        Require(world.Construction.PlanUnavailable(ThingKind.BeehiveCokeOven) == null, "The book should teach the oven plan.");
     }
 
     internal static void LoadCoal(World world, Thing oven, int count = 4) {

@@ -116,7 +116,7 @@ internal sealed partial class BoatModel : Node3D {
             Lean: Mathf.Lerp(5, 3 - (leftSweep + rightSweep) * 10, atOars), Twist: (leftSweep - rightSweep) * 7, Sway: 0));
         float stand = Mathf.Sin(Mathf.Pi * atOars);
         if (atOars is > 0 and < 1) {
-            var shifting = ActorAnimation.AcrossBoatSide(new Pose(Hips: .70f, Lean: 8), new(.14f, .15f * stand), new(-.14f, 0));
+            var shifting = ActorAnimation.OnUnevenGround(new Pose(Hips: .70f, Lean: 8), new(.14f, .15f * stand), new(-.14f, 0));
             pose = Pose.Lerp(pose, shifting, stand);
         }
         float grip = Mathf.SmoothStep(.68f, 1, atOars) * (1 - handsFree);

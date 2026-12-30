@@ -21,7 +21,7 @@ internal sealed class Schematics(World world) {
         }
     }
 
-    private static string ReadMilestone(string item) => $"read:{item}";
+    private string ReadMilestone(string item) => world.Phrase("read:", item);
     internal bool HasRead(string item) => world.Reached(ReadMilestone(item));
     internal bool CanRead(string item) => world.Data.Market.Goods.TryGetValue(item, out var trade) && trade.SchematicGoal.HasValue
         && world.HadItself(item) && world.Backpack[item] > 0 && !HasRead(item);
