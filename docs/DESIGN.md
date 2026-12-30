@@ -353,6 +353,7 @@ UI and input:
 | `src/geological_surveys/GeologicalSurveys.cs`, `src/geological_surveys/display/GeologicalSurveyPanel.cs` | Survey orders, the geologist's visit, the temporary surcharge and the report alongside the Land ownership map |
 | `src/geological_surveys/display/GeologistShape.cs`, `src/geological_surveys/display/GeologistTent.cs` | The visiting geologist's field outfit and canvas tent |
 | `src/geological_surveys/GeologistWalk.cs`, `src/geological_surveys/display/GeologistFieldwork.cs` | The geologist's route through camp, foot placement and note taking |
+| `src/geological_surveys/model/GeologistEscape.cs` | The geologist's flight, return to camp and fall under a wolf |
 | `src/crafting/display/MapItemLink.cs` | A link to an item or building that hides its identity until discovery and greys it until made |
 | `src/crafting/model/MapDiscovery.cs` | Which map entries are made, seen by the player but not made yet, or undiscovered |
 | `src/crafting/display/ItemTree.cs` | The Recipe map's Item tree, with branches for direct uses and station recipes |
@@ -450,7 +451,8 @@ UI and input:
 | `src/world/environments/caves/display/CaveTorchAudio.cs` | The hiss and the groan of a torch burn |
 | `src/actors/enemies/wolf/WolfPatrols.cs` | Wolf dens, the wolves they let out, patrols, smell, howls and the way home, and the dens a blast has brought down |
 | `src/actors/enemies/wolf/display/DenView.cs` | Each wolf den's rock and dark mouth, and for a fallen den the hollow in the slope and the rock fall in its crawl |
-| `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player: howling, closing in, leaping, pinning and backing off from firelight |
+| `src/actors/enemies/wolf/WolfHunt.cs` | The pack hunting a player or the geologist, closing in, leaping, pinning and backing off from firelight |
+| `src/actors/enemies/wolf/WolfPrey.cs` | The position, reach and damage rules for the person a wolf hunts |
 | `src/actors/enemies/wolf/WolfSnap.cs` | A wolf's bite: picking its landing ahead of its prey, leaping there and closing its jaws |
 | `src/actors/enemies/wolf/WolfCounter.cs` | A struck wolf's sideways hop, skid, run, bound behind the attacker and pivot |
 | `src/actors/enemies/wolf/WolfMeals.cs` | Wolves eating the bodies left by combat: finding the nearest, eating it for an hour, turning on a player they see, and going home fed |
@@ -1295,7 +1297,7 @@ The showcase's damaged Anvil supplies repair work directly for reviewing the dut
 
 ### Night and wolves
 
-`WolfPatrols` (`src/actors/enemies/wolf/WolfPatrols.cs`) runs the wolves that hunt nobody; `WolfHunt.TickWolves` runs each player's hunters.
+`WolfPatrols` (`src/actors/enemies/wolf/WolfPatrols.cs`) runs the wolves that hunt nobody; `WolfHunt.TickWolves` runs each player's hunters. `WolfHunt.TickGeologist` runs the same chase, bite and takedown for wolves hunting the visiting geologist.
 Every wolf, like players and workers, moves only onto ground `World.CanStand` allows: `World.Slide` for a step that may slide along what blocks it, and `World.Travel` for a walk to a goal that routes around it.
 `Travel` swerves round anything a route's straight leg clips instead of walking through it, and after a search finds no way it waits `RouteRetrySeconds` before the next.
 
@@ -2930,7 +2932,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `61` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `64` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3245,9 +3247,12 @@ The window uses the shared clock to plant each foot on the route and guide the p
 By dusk the geologist is back at the entrance for the night.
 An unoccupied wolf may hunt the geologist outside the cabin. Campfire light deters wolves under the same rules as for players. Construction leaves the tent and its entrance clear for as long as the tent stands. The geologist places the tent so their standing point at the entrance clears existing campfires.
 `GeologicalSurveys.Publish` marks the matching pending order published on the following dawn if the geologist survives. A death fails the order and starts any configured surcharge from that day. A failed zone can be ordered again.
-The server saves the geologist's lodging, health and most recent loss and sends the visit with the order records. The base quote is 100 coins.
+A geologist in the open runs from the nearest visible wolf within the usual sight radius unless firelight deters it. He returns to the entrance when the danger passes.
+Wolves aim their leaps at his path. Below 50% health he is vulnerable to a throat leap. A pin stops him until the wolf lets go or dies, and the pack deals the same damage as it would to a pinned player.
+The server saves the geologist's lodging, health, escape, fall direction, time pinned and most recent loss and sends the visit with the order records. The base quote is 100 coins.
 `GeologicalSurveys.Report` lists each `Cliff.MineSpot` within the published zone and reads its original mine reserve from `MineOre.MaximumRecoverableAt`.
 The report marks sites even beyond existing exploration within its zone. Terrain fog stays in place.
+Version 64 stores a leaping wolf's chosen landing as two coordinates. For a version 61 preview, bring forward a copy saved between attacks by setting its top-level `Version` to `64`.
 In a save from before version 61, the visit starts empty when absent. For a published report in an older showcase save, replace its `"Published": true` with `"Status": 1` on the copy.
 `MineOre.Valid` accepts the original ore in previously exposed deep layers, keeping deposit IDs, remaining quantities and excavation depth.
 

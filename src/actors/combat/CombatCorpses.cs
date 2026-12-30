@@ -15,6 +15,9 @@ internal sealed class CombatCorpses(World world) {
 
     internal Thing Leave(Worker victim, Vector2 fallToward, Wound wound = Wound.None) {
         var kind = victim == world.GeologicalSurveys.Visit.Geologist ? HumanCorpseKind.Geologist : HumanCorpseKind.Worker;
+        if (kind == HumanCorpseKind.Geologist && world.GeologicalSurveys.Visit.Escape is { PinYaw: not null } escape)
+            return Leave(victim.Pos, null, new HumanCorpse(kind, 0, (-escape.Toward).Angle(), world.Time,
+                Start: HumanCorpseStart.Prone, ActorId: victim.Id, Wound: wound));
         var start = victim.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching
             ? HumanCorpseStart.Seated : HumanCorpseStart.Standing;
         return Leave(victim.Pos, null,
@@ -34,6 +37,7 @@ internal sealed class CombatCorpses(World world) {
     /// The wolves that eat it stand round it there (<see cref="WolfFeeding"/>), and the view draws it there.
     /// </summary>
     internal Vector3 Landing(Thing corpse, float fallYaw) {
+        if (corpse.HumanCorpse is { Kind: HumanCorpseKind.Geologist, Start: HumanCorpseStart.Prone }) return Vector3.Zero;
         float floor = corpse.CaveFloor ?? world.WalkingHeight(corpse.Pos);
         var away = Vector2.FromAngle(fallYaw);
         var across = away.Orthogonal();

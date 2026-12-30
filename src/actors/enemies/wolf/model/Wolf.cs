@@ -24,7 +24,9 @@ public sealed class Wolf : IWalker {
     /// <summary>Seconds left of the skid along its leap that follows a bite that landed.</summary>
     public float Skid { get; set; }
     /// <summary>Where the wolf aims to land: the spot it picked as it snarled, moved only along its leap.</summary>
-    public Vector2 SnapTo { get; set; }
+    [JsonIgnore] public Vector2 SnapTo { get => new(SnapToX, SnapToY); set { SnapToX = value.X; SnapToY = value.Y; } }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float SnapToX { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float SnapToY { get; set; }
     /// <summary>Where the wolf reckoned its player would be as its jaws close.</summary>
     [JsonIgnore] public Vector2 SnapAim { get; set; }
     /// <summary>

@@ -442,7 +442,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 61;
+    public int Version { get; set; } = 64;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -2773,13 +2773,13 @@ public sealed partial class World {
     }
 
     /// <summary>Damages a worker and leaves a body and their belongings on a fatal injury.</summary>
-    internal void DamageWorker(Worker w, float damage, Vector2 from, bool blood, Wound wound) {
+    internal void DamageWorker(Worker w, float damage, Vector2 from, bool blood, Wound wound, float? hitHeight = null, bool show = true) {
         // The two-hand wound is the player's shotgun misfire pose.
         if (wound == Wound.BothHands) wound = Wound.None;
         float health = w.Health;
         w.HealthLost = Math.Min(Worker.FullHealth, w.HealthLost + damage);
         float height = w.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching ? .76f : 1.07f;
-        ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, height, null, from, health, w.Health, wound: wound, blood: blood);
+        if (show || w.Health <= 0) ReportCombatImpact(CombatantKind.Worker, w.Id, w.Pos, hitHeight ?? height, null, from, health, w.Health, wound: wound, blood: blood);
         if (w.Health > 0) return;
         var corpse = CombatCorpses.Leave(w, FallAway(from, w.Pos), wound);
         if (GeologicalSurveys.Visit.Geologist == w) { GeologicalSurveys.Died(w); return; }
@@ -3568,7 +3568,15 @@ public sealed partial class World {
         bool patrolsOutside = Dusk || WolfPatrols.HasOpened;
         if (!patrolsOutside) WolfPatrols.InsideForTheDay();
         bool wolvesMove = (patrolsOutside || WolfPatrols.AnyOut()) && (!sleeping || Sleep.Recovering);
-        if (wolvesMove) { WolfJumps.Begin(dt); WolfPatrols.TickDens(dt); }
+        if (wolvesMove) {
+            WolfJumps.Begin(dt);
+            WolfPatrols.TickDens(dt);
+            if (GeologicalSurveys.Outside is Worker visitor) {
+                hunting.Clear();
+                foreach (var wolf in S.Wolves) if (wolf.Mode == WolfMode.Geologist) hunting.Add(wolf);
+                WolfHunt.TickGeologist(dt, hunting, visitor);
+            }
+        }
         if (!sleeping || Sleep.Recovering) CaveDens.Tick(dt);
         Deer.Tick(dt);
         acting.Clear(); acting.AddRange(S.Players);

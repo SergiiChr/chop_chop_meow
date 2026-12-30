@@ -101,10 +101,10 @@ public sealed class WolfBodies(World world) {
     /// Wolves at the acting player crowd round them without their bodies running into each other: one that overlaps another
     /// steps aside, unless it holds the player, by the jaws or in the air.
     /// </summary>
-    public void KeepApart(List<Wolf> hunters, float dt, bool aroundFire) {
+    internal void KeepApart(List<Wolf> hunters, float dt, bool aroundFire, WolfPrey prey) {
         // Over a player the pack has down, each wolf goes to a spot of its own by the body, clear of the others (WolfFeeding).
-        if (world.S.Mauled) return;
-        var at = world.DoorTug.Tugged ? world.DoorTug.TuggedTo : world.WolfSnap.BitePosition();
+        if (prey.Mauled) return;
+        var at = prey.Approach;
         for (int i = 0; i < hunters.Count; i++) for (int j = i + 1; j < hunters.Count; j++) {
             var a = hunters[i]; var b = hunters[j];
             bool holdsA = Holds(a) || world.HitStopLeft(a.Pos) >= dt, holdsB = Holds(b) || world.HitStopLeft(b.Pos) >= dt;

@@ -1584,11 +1584,7 @@ public partial class WorldView : Node3D {
                 scene.AddChild(entry.Rig.Root); crew[worker.Id] = entry;
             }
             if (worker == geologist) {
-                var rig = entry.Rig;
-                rig.Root.Visible = DrawsWorker(worker);
-                rig.Root.Position = StandsAt(worker.Pos);
-                rig.Fieldwork!.Show(rig, GeologistWalk.Clock(World), World.GeologicalSurveys.Visit.Camp?.Side ?? 0, World.Dusk,
-                    combatReactions.At(CombatantKind.Worker, worker.Id, Elapsed));
+                ShowGeologist(worker, entry.Rig, entry.State, dt);
                 continue;
             }
             var state = entry.State;
@@ -1948,6 +1944,46 @@ public partial class WorldView : Node3D {
         if (World.GeologicalSurveys.Outside?.Id == id) return true;
         foreach (var w in World.Workers) if (w.Id == id) return true;
         return false;
+    }
+
+    /// <summary>Set aside the notebook for the chase and fall with the wolf holding the geologist down.</summary>
+    private void ShowGeologist(Worker visitor, ActorRig rig, ActorState state, float dt) {
+        rig.Root.Visible = DrawsWorker(visitor);
+        var visit = World.GeologicalSurveys.Visit;
+        var reaction = combatReactions.At(CombatantKind.Worker, visitor.Id, Elapsed);
+        if (visit.Escape is not GeologistEscape escape) {
+            rig.Root.Position = StandsAt(visitor.Pos);
+            rig.Fieldwork!.Show(rig, GeologistWalk.Clock(World), visit.Camp?.Side ?? 0, World.Dusk, reaction);
+            state.Update(visitor.Pos, ActorAction.Idle, visitor.Pos, dt);
+            state.Yaw = rig.Root.Rotation.Y;
+            state.Turning.Hold(state.Yaw);
+            return;
+        }
+        rig.Fieldwork!.Hide();
+        if (escape.PinYaw != null) {
+            float down = escape.DownedFor;
+            if (worldReplaced) {
+                state.Yaw = ActorAnimation.Yaw(escape.Toward, state.Yaw);
+                state.Turning.Hold(state.Yaw);
+            }
+            state.Update(visitor.Pos, down < ActorAnimation.FallBackSeconds ? ActorAction.FallBack : ActorAction.Mauled,
+                visitor.Pos + escape.Toward, dt, backing: true);
+            state.Surface = default;
+            FallBackView.FallBack(rig, state, state.Pose, down, false, HoldingOffGeologist(), StandsAt(visitor.Pos));
+            return;
+        }
+        bool moving = state.Position.DistanceSquaredTo(visitor.Pos) > .000001f;
+        var action = !moving ? ActorAction.Idle : escape.Running ? ActorAction.Run : ActorAction.Walk;
+        state.Wade(Wading.Share(World.WaterDepth(visitor.Pos)), dt);
+        state.Update(visitor.Pos, ActorAnimation.InWater(action, state.Wading), visitor.Pos, dt);
+        Pose(rig, state, null, dt: dt, surface: World, motion: World.Remote ? null : visitor.SurfaceCrossing,
+            report: World.ReportedCrossings.GetValueOrDefault(-visitor.Id), reaction: reaction);
+    }
+
+    private WolfModel? HoldingOffGeologist() {
+        foreach (var wolf in World.Wolves)
+            if (wolf.Mode == WolfMode.Geologist && wolf.Pinning) return ModelOf(wolf);
+        return null;
     }
 
     private bool HasPlayer(int id) {
@@ -3283,6 +3319,7 @@ public partial class WorldView : Node3D {
         return null;
     }
     private Vector2 Hunted(Wolf wolf) {
+        if (wolf.Mode == WolfMode.Geologist && World.GeologicalSurveys.Outside is Worker visitor) return visitor.Pos;
         foreach (var p in World.Players) if (p.Id == wolf.Target) return p.Pos;
         return World.Player;
     }
@@ -3466,7 +3503,7 @@ public partial class WorldView : Node3D {
             bool pivots = !fast && !committed && !struck && Math.Min((moved - swung).Length(), moved.Length()) <= dt * WolfTurns.MovesFrom;
             // Moves are judged by their pace, not by how far one frame took the wolf, so it moves alike at any frame rate.
             bool running = !pivots && moved.Length() > dt * WolfTurns.MovesFrom && !wolf.Feeding && !struck;
-            bool backing = running && wolf.Target != 0 && World.WolfTurns.Backs(wolf, moved, hunted, dt);
+            bool backing = running && (wolf.Target != 0 || wolf.Mode == WolfMode.Geologist) && World.WolfTurns.Backs(wolf, moved, hunted, dt);
             float walked = moved.Length();
             // Reversing at a gallop, its body still faces the old way for a moment: it brakes rather than running backward.
             braking &= running && !backing;
@@ -3487,8 +3524,16 @@ public partial class WorldView : Node3D {
             } else if (wolf.Feeding) {
                 if (wolf.Pinning) {
                     if (model.Pinned == 0) model.Toward = -Vector2.FromAngle(wolf.Heading);
-                    model.Pinned += dt;
-                    PinAt(model, hunted, FeedingSpots.PawsOnChest(model, RigOf(wolf.Target)), Elapsed + wolf.Id % 7, dt);
+                    ActorRig? held;
+                    if (wolf.Mode == WolfMode.Geologist && World.GeologicalSurveys.Visit is { Geologist: Worker visitor, Escape: { PinYaw: not null } escape }) {
+                        model.Pinned = escape.DownedFor;
+                        model.Toward = escape.Toward;
+                        held = crew.GetValueOrDefault(visitor.Id).Rig;
+                    } else {
+                        model.Pinned += dt;
+                        held = RigOf(wolf.Target);
+                    }
+                    PinAt(model, hunted, FeedingSpots.PawsOnChest(model, held), Elapsed + wolf.Id % 7, dt);
                 } else model.Feed(Elapsed + wolf.Id % 7, dt, false);
             } else if (wolf.Recover > 0 && !landed) {
                 // A miss: one bound on past where it bit, then it staggers where it stands.

@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 127;
+    private const int Protocol = 130;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -138,6 +138,7 @@ public partial class Net : Node {
     // Reused while a guest merges an update into its copy.
     private readonly List<EntryKey> differing = new();
     private readonly List<object> gone = new();
+    private bool geologistBite;
     private readonly HashSet<int> biteTargets = new();
 
     /// <remarks>
@@ -813,6 +814,7 @@ public partial class Net : Node {
         Sync(s.Things, EntryKey.Thing, static t => t.Id, entries, false, null, null);
         Sync(s.Workers, EntryKey.Worker, static w => w.Id, entries, true, null, null);
         biteTargets.Clear();
+        geologistBite = false;
         Sync(s.Wolves, EntryKey.Wolf, static w => w.Id, entries, true, null, null);
         Sync(s.ValleyDeer, EntryKey.Deer, static deer => deer.Id, entries, false, null, null);
         if (!WolfPatrols.Valid(s, World.Day)) throw new JsonException("Invalid wolf patrol schedule.");
@@ -847,6 +849,11 @@ public partial class Net : Node {
             var visit = geologist != null ? WorldUpdates.Read<GeologistVisit>(geologist) : entries.ContainsKey(geologistKey) ? s.GeologistVisit : default;
             if (!GeologicalSurveys.Valid(orders, visit, World.Day, s.Things)) throw new JsonException("Invalid geological survey visit.");
             s.GeologicalSurveyOrders = orders;
+            if (geologist != null && visit is { Escape: { PinYaw: null }, Geologist: Worker moving } &&
+                s.GeologistVisit.Geologist is Worker last && last.Id == moving.Id && !geologistBite) {
+                goals[moving] = moving.Pos;
+                moving.Pos = last.Pos;
+            }
             s.GeologistVisit = visit;
         }
         if (Changed(entries, new EntryKey(EntryKey.Sand, 0)) is byte[] sand) {
@@ -912,7 +919,7 @@ public partial class Net : Node {
         if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.LakeIceGatherOrder, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.LakeIceGatherOrder, own.Selected, own.Sprinting, own.Step, own.Aim, own.AimPitch);
         if (me.TemperatureCollapsed || me.BoarHit.HasValue) { me.GatherTarget = 0; me.LakeIceGatherOrder = 0; me.Sprinting = false; me.Step = MoveStep.None; }
         gone.Clear();
-        foreach (var o in goals.Keys) if (o is Worker w ? !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is BadlandsBoar boar ? !s.Boars.Contains(boar) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
+        foreach (var o in goals.Keys) if (o is Worker w ? w != s.GeologistVisit.Geologist && !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is BadlandsBoar boar ? !s.Boars.Contains(boar) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
         foreach (var o in gone) goals.Remove(o);
         s.Actor = me;
         Work();
@@ -954,7 +961,8 @@ public partial class Net : Node {
             if (old is Wolf wolf && (WolfSnap.Landed(wolf, attacking) || wolf.Recover > recovery
                 || wolf.Tugging && !tugging || wolf.Pinning && !pinning)) {
                 goals.Remove(old);
-                biteTargets.Add(wolf.Target);
+                if (wolf.Mode == WolfMode.Geologist) geologistBite = true;
+                else biteTargets.Add(wolf.Target);
             } else { goals[old] = Position(old); Place(old, from); }
         }
     }

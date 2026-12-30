@@ -13,6 +13,11 @@ public sealed class GeologicalSurveys(World world) {
         && world.Day < (long)Visit.LastFailureDay + terms.Days ? (terms.Coins, (long)Visit.LastFailureDay + terms.Days) : null;
 
     public GeologistVisit Visit => world.S.GeologistVisit;
+    internal void SetEscape(GeologistEscape? escape) => world.S.GeologistVisit = Visit with { Escape = escape };
+    internal float NextMaulingImpact { get; set; }
+    internal Vector2 Course { get; private set; }
+    internal float DryRunSpeed => world.Data.MoveSpeed(true) * world.GravelPaths.SpeedAt(Outside!.Pos);
+    internal float RunSpeed => DryRunSpeed * world.WadingPace(Outside!.Pos);
     internal Worker? Outside => Visit.Cabin == 0 ? Visit.Geologist : null;
     internal Vector2? Tent => Visit.Camp is { } camp ? new Vector2(camp.X, camp.Y) : Outside?.Pos - Vector2.Down * TentDoor;
 
@@ -89,6 +94,7 @@ public sealed class GeologicalSurveys(World world) {
     }
 
     private void Lodge(Worker geologist, Thing cabin) {
+        ReleaseWolves();
         geologist.Pos = cabin.Pos;
         world.S.GeologistVisit = new(0, cabin.Id, geologist, Visit.LastFailureDay);
     }
@@ -107,6 +113,8 @@ public sealed class GeologicalSurveys(World world) {
     private void Walk(Worker geologist, Vector2 center, float before) {
         float time = GeologistWalk.Clock(world);
         var entrance = center + Vector2.Down * TentDoor;
+        Course = Vector2.Zero;
+        if (Visit.Camp != null && EscapeWolves(geologist, entrance, world.Time - before)) return;
         // A new building or fire can block a later circuit. Choose a clear side before setting out.
         float last = before % world.Data.DaySeconds % GeologistWalk.Period;
         if (Visit.Camp == null || last < 3 && time >= 3 && !world.Dusk) {
@@ -123,6 +131,64 @@ public sealed class GeologicalSurveys(World world) {
             if (!world.CanStandDry(at) || OverlapsFire(at)) return false;
         }
         return true;
+    }
+
+    /// <summary>Run away from a visible wolf, staying in protective firelight. Walk back when it is gone.</summary>
+    private bool EscapeWolves(Worker visitor, Vector2 entrance, float dt) {
+        if (Visit.Escape?.PinYaw != null) return true;
+        Wolf? nearest = null;
+        bool sheltered = false;
+        float range = world.Data.SightRadius * world.Data.SightRadius;
+        foreach (var wolf in world.Wolves) {
+            if (wolf.CaveFloor != null || wolf.Health <= 0 || wolf.Mode == WolfMode.Home) continue;
+            float distance = visitor.Pos.DistanceSquaredTo(wolf.Pos);
+            if (distance > range) continue;
+            if (world.FireDeters(wolf, visitor.Pos)) { sheltered = true; continue; }
+            nearest = wolf;
+            range = distance;
+        }
+        if (nearest != null) {
+            visitor.Route.Clear();
+            SetEscape(new GeologistEscape(true));
+            var away = visitor.Pos - nearest.Pos;
+            if (away == Vector2.Zero) away = Vector2.FromAngle(nearest.Heading);
+            var from = visitor.Pos;
+            // Anyone caught inside the tent has to run out through its opening first.
+            bool inTent = InsideTent(from, entrance);
+            if (inTent) away = entrance - from;
+            var step = away.Normalized() * (RunSpeed * dt);
+            // Try each side if the way straight back is blocked.
+            for (int i = 0; i <= 4; i++) {
+                int turn = (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2);
+                var next = world.Slide(from, step.Rotated(turn * Mathf.Pi / 4));
+                if (next.DistanceSquaredTo(from) < step.LengthSquared() * .25f || SurfaceLip.HasSharpChange(world, from, next)) continue;
+                if (!inTent && InsideTent(next, entrance)) continue;
+                visitor.Pos = next;
+                Course = (next - from).Normalized();
+                break;
+            }
+            return true;
+        }
+        if (Visit.Escape == null && !sheltered) return false;
+        SetEscape(new GeologistEscape(false));
+        if (sheltered) return true;
+        if (visitor.Pos != entrance) {
+            float step = dt * visitor.WalkSpeed * world.WadingPace(visitor.Pos);
+            world.Travel(visitor, entrance, step, step, exact: true, walkingSeconds: dt);
+            return true;
+        }
+        // Join the next circuit at the entrance, never halfway through a walk or inside the tent.
+        if (!world.Dusk && GeologistWalk.Clock(world) > 3) return true;
+        SetEscape(null);
+        return false;
+    }
+
+    private static bool InsideTent(Vector2 point, Vector2 entrance) =>
+        Math.Abs(point.X - entrance.X) < TentHalfWidth && Math.Abs(point.Y - entrance.Y + TentDoor) < TentHalfLength;
+
+    private void ReleaseWolves() {
+        foreach (var wolf in world.Wolves)
+            if (wolf.Mode == WolfMode.Geologist) WolfPatrols.Patrol(wolf, wolf.Heading);
     }
 
     private Vector2 Campsite() {
@@ -162,6 +228,7 @@ public sealed class GeologicalSurveys(World world) {
     }
 
     private void EndVisit(int lastFailureDay) {
+        ReleaseWolves();
         int cabin = Visit.Cabin;
         world.S.GeologistVisit = new(0, 0, null, lastFailureDay);
         if (cabin != 0) world.Doorways.UnlockEmpty(cabin);
@@ -202,7 +269,10 @@ public sealed class GeologicalSurveys(World world) {
         }
         if (visit.LastFailureDay < 0 || visit.LastFailureDay > day) return false;
         if (visit.Camp is { } camp && (visit.Cabin != 0 || visit.Geologist == null || camp.Side is < -1 or > 1
-            || visit.Geologist.Pos.DistanceSquaredTo(new Vector2(camp.X, camp.Y)) > 9)) return false;
+            || !Terrain.OnMap(new Vector2I(camp.X, camp.Y)) || !Terrain.OnMap((Vector2I)visit.Geologist.Pos)
+            || visit.Escape == null && visit.Geologist.Pos.DistanceSquaredTo(new Vector2(camp.X, camp.Y)) > 9)) return false;
+        if (visit.Escape is { } escape && (visit.Camp == null || escape.DownedFor < 0 || !float.IsFinite(escape.DownedFor)
+            || (escape.PinYaw is float yaw ? escape.Running || !float.IsFinite(yaw) : escape.DownedFor != 0))) return false;
         if (visit.Geologist is not Worker geologist)
             return visit.Cabin == 0 && (visit.OfferedCabin == 0 || pending != null && CabinExists(visit.OfferedCabin))
                 && (pending == null || pending.Value.OrderedDay == day);

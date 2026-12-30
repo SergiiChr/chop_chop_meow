@@ -36,6 +36,8 @@ internal sealed class GeologistFieldwork {
         notebook.Visible = pencil.Visible = false;
     }
 
+    internal void Hide() => notebook.Visible = pencil.Visible = false;
+
     internal void Show(ActorRig rig, float time, int side, bool dusk, CombatReactions.Reaction reaction = default) {
         float walk = dusk ? 0 : time;
         var at = At(walk, side);

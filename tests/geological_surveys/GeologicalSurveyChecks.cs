@@ -14,6 +14,9 @@ internal static class GeologicalSurveyChecks {
         Test(CheckAnUnownedSurveyZoneCanBeOrderedUsingTheBankFirst, data);
         Test(CheckAReportPublishesTheMinesInItsZoneAndSurvivesReload, data);
         Test(CheckTheGeologistStaysInAnOfferedCabinAndUsesOnePlaceUntilMorning, data);
+        Test(CheckTheGeologistFleesOnSightAndWalksBackToTheTent, data);
+        Test(CheckWolvesBiteThenPinTheGeologistBelowHalfHealth, data);
+        Test(CheckALeapingWolfFinishesItsBiteAfterLoading, data);
         Test(CheckKeepingTheCampfireLitProtectsTheGeologistInTheirTent, data);
         Test(CheckBuildingKeepsTheVisitingGeologistsTentClear, data);
         Test(CheckAWolfKillingTheGeologistFailsTheVisitAndRaisesThePriceTemporarily, GameData.Create(GeologicalSurveyReview.SampleSurcharge));
@@ -196,6 +199,84 @@ internal static class GeologicalSurveyChecks {
             "the geologist should leave and free the place at dawn");
         Require(resumed.GeologicalSurveys.Report(order.ZoneId).Length == 3 && resumed.Goals.Status(GoalId.AccommodateGeologist) == GoalStatus.Completed,
             "the geologist should publish the Valley report and complete the goal");
+    }
+
+    private static void CheckTheGeologistFleesOnSightAndWalksBackToTheTent(GameData data) {
+        var world = EmptyWorld(data);
+        OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        ShutDens(world);
+        RunUntilNight(world);
+        var entrance = world.GeologicalSurveys.Outside!.Pos;
+        var tent = world.GeologicalSurveys.Tent;
+        world.Player = entrance + Vector2.Right * 40;
+        WolfApproachesTheTent(world, 9);
+        for (int i = 0; i < 20; i++) world.Tick(.05f);
+        var escaped = world.GeologicalSurveys.Outside!.Pos;
+        Require(escaped.X < entrance.X - 2 && world.GeologicalSurveys.Tent == tent,
+            "the geologist should run from a visible wolf before its first bite, leaving the tent in place");
+        var resumed = EmptyWorld(data);
+        resumed.Deserialize(world.Serialize());
+        Require(resumed.GeologicalSurveys.Outside!.Pos == escaped, "loading must preserve where the geologist ran");
+        RemoveWolves(resumed, _ => true);
+        resumed.Tick(.05f);
+        Require(resumed.GeologicalSurveys.Outside.Pos.DistanceTo(escaped) < .4f, "escaping danger must not teleport the geologist home");
+        for (int i = 0; i < 120 && resumed.GeologicalSurveys.Outside.Pos != entrance; i++) resumed.Tick(.05f);
+        Require(resumed.GeologicalSurveys.Outside.Pos == entrance, "when the wolves leave, the geologist must return to camp");
+    }
+
+    private static void CheckWolvesBiteThenPinTheGeologistBelowHalfHealth(GameData data) {
+        var world = EmptyWorld(data);
+        OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        ShutDens(world);
+        RunUntilNight(world);
+        var visitor = world.GeologicalSurveys.Outside!;
+        world.Player = visitor.Pos + Vector2.Right * 40;
+        visitor.HealthLost = Worker.FullHealth / 2;
+        WolfApproachesTheTent(world, 2);
+        var hunter = world.Wolves.Single();
+        bool bitten = false, leapt = false;
+        for (int frame = 0; frame < 900 && !hunter.Pinning; frame++) {
+            world.Tick(1f / 60);
+            if (hunter.Snap > 0) bitten = true;
+            if (hunter.Leap > 0) {
+                Require(bitten && visitor.Health < Worker.FullHealth / 2, "at half health the first attack must still be a normal bite");
+                leapt = true;
+            }
+        }
+        Require(leapt && hunter.Pinning && hunter.Feeding && visitor.Health > 0,
+            "a wounded geologist should be knocked down alive and pinned by the wolf");
+        RequireReadsBackAs(new WorldUpdates().Capture(world), new EntryKey(EntryKey.Geologist, 0), world.GeologicalSurveys.Visit);
+        var resumed = EmptyWorld(data);
+        resumed.Deserialize(world.Serialize());
+        resumed.Tick(.1f);
+        Require(resumed.Wolves.Single().Pinning && resumed.GeologicalSurveys.Outside!.Pos == visitor.Pos &&
+            resumed.GeologicalSurveys.Outside.Health < visitor.Health, "a saved pin should hold and hurt the geologist after loading");
+        Require(!resumed.Mauled && resumed.Me.Health == world.Me.Health, "the attack must leave the player alone");
+        RemoveWolves(resumed, _ => true);
+        var saved = resumed.GeologicalSurveys.Outside!;
+        float health = saved.Health;
+        for (int i = 0; i < 20; i++) resumed.Tick(.05f);
+        Require(saved.Health == health && saved.Pos != visitor.Pos, "losing the pinning wolf should free the geologist");
+    }
+
+    private static void CheckALeapingWolfFinishesItsBiteAfterLoading(GameData data) {
+        var world = EmptyWorld(data);
+        OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        ShutDens(world);
+        RunUntilNight(world);
+        world.Player = world.GeologicalSurveys.Outside!.Pos + Vector2.Right * 40;
+        WolfApproachesTheTent(world, 2);
+        var wolf = world.Wolves.Single();
+        for (int i = 0; i < 120 && !WolfSnap.InAir(wolf); i++) world.Tick(1f / 60);
+        Require(WolfSnap.InAir(wolf), "the wolf must leap for the runner");
+        var resumed = EmptyWorld(data);
+        resumed.Deserialize(world.Serialize());
+        Require(resumed.Wolves.Single().SnapTo == wolf.SnapTo, "an airborne wolf must remember the landing it chose");
+        for (int i = 0; i < 20; i++) resumed.Tick(1f / 60);
+        Require(resumed.GeologicalSurveys.Outside!.Health == 85, "the landing should deliver one bite after loading");
     }
 
     private static void CheckKeepingTheCampfireLitProtectsTheGeologistInTheirTent(GameData data) {

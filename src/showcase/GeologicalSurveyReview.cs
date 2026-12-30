@@ -12,6 +12,8 @@ internal partial class GeologicalSurveyReview : Node {
     internal static Cliff InlandIronCliff => Array.Find(Cliff.All, cliff => cliff.Ore == ThingKind.Iron && cliff.DeepOre == ThingKind.Coal);
     internal static bool IsVisit(string? scene) => scene is "cabin" or "tent" or "danger";
     private World world = null!;
+    private WorldView? chase;
+    private float approach = 1;
 
     internal static void Stage(World world, WorldView view, string scene) {
         var badlands = BadlandsTerrain.Point(9, 35);
@@ -35,17 +37,23 @@ internal partial class GeologicalSurveyReview : Node {
             if (scene == "geologist") {
                 // Keep the low camera angles clear of the trees between the lens and the tent.
                 var at = world.GeologicalSurveys.Outside!.Pos;
-                world.S.Things.RemoveAll(ThingKind.Tree, tree => tree.Pos.DistanceTo(at) < 24);
+                bool wolves = Launch.Has("--wolf-chase");
+                world.S.Things.RemoveAll(ThingKind.Tree, tree => tree.Pos.DistanceTo(at) < (wolves ? 75 : 24));
                 world.Player = Terrain.Spawn;
                 world.Look();
-                world.S.Time = world.Data.DaySeconds * (1 + Launch.Number("--day-phase", .25f));
+                world.S.Time = world.Data.DaySeconds * (1 + Launch.Number("--day-phase", wolves ? world.Data.DuskStarts : .25f));
+                if (wolves) {
+                    view.LitAt = world.Data.DaySeconds * .35f;
+                    world.WolfPatrols.KeepDensShut();
+                    view.AddChild(new GeologicalSurveyReview { world = world, chase = view });
+                }
                 world.Tick(0);
                 view.CameraOn = at;
                 view.ReviewPlayerHidden = true;
                 view.ReviewCameraLift = .85f;
-                view.Zoom = Launch.Number("--zoom", 4);
-                view.CameraPitch = Launch.Number("--camera-pitch", 22);
-                view.CameraTurn = Launch.Number("--camera-turn", -72);
+                view.Zoom = Launch.Number("--zoom", wolves ? 3.65f : 4);
+                view.CameraPitch = Launch.Number("--camera-pitch", wolves ? 29 : 22);
+                view.CameraTurn = Launch.Number("--camera-turn", wolves ? -45 : -72);
                 return;
             }
             world.S.Time = world.Data.DaySeconds * 2 - .25f;
@@ -67,6 +75,21 @@ internal partial class GeologicalSurveyReview : Node {
     }
 
     public override void _Process(double delta) {
+        if (chase != null) {
+            if (world.GeologicalSurveys.Outside is not Worker visitor) return;
+            world.Player = visitor.Pos;
+            chase.CameraOn = visitor.Pos;
+            if (approach <= 0) return;
+            approach -= (float)delta;
+            if (approach > 0) return;
+            // The hidden observer stays beside the geologist so the whole chase remains visible.
+            foreach (var offset in new[] { new Vector2(-4.5f, 0), new Vector2(-6, 1.6f) }) {
+                var wolf = new Wolf { Pos = visitor.Pos + offset, Heading = (-offset).Angle(), Health = world.Data.WolfHealth };
+                wolf.Shunned.Add(world.Me.Id);
+                world.S.Wolves.Add(wolf);
+            }
+            return;
+        }
         if (!world.Dusk || world.DayPhase >= world.Data.WolfRetreatStarts || world.GeologicalSurveys.Outside is not Worker geologist) return;
         // A single wolf comes from just beyond the campsite. Its hunt and the fire use normal simulation rules.
         foreach (var offset in WolfApproaches) {

@@ -147,6 +147,12 @@ public sealed class WolfPatrols(World world) {
             float own = dt - world.HitStopLeft(wolf.Pos);
             if (wolf.Target != 0 || wolf.Jump != null || own <= 0) continue;
             if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, own); continue; }
+            if (wolf.Mode == WolfMode.Geologist) {
+                if (wolf.Pinning || WolfSnap.Active(wolf)) continue;
+                if (Smell(wolf, data.SmellRadius)) continue;
+                if (world.GeologicalSurveys.Outside is not Worker visitor || !CanHunt(wolf, visitor)) Patrol(wolf, wolf.Heading);
+                continue;
+            }
             if (world.WolfHunt.RecoverFromHit(wolf, own)) continue;
             if (world.DoorCheck.WalkOut(wolf, own)) continue;
             float step = own * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot) * world.WadingPace(wolf.Pos);
@@ -160,12 +166,6 @@ public sealed class WolfPatrols(World world) {
                     // A called wolf still noses the air on the way, so it does not run past a player or a cabin with someone inside.
                     if (!world.Travel(wolf, wolf.Call, step, step) || wolf.Pos.DistanceTo(wolf.Call) < 2) Patrol(wolf, wolf.Heading);
                     LookForPrey(wolf, wolf.Pos - from);
-                    break;
-                case WolfMode.Geologist:
-                    if (Smell(wolf, data.SmellRadius, wolf.Pos - from)) break;
-                    if (world.GeologicalSurveys.Outside is Worker geologist && CanHunt(wolf, geologist))
-                        HuntGeologist(wolf, geologist, own);
-                    else Patrol(wolf, wolf.Heading);
                     break;
                 case WolfMode.Eat:
                     // An eating wolf watches for the living only as far as it sees.
@@ -246,19 +246,6 @@ public sealed class WolfPatrols(World world) {
         wolf.Pos.DistanceSquaredTo(geologist.Pos) <= world.Data.SmellRadius * world.Data.SmellRadius
         && !world.FireDeters(wolf, geologist.Pos);
 
-    private void HuntGeologist(Wolf wolf, Worker geologist, float dt) {
-        wolf.Heading = (geologist.Pos - wolf.Pos).Angle();
-        wolf.Attack = Math.Max(0, wolf.Attack - dt);
-        wolf.Galloping = wolf.Pos.DistanceSquaredTo(geologist.Pos) > WolfSnap.JawsAhead * WolfSnap.JawsAhead;
-        if (wolf.Galloping) {
-            float step = dt * world.WolfHunt.RunSpeed * world.WadingPace(wolf.Pos);
-            world.Travel(wolf, geologist.Pos, step, step);
-        } else if (wolf.Attack <= 0) {
-            wolf.Attack = WolfSnap.Windup + WolfSnap.Flight + WolfSnap.Rest;
-            world.Play("wolf_bite", wolf.Pos);
-            world.DamageWorker(geologist, world.Data.WolfBite, wolf.Pos, blood: true, Wound.None);
-        }
-    }
     /// <summary>Wolves of a den's pack, not counting its guard: how many it is brought back up to night by night.</summary>
     public const int PackPerDen = 2;
 
@@ -464,7 +451,7 @@ public sealed class WolfPatrols(World world) {
         world.Play(answer ? "wolf_howl_group" : "wolf_howl", wolf.Pos);
         s.Howled = true;
         foreach (var other in s.Wolves) {
-            if (other.Target != 0 || other.Mode is WolfMode.Home or WolfMode.EatDeer || other.Pos.DistanceTo(wolf.Pos) > data.HowlRadius) continue;
+            if (other.Target != 0 || other.Mode is WolfMode.Home or WolfMode.EatDeer or WolfMode.Geologist || other.Pos.DistanceTo(wolf.Pos) > data.HowlRadius) continue;
             if (other.Mode == WolfMode.HuntDeer) {
                 if (WolfSnap.InAir(other)) continue;
                 Patrol(other, other.Heading);

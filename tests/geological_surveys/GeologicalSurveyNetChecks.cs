@@ -99,4 +99,37 @@ public partial class Game {
         Require(!landOwnership.Visible, "Escape should close the geological survey map");
         Signal("geological-survey-report");
     }
+
+    private NetScene GeologistChaseNetScene => new("geologist chase", null, HostStartsGeologistChase, GuestSeesGeologistChase);
+
+    private async Task HostStartsGeologistChase(PlayerState guest) {
+        var at = BadlandsTerrain.Point(9, 35);
+        var home = Hosted.Player;
+        Warp(Hosted, at);
+        Hosted.Look();
+        int fee = Hosted.GeologicalSurveys.Price;
+        Give(Hosted, Inventory.Coins, fee);
+        Require(Hosted.GeologicalSurveys.Order(at, fee), "the host should be able to order another zone");
+        Warp(Hosted, home);
+        SkipClock(Hosted, (Hosted.Day + Hosted.Data.DuskStarts + .01f) * Hosted.Data.DaySeconds - Hosted.Time);
+        ShutDens(Hosted);
+        Hosted.Tick(0);
+        var visitor = Hosted.GeologicalSurveys.Outside!;
+        // The observers are beside the tent, so the wolf must have given up on each before it can hunt the visitor.
+        var wolf = PatrolWolf(Hosted, new Wolf { Pos = visitor.Pos + Vector2.Right * 5, Heading = Mathf.Pi });
+        foreach (var observer in Hosted.Players) wolf.Shunned.Add(observer.Id);
+        await Signaled("guest-saw-geologist-run");
+        RemoveWolves(Hosted, w => w == wolf);
+    }
+
+    private async Task GuestSeesGeologistChase() {
+        await Until(() => world.GeologicalSurveys.Visit.Escape is { Running: true }
+            && world.Wolves.Any(w => w.Mode == WolfMode.Geologist), "the guest seeing the geologist flee a pursuing wolf");
+        var tent = world.GeologicalSurveys.Tent;
+        var from = world.GeologicalSurveys.Outside!.Pos;
+        await Until(() => world.GeologicalSurveys.Outside!.Pos.DistanceTo(from) > .5f, "the visitor running on the guest");
+        Require(world.GeologicalSurveys.Tent == tent, "the moving geologist must leave the tent in place");
+        Signal("guest-saw-geologist-run");
+        await Until(() => world.GeologicalSurveys.Visit.Escape is not { Running: true }, "the guest seeing the chase end");
+    }
 }
