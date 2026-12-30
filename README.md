@@ -73,6 +73,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --rats clearing` | Follow a burrow beside an open berry pile and a covered chest, or use `forest` beside trees without exposed food. `--rat-nights 3` runs three complete nights first, `--rat-seconds` advances into the current night, and `--rat-daylight` shows the morning instead. |
 | `--showcase --owls forest` | Watch owls hunt rats beside an exposed berry pile, or use `clearing` to see the same starting burrows and food with the trees cleared. `--owl-nights 4` runs four nights and logs the rat and berry counts. `--owl-seconds` starts the camera partway into the first night. |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
+| `--showcase --berry-planting growing` | Show a controlled planting fixture. Use `hole`, `first-fruit`, `harvest`, `regrown`, `worker`, `delivery`, `deer`, `hoofprints`, `winter` or `winter-first-fruit` to see the other stages |
 | `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
@@ -2326,12 +2327,12 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a version 58 save forward, back it up and set only the copy's top-level `Version` to `63`.
+To bring a version 58 save forward, back it up and set only the copy's top-level `Version` to `65`.
 Existing pipes start intact and uninsulated. Standing water, jam and open ice holes come forward with the copy.
 Winter can burst a wet bare pipe on the first tick after loading.
 For saves from versions 45 to 57, first prepare a version 58 copy. Keep exposed mine deposits and their remaining ore as saved.
 The lake starts with all ice holes closed. Clear the removed Wood planks recipe from crafting queues and set benches that made it to another recipe.
-Then update the version 58 copy to 63 and test it before replacing a slot.
+Then update the version 58 copy to 65 and test it before replacing a slot.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

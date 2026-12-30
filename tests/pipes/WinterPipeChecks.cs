@@ -266,11 +266,11 @@ internal static class WinterPipeChecks {
         var hole = Terrain.Lake.Round();
         world.LakeIce.Break(LakeIce.SiteAt(hole));
         var prior = JsonNode.Parse(world.Serialize())!.AsObject();
-        Require(prior["Version"]?.GetValue<int>() == 63, "a save with winter pipe state should be protected by version 63");
+        Require(prior["Version"]?.GetValue<int>() == new SaveState().Version, "a save with winter pipe state should carry the current version");
         prior["Version"] = 58;
         Require(prior.Remove("PipeRepairs"), "the save fixture must contain the repair field it removes");
         var upgraded = prior.DeepClone();
-        upgraded["Version"] = 63;
+        upgraded["Version"] = new SaveState().Version;
         var loaded = EmptyWorld(data);
         loaded.Deserialize(upgraded.ToJsonString());
         Require(prior["Version"]?.GetValue<int>() == 58, "preparing the upgraded copy should preserve the starting save");

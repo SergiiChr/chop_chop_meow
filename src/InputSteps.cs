@@ -23,9 +23,16 @@ public partial class Game {
     private Task Until(Func<bool> done, string what, double seconds = 60, double pollingSeconds = 0, [CallerFilePath] string file = "") =>
         Until(done, static ready => ready, what, seconds, pollingSeconds, file);
 
+    /// <summary>
+    /// The least a network check waits for anything before it fails.
+    /// Its line loses packets, and each loss of the same message doubles the wait for the next try, so an order can take several seconds to land.
+    /// </summary>
+    private const double NetWaitSeconds = 10;
+
     /// <summary>Reads once per poll and returns the first value that meets the expectation. By default it polls every frame.</summary>
     private async Task<T> Until<T>(Func<T> read, Func<T, bool> done, string what, double seconds = 60, double pollingSeconds = 0, [CallerFilePath] string file = "") {
         WaitingFor(what);
+        if (Launch.Has("--net-check")) seconds = Math.Max(seconds, NetWaitSeconds);
         try {
             var (met, value) = await TryUntil(read, done, seconds, pollingSeconds);
             Require(met, $"{what} never happened within {seconds:g} s.", file);
@@ -189,6 +196,8 @@ public partial class Game {
     private async Task Click(Vector2 point) {
         var at = GetViewport().GetFinalTransform() * point;
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true });
+        // The press lands in this frame, before a worker can walk in front of the spot picked for it.
+        Input.FlushBufferedEvents();
         await Frames();
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = false });
         await Frames();
@@ -224,6 +233,7 @@ public partial class Game {
         foreach (bool second in new[] { false, true }) {
             if (second && gap > 0) await Task.Delay(TimeSpan.FromSeconds(gap));
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true, DoubleClick = second });
+            Input.FlushBufferedEvents();
             await NextFrame();
             Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = at, GlobalPosition = at, Pressed = false });
             await NextFrame();

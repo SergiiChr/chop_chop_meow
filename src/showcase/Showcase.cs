@@ -85,6 +85,11 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (Launch.Value("--geological-survey") is string survey) { GeologicalSurveyReview.Stage(world, survey == "report"); return; }
         if (Launch.Has("--worker-safety")) { new WorkerSafetyReview().Stage(world, view, panel); return; }
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
+        if (Launch.Value("--berry-planting") is string berries) {
+            new BerryPlantingReview(world, view, panel).Show(berries);
+            if (Launch.Has("--hide-ui")) ui.Visible = false;
+            return;
+        }
         if (Launch.Value("--valley-deer") is string deer) {
             new DeerReview(world, view).Show(deer);
             panel.Close();

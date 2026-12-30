@@ -225,6 +225,7 @@ Simulation and data:
 | `src/actors/wildlife/owls/display/OwlReview.cs` | Exported-game comparison of rat and food counts in a forest and a clearing with the same starting food |
 | `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
+| `src/world/environments/terrain/plants/berries/BerryPlanting.cs` | Berry planting, first fruit and mature harvests |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
 | `src/resources/wood/sawing_station/SawingStation.cs`, `src/resources/wood/sawing_station/model/SawingState.cs` | Log delivery, two operators on a joint saw, cut progress and loose Wood planks |
 | `src/boats/Boats.cs`, `src/boats/BoatLaunch.cs`, `src/boats/model/BoatState.cs`, `src/boats/model/BoatStep.cs` | Shared boat seats, rowing, steering, berth clearance, landing, overturning, drift and recovery |
@@ -513,6 +514,7 @@ Rendering and sound:
 | `src/actors/display/Footsteps.cs` | Which footstep sound the ground gives at a spot |
 | `src/fishing/display/FishSchoolView.cs` | The fish school patches the water shader draws as moving shadows |
 | `src/fishing/FishingRod.cs`, `src/fishing/model/FishingCast.cs`, `src/fishing/display/FishingRodPanel.cs` | The rod's lure slot, casts, bite timing and its line |
+| `src/fishing/FishPreparation.cs`, `src/fishing/model/FishPreparationBalance.cs` | Cooked fish and Canned fish, and the batch quantities and nutrition required to register their recipes |
 | `src/fishing/display/FishingRodView.cs`, `src/fishing/display/FishingHud.cs` | The rod, line and bobber on the water, and the player's bite cue |
 | `src/fishing/FishNets.cs`, `src/fishing/model/FishNet.cs` | Setting, filling and retrieving a Nettle fish net from a rowboat |
 | `src/fishing/BoatFishing.cs`, `src/fishing/model/BoatFishingTrip.cs` | A worker's round trip from a Pier to set or lift a net and bring the catch ashore |
@@ -690,6 +692,7 @@ The welcome is a guest's first update, with the fog uncovered so far.
   Observers align the landing wolf and its target to the same update. The target keeps their own movement input.
   A reliable sound message carries the first-hit effect even when the update showing the wince is lost.
 - The whole world after a long stall, or a change too large for one packet, goes reliably on a third channel, so messages and actions never wait behind it.
+  Each is sent once and later updates build on it. Repeating it until the guest confirms it would fill the line and hold up the actions too.
 - Guests merge entries into their copy in place, so panels and the view keep their objects, and touch only entries that differ from what they show. A change to numbers alone is set directly (`WorldUpdates.SetNumbers`); anything else reads the entry whole.
 - The server writes every entry for each update and compares the bytes. With 876 things that costs 0.7 ms of its own process; marking what changed would save most of it, and one mutation missed would leave a guest's copy wrong without a sound.
 - A player keeps only the updates the server can still build on: confirmations only move forward, so nothing older than the update just taken's baseline is needed.
@@ -1681,6 +1684,8 @@ Leaf spots show a second slot for acorns, and the lake shows a water droplet in 
 - A stump or a bush is dug up whole (`GatherShape.Dug`, `Thing.IsDug`): digging adds to `Thing.Progress` at the shovel's speed until `GatherRules.DigSeconds`, then `World.Unearth` moves all it holds to the digger and removes it with a `dig_up` sound. The player's backpack must have room for all of it (`World.GatherBlock`), and a worker's hands are sized for it.
 - Stumps and bushes never block building (`World.BuiltOver`): a new building, yard or crate clears away those on the ground it keeps clear of other resources (`World.ClearGround`).
 - A berry bush holds `World.BushBerries` at the start and each time it fruits again. Regrowth is due `BerryRegrowHours` after the first berry was picked, whether or not the bush was picked clean. A bush due to refill during winter regrows at the start of spring.
+- The berry planting fixture replaces a dug hole with a growing bush using 10 berries, 1 fertilizer and an initial watering. Its first fruit is due after two in-game days. When that falls in winter, the fixture follows the same spring rule as mature bushes.
+- `Thing.FirstBerryFruitAt` saves and sends the first-fruit time while the bush is growing. Mature bushes use the same `ThingKind.Berries` as wild bushes, so the player, Gather workers and deer harvest them through the usual paths.
 - Tin sits at the foot of a third cliff further inland. Like iron, it needs a pickaxe.
 - Tin ore smelts into tin bars at the stone furnace, the anvil hammers a tin bar into 2 tin sheets, and a tin sheet
   makes 4 cans at the bench.
@@ -2332,8 +2337,8 @@ Repair duty uses the damaged pipe's map index as its target. A worker fetches a 
 A cabin blocks the ground above its pipes, so workers open the ground next to its ladder. The same repair progress drives the excavation and poses on the host, for guests and after loading.
 The excavation follows the ends that match on neighboring tiles. It shows adjoining pipes entering the soil even where a burst has stopped flow between them.
 Backfilling completes the repair and restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
-Save version 63 protects insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
-To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `63` on a disposable copy.
+Save version 65 protects insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
+To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `65` on a disposable copy.
 Leave `SteelPipes`, `PipeWater`, `PipeJam`, `LakeIceHoles` and worker jobs as saved. The new fields default to intact, uninsulated pipes and no pipe Repair duties.
 Verify the copy on a headless server before replacing the slot and keep the original backup.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.
@@ -2947,6 +2952,14 @@ Save version 48 protects a trip in progress after its duty was removed. If an un
 To prepare a save from versions 45 to 57 for the version 58 format, back it up, set the copy's top-level `Version` to `58` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip. Then follow the version 58 upgrade under [Steel pipes](#steel-pipes).
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
+
+### Fish preparation
+
+With a fish preparation balance supplied, the Cooking table cooks Raw fish over fuel and the Canning station seals Cooked fish in tin cans over fuel.
+Rod and net catches supply the same Raw fish item.
+The Recipe map follows Raw fish through Cooked fish to Canned fish.
+Canned fish has the same canned food flag as jam and stew, so the personal winter supply reads its nutrition from the cans in the player's backpack.
+The check fixture supplies batch quantities and nutrition to exercise the two recipes. Settlement balance and Town trade rules for fish are open.
 
 ### Pier and dry dock
 
