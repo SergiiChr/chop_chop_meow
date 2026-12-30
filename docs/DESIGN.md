@@ -1506,7 +1506,7 @@ A right click on the drawn wolf aims the swing at the wolf (`WorldView.PickWolf`
 Each wolf touched takes its own roll of the damage, the swing's own give or take its spread (`Swings.AxeDamage` times the axe's speed, `AxeSpread`), and is knocked back and left reeling (`World.Strike`).
 
 A damaging swing can hit a worker or another player in its path.
-It is tried against the player's body where it is drawn (`World.BodyOf`): at a cabin's door, along a tug out of its doorway, and, for one lying pinned, at their feet, middle and head where they lie (`World.BodyPart`); a wolf's bite goes by the same body (`WolfSnap.BitePosition`).
+The game tests the swing against the player's body where it is drawn (`World.BodyOf`), including at a cabin's door and during a tug out of its doorway. For a pinned player it tests the feet, middle and head where they lie (`World.BodyPart`). A wolf aims its bite at the same body (`WolfPrey.BitePosition`).
 The server checks the body against the same swing and applies its damage once. It does not hit the attacker.
 The axe, torch and fist pass below someone whose feet stand higher than the swing reaches (`SwingShape.High`).
 A damaging contact sends one `CombatImpact` with the actor, position, direction and actual health taken.
