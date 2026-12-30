@@ -6,6 +6,14 @@ using static SetupSteps;
 using static WorldSteps;
 
 internal static class IndustrialCokeFurnaceSteps {
+    internal static Thing PlaceBuilding(World world, ThingKind kind, Vector2 at, float rotation = 0) {
+        world.Player = at + Vector2.Down * 2.6f;
+        Give(world, world.Data.Buildings[kind].Cost);
+        var place = world.Construction.Build(kind, at, rotation);
+        Require(place != null, $"The fixture should let the player build a {world.Data.Name(kind)} at {at}.");
+        return place!;
+    }
+
     internal static Thing Furnace(World world, CastingOutcome outcome, bool burn = false, bool cleanNext = false) {
         var furnace = world.Add(ThingKind.IndustrialCokeFurnace, CokeOvenSteps.OvenSite);
         // Choose the saved draw so each outcome can be exercised without waiting for random batches.

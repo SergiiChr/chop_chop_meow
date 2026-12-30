@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using ChopChopMeow;
 using Godot;
 using static Checks;
@@ -7,6 +9,9 @@ using static WorldSteps;
 
 internal static class IndustrialCokeFurnaceChecks {
     internal static void Run(GameData data) {
+        Test(CheckHaulerCanCollectCokeWhileTheOvenLoaderWaitsAtTheSteps, data);
+        Test(CheckHaulerCannotCollectCokeThroughAnObstruction, data);
+        Test(CheckFatalSpillNamesTheBurnAndLeavesARecoveryBox, data);
         Test(CheckFurnacePlacementLeavesRoomForTheMoldAndTwoCarriers, data);
         Test(CheckFurnaceFitsTheBuildingTriangleCeiling);
         Test(CheckThePlayerRefillsAndPoursAHeavySteelBeamAfterReloading, data);
@@ -16,6 +21,76 @@ internal static class IndustrialCokeFurnaceChecks {
         Test(CheckAHaulerMovesFinishedCokeIntoTheFurnaceAndCarriesOutSteelWaste, data);
         Test(CheckRefillingCanBurnAPlayerAndKeepsTheCharge, data);
         Test(CheckFurnaceRefillTicksAllocateNothing, data);
+    }
+
+    private static void CheckHaulerCanCollectCokeWhileTheOvenLoaderWaitsAtTheSteps(GameData data) {
+        foreach (float rotation in new[] { 0f, Mathf.Pi }) {
+            var world = EmptyWorld(data);
+            CokeOvenSteps.LearnOvenPlan(world);
+            var site = CokeOvenSteps.OvenSite;
+            var rear = Vector2.Up.Rotated(rotation);
+            var oven = PlaceBuilding(world, ThingKind.BeehiveCokeOven, site + rear * 5, rotation);
+            var furnace = PlaceBuilding(world, ThingKind.IndustrialCokeFurnace, site, rotation);
+            var stock = TakeEverything(world, PlaceBuilding(world, ThingKind.Chest, site + rear * 4 + Vector2.Right * 2.25f));
+            stock.Inventory.Add(IndustrialCokeFurnace.SteelBar, 6);
+            var stand = BeehiveCokeOven.Stand(oven);
+            // At the half turn the usual waiting area is already by the steps.
+            // For the unturned oven a nearby Trading post keeps the operator there.
+            if (rotation == 0) PlaceBuilding(world, ThingKind.Signpost, stand + new Vector2(-1.98f, -.40f));
+            world.Player = stand;
+            CokeOvenSteps.LoadCoal(world, oven);
+            var loader = AddWorker(world, stand, WorkerTier.Skilled);
+            world.SetDuty(loader, oven, JobKind.LoadCokeOven, true);
+            var hauler = AddWorker(world, stock.Pos);
+            world.SetDuty(hauler, furnace, JobKind.Haul, true);
+
+            SafeTick(world, 55, until: () => furnace.Inventory[BeehiveCokeOven.Coke] == BeehiveCokeOven.CokePerBatch);
+            Require(oven.Rounds == 1 && furnace.Inventory[IndustrialCokeFurnace.SteelBar] == 6
+                && furnace.Inventory[BeehiveCokeOven.Coke] == BeehiveCokeOven.CokePerBatch && oven.Inventory[BeehiveCokeOven.Coke] == 0,
+                $"The hauler should deliver all the oven's Coke at rotation {rotation}. {hauler.Status}, {hauler.Pos.DistanceTo(stand):0.000} m from the oven steps.");
+            Require(World.HasDuty(loader, oven.Id, JobKind.LoadCokeOven) && loader.Pos.DistanceTo(stand) < 1,
+                $"The operator should stay assigned by the steps at rotation {rotation}. {loader.Pos.DistanceTo(stand):0.000} m from the steps.");
+        }
+    }
+
+    private static void CheckHaulerCannotCollectCokeThroughAnObstruction(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Sound);
+        var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Right * 4.5f);
+        oven.Inventory.Add(BeehiveCokeOven.Coke, BeehiveCokeOven.CokePerBatch);
+        var stand = BeehiveCokeOven.Stand(oven);
+        var blockedSide = stand + Vector2.Right * .18f;
+        // Put a chest across the short reach to the loading steps, leaving both ends open.
+        var chest = world.Add(ThingKind.Chest, stand + new Vector2(.09f, .4475f));
+        Require(world.CanStand(stand) && world.CanStand(blockedSide) && !world.CanStand(stand.Lerp(blockedSide, .5f)),
+            "The short route to the steps should cross the chest's solid footprint.");
+        var hauler = AddWorker(world, blockedSide);
+        world.SetDuty(hauler, furnace, JobKind.Haul, true);
+        world.Tick(1f / 60);
+        Require(oven.Inventory[BeehiveCokeOven.Coke] == 3 && hauler.Bag[BeehiveCokeOven.Coke] == 0,
+            "The hauler must walk around an obstruction before collecting Coke they can reach across it.");
+        RemoveThings(world, t => t == chest);
+        SafeTick(world, 15, until: () => furnace.Inventory[BeehiveCokeOven.Coke] == 3);
+        Require(furnace.Inventory[BeehiveCokeOven.Coke] == 3, "Once the route is clear, the hauler should deliver the same Coke.");
+    }
+
+    private static void CheckFatalSpillNamesTheBurnAndLeavesARecoveryBox(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Spill);
+        StockFurnace(world, furnace);
+        Start(world, furnace, CastingAction.Refill);
+        ReachPour(world, furnace);
+        var messages = new List<string>();
+        world.Notify += messages.Add;
+        SetNeeds(world, health: 20);
+        Start(world, furnace, CastingAction.Pour);
+        for (int i = 0; i < 180 && !world.Dead; i++) world.Tick(1f / 60);
+        Require(world.Dead && furnace.Inventory[IndustrialCokeFurnace.Waste] == 1 && world.ThingsOf(ThingKind.Grave).Count == 1,
+            "A fatal spill should leave one recovery box and one Steel waste.");
+        Require(messages.Any(message => message.StartsWith("You died from burns. Your belongings are in a recovery box")),
+            "The victim's respawn notice should say they died from burns.");
+        world.Deserialize(world.Serialize());
+        Require(world.Dead && world.ThingsOf(ThingKind.Grave).Count == 1, "Reloading should keep the respawn timer and recovery box.");
     }
 
     private static void CheckFurnacePlacementLeavesRoomForTheMoldAndTwoCarriers(GameData data) {

@@ -91,7 +91,12 @@ public sealed class Deaths(World world) {
         }
         if (overheated) { world.Say("You died from overheating."); return; }
         string location = throughIce ? "on safe ground" : aboard ? "where you boarded the boat" : "where you fell";
-        string causeText = throughIce ? "You fell through the ice and drowned." : cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
+        string causeText = cause switch {
+            DeathCause.Drowning when throughIce => "You fell through the ice and drowned.",
+            DeathCause.Drowning => "The boat overturned and you drowned.",
+            DeathCause.Burn => "You died from burns.",
+            _ => "You collapsed."
+        };
         world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
     }
 

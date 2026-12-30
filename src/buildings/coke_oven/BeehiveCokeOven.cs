@@ -14,6 +14,7 @@ internal sealed class BeehiveCokeOven(World world) {
     internal static readonly Vector2 LoadingStand = new(0, 2.47f);
     private const float StandReach = .2f;
     private const int FallOdds = 500;
+    private readonly WalkSearch transfers = new(world);
 
     internal void RegisterWarning() => world.WorkerSafety.RegisterWarning(ThingKind.BeehiveCokeOven, new(
         "An ordinary worker can slip through the loading hatch and die.",
@@ -23,6 +24,15 @@ internal sealed class BeehiveCokeOven(World world) {
     internal static bool AtStand(Thing oven, Vector2 at) => at.DistanceSquaredTo(Stand(oven)) <= StandReach * StandReach;
     internal bool PlayerAtStand(Thing oven) => world.Near(oven, StandReach, Stand(oven)) && !world.Occupied;
     internal bool WalkToStand(Worker worker, Thing oven, float dt) => world.Walk(worker, Stand(oven), dt, StandReach / 2, exact: true);
+
+    /// <summary>Lets a hauler reach the stock beside a loader without reaching through a solid footprint.</summary>
+    internal bool WalkToCarrySlot(Worker worker, Thing oven, float dt) {
+        var stand = Stand(oven);
+        if (worker.Pos.DistanceSquaredTo(stand) < StandReach * StandReach
+            && transfers.DirectlyOpen(worker.Pos, stand, SurfaceCrossing.LedgesFor(worker.Bag))) return true;
+        world.Walk(worker, stand, dt, reach: 0, exact: true);
+        return false;
+    }
 
     private bool Ready(Thing oven) => !oven.Processing && world.Stocked(oven) && world.Data.Recipes[Coke].OutputFits(oven.Inventory);
 

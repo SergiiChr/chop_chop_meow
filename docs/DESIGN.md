@@ -2169,7 +2169,7 @@ A smith stays with a running batch and fetches the next load once it is done.
 The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the steps is the recipe input and the oven has no separate fuel slot.
 **Load hatch** walks the player to the loading stand if needed and starts their load. **Work** brings a worker to the same stand. **Haul** stocks the input and takes finished Coke.
 Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
-Haulers use the rotated loading stand when they bring Coal, collect Coke or return a load to the oven.
+Haulers bring Coal, collect Coke and return loads beside the rotated loading stand. They can share the steps with a waiting operator if the short path to the stock is clear.
 The saved and networked `CokeOvenLoading` tracks progress and identifies the loader for animation.
 Placement reserves a radius of 2.24 m for the dome, door and steps. The loading stand lies 2.47 m from the center.
 The loader lifts the pan from the second step, climbs six steps with both hands on the grips, tips it over the hatch and backs down.
