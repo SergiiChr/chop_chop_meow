@@ -43,8 +43,8 @@ internal static class PlumbingSteps {
     }
 
     /// <summary>Works the pump to full pressure from beside it.</summary>
-    public static void PumpFully(World world, Thing pump) {
-        world.Player = pump.Pos + Vector2.Down;
+    public static void PumpFully(World world, Thing pump, Vector2? stand = null) {
+        world.Player = stand ?? pump.Pos + Vector2.Down;
         for (int i = 0; i < 10; i++) world.Pump(pump);
         Require(pump.FlowRate == 5, "The pump should be supplying five liters per second.");
     }

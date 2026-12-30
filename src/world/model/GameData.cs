@@ -287,8 +287,11 @@ public sealed partial class GameData {
     public float WorkdaySeconds => DuskStarts * DaySeconds - HourSeconds - MorningFerrySeconds;
     public static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
     /// <summary>The game's values, checked to fit together.</summary>
-    public static GameData Create(GeologicalSurveySurcharge? surveySurcharge = null, float daySeconds = NormalDaySeconds) {
+    public static GameData Create(GeologicalSurveySurcharge? surveySurcharge = null, float daySeconds = NormalDaySeconds) => Create(null, surveySurcharge, daySeconds);
+
+    internal static GameData Create(FishPreparationBalance? fishPreparation, GeologicalSurveySurcharge? surveySurcharge = null, float daySeconds = NormalDaySeconds) {
         var data = new GameData { GeologicalSurveySurcharge = surveySurcharge, DaySeconds = daySeconds };
+        if (fishPreparation != null) FishPreparation.Register(data, fishPreparation);
         data.Validate();
         Inventory.Unstacked.Clear(); Inventory.Expiring.Clear(); Item.Holders.Clear();
         Item.Holders.Add(World.Crate); Item.Holders.Add(Barrel.Item);

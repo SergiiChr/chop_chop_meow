@@ -115,6 +115,8 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BedBuiltAt { get; init; }
     /// <summary>When a berry bush fruits again or a leaf spot replaces an acorn, or zero while full.</summary>
     public float Regrow { get; set; }
+    /// <summary>When a newly planted berry bush is due to fruit, or zero for a mature bush.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float FirstBerryFruitAt { get; set; }
     /// <summary>Acorns still missing from a leaf spot after gathering.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LeafAcornsTaken { get; set; }
     /// <summary>The tree that left this stump, fallen trunk, Log or leaf spot. Stumps use its species and size to match the trunk.</summary>
@@ -290,6 +292,8 @@ public sealed class Worker : ITraveller {
     internal float RescueRetry;
     /// <summary>The place of the job in hand, or of their first job while none can be done.</summary>
     public int Assignment { get; set; }
+    /// <summary>The map index of the pipe the worker is digging up, repairing or covering.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? RepairPipeIndex { get; set; }
     /// <summary>The job in hand at <see cref="Assignment"/>, or null while none can be done.</summary>
     [JsonIgnore] public JobKind? Doing { get; set; }
     /// <summary>The worker's jobs and haul groups in the order they come first: the first that can be done is the one in hand.</summary>
@@ -442,7 +446,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 64;
+    public int Version { get; set; } = 66;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -548,8 +552,10 @@ public sealed class SaveState {
     public HashSet<int> StrippedSand { get; set; } = new();
     /// <summary>The latest move of each disturbed fish school, keyed by its starting spot.</summary>
     public Dictionary<int, FishSchoolRelocation> FishSchoolRelocations { get; set; } = new();
-    /// <summary>The shape and rotation of each steel pipe, keyed by the tile's place in the map's rows.</summary>
+    /// <summary>The shape, rotation and insulation of each steel pipe, keyed by the tile's place in the map's rows.</summary>
     public Dictionary<int, PipeTile> SteelPipes { get; set; } = new();
+    /// <summary>The repair work remaining on burst steel pipes, keyed by tile index.</summary>
+    public Dictionary<int, RepairWork> PipeRepairs { get; set; } = new();
     /// <summary>Liters in each wet steel pipe, keyed by its index in the map's rows.</summary>
     public Dictionary<int, double> PipeWater { get; set; } = new();
     public Dictionary<int, double> PipeJam { get; set; } = new();
@@ -1261,6 +1267,8 @@ public sealed partial class World {
             return TreePlanting.NeedsWater(t) ? "Water the planted acorn first." : "Wait for the first day of growth.";
         if (t.Kind == ThingKind.Log && (t.HeavyOrderBy != 0 || t.HeavyCarried)) return "Put the Log down before working it.";
         if (!t.IsResource) return "Select a natural resource.";
+        if (t.FirstBerryFruitAt > 0)
+            return !BerriesCanRegrow && Time >= t.FirstBerryFruitAt ? "The bush bears its first berries in spring." : "The berry bush is still growing.";
         if (t.Remaining <= 0) return t.Kind switch {
             ThingKind.Berries when !BerriesCanRegrow => "Picked clean. Berries grow again in spring.",
             ThingKind.Berries => Phrase("Picked clean. The bush fruits again within ", Number(Data.BerryRegrowHours), " hours."),
@@ -3103,6 +3111,7 @@ public sealed partial class World {
         w.JobsBlocked = false;
         if (w.HeavyCarryId != 0 || Rescue.IsRescuing(w)) return;
         w.WorkState = WorkerWorkState.Idle;
+        w.RepairPipeIndex = null;
         w.LunchHeading = 0;
         if (w.FishingTrip is BoatFishingTrip trip) { BoatFishing.Tick(w, trip, dt); return; }
         if (w.SurfaceCrossing.Crossing != null) {
@@ -3523,14 +3532,7 @@ public sealed partial class World {
         foreach (var t in Ticking(ThingKind.Packer)) PackTick(t, dt);
         plumbing.Tick(dt);
         foreach (var t in Ticking(ThingKind.Signpost)) AutoSell(t);
-        // A bush fruits again its hours after the first berry was picked, or in spring if that time falls in winter.
-        // The moment is set once, so a bush waiting to fruit changes nothing from tick to tick and sends no updates.
-        bool berriesCanRegrow = BerriesCanRegrow;
-        foreach (var t in S.Things.Of(ThingKind.Berries)) {
-            if (t.Remaining >= BushBerries) continue;
-            if (t.Regrow == 0) t.Regrow = S.Time + Data.BerryRegrowSeconds;
-            else if (berriesCanRegrow && S.Time >= t.Regrow) { t.Remaining = BushBerries; t.Regrow = 0; }
-        }
+        BerryPlanting.Tick(this);
         float? heavyRainStartedAt = Weather.HeavyRainStartedAt;
         foreach (var t in S.Things.Of(ThingKind.Campfire)) {
             if (Weather.Douses(t, before, heavyRainStartedAt)) { t.Burn = 0; continue; }
@@ -3781,6 +3783,7 @@ public sealed partial class World {
                 memory.MountainStairStage = t.MountainStairStage;
             }
             memory.Compost = t.Compost;
+            memory.FirstBerryFruitAt = t.FirstBerryFruitAt;
             memory.BoarHoofprintsUntil = t.BoarHoofprintsUntil;
             memory.BoarHoofprintsFacing = t.BoarHoofprintsFacing;
             memory.BoarHoofprintsSpot = t.BoarHoofprintsSpot;
@@ -3951,13 +3954,15 @@ public sealed partial class World {
         if (!LakeIce.ValidSaved(loaded.LakeIceHoles) || loaded.LakeIceHoles is { Count: > 0 } && SeasonCalendar.OnDay(DayAt(loaded.Time)) != Season.Winter)
             throw new InvalidOperationException("This save holds invalid ice holes.");
         if (loaded.Things == null || loaded.Workers == null || loaded.Orders == null || loaded.Ferries == null || loaded.Wolves == null || loaded.Demand == null || loaded.Milestones == null || loaded.Obtained == null || loaded.Prices == null
-            || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand) || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes) || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.BadlandsExplored is { } fog && fog.Length != BadlandsExploration.Bytes || loaded.Absent.Count == 0)
+            || loaded.Remembered == null || loaded.GravelPaths == null || loaded.GravelPaths.Exists(tile => (uint)tile >= Terrain.Size * Terrain.Size) || loaded.GravelPaths.Distinct().Count() != loaded.GravelPaths.Count || !Beach.Valid(loaded.StrippedSand)
+            || !SteelPipes.ValidLayout(loaded.SteelPipes) || !this.SteelPipes.ValidContents(loaded.PipeWater, loaded.PipeJam, loaded.SteelPipes, loaded.PipeRepairs)
+            || loaded.Profits == null || loaded.Explored?.Length != Terrain.Size * Terrain.Size || loaded.BadlandsExplored is { } fog && fog.Length != BadlandsExploration.Bytes || loaded.Absent.Count == 0)
             throw new InvalidOperationException("Unsupported or incomplete save.");
         loaded.Players = new();
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HandheldSaw.Valid(t) || !SawingStation.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk or ThingKind.LoosePlanks) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HandheldSaw.Valid(t) || !SawingStation.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || !BerryPlanting.Valid(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk or ThingKind.LoosePlanks) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
         if (!ChopChopMeow.GeologicalSurveys.Valid(loaded.GeologicalSurveyOrders, loaded.GeologistVisit, DayAt(loaded.Time), loaded.Things))
             throw new InvalidOperationException("The save has invalid geological survey orders.");

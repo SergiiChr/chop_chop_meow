@@ -81,8 +81,9 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts set into a cave wall as a climbing vein, fitted to the wall each deposit sits in, and one piece for piles, loose heaps and the icon.
 - `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound whose surface is drawn as coarse grains.
   `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
-- `src/fishing/display/FishingRodShape.cs` and `src/fishing/display/FishingGoodsShape.cs` — the wooden rod with a steel reel, Raw fish, Worm, and the coils of Nettle fish line.
+- `src/fishing/display/FishingRodShape.cs` and `src/fishing/display/FishingGoodsShape.cs` — the wooden rod with a steel reel, Raw fish, Cooked fish, Worm, and the coils of Nettle fish line.
   `src/fishing/display/FishingRodView.cs` draws the rod from the player's grip and the bobber at the cast point, with the line between them.
+  Canned fish uses the tin can model in `src/items/display/ItemShape.cs` with a blue label.
 - `src/fishing/display/FishNetShape.cs` builds the folded Nettle fish net and its rounded cork float with rope lashing and a painted band.
   `src/fishing/display/FishNetMesh.cs` draws the fine strands and the oblong weighted rim as the net opens and bunches.
 - `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
@@ -304,6 +305,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost.
   Straight, tee, cross and elbow pieces meet side to side at the tile edge, with matching walls and bore.
   Storage piles show lighter tubes in stacked rows. [Plumbing design reference](../docs/art/plumbing-reference.webp).
+- `PipeExcavations` — the uneven cut through the turf above a burst pipe. The banks and loose clods beside the opening use the farm's soil scan.
+  The cut follows the pipe and exposes its couplings. The worker fills it with the piled earth after the repair.
 - `WaterPumpShape` — a bolted steel pressure chamber with a sliding piston, a straight hand lever, and a pivoting link.
   Its enclosed elbow meets the underground pipe beneath the center of the tile, and its needle reads pressure.
   The operator plants both boots and leans into the longer stroke, holding the handle through its slower return.

@@ -11,6 +11,7 @@ public static class SimulationChecks {
         PlayerTemperatureChecks.Run(data);
         TemperatureRescueChecks.Run(data);
         MountainStairsChecks.Run(data);
+        BerryPlantingChecks.Run(data);
         DeerChecks.Run(data);
         RatChecks.Run(data);
         OwlChecks.Run(data);
@@ -48,6 +49,7 @@ public static class SimulationChecks {
         FishingRodChecks.Run(data);
         FishNetChecks.Run(data);
         BoatFishingChecks.Run(data);
+        FishPreparationChecks.Run(data);
         WadingChecks.Run(data);
         EconomyChecks.Run(data);
         AnimationChecks.Run(data);
@@ -94,6 +96,7 @@ public static class SimulationChecks {
         RainChecks.Run(data);
         TentChecks.Run(data);
         RepairChecks.Run(data);
+        WinterPipeChecks.Run(data);
         CampfireChecks.Run(data);
         HiringChecks.Run(data);
         MedicalLeaveChecks.Run(data);
