@@ -57,7 +57,7 @@ public partial class Game {
         await Signaled("guest-saw-box");
         SafeTick(Hosted, Hosted.Data.RespawnSeconds + 1, step: .2f, until: () => !Hosted.Dead);
         // The host wakes in a cabin when an earlier scene left one.
-        if (Hosted.Find(Hosted.S.Sheltered) is Thing cabin) Hosted.Doorways.Evacuate(cabin);
+        if (Hosted.Find(Hosted.Sheltered) is Thing cabin) Hosted.Doorways.Evacuate(cabin);
         Hosted.As(guest, () => Hosted.SelectInHand(previous));
         Drop(guest, rod);
         Warp(guest, guestHome);
