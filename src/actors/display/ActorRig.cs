@@ -5,7 +5,7 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-public enum ActorSkin { Player, Worker, Courier, Boss }
+public enum ActorSkin { Player, Worker, Courier, Boss, Geologist }
 
 /// <summary>
 /// A jointed low-poly person about 1.65 units tall, posed every frame from <see cref="ActorAnimation.PoseAt"/>.
@@ -13,6 +13,8 @@ public enum ActorSkin { Player, Worker, Courier, Boss }
 /// </summary>
 public sealed class ActorRig {
     public readonly Node3D Root = new();
+    internal ActorSkin? Skin { get; }
+    internal GeologistFieldwork? Fieldwork { get; }
     /// <summary>How far out from the spine and up from the hips a shoulder sits, and the lengths from shoulder to elbow and elbow to fist, in metres.</summary>
     public const float ShoulderOut = .17f, ShoulderUp = .45f, UpperArm = .28f, Forearm = .27f;
     /// <summary>How far ahead of the forearm's line a held thing sits in the fist, in metres.</summary>
@@ -93,6 +95,7 @@ public sealed class ActorRig {
     /// <summary>The colours each kind of person in the game is drawn in.</summary>
     public static Outfit OutfitOf(ActorSkin skin) => skin switch {
         ActorSkin.Worker => new("c48d66", "2e2420", "e9dfc6", "3c5e94", "3c5e94", "5c3a22", Sleeves.Long),
+        ActorSkin.Geologist => new("c48d66", "594338", "c44e30", "797453", "797453", "4d3023", Sleeves.Long),
         ActorSkin.Courier => new("b98060", "3a2c22", "6d7378", "3b3f45", "3b3f45", "2d2a28", Sleeves.Long),
         ActorSkin.Boss => new("dba083", "8c8a86", "ece8dc", "2c2f36", "2c2f36", "1d1c1c", Sleeves.Long),
         _ => new("d9a27c", "5a3b25", "2f7f86", "34465e", "34465e", "6b4428", Sleeves.Short),
@@ -106,6 +109,7 @@ public sealed class ActorRig {
 
     internal ActorRig(ActorSkin skin, string? shirtColor, bool lostHands)
         : this(Dressed(skin, shirtColor), lostHands ? HumanShape.WithoutHands : HumanShape.Standard) {
+        Skin = skin;
         if (skin == ActorSkin.Player) {
             Fishing = new FishingRodView(Root);
             PrepareFishNetHandling();
@@ -159,6 +163,11 @@ public sealed class ActorRig {
                     Root.AddChild(prop);
                     campfireInstruments.Add(instrument, prop);
                 }
+                break;
+            case ActorSkin.Geologist:
+                BuildFace(worn.Skin, worn.Hair);
+                GeologistShape.Wear(head, torso, worn.Hair);
+                Fieldwork = new GeologistFieldwork(torso);
                 break;
             case ActorSkin.Courier:
                 BuildFace(worn.Skin, worn.Hair);

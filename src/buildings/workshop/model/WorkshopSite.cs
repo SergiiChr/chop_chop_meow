@@ -102,7 +102,7 @@ public static class WorkshopSite {
             || Reserves(at, rotation, other + GlassBlowing.BlowStand.Rotated(otherRotation), CaveMap.BodyRadius);
     }
 
-    private static bool Overlaps(Vector2 at, float rotation, Rect2 worldBox) =>
+    internal static bool Overlaps(Vector2 at, float rotation, Rect2 worldBox) =>
         OnMap(at, rotation, Floor).Intersects(worldBox, includeBorders: true) ||
         OnMap(at, rotation, Apron).Intersects(worldBox, includeBorders: true);
 

@@ -147,6 +147,12 @@ public sealed class WolfPatrols(World world) {
             float own = dt - world.HitStopLeft(wolf.Pos);
             if (wolf.Target != 0 || wolf.Jump != null || own <= 0) continue;
             if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, own); continue; }
+            if (wolf.Mode == WolfMode.Geologist) {
+                if (wolf.Pinning || WolfSnap.Active(wolf)) continue;
+                if (Smell(wolf, data.SmellRadius)) continue;
+                if (world.GeologicalSurveys.Outside is not Worker visitor || !CanHunt(wolf, visitor)) Patrol(wolf, wolf.Heading);
+                continue;
+            }
             if (world.WolfHunt.RecoverFromHit(wolf, own)) continue;
             if (world.DoorCheck.WalkOut(wolf, own)) continue;
             float step = own * (wolf.Aggressive ? world.WolfHunt.RunSpeed : data.WolfTrot) * world.WadingPace(wolf.Pos);
@@ -228,10 +234,18 @@ public sealed class WolfPatrols(World world) {
     }
 
     private void LookForPrey(Wolf wolf, Vector2 went) {
-        if (!Smell(wolf, world.Data.SmellRadius, went) && !world.DoorCheck.Smell(wolf) && !world.WolfMeals.Find(wolf) &&
-            wolf.Tried.Count == 0 && wolf.Shunned.Count == 0)
+        if (Smell(wolf, world.Data.SmellRadius, went)) return;
+        if (world.GeologicalSurveys.Outside is Worker geologist && CanHunt(wolf, geologist)) {
+            Patrol(wolf, wolf.Heading);
+            wolf.Mode = WolfMode.Geologist;
+        } else if (!world.DoorCheck.Smell(wolf) && !world.WolfMeals.Find(wolf) && wolf.Tried.Count == 0 && wolf.Shunned.Count == 0)
             world.WolfDeer.Find(wolf);
     }
+
+    private bool CanHunt(Wolf wolf, Worker geologist) =>
+        wolf.Pos.DistanceSquaredTo(geologist.Pos) <= world.Data.SmellRadius * world.Data.SmellRadius
+        && !world.FireDeters(wolf, geologist.Pos);
+
     /// <summary>Wolves of a den's pack, not counting its guard: how many it is brought back up to night by night.</summary>
     public const int PackPerDen = 2;
 
@@ -437,7 +451,7 @@ public sealed class WolfPatrols(World world) {
         world.Play(answer ? "wolf_howl_group" : "wolf_howl", wolf.Pos);
         s.Howled = true;
         foreach (var other in s.Wolves) {
-            if (other.Target != 0 || other.Mode is WolfMode.Home or WolfMode.EatDeer || other.Pos.DistanceTo(wolf.Pos) > data.HowlRadius) continue;
+            if (other.Target != 0 || other.Mode is WolfMode.Home or WolfMode.EatDeer or WolfMode.Geologist || other.Pos.DistanceTo(wolf.Pos) > data.HowlRadius) continue;
             if (other.Mode == WolfMode.HuntDeer) {
                 if (WolfSnap.InAir(other)) continue;
                 Patrol(other, other.Heading);

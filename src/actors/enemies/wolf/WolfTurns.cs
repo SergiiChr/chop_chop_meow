@@ -50,7 +50,7 @@ public sealed class WolfTurns(World world) {
         var aside = wolf.SteppedAside;
         var moved = wolf.Pos - from - aside;
         bool moving = moved.Length() > dt * MovesFrom;
-        var hunted = world.PlayerById(wolf.Target)?.Pos;
+        var hunted = wolf.Mode == WolfMode.Geologist ? world.GeologicalSurveys.Outside?.Pos : world.PlayerById(wolf.Target)?.Pos;
         bool fast = Fast(wolf), backing = moving && hunted is Vector2 prey && Backs(wolf, moved, prey, dt);
         var way = moving && !backing ? moved.Normalized() : hunted is Vector2 at && at != wolf.Pos ? (at - wolf.Pos).Normalized() : Vector2.FromAngle(wolf.Facing);
         bool turnsRound = moving && !backing && !fast && way.Dot(Vector2.FromAngle(wolf.Facing)) < SetsOffWithin;

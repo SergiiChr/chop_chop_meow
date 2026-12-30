@@ -80,6 +80,7 @@ public sealed class Construction(World world) {
         bool below = world.Caves.Underground;
         if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
         if (!below && !portable && !digging && LandBlocks(kind, p, rotation)) return LandClaims.OutsideOwnedLand;
+        if (!below && OverlapsGeologistTent(kind, p, rotation)) return "Leave the geologist's tent clear.";
         if (kind == ThingKind.SteelPiping) {
             if (!Enum.IsDefined(pipeShape)) return "Choose a pipe shape.";
             var tile = Terrain.TileAt(p);
@@ -234,6 +235,28 @@ public sealed class Construction(World world) {
             foreach (var (spot, _) in spots)
                 if (Tent.NearPost(offset + spot.Rotated(rotation), ApproachRoom)) return true;
         return false;
+    }
+
+    private bool OverlapsGeologistTent(ThingKind kind, Vector2 at, float rotation) {
+        if (world.GeologicalSurveys.Tent is not Vector2 center) return false;
+        if (NearApproach(kind, at, rotation, center + Vector2.Down * GeologistVisit.TentDoor)) return true;
+        var half = new Vector2(GeologistVisit.TentHalfWidth, GeologistVisit.TentHalfLength);
+        var area = new Rect2(center - half, half * 2).Grow(.1f);
+        if (kind == ThingKind.Workshop) return WorkshopSite.Overlaps(at, rotation, area);
+        if (kind == ThingKind.Pier) return PierSite.FootprintAt(PierSite.Snap(at)).Intersects(area);
+        if (kind == ThingKind.MountainStairs)
+            return world.MountainStairs.PlanAt(at, rotation).EdgeDistance(center) < area.Size.Length() / 2;
+        if (kind == ThingKind.Tent) return Tent.RoofAt(at).Intersects(area);
+        if (kind == ThingKind.StrawBed) {
+            var bed = new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength);
+            return WorkshopSite.OnMap(at, rotation, new Rect2(-bed, bed * 2)).Intersects(area);
+        }
+        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping || IsZone(kind)) {
+            float extent = IsZone(kind) ? World.Footprint(kind) : .5f;
+            return new Rect2(at - Vector2.One * extent, Vector2.One * (extent * 2)).Intersects(area);
+        }
+        return WorkshopSite.Touches(area, at, World.Footprint(kind)) || kind == ThingKind.Reinforced
+            && WorkshopSite.Touches(area, at + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius);
     }
 
     private static bool TooClose(Thing t, ThingKind kind, Vector2 at, float rotation) {
@@ -416,6 +439,7 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
+        if (world.GeologicalSurveys.Visit.Cabin == t.Id) return "The geologist is staying here until morning.";
         foreach (var w in world.Workers) if (BarrelHaul.OnLadderOrRoof(w, t)) return "Wait for the worker to come down the ladder.";
         foreach (var p in world.S.Players) if (p.Sheltered == t.Id || p.Door != Doorway.None && p.DoorCabin == t.Id) return "Someone is inside. It can come down once they step out.";
         foreach (var order in world.S.Orders) if (order.Signpost == t.Id) return "A cart is out from this trading post. Wait for it to come back.";
@@ -495,12 +519,14 @@ public sealed class Construction(World world) {
         foreach (var box in World.Boxes(t)) if (box != null) world.ReleaseIn(box);
         world.S.Orders.RemoveAll(order => order.Signpost == t.Id);
         world.S.Things.Remove(t);
+        if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.CabinRemoved(t.Id);
         if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
     }
 
     private void RemoveBuilding(Thing t) {
         if (t.Kind == ThingKind.SawingStation) world.SawingStation.Salvage(t);
         world.S.Things.Remove(t);
+        if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.CabinRemoved(t.Id);
         world.Play("take_down_building", t.Pos);
         if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
     }
