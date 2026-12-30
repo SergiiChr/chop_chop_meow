@@ -22,6 +22,7 @@ Buildings are DIY:
 - a fieldstone campfire
 - a shallow, rounded bed of pressed autumn leaves with a rough straw rim
 - an open timber Tent with rope lashings and a thick pitched roof of overlapping leaf bunches
+- the visiting geologist's canvas wall tent with tied flaps, guy ropes, stakes and a rolled blanket
 
 Trees whose bases flood at high tide are mangroves. Elsewhere the object id picks broadleaf oak, spruce or silver birch. Each species has three variants.
 
@@ -80,8 +81,9 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/saltpeter/display/SaltpeterShape.cs` — pale saltpeter crusts set into a cave wall as a climbing vein, fitted to the wall each deposit sits in, and one piece for piles, loose heaps and the icon.
 - `src/items/display/ItemShape.cs` — the explosive charge, a tin can bound with two turns of nettle rope with a fuse out of its powder, and black powder as a dark mound whose surface is drawn as coarse grains.
   `src/explosives/display/ChargeProp.cs` adds the spark that runs down a burning fuse.
-- `src/fishing/display/FishingRodShape.cs` and `src/fishing/display/FishingGoodsShape.cs` — the wooden rod with a steel reel, Raw fish, Worm, and the coils of Nettle fish line.
+- `src/fishing/display/FishingRodShape.cs` and `src/fishing/display/FishingGoodsShape.cs` — the wooden rod with a steel reel, Raw fish, Cooked fish, Worm, and the coils of Nettle fish line.
   `src/fishing/display/FishingRodView.cs` draws the rod from the player's grip and the bobber at the cast point, with the line between them.
+  Canned fish uses the tin can model in `src/items/display/ItemShape.cs` with a blue label.
 - `src/fishing/display/FishNetShape.cs` builds the folded Nettle fish net and its rounded cork float with rope lashing and a painted band.
   `src/fishing/display/FishNetMesh.cs` draws the fine strands and the oblong weighted rim as the net opens and bunches.
 - `src/actors/enemies/wolf/display/DenView.cs` — each wolf den, from the mine outcrop's shape at half size, and the rock fall in a fallen den's crawl, from the rolling stone shapes.
@@ -226,7 +228,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 ### People and animals
 
 - `src/actors/display/HumanShape.cs` — the common neutral torso and continuous skinned limb profiles for players,
-  workers and couriers. It shares five neutral mesh resources (hips, torso, leg, left arm and right arm) across all
+  workers, couriers and the geologist. It shares five neutral mesh resources (hips, torso, leg, left arm and right arm) across all
   human roles and player shirt colors. Each actor keeps its own skeletons and pose. Cached three-color texture palettes
   preserve sleeve/skin, trousers/boots and sole transitions using the fade-compatible StandardMaterial3D path.
   It also holds the dancers' shared slim build, with a shaped face, defined shoulders, tapered arms, rounded thighs,
@@ -237,6 +239,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   `JoinedTrunk` holds the trunk's rings and where the limbs meet them.
 - `src/ActorShape.cs` — profile, skinning and curved strap builders. Outfit colors use cached palette materials rather than duplicating body geometry. These meshes are cached across actors while each rig poses its own joints.
 - `CourierShape` — fits a reflective hi-vis vest and curved cap to the same core, with the common face details.
+- `src/geological_surveys/display/GeologistShape.cs` — a broad felt field hat with a leather band, a short beard and a teal canvas satchel slung over the rust-red shirt. Leather loops secure the rolled map and rock hammer to the satchel.
+- `src/geological_surveys/display/GeologistFieldwork.cs` — the geologist holds an open notebook and a pencil, follows the page with the pencil tip and bends under the tent roof.
 - `RatModel` shares low-poly body and tail meshes with separate paws for the running gait and a head for feeding.
   `RatBurrowModel` makes the bare earth rim and shaded opening, which shrink together after the resident leaves.
 - `OwlModel` uses broad, jointed wings, a pale face and a short tail fan. The feet swing forward as the owl reaches a rat, and the wings flap as it climbs away.
@@ -301,6 +305,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost.
   Straight, tee, cross and elbow pieces meet side to side at the tile edge, with matching walls and bore.
   Storage piles show lighter tubes in stacked rows. [Plumbing design reference](../docs/art/plumbing-reference.webp).
+- `PipeExcavations` — the uneven cut through the turf above a burst pipe. The banks and loose clods beside the opening use the farm's soil scan.
+  The cut follows the pipe and exposes its couplings. The worker fills it with the piled earth after the repair.
 - `WaterPumpShape` — a bolted steel pressure chamber with a sliding piston, a straight hand lever, and a pivoting link.
   Its enclosed elbow meets the underground pipe beneath the center of the tile, and its needle reads pressure.
   The operator plants both boots and leans into the longer stroke, holding the handle through its slower return.

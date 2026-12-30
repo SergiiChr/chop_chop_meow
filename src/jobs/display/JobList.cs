@@ -70,7 +70,8 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
                 continue;
             }
             var duty = (Duty)w.Jobs[i];
-            if (world.DutyPlace(w, duty.Thing) is not Thing at) continue;
+            var at = world.DutyPlace(w, duty.Thing);
+            if (duty.PipeIndex == null && at == null) continue;
             if (rows.Count > 0) AddChild(new HSeparator());
             var line = Line(new JobSpot(i), duty, at, ++number);
             AddChild(line); rows.Add(new Row(new JobSpot(i), line, line));
@@ -134,7 +135,8 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
         Summary(row, duty, at, spot.InGroup, group?.Hauls.Count ?? 0);
         Button drop;
         if (group != null) drop = kit.HeaderButton("close", "Take this group apart · its hauls stay as jobs of their own", () => world.RemoveHaulGroup(w, group.Id), Style.Round(Style.Tan, 18), $"ungroup_{group.Id}");
-        else drop = kit.HeaderButton("minus", "Take this job away", () => world.RemoveDuty(w, duty!), Style.CloseRound, $"drop_{duty!.Job.Id()}_{at!.Id}");
+        else drop = kit.HeaderButton("minus", "Take this job away", () => world.RemoveDuty(w, duty!), Style.CloseRound,
+            duty!.PipeIndex is int index ? $"drop_repair_pipe_{index}" : $"drop_{duty.Job.Id()}_{at!.Id}");
         drop.CustomMinimumSize = new Vector2(30, 30); drop.AddThemeConstantOverride("icon_max_width", 14);
         row.AddChild(drop);
         return row;
@@ -142,6 +144,15 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
 
     /// <summary>Fills a row, or the copy of it that follows the mouse, with what the entry is: a job's place, what the place makes and the job's name, or a haul group.</summary>
     private void Summary(HBoxContainer row, Duty? duty, Thing? at, bool member, int hauls) {
+        if (duty?.PipeIndex is int index) {
+            row.AddChild(Style.Icon(Icons.Of("steel_pipe"), 32));
+            var name = Style.Text(PipePanel.PipeName(index), 15, Style.Ink); name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(name);
+            var repair = Style.Pill(World.Def(JobKind.Repair).Title, Style.Tag(Style.JobColors[0]), Style.Rim, 13);
+            repair.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(repair);
+            return;
+        }
         if (duty == null || at == null) {
             var title = Style.Text("Haul group", 15, Style.Ink); title.SizeFlagsHorizontal = SizeFlags.ExpandFill; row.AddChild(title);
             row.AddChild(Style.Text(hauls == 1 ? "1 place" : $"{hauls} places", 13, Style.Tan));

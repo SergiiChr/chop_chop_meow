@@ -51,25 +51,27 @@ public sealed class WolfSnap(World world) {
     /// A wolf within reach starts a snap. While another wolf tugs its player it takes an arm instead,
     /// or waits beside the player with both arms taken.
     /// </summary>
-    internal void Start(Wolf wolf, Vector2 course) {
-        if (world.DoorTug.TakeSide(wolf) || world.DoorTug.Tugged || world.Downed || wolf.Attack > 0) return;
-        float gap = wolf.Pos.DistanceTo(BitePosition());
+    internal void Start(Wolf wolf, Vector2 course, WolfPrey prey) {
+        if (prey.Player && world.DoorTug.TakeSide(wolf) || prey.Tugged || prey.Downed || wolf.Attack > 0) return;
+        float gap = wolf.Pos.DistanceTo(prey.BitePosition);
         // Up against the player it first backs up far enough to leap.
-        float minimum = world.S.Actor.Door == Doorway.None ? BiteLandingGap : JawsAhead + ShortestHop - Reach * .6f;
+        float minimum = prey.Door == Doorway.None ? BiteLandingGap : JawsAhead + ShortestHop - Reach * .6f;
         if (gap >= Trigger || gap < minimum) return;
-        Commit(wolf, course, throat: false);
+        Commit(wolf, course, throat: false, prey);
     }
 
     /// <summary>
     /// The wolf snarls and picks its landing: where a player who keeps their <paramref name="course"/>, at the jog or
     /// sprint they are in, will be when its jaws close.
     /// </summary>
-    internal bool Commit(Wolf wolf, Vector2 course, bool throat) {
-        bool outside = world.S.Actor.Door == Doorway.None;
+    internal bool Commit(Wolf wolf, Vector2 course, bool throat) => Commit(wolf, course, throat, new WolfPrey(world));
+
+    internal bool Commit(Wolf wolf, Vector2 course, bool throat, WolfPrey prey) {
+        bool outside = prey.Door == Doorway.None;
         // Reckon from where the player's own window last had them, not from the server's glide behind it.
-        if (outside) world.PlaceBiteTarget?.Invoke(world.S.Actor);
-        var mark = BitePosition();
-        var run = outside ? course * world.PlayerSpeed : Vector2.Zero;
+        if (outside) prey.Place();
+        var mark = prey.BitePosition;
+        var run = outside ? course * prey.Speed : Vector2.Zero;
         float duration = Windup + (throat ? World.LeapSeconds : Flight);
         float landingGap = throat ? ThroatLandingGap : BiteLandingGap;
         // A runner coming at it would be inside its leap or past it by then: it bites as they come as near as it can bite from.
@@ -81,12 +83,12 @@ public sealed class WolfSnap(World world) {
         // With the player nearer than a full leap, it hops as far as it can and still closes its jaws on them.
         var landing = aim - Vector2.FromAngle(heading) * Math.Min(landingGap, Math.Max(0, toward.Length() - ShortestHop));
         // A lunge never carries a wolf up or down a ledge: it jumps those first. Its jaws reach only so high.
-        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading) || !world.Footing.WolfReaches(wolf, world.S.Actor) ||
+        if (!world.WolfBodies.HasLandingRoom(wolf, landing, heading) || !prey.WithinReach(wolf) ||
             !world.WolfJumps.SameLevel(wolf.Pos, landing)) return false;
         wolf.Heading = heading;
         wolf.SnapTo = landing;
         wolf.SnapAim = aim;
-        wolf.SnapGive = run * ReportGive;
+        wolf.SnapGive = prey.Player ? run * ReportGive : Vector2.Zero;
         wolf.SnapStretch = 0;
         if (throat) wolf.Leap = duration;
         else wolf.Snap = duration;
@@ -107,10 +109,12 @@ public sealed class WolfSnap(World world) {
     }
 
     /// <summary>Takes the wolf through its last stride and its leap to the landing it picked. Ground or buildings can cut the leap short.</summary>
-    internal void Tick(Wolf wolf, float dt) {
+    internal void Tick(Wolf wolf, float dt) => Tick(wolf, dt, new WolfPrey(world));
+
+    internal void Tick(Wolf wolf, float dt, WolfPrey prey) {
         bool throat = wolf.Leap > 0;
         float left = Remaining(wolf), next = Math.Max(0, left - dt);
-        if (next <= FlightOf(wolf)) LandOnTheirWay(wolf, next);
+        if (next <= FlightOf(wolf)) LandOnTheirWay(wolf, next, prey);
         var behind = wolf.Pos - wolf.SnapTo;
         float gap = behind.Length(), stride = left - FlightOf(wolf);
         var stepTo = wolf.SnapTo;
@@ -126,23 +130,23 @@ public sealed class WolfSnap(World world) {
         if (world.WolfJumps.SameLevel(wolf.Pos, stepTo)) wolf.Pos = ClearTo(wolf.Pos, stepTo);
         if (wolf.Pos != stepTo) wolf.SnapTo = wolf.Pos;
         // Its jaws, open from the snarl on, close on a player in their way, such as one who stopped or slowed short of where it aimed.
-        bool passing = next > 0 && Passes(wolf, throat);
+        bool passing = next > 0 && Passes(wolf, throat, prey);
         if (passing) next = 0;
         if (throat) wolf.Leap = next;
         else wolf.Snap = next;
-        if (passing) { wolf.Attack = Rest; Bite(wolf, throat, BitePosition()); } else if (next == 0) Land(wolf, throat);
+        if (passing) { wolf.Attack = Rest; Bite(wolf, throat, prey.BitePosition, prey); } else if (next == 0) Land(wolf, throat, prey);
     }
 
     /// <summary>
     /// Whether the wolf's jaws have come level with or gone over the player, with nothing between them, as they do when
     /// a leap aimed ahead of a runner passes through one who stopped or slowed.
     /// </summary>
-    private bool Passes(Wolf wolf, bool throat) {
-        if (world.S.Actor.Door != Doorway.None || world.Downed || world.DoorTug.Tugged) return false;
+    private bool Passes(Wolf wolf, bool throat, WolfPrey prey) {
+        if (prey.Door != Doorway.None || prey.Downed || prey.Tugged) return false;
         // Where the player's own window last had them, as the bite itself goes by.
-        world.PlaceBiteTarget?.Invoke(world.S.Actor);
-        var mark = BitePosition();
-        return InJaws(wolf, throat, mark) && world.Footing.WolfReaches(wolf, world.S.Actor) && ClearTo(wolf.Pos, mark) == mark;
+        prey.Place();
+        var mark = prey.BitePosition;
+        return InJaws(wolf, throat, mark) && prey.WithinReach(wolf) && ClearTo(wolf.Pos, mark) == mark;
     }
 
     /// <summary>Whether a point lies anywhere from the wolf's jaws back to its chest, within their reach to either side: it snaps at what it runs over.</summary>
@@ -158,15 +162,15 @@ public sealed class WolfSnap(World world) {
     /// down a little further or shorter along its own leap, as far as that follows the way they were running.
     /// It keeps to the one line from where it sprang, facing along it, and never drifts to the side.
     /// </summary>
-    private void LandOnTheirWay(Wolf wolf, float left) {
-        if (world.S.Actor.Door != Doorway.None) return;
-        world.PlaceBiteTarget?.Invoke(world.S.Actor);
+    private void LandOnTheirWay(Wolf wolf, float left, WolfPrey prey) {
+        if (prey.Door != Doorway.None) return;
+        prey.Place();
         float give = wolf.SnapGive.Length();
         if (give == 0) return;
         var way = wolf.SnapGive / give;
         var ahead = Vector2.FromAngle(wolf.Heading);
         var expected = wolf.SnapAim - wolf.SnapGive * (left / ReportGive);
-        float stretch = Math.Clamp((world.Player - expected).Dot(way), -give, give) * way.Dot(ahead);
+        float stretch = Math.Clamp((prey.Pos - expected).Dot(way), -give, give) * way.Dot(ahead);
         var landing = wolf.SnapTo + ahead * (stretch - wolf.SnapStretch);
         // It never comes back along its leap.
         float kept = Math.Max(0, (wolf.Pos - landing).Dot(ahead));
@@ -213,16 +217,13 @@ public sealed class WolfSnap(World world) {
         return last;
     }
 
-    /// <summary>Where the acting player stands on screen, including while stepping onto a cabin's threshold.</summary>
-    internal Vector2 BitePosition() => world.BodyOf(world.S.Actor);
-
-    private void Land(Wolf wolf, bool throat) {
+    private void Land(Wolf wolf, bool throat, WolfPrey prey) {
         wolf.Attack = Rest;
-        var mark = BitePosition();
+        var mark = prey.BitePosition;
         var ahead = Vector2.FromAngle(wolf.Heading);
         float reach = throat ? ThroatJawsAhead : JawsAhead;
         var jaws = wolf.Pos + ahead * reach;
-        var steps = DoorwayPath.UsesBody(world.S.Actor.Door) ? world.Find(world.S.Actor.DoorCabin) : null;
+        var steps = DoorwayPath.UsesBody(prey.Door) ? world.Find(world.S.Actor.DoorCabin) : null;
         // A runner's reports can be a little ahead of or behind the server's clock: across the wolf's leap, where it cannot
         // lengthen it to meet them, its jaws still catch one that far along the way they ran.
         var off = mark - jaws;
@@ -233,23 +234,23 @@ public sealed class WolfSnap(World world) {
             off -= way * Math.Clamp(off.Dot(way), -slack, slack);
         }
         // In the open it also bites a player it lands over, anywhere between its chest and its jaws.
-        bool over = world.S.Actor.Door == Doorway.None && InJaws(wolf, throat, mark);
-        bool hit = !world.Downed && !world.DoorTug.Tugged && (over || off.LengthSquared() <= Reach * Reach) &&
-            world.Footing.WolfReaches(wolf, world.S.Actor) && ClearTo(wolf.Pos, mark, steps) == mark;
+        bool over = prey.Door == Doorway.None && InJaws(wolf, throat, mark);
+        bool hit = !prey.Downed && !prey.Tugged && (over || off.LengthSquared() <= Reach * Reach) &&
+            prey.WithinReach(wolf) && ClearTo(wolf.Pos, mark, steps) == mark;
         if (!hit) {
             wolf.Recover = MissRecovery;
-            if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf);
+            if (wolf.Aggressive) world.WolfHunt.CircleOnMiss(wolf, prey.Pos);
             return;
         }
-        Bite(wolf, throat, mark);
+        Bite(wolf, throat, mark, prey);
     }
 
     /// <summary>The wolf's jaws close on the player at <paramref name="mark"/>: a bite, a hold at a cabin's door, or a pin by the throat.</summary>
-    private void Bite(Wolf wolf, bool throat, Vector2 mark) {
-        bool pins = throat && !world.FireDeters(wolf, world.Player);
-        if (!pins) world.HurtByWolf(wolf.Pos, mark, world.Data.WolfBite, throat ? 1.37f : .78f);
-        if (world.DoorTug.TugOut(wolf)) world.Play("wolf_bite", mark);
-        else if (pins) world.WolfHunt.Pin(wolf);
+    private void Bite(Wolf wolf, bool throat, Vector2 mark, WolfPrey prey) {
+        bool pins = throat && !world.FireDeters(wolf, prey.Pos);
+        if (!pins) prey.Hurt(wolf.Pos, mark, world.Data.WolfBite, throat ? 1.37f : .78f);
+        if (prey.Player && world.DoorTug.TugOut(wolf)) world.Play("wolf_bite", mark);
+        else if (pins) world.WolfHunt.Pin(wolf, prey);
         else { world.Play("wolf_bite", mark); wolf.Skid = SkidSeconds; }
     }
 }

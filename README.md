@@ -73,6 +73,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --rats clearing` | Follow a burrow beside an open berry pile and a covered chest, or use `forest` beside trees without exposed food. `--rat-nights 3` runs three complete nights first, `--rat-seconds` advances into the current night, and `--rat-daylight` shows the morning instead. |
 | `--showcase --owls forest` | Watch owls hunt rats beside an exposed berry pile, or use `clearing` to see the same starting burrows and food with the trees cleared. `--owl-nights 4` runs four nights and logs the rat and berry counts. `--owl-seconds` starts the camera partway into the first night. |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
+| `--showcase --berry-planting growing` | Show a controlled planting fixture. Use `hole`, `first-fruit`, `harvest`, `regrown`, `worker`, `delivery`, `deer`, `hoofprints`, `winter` or `winter-first-fruit` to see the other stages |
 | `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
@@ -80,7 +81,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --cave-play roost1` | Start at the campfire room's bat roost. `roost2` starts at the inland bat roost. Add `--cave-first-person --cave-look-up 65` to look up at the ceiling from the player's eyes. `--bat-nights 8` runs eight dawns before opening the view and reports the valley's bat population and new saltpeter deposits at each dawn. `--bat-logged` clears its trees before the first of those dawns. `--cave-play salt-new` starts beside the last new deposit with a pickaxe. |
 | `--showcase --cave-blockage` | Start before the skeleton with a pickaxe and lit lantern. Use `--unlit` to see only the light from outside. Choose the stock with `--blockage-remaining` or hold the mining control automatically with `--blockage-mine` |
 | `--showcase --badlands-entrance 1` | Start one metre outside the cleared far cave mouth. Set the distance with the number, `--badlands-across` to stand to one side, and `--zoom`, `--camera-turn` or `--camera-pitch` to inspect the steppe from another angle, or `--badlands-first-person` to look out from the mouth. Add `--badlands-overview` with `--zoom .039 --camera-turn -45 --camera-pitch 79` to see the whole region from above |
-| `--showcase --geological-survey order` | Open Land ownership in the Badlands to try a paid survey and a claim purchase with fixture coins. Use `--geological-survey report` to add a published report in Valley Zone 1. |
+| `--showcase --geological-survey order` | Open Land ownership in the Badlands to try a paid survey and a claim purchase with fixture coins. Use `--geological-survey report` to add a published report in Valley Zone 1, or `cabin`, `tent` or `danger` to play a visit from the clearing with shorter days and an example surcharge. The tent fixture supplies a campfire, and both tent fixtures stage one wolf. |
+| `--showcase --geological-survey geologist` | Inspect the visiting geologist at the tent. Add `--wolf-chase` to follow him as two wolves approach at dusk. Use `--zoom`, `--camera-turn` and `--camera-pitch` to change the view. |
 | `--showcase --blast camp` | Start by a camp with a lit explosive charge. `--blast campfire` starts by a campfire with a worker on every seat, and wolves near it at dusk. `--blast den` starts at the mouth of the den `--den 2` numbers. `--den-down 2` has that den brought down already, in any scene. `--fuse 3` sets the seconds left, `--strike` starts with the charge unlit and has the player squat by it and light it with flint and steel, `--panel` opens the charge's panel and `--blast-near` stands the player in reach |
 | `--showcase --world-map valley` | Draw half of the whole world from straight above with the interface hidden: `valley` or `badlands`, at the same scale and under the same line across. |
 | `--showcase --cave-remains` | Inspect the cave skeleton, loose bones and skull at the game camera |
@@ -104,6 +106,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
+| `--showcase --winter-pipes-review winter --cave-map` | Inspect a lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run, or `valve` to inspect a farm with a closed irrigation valve at the end of the burst run. The fixture fits insulation on one run. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -1387,6 +1390,17 @@ A passage that crosses over another without joining it is drawn across it.
 Click a laid pipe underground to see what it holds and its available flow rate in L/s.
 The remove tool still switches layers with right-click and takes up a pipe or a surface object with left-click.
 
+In winter, water in an uninsulated steel pipe freezes and bursts that section.
+It spills its water and stops flow through that tile until repaired. Empty pipes, insulated pipes and pipes holding jam stay intact.
+Burst sections show in orange underground and carry a broken-pipe marker. Their markers also show above ground within sight. Insulated sections carrying water show in teal.
+Select a burst section and open **Worker assignment** to give a worker **Repair** duty there.
+The worker brings a hammer, digs to expose the pipe, crouches to repair it and fills the hole. For pipes under a cabin, they open the ground beside its outside plumbing.
+The opening shows adjoining pipes where the run continues into the soil.
+Once every burst in a run is repaired, the run can carry water again.
+A bare section bursts again if it takes on water in winter.
+Only the winter pipe showcase has a protected run. Players cannot install insulation yet.
+A closed irrigation valve stops the sprinklers. Water can still fill and burst a bare pipe below that plot.
+
 ## Caves
 
 A cave opens as a hole at the foot of the left cliff, near the valley's inland end.
@@ -1509,8 +1523,14 @@ Unexplored ground hides claim boundaries and details. Explored ground, purchased
 ### Geological survey
 
 Switch the Land ownership map to **Geological survey** and select an explored part of a survey zone. Each zone covers a quarter of a claim, including claims that still belong to the state.
-**Order survey** costs 100 coins from the settlement bank first, then from your backpack. The map shows the survey as pending until its report is published. Everyone in the settlement can read a published report by selecting its zone again.
-The order requires survey delivery to be available. The standalone map shows the price and leaves ordering disabled until the geologist visit is available.
+**Order survey** costs 100 coins from the settlement bank first, then from your backpack, and starts **Accommodate the geologist**.
+The geologist arrives the next day. Open an unlocked cabin with a free place and choose **Offer cabin to the geologist**, or look for the tent near the starting camp. A lit campfire can keep wolves away. The tent's ground is available for building again when the geologist leaves it.
+You can spot the geologist by the broad field hat, rust-red shirt and teal satchel with a rolled map and rock hammer.
+During the day the geologist walks around the campsite, takes notes and ducks in and out between the tent flaps. From dusk the geologist stands at the entrance.
+When he sees wolves, he puts his notebook away and runs unless campfire light protects him. He walks back to the tent when the danger passes.
+Wolves can leap at him and bite him like a player. Below 50% health, a wolf can knock him down and pin him. Killing the wolf holding him down frees him.
+The map marks the geologist's lodging with **G** during the visit. If the geologist survives the night, everyone in the settlement can select the zone again to read the report at dawn.
+If the geologist dies, the survey fails and the settlement can order the zone again. When a surcharge applies, the map shows its amount and the dawn when it expires.
 Numbered map markers show the mine entrances. The report gives the maximum recoverable amount of each ore inside each mine, based on its original reserves. A zone with no mine sites says so.
 
 ### Build a tunnel
@@ -2326,9 +2346,13 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-Back up saves before bringing them forward. For versions 45 through 58, set the copy's top-level `Version` to `62`.
-Keep exposed mine deposits, remaining ore and any open ice holes. On the first two days of winter, check where everyone stands before resuming play. Ice over deep water may still be forming or too thin to stand on.
-Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe. Test the copy before replacing a slot.
+To bring a save from versions 45 through 58 forward, back it up and set the copy's top-level `Version` to `67`. Test the copy before replacing a slot.
+Keep exposed mine deposits and their remaining ore as saved.
+On the first two days of winter, check where everyone stands before resuming play. Ice over deep water may still be forming or too thin to stand on.
+In a save from before version 58, the lake starts with all ice holes closed. Keep any ice holes saved by version 58.
+Existing pipes start intact and uninsulated. Winter can burst a wet bare pipe on the first tick after loading.
+Wood planks are no longer a recipe, so clear them from crafting queues and set benches that made them to another recipe.
+For an older showcase save with a published report, replace `"Published": true` with `"Status": 1` in that survey order on the copy.
 The earlier conversion from version 43 to 45 changes the top-level version. Existing downed deer in that save start with their full meat supply.
 F5 and F9 quick save and load to the current slot.
 

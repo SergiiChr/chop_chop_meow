@@ -146,6 +146,7 @@ public sealed partial class World {
             case Verb.MedicalDuty: if (w != null) Rescue.SetMedicalDuty(w, c.Count == 1); break;
             case Verb.LiftPatient: Rescue.Lift(c.Target); break;
             case Verb.SetDownPatient: Rescue.SetDown(c.Target); break;
+            case Verb.OfferGeologistCabin: if (t != null) GeologicalSurveys.OfferCabin(t); break;
             case Verb.Build: if (Kinds.Parse(c.Item) is ThingKind kind) Construction.Build(kind, c.At, c.Rotation, c.PipeShape); break;
             case Verb.OrderSurvey: GeologicalSurveys.Order(c.At, c.Count); break;
             case Verb.BuyLandClaim: LandClaims.Buy(c.Target, c.At); break;
@@ -157,6 +158,10 @@ public sealed partial class World {
             case Verb.CancelPour: BucketPours.Cancel(c.Count); break;
             case Verb.TakeUpPath: GravelPaths.TakeUp(Terrain.TileAt(c.At)); break;
             case Verb.TakeUpPipe: Construction.TakeUpPipe(Terrain.TileAt(c.At)); break;
+            case Verb.PipeRepairDuty:
+                if (w != null && (uint)c.Target < Terrain.Size * Terrain.Size && c.Count is 0 or 1)
+                    SetPipeRepairDuty(w, SteelPipes.Tile(c.Target), c.Count == 1);
+                break;
             case Verb.PlaceCrate: Preferring(S.Backpack, c.Count, () => PlaceCrate(c.Item, c.At, c.Rotation)); break;
             case Verb.ToggleLanternInHand: Lanterns.ToggleInHand(c.Target); break;
             case Verb.PlaceLantern: Preferring(S.Backpack, c.Count, () => Lanterns.Place(c.Item, c.At, c.Rotation)); break;

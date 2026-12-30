@@ -91,7 +91,9 @@ public sealed class WolfFeeding(World world) {
 
     /// <summary>The lying body a wolf feeds on, or null: the player it pinned or the pack downed, or the body it came to eat.</summary>
     internal (Vector2 Feet, Vector2 Length)? BodyOf(Wolf wolf) =>
-        world.PlayerById(wolf.Target) is { Mauled: true, RespawnIn: <= 0 } prey ? Lying(prey)
+        wolf.Mode == WolfMode.Geologist && world.GeologicalSurveys.Visit is { Geologist: Worker visitor, Escape: { PinYaw: not null } escape }
+            ? Lying(visitor.Pos, escape.Toward)
+        : world.PlayerById(wolf.Target) is { Mauled: true, RespawnIn: <= 0 } prey ? Lying(prey)
         : world.Find(wolf.Meal) is { HumanCorpse: not null } body ? Lying(body) : null;
 
     /// <summary>Where a player the pack pinned or downed lies.</summary>

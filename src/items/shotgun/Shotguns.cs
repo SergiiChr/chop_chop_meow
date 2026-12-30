@@ -174,6 +174,8 @@ public sealed class Shotguns(World world) {
                 if (!world.Ferries.Hides(worker) && InMisfireReach(from, worker.Pos))
                     world.HurtByPlayer(worker, Worker.FullHealth * MisfireDamageShare);
             }
+            if (world.GeologicalSurveys.Outside is Worker geologist && InMisfireReach(from, geologist.Pos))
+                world.HurtByPlayer(geologist, Worker.FullHealth * MisfireDamageShare);
         }
         foreach (var player in world.Players) {
             if (player.RespawnIn > 0 || player.CaveFloor.HasValue != shooter.CaveFloor.HasValue
@@ -341,6 +343,8 @@ public sealed class Shotguns(World world) {
             foreach (var worker in world.Workers)
                 if (worker.Passage is Passage.None or Passage.ToLanding
                     && Meets(flight, worker.Pos, CaveMap.BodyRadius, world.Footing.Of(worker), Swings.TopOf(worker), ref met)) nearest = worker;
+            if (world.GeologicalSurveys.Outside is Worker geologist
+                && Meets(flight, geologist.Pos, CaveMap.BodyRadius, world.Footing.Of(geologist), Swings.TopOf(geologist), ref met)) nearest = geologist;
         }
         foreach (var player in world.Players) {
             if (player == shooter || player.RespawnIn > 0 || Doorways.Indoors(player)) continue;

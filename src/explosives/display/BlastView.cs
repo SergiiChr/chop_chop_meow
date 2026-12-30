@@ -212,8 +212,11 @@ internal sealed class BlastView {
         Node3D[] pieces;
         if (victim.Kind == BlastVictimKind.Wolf) pieces = WolfPieces(body);
         else {
-            var rig = new ActorRig(victim.Kind == BlastVictimKind.Worker ? ActorSkin.Worker : ActorSkin.Player,
-                victim.Kind == BlastVictimKind.Player ? view.ShirtOfPlayer(victim.Player) : null);
+            var rig = victim.Kind switch {
+                BlastVictimKind.Geologist => new ActorRig(ActorSkin.Geologist),
+                BlastVictimKind.Worker => new ActorRig(ActorSkin.Worker),
+                _ => new ActorRig(ActorSkin.Player, view.ShirtOfPlayer(victim.Player))
+            };
             body.AddChild(rig.Root);
             pieces = rig.Sever();
         }

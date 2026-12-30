@@ -11,6 +11,7 @@ public sealed partial class GameData {
         [WorkerTier.Skilled] = new(250, 50)
     };
     public int GeologicalSurveyPrice { get; } = 100;
+    public GeologicalSurveySurcharge? GeologicalSurveySurcharge { get; private init; }
     public MarketDef Market { get; } = new() {
         Goods = new() {
             ["raw_meat"] = new() { Price = 1, Sells = new() { Daily = 24, Steady = 24, Drop = .05f } },

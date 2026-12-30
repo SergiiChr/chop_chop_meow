@@ -56,8 +56,8 @@ public sealed partial class World {
         var place = Find(duty.Thing);
         var job = Def(duty.Job);
         if (place != null && !job.Allows(w, place)) { w.Status = JobDef.SkilledRequired; return false; }
-        // Only a gatherer goes on without their place: on to the next spot of the same kind.
-        return (place != null || duty.Job == JobKind.Gather) && job.Do(this, w, duty, place, dt);
+        // Gather orders can move to another spot, and a pipe stays in its own layer.
+        return (place != null || duty.Job == JobKind.Gather || duty.PipeIndex != null) && job.Do(this, w, duty, place, dt);
     }
 
     /// <summary>
