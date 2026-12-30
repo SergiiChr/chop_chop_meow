@@ -39,6 +39,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     /// <summary>Review a mine with a real crew excavating and carrying stone to accepting storage.</summary>
     private void MineReview() {
         bool caveIn = Launch.Has("--mine-cave-in");
+        string? scene = Launch.Value("--mine-cave-in");
         var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) && Enum.IsDefined((MineStage)n) ? (MineStage)n : MineStage.Open;
         var cliff = Cliff.Of(Kinds.Parse(Launch.Value("--mine-ore")) ?? ThingKind.Iron);
         world.Player = cliff.MineSpot + cliff.Face * 3;
@@ -78,13 +79,23 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.Time = world.Data.DaySeconds * (caveIn ? .12f : Launch.Has("--night") ? .55f : .2f);
         int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", caveIn ? 180 : 20), 0, 180));
         for (int i = 0; i < steps && (!caveIn || MinePassage.Length(mine) < 15); i++) world.Tick(.25f);
-        if (Launch.Value("--mine-cave-in") == "waiting") {
+        if (scene is "waiting" or "resupply" or "repeat" or "medical") {
             world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
             for (int i = 0; i < 320 && (mine.MineLastIncidentDay == 0 || MinePassage.Length(mine) < 10); i++) world.Tick(.25f);
         }
-        if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
         var passage = new MinePassage(mine);
         world.Player = Launch.Has("--mine-exterior") ? passage.At(-5.3f) : passage.At(passage.OpenLength - 2.2f);
+        if (scene == "medical") {
+            // Reach dusk the same day so the normal shift end grants leave for the injuries already sustained.
+            world.S.Time = world.Data.DaySeconds * world.Data.DuskStarts - .2f;
+            world.Tick(.25f);
+            panel.Open(Page.Crew);
+            if (world.Workers.FirstOrDefault(w => w.OnMedicalLeave) is Worker worker) panel.SelectFromCrew(worker);
+        } else {
+            if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
+            if (scene is "impact" or "repeat") view.GetTree().CreateTimer(.8).Timeout += () => world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+            if (scene == "resupply") view.GetTree().CreateTimer(.8).Timeout += () => world.Mines.Supply(mine, MineSupports.Timber, 2);
+        }
         view.Zoom = Launch.Number("--zoom", 1.25f);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);

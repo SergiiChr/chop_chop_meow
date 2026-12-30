@@ -49,7 +49,7 @@ internal sealed class MineCaveIns(World world) {
             "The roof gave way. The mine returned to Work safely.", Cue, Sound, CollectionsMarshal.AsSpan(injuries));
     }
 
-    private static void ClearPlayer(PlayerState player, MinePassage before, MinePassage after) {
+    private void ClearPlayer(PlayerState player, MinePassage before, MinePassage after) {
         if (player.CaveFloor != null || !before.Contains(player.Pos) || after.Contains(player.Pos)) return;
         player.Pos = OpenEdge(player.Pos, after);
         player.SurfaceCrossing = default;
@@ -58,8 +58,19 @@ internal sealed class MineCaveIns(World world) {
         player.Warp++;
     }
 
-    private static Vector2 OpenEdge(Vector2 from, MinePassage passage) =>
-        passage.At(passage.OpenLength - MinePassage.StandBack, Math.Clamp(passage.Across(from), -1, 1));
+    private Vector2 OpenEdge(Vector2 from, MinePassage passage) {
+        float across = passage.Across(from);
+        for (float depth = passage.OpenLength - MinePassage.StandBack; depth >= 0; depth -= .75f) {
+            float edge = Math.Min(1, MinePassage.WidthAt(depth) - .15f);
+            var near = passage.At(depth, Math.Clamp(across, -edge, edge));
+            if (world.CanStand(near)) return near;
+            var left = passage.At(depth, -edge);
+            if (world.CanStand(left)) return left;
+            var right = passage.At(depth, edge);
+            if (world.CanStand(right)) return right;
+        }
+        return world.CanStand(passage.Door) ? passage.Door : Terrain.Spawn;
+    }
 
     internal static int DaysSinceIncident(Thing mine, int day) => mine.MineLastIncidentDay == 0 ? -1 : day - mine.MineLastIncidentDay;
 
@@ -70,7 +81,7 @@ internal sealed class MineCaveIns(World world) {
         if (thing.MineLastIncidentDay == 0) return thing.MineRubble == 0;
         return thing is { Kind: ThingKind.Mine, MineStage: MineStage.Open }
             && thing.MineLastIncidentDay > 0 && thing.MineLastIncidentDay <= day
-            && MinePassage.StarterLength + thing.MineExcavated * MinePassage.AdvancePerStone > MineSupports.Interval
+            && MinePassage.ExcavatedLength(thing) > MineSupports.Interval
             && thing.MineRubble >= 0 && MinePassage.Length(thing) >= ShallowestFall;
     }
 }

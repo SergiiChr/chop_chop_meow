@@ -30,6 +30,7 @@ internal static class MineOreChecks {
         OpenMine(mine);
         Give(world, "steel_pick");
         world.Player = Mines.Door(mine);
+        MineCaveInSteps.SetCaveInRolls(world);
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         while (mine.MineExcavated < 13) ExcavateLayer(world, mine);
         var ore = world.ThingsOf(ThingKind.Coal)[1];
@@ -148,6 +149,7 @@ internal static class MineOreChecks {
         OpenMine(mine);
         Give(world, "steel_pick");
         world.Player = Mines.Door(mine);
+        MineCaveInSteps.SetCaveInRolls(world);
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         ExcavateAndCollectStone(world, mine, 108);
         var deep = world.ThingsOf(ThingKind.Coal).Where(deposit => deposit.MineDepositOf == mine.Id).ToArray();
@@ -200,6 +202,7 @@ internal static class MineOreChecks {
             "the report must count the existing iron layer and the deeper coal still to expose");
         Require(WorkOreToExhaustion(restored, workingMine, ore) == 89, "the saved deposit must let the player mine its remaining iron");
         restored.Player = Mines.Door(workingMine);
+        MineCaveInSteps.SetCaveInRolls(restored);
         restored.Mines.SetSafety(workingMine, MineSafety.DigWithoutSupports);
         ExcavateAndCollectStone(restored, workingMine, 108);
         var coal = restored.ThingsOf(ThingKind.Coal).Single(deposit => deposit.MineDepositOf == mine.Id);

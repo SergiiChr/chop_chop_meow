@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
 using static Checks;
@@ -12,6 +13,7 @@ internal static class MineCaveInChecks {
         Test(CheckTimberLimitCaveInDestroysTheNearestSupportAndInjuresTheCrew, data);
         Test(CheckWorkersMiningCoveredOreCanBeInjured, data);
         Test(CheckCoveredOreAndSupportsReturnThroughSafeClearing, data);
+        Test(CheckBuriedDeepOreKeepsItsSurveyReserveThroughReloadAndClearing, data);
         Test(CheckIgnoringSafetyDuringClearingCanCauseASecondCaveIn, data);
     }
 
@@ -22,6 +24,7 @@ internal static class MineCaveInChecks {
         SetCaveInRolls(world, .29f);
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         for (int i = 0; i < 8; i++) ExcavateLayer(world, mine);
+        world.Add(ThingKind.Chest, new MinePassage(mine).At(1.68f));
         var guest = world.Arrive("guest", GuestId);
         guest.Pos = new MinePassage(mine).At(4);
         world.Depart(guest.Id);
@@ -30,7 +33,9 @@ internal static class MineCaveInChecks {
         Require(passage.OpenLength == 2.5f && !world.CanStand(passage.At(4)), "a fall without supports must close the passage halfway to the portal");
         Require(mine.MineSafety == MineSafety.WorkSafely && passage.Contains(world.Player),
             "a cave-in must immediately return to Work safely and leave the player on open ground");
-        Require(passage.Contains(world.Arrive("guest", GuestId).Pos), "opening the passage cannot trap a signed-out player in the rubble");
+        var returned = world.Arrive("guest", GuestId);
+        Require(passage.Contains(returned.Pos) && world.CanStand(returned.Pos) && world.CanStand(world.Player),
+            "both players must reach clear ground beside the chest, including a player signed out in the fall");
     }
 
     private static void CheckTimberLimitCaveInDestroysTheNearestSupportAndInjuresTheCrew(GameData data) {
@@ -109,6 +114,43 @@ internal static class MineCaveInChecks {
         WorkMineFace(world, mine);
         Require(worker.Health == 70 && world.Mines.DepositPassage(ore) == null,
             "a cave-in must injure a worker digging ore in its path");
+    }
+
+    private static void CheckBuriedDeepOreKeepsItsSurveyReserveThroughReloadAndClearing(GameData data) {
+        var world = FundedWorld(data);
+        var cliff = Cliff.All.Single(cliff => cliff.Ore == ThingKind.Iron && cliff.DeepOre == ThingKind.Coal);
+        var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        Give(world, "steel_shovel");
+        world.Player = Mines.Door(mine);
+        SetCaveInRolls(world);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        ExcavateAndCollectStone(world, mine, 88);
+        SetCaveInRolls(world, 0);
+        WorkMineFace(world, mine);
+        var deposit = world.ThingsOf(ThingKind.Coal).Single();
+        Require(MinePassage.Length(mine) == 12.5f && world.Mines.DepositPassage(deposit) == null,
+            "the cave-in at 25 m must bury the newly exposed deep coal deposit");
+
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        mine = loaded.Find(mine.Id)!;
+        var buried = loaded.Find(deposit.Id)!;
+        Require(buried is { Kind: ThingKind.Coal, Remaining: 134 } && loaded.Mines.DepositPassage(buried) == null,
+            "the buried deposit must keep its original ID, kind and yield in the save");
+        SetCaveInRolls(loaded);
+        loaded.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        while (mine.MineRubble > 0) {
+            int before = mine.MineRubble;
+            WorkMineFace(loaded, mine);
+            Require(mine.MineRubble == before - 1, "each stroke must clear the next layer of mine rubble");
+        }
+        Require(loaded.ThingsOf(ThingKind.Coal).Single() == buried && loaded.Mines.DepositPassage(buried) != null,
+            "clearing must reopen the original deep deposit without making another one");
+        var reserve = MineOre.MaximumRecoverableAt(loaded, cliff);
+        Require(reserve.Count == 2 && reserve.GetValueOrDefault("iron_ore") == 804 && reserve.GetValueOrDefault("coal") == 268,
+            "the survey must keep the original six iron and two coal layers after the fall, reload and clearing");
     }
 
     private static void CheckIgnoringSafetyDuringClearingCanCauseASecondCaveIn(GameData data) {
