@@ -339,8 +339,9 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 - The winter lake's ice shader draws the same fish school shadows as the water, softened by frost.
   The radial coordinates of the lake mesh and the distance from each ice hole's rim give the time the ice formed.
-  The shader shows a translucent leading edge, frost over older ice and the inner wall of each opening.
-  The player reaches for that rim twice. Each slip releases droplets at both fists as the edge crumbles.
+  Translucent points advance unevenly from the shore and each ice hole's chipped rim. Older ice turns frosty.
+  Cracks fork beyond the player's boots into neighbouring tiles. Only the patch underfoot bears the player's weight.
+  The player reaches for the rim twice. Each slip releases droplets at both fists and breaks off uneven pieces of ice.
   Record `--showcase --lake-ice freeze` for the two-day time-lapse, `--showcase --lake-ice hole` for the rim closing at dawn and `--showcase --lake-ice fall` for the struggle. The review holds the light at daytime.
 - `src/world/environments/terrain/plants/nettles/display/NettleShape.cs` — the nettle, whose leaves are cut out of the
   texture of Poly Haven's photoscanned Nettle Plant at its lightest level of detail, drawn 1.6 times lighter and a little

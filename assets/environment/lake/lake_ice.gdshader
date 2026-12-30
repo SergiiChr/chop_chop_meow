@@ -49,16 +49,51 @@ void vertex() {
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
-// Jagged spokes extend across the patch in stages. A pale edge catches the light beside the dark fissure.
-vec2 cracks(vec2 offset, float radius, float load) {
-	float angle = atan(offset.y, offset.x + 0.00001);
-	float bend = (drift_noise(offset * 15.0) - 0.5) * 0.78;
-	float spokes = abs(sin(angle * 4.0 + bend + 0.34 * sin(angle * 3.0))) * radius;
-	float split = abs(sin(angle * 7.0 - bend)) * radius;
-	float line = min(spokes, split + (1.0 - smoothstep(0.4, 0.8, load)) * 0.2);
-	float reach = (0.14 + load * 0.35) * (0.91 + 0.09 * sin(angle * 9.0));
-	float growth = 1.0 - smoothstep(reach - 0.05, reach, radius);
-	return (1.0 - smoothstep(vec2(0.018, 0.043), vec2(0.035, 0.078), vec2(line))) * growth;
+// Join uneven tips with straight edges. The last tip meets the first across the angle seam.
+float teeth(float turn, float count, vec2 seed) {
+	float point = turn * count;
+	vec2 tips = mod(floor(point) + vec2(0.0, 1.0), count);
+	return mix(hash_point(seed + tips.x).x, hash_point(seed + tips.y).x, fract(point)) - 0.5;
+}
+
+float direction_turn(vec2 offset) {
+	return fract(atan(offset.y, offset.x + 0.00001) / TAU + 0.5);
+}
+
+// Follow a split and its shorter fork. Each spoke bends and ends at a different distance.
+vec2 cracks(vec2 offset, vec2 site, float load) {
+	float radius = length(offset);
+	float reach = 0.16 + 1.32 * pow(load, 0.7);
+	if (radius >= reach) return vec2(0.0);
+	float sector = fract(direction_turn(offset) + hash_point(site).x) * 9.0;
+	vec2 seed = hash_point(site + floor(sector) * vec2(5.0, 1.0));
+	float across = (fract(sector) - 0.5) * (TAU / 9.0) * radius;
+	float bend = 0.14 * teeth(radius * 0.5, 11.0, seed) + 0.042 * teeth(radius * 0.5, 32.0, seed.yx);
+	float split = across - (seed.x - 0.5) * 0.36 * radius - bend * smoothstep(0.0, 0.45, radius);
+	float branch = max(0.0, radius - 0.32 - 0.45 * seed.y);
+	float fork = split + sign(seed.x - 0.5) * branch * (0.52 + teeth(radius, 7.0, seed) * 0.55);
+	float line = min(abs(split), abs(fork) * 1.85 + max(0.0, branch - 0.28 - seed.y * 0.13));
+	float tip = reach * (0.58 + 0.42 * seed.y);
+	float growth = 1.0 - smoothstep(tip - 0.12, tip, radius);
+	float width = mix(1.0, 0.28, min(radius / tip, 1.0));
+	return (1.0 - smoothstep(vec2(0.006, 0.018), vec2(0.017, 0.040), vec2(line / width))) * growth;
+}
+
+// The longest splits reach into adjacent tiles. Keep them visible around the hole as the rim breaks.
+vec2 fractures(vec2 site, vec2 offset) {
+	vec2 result = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 step_at = vec2(float(x), float(y));
+			vec4 data = texelFetch(ice_sites, ivec2(site + step_at), 0);
+			float time = data.g + (data.b > 0.0 ? ice_clock.y - data.b : 0.0);
+			if (data.a > 0.0) time = crack_seconds;
+			if (time <= 0.0) continue;
+			float fade = data.a > 0.0 ? smoothstep(struggle.y, struggle.z, ice_clock.y - data.a) : 0.0;
+			result = max(result, cracks(offset - step_at, site + step_at, min(time / crack_seconds, 1.0)) * (1.0 - fade));
+		}
+	}
+	return result;
 }
 
 void fragment() {
@@ -68,22 +103,39 @@ void fragment() {
 	vec2 offset = mask_at - site;
 	float radius = length(offset);
 	float age = ice_clock.x - (1.0 - UV.y) * freeze_hours.x;
+	if (abs(age) < 1.8) {
+		float turn = direction_turn(lake_at);
+		float points = teeth(turn, 93.0, vec2(13.0)) + 0.52 * teeth(turn, 237.0, vec2(7.0));
+		age += points * smoothstep(0.0, 0.16, UV.y) * smoothstep(0.0, 0.04, 1.0 - UV.y) * (1.0 - smoothstep(0.0, 1.8, abs(age)));
+	}
 	float opening = 0.0;
 	float rim = 0.0;
 	float wall = 0.0;
 	if (patch_data.r != 0.0) {
 		float elapsed = ice_clock.x - patch_data.r;
-		opening = hole_radius * (patch_data.r < 0.0 ? 1.0 : clamp(1.0 - elapsed / freeze_hours.y, 0.0, 1.0));
-		if (radius < hole_radius && patch_data.r > 0.0) {
-			age = elapsed - (1.0 - radius / hole_radius) * freeze_hours.y;
+		float turn = direction_turn(offset);
+		float chipped = hole_radius + 0.11 * teeth(turn, 13.0, site) + 0.05 * teeth(turn, 32.0, site + vec2(3.0, 0.0));
+		float frozen = patch_data.r < 0.0 ? 0.0 : clamp(elapsed / freeze_hours.y, 0.0, 1.0);
+		// New ice grows in uneven points from the broken edge. All of them meet at the center.
+		float front = chipped - 0.29 * frozen * teeth(turn, 23.0, site.yx + vec2(0.0, 2.0));
+		opening = front * (1.0 - frozen);
+		if (radius < chipped && patch_data.r > 0.0) {
+			age = (radius - opening) / chipped * freeze_hours.y + max(0.0, elapsed - freeze_hours.y);
 		}
-		// The lip breaks in two more places as the player's weight comes down on their hands.
 		float fall = ice_clock.y - patch_data.a;
+		float shard = 0.0;
 		if (patch_data.a > 0.0 && fall < struggle.z) {
-			float piece = drift_noise(offset * 24.0);
-			float first = 1.0 - smoothstep(struggle.x, struggle.x + 0.12, fall);
-			float second = 1.0 - smoothstep(struggle.y, struggle.y + 0.12, fall);
-			opening -= (0.04 + 0.04 * piece) * (first + second);
+			// A different set of wedges snaps off at each slip. Loose pieces sink into the water.
+			float sector = mod(turn * 14.0 + 0.21 * teeth(turn, 10.0, site), 14.0);
+			vec2 piece = hash_point(site + floor(sector));
+			float slip = (piece.x < 0.5 ? struggle.x : struggle.y) + piece.y * 0.10;
+			float broken = smoothstep(slip, slip + 0.09, fall);
+			float gap = (0.07 + 0.11 * piece.y) * (1.0 - 0.48 * abs(fract(sector) - 0.5));
+			float width = gap * (1.0 - smoothstep(slip, slip + 0.55, fall));
+			float side = abs(fract(sector) - 0.5);
+			if (side < 0.44 && abs(opening - gap * 0.64 - radius) < width * (0.47 - 0.52 * side))
+				shard = broken * width / gap;
+			opening -= gap * (1.0 - broken);
 		}
 		if (opening > 0.0) {
 			rim = 1.0 - smoothstep(0.0, 0.065, abs(radius - opening));
@@ -91,8 +143,11 @@ void fragment() {
 				// Intersect the view ray with the inner wall down to the waterline.
 				vec3 eye = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 				float depth = mix(0.018, 0.09, clamp(age / freeze_hours.z, 0.0, 1.0));
-				if (length(offset - eye.xz * depth / max(eye.y, 0.1)) < opening) discard;
-				wall = 1.0;
+				if (length(offset - eye.xz * depth / max(eye.y, 0.1)) < opening) {
+					if (shard <= 0.0) discard;
+					rim = shard;
+				}
+				wall = 1.0 - shard;
 				age = max(0.0, age);
 			}
 		}
@@ -111,12 +166,9 @@ void fragment() {
 	vec3 color = mix(ice + grain * 0.037, vec3(0.72, 0.89, 0.94), max(seam * 0.44, max(rim * 0.84, edge * 0.67)));
 	color = mix(color, vec3(0.065, 0.25, 0.31) + rim * 0.18, wall);
 	float opacity = mix(0.36, 0.88, thickness) + frost * 0.18;
-	if (patch_data.g > 0.0 || patch_data.b > 0.0) {
-		float time = patch_data.g + (patch_data.b > 0.0 ? ice_clock.y - patch_data.b : 0.0);
-		vec2 fissure = cracks(offset, radius, clamp(time / crack_seconds, 0.0, 1.0));
-		color = mix(mix(color, vec3(0.96), fissure.y), vec3(0.012, 0.056, 0.073), fissure.x);
-		opacity = max(opacity, fissure.y);
-	}
+	vec2 fissure = fractures(site, offset);
+	color = mix(mix(color, vec3(0.96), fissure.y), vec3(0.012, 0.056, 0.073), fissure.x);
+	opacity = max(opacity, fissure.y);
 	ALBEDO = color * (1.0 - fish_school_shadow(world_at, now()) * mix(0.78, 0.32, frost));
 	ALPHA = min(1.0, max(opacity, max(edge, max(wall, rim))));
 	ROUGHNESS = mix(0.25, 0.68, max(frost, rim));
