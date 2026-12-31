@@ -41,8 +41,8 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
         if (mode is "spill" or "skilled") AddWorker("Hazel", Terrain.Spawn, WorkerTier.Base);
         if (mode == "carry") AddWorker("Hazel", at + new Vector2(-2.12f, 1.1f), WorkerTier.Base);
         world.Look();
-        view.Zoom = Launch.Number("--zoom", mode == "production" ? 2.25f : 2.57f);
-        view.CameraOn = at + (mode == "production" ? new Vector2(-1.8f, .25f) : new Vector2(0, .25f));
+        view.Zoom = Launch.Number("--zoom", mode == "production" ? 1.95f : 2.57f);
+        view.CameraOn = at + (mode == "production" ? new Vector2(-2.5f, .25f) : new Vector2(0, .25f));
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         view.CameraPitch = Launch.Number("--camera-pitch", 36);
         if (Launch.Has("--panel") || mode == "remelt") panel.Select(furnace); else panel.Close();
@@ -51,7 +51,7 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
     }
 
     private void StageCokeProduction() {
-        var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Left * 4.3f);
+        var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Left * 5);
         oven.Inventory.Add(BeehiveCokeOven.Coal, BeehiveCokeOven.CoalPerBatch);
         var loader = AddWorker("Marta", BeehiveCokeOven.Stand(oven), WorkerTier.Skilled);
         var hauler = AddWorker("Hazel", furnace.Pos + new Vector2(-2.8f, 2), WorkerTier.Base);

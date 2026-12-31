@@ -37,14 +37,14 @@ internal static class IndustrialCokeFurnaceChecks {
             CokeOvenSteps.LearnOvenPlan(world);
             var site = CokeOvenSteps.OvenSite;
             var rear = Vector2.Up.Rotated(rotation);
-            var oven = PlaceBuilding(world, ThingKind.BeehiveCokeOven, site + rear * 5, rotation);
+            var oven = PlaceBuilding(world, ThingKind.BeehiveCokeOven, site + rear * 6, rotation);
             var furnace = PlaceBuilding(world, ThingKind.IndustrialCokeFurnace, site, rotation);
-            var stock = TakeEverything(world, PlaceBuilding(world, ThingKind.Chest, site + rear * 4 + Vector2.Right * 2.25f));
+            var stock = TakeEverything(world, PlaceBuilding(world, ThingKind.Chest, site + rear * 4 + Vector2.Right * 2.75f));
             stock.Inventory.Add(IndustrialCokeFurnace.SteelBar, 6);
             var stand = BeehiveCokeOven.Stand(oven);
             // At the half turn the usual waiting area is already by the steps.
             // For the unturned oven a nearby Trading post keeps the operator there.
-            if (rotation == 0) PlaceBuilding(world, ThingKind.Signpost, stand + new Vector2(-1.98f, -.40f));
+            if (rotation == 0) PlaceBuilding(world, ThingKind.Signpost, stand + new Vector2(-1.8f, .09f));
             world.Player = stand;
             CokeOvenSteps.LoadCoal(world, oven);
             var loader = AddWorker(world, stand, WorkerTier.Skilled);
@@ -64,7 +64,7 @@ internal static class IndustrialCokeFurnaceChecks {
     private static void CheckHaulerCannotCollectCokeThroughAnObstruction(GameData data) {
         var world = EmptyWorld(data);
         var furnace = Furnace(world, CastingOutcome.Sound);
-        var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Right * 4.5f);
+        var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Right * 5);
         oven.Inventory.Add(BeehiveCokeOven.Coke, BeehiveCokeOven.CokePerBatch);
         var stand = BeehiveCokeOven.Stand(oven);
         var blockedSide = stand + Vector2.Right * .18f;
@@ -442,7 +442,7 @@ internal static class IndustrialCokeFurnaceChecks {
         var furnace = Furnace(world, CastingOutcome.Spill);
         var stock = TakeEverything(world, world.Add(ThingKind.Chest, furnace.Pos + Vector2.Left * 3.5f));
         stock.Inventory.Add("steel_bar", 6);
-        var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Right * 4.5f);
+        var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Right * 5);
         oven.Inventory.Add(BeehiveCokeOven.Coal, BeehiveCokeOven.CoalPerBatch);
         var loader = AddWorker(world, BeehiveCokeOven.Stand(oven), WorkerTier.Skilled);
         world.SetDuty(loader, oven, JobKind.LoadCokeOven, true);
