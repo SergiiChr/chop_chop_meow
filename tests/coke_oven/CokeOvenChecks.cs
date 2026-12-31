@@ -26,6 +26,7 @@ internal static class CokeOvenChecks {
         Test(CheckAGuestCanLoadOnArrivalAndCancelByMovingAgain, data);
         Test(CheckAWorkerHaulsCoalAndCokeAtEveryOvenRotation, data);
         Test(CheckAnInterruptedHaulLeavesCokeAtTheWindow, data);
+        Test(CheckTheBottomWindowCannotBeReachedThroughAChest, data);
         Test(CheckOnlyOnePlayerCanRakeAndResumeAtTheBottomWindow, data);
         Test(CheckASavedLoadResumesForTheSamePlayerOnANewPeer, data);
         Test(CheckAResumedPourSpendsCoalOnlyOnce, data);
@@ -373,6 +374,29 @@ internal static class CokeOvenChecks {
             Require(chest.Inventory["coke"] == 3 && oven.Inventory["coke"] == 0,
                 $"A hauler should carry all three Coke from the oven at rotation {turn}. Worker status: {hauler.Status}.");
         }
+    }
+
+    private static void CheckTheBottomWindowCannotBeReachedThroughAChest(GameData data) {
+        var world = EmptyWorld(data);
+        var oven = Oven(world);
+        oven.Inventory.Add("coke", 3);
+        var window = CokeOvenWindow.At(oven);
+        var beside = window + Vector2.Down * .09f;
+        // The path between two open spots grazes the chest, as can happen in an older yard.
+        var chest = world.Add(ThingKind.Chest, window + new Vector2(.449f, .045f));
+        Require(world.CanStand(window) && world.CanStand(beside) && !world.CanStand(window.Lerp(beside, .5f)),
+            "The chest rim should divide the two spots.");
+        world.Player = beside;
+        world.Collect(oven);
+        Require(oven.CokeOvenRaking == null, "A nearby player must still walk around the chest.");
+        var worker = AddWorker(world, beside);
+        TakeEverything(world, world.Add(ThingKind.Chest, window + Vector2.Down * 3));
+        world.SetDuty(worker, oven, JobKind.Haul, true);
+        world.Tick(1f / 60);
+        Require(oven.CokeOvenRaking == null, "A nearby worker must still walk around the chest.");
+        RemoveThings(world, t => t == chest);
+        SafeTick(world, 7, until: () => worker.Bag["coke"] == 3);
+        Require(worker.Bag["coke"] == 3, "The hauler should collect the same stock once the way is open.");
     }
 
     private static void CheckAnInterruptedHaulLeavesCokeAtTheWindow(GameData data) {

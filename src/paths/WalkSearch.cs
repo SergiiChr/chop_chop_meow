@@ -46,6 +46,13 @@ internal sealed class WalkSearch(World world) {
     private bool exact, wholeWalk, near, hasWorkshops;
     private LedgeRule ledges;
 
+    /// <summary>Checks a straight approach with the same terrain and solid footprints as a route search.</summary>
+    internal bool DirectlyOpen(Vector2 from, Vector2 to, LedgeRule ledges) {
+        this.ledges = ledges;
+        ReadObstacles(rememberLayout: false);
+        return OpenSegment(from, to);
+    }
+
     /// <summary>Starts a route search, or takes a clear straight leg when the whole walk is needed.</summary>
     /// <param name="ledges">Which ledges the walker can step, climb or drop across.</param>
     public Result Begin(Vector2 from, Vector2 destination, List<Vector2> route, bool exact, LedgeRule ledges,

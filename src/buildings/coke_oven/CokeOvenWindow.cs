@@ -8,8 +8,12 @@ namespace ChopChopMeow;
 internal sealed class CokeOvenWindow(World world) {
     internal const float Seconds = 3;
     internal static readonly Vector2 Stand = new(2.55f, .309f);
+    private readonly WalkSearch approach = new(world);
+
     internal static Vector2 At(Thing oven) => oven.ToWorld(Stand);
-    internal bool PlayerAtWindow(Thing oven) => world.Near(oven, StandReach, At(oven)) && !world.Occupied;
+    private bool AtWindow(Thing oven) => world.Near(oven, StandReach, At(oven)) && !world.Occupied;
+    internal bool PlayerAtWindow(Thing oven) => AtWindow(oven)
+        && approach.DirectlyOpen(world.Player, At(oven), SurfaceCrossing.LedgesFor(world.S.Backpack));
 
     internal void Collect(Thing oven, int count) {
         if (count <= 0 || !PlayerAtWindow(oven) || world.Busy() || world.Forwarded(Verb.Collect, oven.Id, count: count)) return;
@@ -24,7 +28,13 @@ internal sealed class CokeOvenWindow(World world) {
         oven.CokeOvenRaking = new(player.Id, false, 0, count);
     }
 
-    internal bool WalkToWindow(Worker worker, Thing oven, float dt) => world.Walk(worker, At(oven), dt, StandReach / 2, exact: true);
+    internal bool WalkToWindow(Worker worker, Thing oven, float dt) {
+        var window = At(oven);
+        if (worker.Pos.DistanceSquaredTo(window) <= StandReach * StandReach
+            && approach.DirectlyOpen(worker.Pos, window, SurfaceCrossing.LedgesFor(worker.Bag))) return true;
+        world.Walk(worker, window, dt, reach: 0, exact: true);
+        return false;
+    }
 
     /// <summary>Hands the hauler back to the usual pickup checks only after the stroke, while their carry still stands.</summary>
     internal bool Rake(Worker worker, Thing oven, int count, float dt) {
@@ -33,7 +43,8 @@ internal sealed class CokeOvenWindow(World world) {
             return false;
         }
         worker.Status = "Going to the bottom window";
-        if (!WalkToWindow(worker, oven, dt)) return false;
+        if (oven.CokeOvenRaking is not { Worker: true } && !WalkToWindow(worker, oven, dt)) return false;
+        if (worker.Pos.DistanceSquaredTo(At(oven)) > StandReach * StandReach) return false;
         if (oven.CokeOvenRaking is { OperatorId: 0 }) Cancel(oven);
         var rake = oven.CokeOvenRaking ?? new CokeOvenRaking(worker.Id, true, 0, count);
         worker.Status = "Raking out Coke";
@@ -56,11 +67,11 @@ internal sealed class CokeOvenWindow(World world) {
         if (player == null || player.RakingCokeOvenId != oven.Id) { Cancel(oven); return; }
         using var acting = world.ActAs(player);
         // The guest can send the last step and the pickup together. Movement after that interrupts the stroke.
-        if (!PlayerAtWindow(oven) || rake.Progress > 0 && player.Busy) { Cancel(oven); return; }
+        if (!AtWindow(oven) || rake.Progress > 0 && player.Busy) { Cancel(oven); return; }
         float progress = rake.Progress + dt / Seconds;
         if (progress < 1) { oven.CokeOvenRaking = rake with { Progress = progress }; return; }
         Cancel(oven);
-        if (world.TransferLike(oven.Inventory, world.S.Backpack, Coke, rake.Count, false) == 0) world.Say("Your backpack is full.");
+        if (oven.Inventory.TransferTo(world.S.Backpack, Coke, rake.Count) == 0) world.Say("Your backpack is full.");
     }
 
     internal void Cancel(Thing oven) {
