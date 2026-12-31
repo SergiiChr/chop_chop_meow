@@ -13,7 +13,43 @@ public partial class Game {
         await TestClean(CheckAMineIsMarkedAtTheCliffOfEveryOreByAClick);
         await TestClean(CheckMineSwitchesToTheCutawayAtTheMouth);
         await TestClean(CheckRightMouseExcavatesTheOpenMineFace);
+        await TestClean(CheckTheTimberSupportPreviewSnapsAndThePlayerCanPlaceIt);
         await TestClean(CheckMinePageFollowsTheMineThroughItsStages);
+    }
+
+    private async Task CheckTheTimberSupportPreviewSnapsAndThePlayerCanPlaceIt() {
+        var home = Hosted.Player;
+        var mine = MineOreSteps.OpenIronMine(Hosted);
+        int picks = Give(Hosted, "steel_pick");
+        int woodBefore = Hosted.Backpack["wood"];
+        Require(Give(Hosted, "wood") == 1, "the player needs one Wood for the manual support");
+        for (int i = 0; i < 8; i++) MineOreSteps.ExcavateLayer(Hosted, mine);
+        Hosted.ResetGather();
+        var passage = new MinePassage(mine);
+        await WarpAndWait(passage.At(4.1f));
+        await KeyStroke(Key.B);
+        await DoubleClick("build_timber_support");
+        Require(player.Mode.Placing == ThingKind.TimberSupport, "the Timber support plan must start placement");
+        await KeyStroke(Key.V);
+        Require(player.Mode.Rotation == 0, "the support must stay aligned with the passage");
+        var aim = view.Screen(passage.At(4.55f, .5f));
+        await Hover(aim);
+        var frame = WorldView.To3(passage.At(4.82f));
+        await Until(() => view.PlacementGhost is { Visible: true } ghost && ghost.Position.DistanceTo(frame) < .02f,
+            "the timber preview snapping from the pointer to the 5 m frame", 3);
+        await Click(aim);
+        await Until(() => world.Me.TimberFitting is { Depth: 5, Seconds: > .10f } && view.PlayerAnimation == ActorAction.PickUp,
+            "the window receiving the progress and showing the same timber fitting action as a miner", 5);
+        Require(HostedMe.TimberFitting is { Depth: 5 } && mine.MineTimberSupports == 0 && world.Backpack["wood"] == woodBefore + 1,
+            "the player must be standing at the post, with the Wood unspent while fitting");
+        await Until(() => world.Find(mine.Id) is { MineTimberSupports: 1 } && world.Backpack["wood"] == woodBefore,
+            "the host fitting the support and the window receiving the installed frame and Wood cost", 4);
+        Require(mine.MineTimberSupports == 1 && mine.Inventory["wood"] == 0,
+            "manual fitting must use the player's backpack and leave Supply alone");
+        if (player.Mode.Placing != null) await KeyStroke(Key.Escape);
+        Drop(Hosted, "steel_pick", picks);
+        RemoveThings(Hosted, t => t == mine || t.MineDepositOf == mine.Id);
+        await WarpAndWait(home);
     }
 
     /// <summary>Marks a mine on every ore through the build plan and a ground click, which snaps it to the cliff and opens its page on its two stages.</summary>

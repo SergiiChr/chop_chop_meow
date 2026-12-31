@@ -35,11 +35,12 @@ public sealed class Construction(World world) {
     public const float ZoneSize = 3;
     internal static bool IsQuarterTurn(float rotation) => rotation is 0 or Mathf.Pi / 2 or Mathf.Pi or 3 * Mathf.Pi / 2;
     internal static bool ValidRotation(ThingKind kind, float rotation) => rotation == 0 ||
-        (kind == ThingKind.MountainStairs ? MountainStairSegment.ValidRotation(rotation) : kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel) && IsQuarterTurn(rotation));
+        (kind == ThingKind.MountainStairs ? MountainStairSegment.ValidRotation(rotation) : kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel or ThingKind.TimberSupport) && IsQuarterTurn(rotation));
     /// <summary>
     /// Snaps a mine to its cliff, a yard to a neighboring yard's grid, and gravel paths and pipes to tile centers.
     /// </summary>
     public Vector2 Snap(ThingKind kind, Vector2 p) {
+        if (kind == ThingKind.TimberSupport) return world.Mines.TimberSupportAt(p)?.Position ?? p;
         if (kind == ThingKind.MountainStairs) return world.MountainStairs.Snap(p);
         if (kind == ThingKind.Tunnel) return p.DistanceSquaredTo(TunnelProject.Marker) <= 1.5f * 1.5f ? TunnelProject.Marker : p;
         if (kind == ThingKind.Mine) return Mines.Snap(p);
@@ -84,6 +85,10 @@ public sealed class Construction(World world) {
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
         if (world.Occupied) return "You are busy.";
         if (world.S.Sheltered != 0) return "Leave the cabin first.";
+        if (kind == ThingKind.TimberSupport) {
+            return world.Mines.TimberSupportAt(p) is MineSupports.Site site
+                ? world.Mines.TimberPlacementBlock(site) : "Aim near a support point inside an open mine.";
+        }
         bool below = world.Caves.Underground;
         if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
         if (!below && !portable && !digging && LandBlocks(kind, p, rotation)) return LandClaims.OutsideOwnedLand;
@@ -420,7 +425,7 @@ public sealed class Construction(World world) {
         if (!world.Data.Buildings.ContainsKey(kind) || !p.IsFinite()) return null;
         var snapped = Snap(kind, p);
         var blocked = PlacementBlock(kind, kind == ThingKind.Pier ? p : snapped, rotation: rotation, pipeShape: pipeShape);
-        bool badlands = !world.Caves.Underground && BadlandsTerrain.Contains(p);
+        bool badlands = kind != ThingKind.TimberSupport && !world.Caves.Underground && BadlandsTerrain.Contains(p);
         if (badlands || blocked == LandClaims.OutsideOwnedLand) {
             if (!ValidRotation(kind, rotation) || world.Busy()) return null;
             // A refused build changes the settlement's goals, so even this attempt must reach its server.
@@ -432,6 +437,10 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Pier) rotation = PierSite.RotationAt(p);
         if (blocked != null) { world.Say(blocked); return null; }
         if (world.Busy() || world.Forwarded(Verb.Build, item: kind.Id(), at: p, rotation: rotation, pipeShape: pipeShape)) return null;
+        if (kind == ThingKind.TimberSupport) {
+            if (world.Mines.TimberSupportAt(p) is MineSupports.Site site) world.Mines.BeginTimberFitting(site);
+            return null;
+        }
         world.S.Backpack.Spend(world.Data.Buildings[kind].Cost);
         world.S.Milestones.Add(kind.Id());
         if (kind == ThingKind.GravelPath) { world.GravelPaths.Lay(Terrain.TileAt(p)); world.Play("place_building", p); return null; }

@@ -3702,6 +3702,7 @@ public sealed partial class World {
     /// The acting player's clocks, hunger and thirst, and the torch in hand; a remote player's held gather also runs here.
     /// </summary>
     private void NeedsTick(float dt) {
+        Mines.TickPlayerFitting(dt);
         if (S.Actor.IceFall.HasValue) return;
         attackClock = Math.Max(0, attackClock - dt);
         MoveFromBoarHit(dt);
@@ -3886,6 +3887,7 @@ public sealed partial class World {
             || LakeIce.Center(LakeIce.SiteAt(fall.Start)) != p.Pos || !(time - fall.StartedAt is >= 0 and < IceFall.Seconds)
             || p.CaveFloor != null || p.BoatId != 0 || p.Health <= 0 || p.RespawnIn > 0)) return false;
         if (p.HotbarSlots == null || p.Crafting == null || p.Making == null || !ValidInventory(p.Backpack, true) || !p.Backpack.ValidFor(Inventory.Carrier.Player)
+            || p.TimberFitting is { Valid: false }
             || p.LakeIceGatherOrder is < -LakeIce.TileLimit or > LakeIce.TileLimit) return false;
         foreach (var q in p.Crafting)
             if (q == null || !Hand(q.Recipe) || q.Count is <= 0 or > MaxQueued || q.SulfurPaidBatches < 0

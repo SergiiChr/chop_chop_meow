@@ -9,10 +9,101 @@ using static WorldSteps;
 internal static class MineSupportChecks {
     public static void Run(GameData data) {
         Test(CheckWorkersFetchSupportsAndStopAtTheSteelGoal, data);
+        Test(CheckThePlayerCanBuildOneTimberSupportAtAnOpenSupportPoint, data);
+        Test(CheckTheTimberSupportPlanRespectsTheTimberLimit, data);
+        Test(CheckTheTimberSupportFittingCanResumeAfterReload, data);
         Test(CheckAnAvailableMinerCanFitASupportWhenItsCarrierStrikes, data);
         Test(CheckTimberAndUnsupportedSectionsReportTheirOwnRisk, data);
         Test(CheckWorkersInsideEitherUnsafeSettingEarnDoubleAtDawn, data);
         Test(CheckAnUnpaidUnsafeWageBecomesTheFullStrikeDebt, data);
+    }
+
+    private static void CheckTheTimberSupportPlanRespectsTheTimberLimit(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        Give(world, "steel_pick");
+        Give(world, "wood", 2);
+        world.Player = Mines.Door(mine);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        ExcavateAndCollectStone(world, mine, 68);
+        var passage = new MinePassage(mine);
+        world.Player = passage.At(19.4f, .9f);
+        world.Mines.SetSafety(mine, MineSafety.WorkSafely);
+        var support = passage.At(19.8f);
+        Require(world.Construction.PlacementBlock(ThingKind.TimberSupport, support) == MineSupports.NeedsSteel,
+            "the 20 m snap point must explain why safe work requires steel");
+        world.Construction.Build(ThingKind.TimberSupport, support);
+        Require(mine.MineTimberSupports == 0 && world.Backpack["wood"] == 2, "safe work must refuse timber at 20 m without spending Wood");
+        world.Mines.SetSafety(mine, MineSafety.DigPastTimberLimit);
+        world.Construction.Build(ThingKind.TimberSupport, support);
+        Work(world, 3, () => mine.MineTimberSupports != 0);
+        Require(mine.MineTimberSupports == 0b1000 && world.Backpack["wood"] == 1, "the timber-limit override must permit the 20 m timber support");
+    }
+
+    private static void CheckThePlayerCanBuildOneTimberSupportAtAnOpenSupportPoint(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        Give(world, "steel_pick");
+        for (int i = 0; i < 8; i++) ExcavateLayer(world, mine);
+        const ThingKind timber = ThingKind.TimberSupport;
+        Require(world.Data.Buildings.ContainsKey(timber), "Building plans must offer a Timber support.");
+        var passage = new MinePassage(mine);
+        world.Player = passage.At(4.4f, .9f);
+        Give(world, "wood", 2);
+        var aim = passage.At(4.55f, .6f);
+        Require(world.Construction.Snap(timber, aim).DistanceTo(passage.At(4.82f)) < .001f,
+            "the plan must snap to the first timber frame from a nearby spot");
+        world.Construction.Build(timber, passage.At(3.2f));
+        Require(mine.MineTimberSupports == 0 && world.Backpack["wood"] == 2, "a build away from a support point must leave Wood in the backpack");
+        world.Construction.Build(timber, aim);
+        Require(world.Me.TimberFitting is { MineId: var id, Depth: 5 } && id == mine.Id && mine.MineTimberSupports == 0 && world.Backpack["wood"] == 2,
+            "starting the animation must leave the frame unfinished and the Wood in the backpack");
+        Work(world, .35f);
+        var midFit = world.Serialize();
+        world.Player = passage.At(3.2f);
+        Work(world, .3f);
+        Require(world.Me.TimberFitting == null && mine.MineTimberSupports == 0 && world.Backpack["wood"] == 2,
+            "walking away during fitting must leave the support unfinished and the Wood unspent");
+
+        world.Deserialize(midFit);
+        mine = world.Find(mine.Id)!;
+        Require(world.Me.TimberFitting is { Depth: 5, Seconds: > 0 } && mine.MineTimberSupports == 0,
+            "a save made during fitting must preserve the same animation and unfinished support");
+        world.Construction.Build(timber, aim);
+        Work(world, 3, () => mine.MineTimberSupports != 0);
+        world.Construction.Build(timber, aim);
+        Require(mine.MineTimberSupports == 1 && world.Backpack["wood"] == 1 && mine.Inventory["wood"] == 0,
+            "the player must fit the 5 m support exactly once, spending a single Wood from the backpack");
+        ExcavateLayer(world, mine);
+        var restored = EmptyWorld(data);
+        restored.Deserialize(world.Serialize());
+        Require(restored.Find(mine.Id) is { MineTimberSupports: 1 } loaded && new MinePassage(loaded).OpenLength == 5.25f,
+            "the manually fitted support and the section it opens must survive a reload");
+    }
+
+    private static void CheckTheTimberSupportFittingCanResumeAfterReload(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        var miner = AddWorker(world, Mines.Door(mine));
+        miner.Tool = "steel_pick";
+        world.SetDuty(miner, mine, JobKind.Mine, true);
+        Give(world, "wood");
+        Require(world.Mines.Supply(mine, "wood", 1) == 1, "the miner needs one piece of Wood in Supply");
+        Work(world, 30, () => miner.WorkState == WorkerWorkState.Hammering);
+        Require(miner.WorkState == WorkerWorkState.Hammering && new MinePassage(mine).OpenLength == 5
+            && mine.MineTimberSupports == 0 && miner.Bag["wood"] == 1,
+            "the miner must visibly fit the post before spending the Wood and opening the section");
+
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        var restored = loaded.Find(mine.Id)!;
+        var worker = loaded.Workers.Single();
+        Work(loaded, 4, () => MineSupports.HasTimber(restored, 5));
+        Require(MineSupports.HasTimber(restored, 5) && worker.Bag["wood"] == 0 && restored.Inventory["wood"] == 0
+            && new MinePassage(restored).OpenLength == 5,
+            "the restored miner must finish fitting the same support exactly once before continuing");
+        Work(loaded, 4, () => new MinePassage(restored).OpenLength > 5);
+        Require(new MinePassage(restored).OpenLength > 5, "the miner must resume excavation once the support is seated");
     }
 
     private static void CheckWorkersFetchSupportsAndStopAtTheSteelGoal(GameData data) {

@@ -14,6 +14,7 @@ public sealed class Mines(World world) {
     /// <summary>How far from a cliff a mine plan still snaps to it.</summary>
     private const float Reach = 10;
     private const float DepositReach = 1.35f, DepositArrival = .18f;
+    private const float PlayerFittingReach = .24f;
     // From the usual spot on the centreline, try the ore's side of the passage and either side of the obstruction.
     private static readonly Vector2[] DepositStances = [Vector2.Zero, new(0, .68f), new(-.62f, .68f), new(.45f, .68f), new(-.62f, 0), new(.45f, 0)];
     // Mines already reported full with nowhere to take the output, so the message shows once per stoppage.
@@ -206,10 +207,94 @@ public sealed class Mines(World world) {
 
     internal string? SupportBlock(Thing mine) {
         if (mine.MineExcavated >= MinePassage.ExcavationLimit) return null;
-        if (MineSupports.NeededAt(mine) > 0)
+        if (MineSupports.NeededAt(mine) is > 0 and int depth) {
+            if (TimberFitter(mine, depth) != null) return MineSupports.PlayerFitting;
             return mine.Inventory.Free(MineSupports.Timber) > 0 || Carrier(mine) != null ? MineSupports.Fitting : MineSupports.NeedsTimber;
+        }
         return mine.MineSafety == MineSafety.WorkSafely && MineSupports.Length(mine) >= MineSupports.TimberLimit
             ? MineSupports.NeedsSteel : null;
+    }
+
+    /// <summary>The exposed support point under the pointer in the mine the player is in.</summary>
+    internal MineSupports.Site? TimberSupportAt(Vector2 point) {
+        if (world.Caves.Underground) return null;
+        foreach (var mine in world.ThingsOf(ThingKind.Mine)) {
+            if (mine.MineStage != MineStage.Open || mine.Pos.DistanceSquaredTo(world.Player) > MinePassage.SearchRadius * MinePassage.SearchRadius) continue;
+            var passage = new MinePassage(mine);
+            if (!passage.Contains(world.Player)) continue;
+            float pointedDepth = passage.Depth(point) + MineSupports.FrameSetback;
+            int depth = (int)MathF.Round(pointedDepth / MineSupports.Interval) * MineSupports.Interval;
+            if (depth >= MineSupports.Interval && depth <= MineSupports.LastSupport && depth <= passage.OpenLength &&
+                Math.Abs(pointedDepth - depth) <= 1 && Math.Abs(passage.Across(point)) <= MinePassage.HalfWidth)
+                return new(mine, passage, depth);
+            return null;
+        }
+        return null;
+    }
+
+    internal Vector2 TimberStand(MineSupports.Site site) {
+        float depth = site.Depth - .60f;
+        var stand = site.Passage.At(depth, .90f);
+        if (world.CanStand(stand)) return stand;
+        stand = site.Passage.At(depth, -.90f);
+        return world.CanStand(stand) ? stand : site.Passage.At(site.Depth - MinePassage.StandBack);
+    }
+
+    internal string? TimberPlacementBlock(MineSupports.Site site) {
+        if (MineSupports.HasTimber(site.Mine, site.Depth)) return "There is already a timber support here.";
+        if (!MineSupports.TimberAllowed(site.Mine, site.Depth)) return MineSupports.NeedsSteel;
+        if (world.S.Actor.TimberFitting != null || TimberFitter(site.Mine, site.Depth) != null) return MineSupports.PlayerFitting;
+        if (MineSupports.NeededAt(site.Mine) == site.Depth && Carrier(site.Mine) is { WorkState: WorkerWorkState.Hammering })
+            return "A worker is fitting this timber support.";
+        return world.Construction.TooFar(site.Position) ?? world.Construction.Unaffordable(ThingKind.TimberSupport);
+    }
+
+    private PlayerState? TimberFitter(Thing mine, int depth) {
+        foreach (var p in world.Players)
+            if (p.TimberFitting is { } fit && fit.MineId == mine.Id && fit.Depth == depth) return p;
+        return null;
+    }
+
+    internal void BeginTimberFitting(MineSupports.Site site) {
+        if (!AtTimberStand(site, world.Player)) { world.Say("Walk up to the timber support point."); return; }
+        world.ResetGather();
+        world.S.Actor.TimberFitting = new(site.Mine.Id, site.Depth, 0);
+    }
+
+    internal MineSupports.Site? FittingSite(PlayerState player) {
+        if (player.TimberFitting is not { Valid: true } fit || player.CaveFloor != null ||
+            world.Find(fit.MineId) is not { Kind: ThingKind.Mine, MineStage: MineStage.Open } mine ||
+            MineSupports.HasTimber(mine, fit.Depth) || !MineSupports.TimberAllowed(mine, fit.Depth)) return null;
+        var passage = new MinePassage(mine);
+        return fit.Depth <= passage.OpenLength && passage.Contains(player.Pos) ? new(mine, passage, fit.Depth) : null;
+    }
+
+    private bool AtTimberStand(MineSupports.Site site, Vector2 position) =>
+        position.DistanceSquaredTo(TimberStand(site)) <= PlayerFittingReach * PlayerFittingReach;
+
+    internal void TickPlayerFitting(float dt) {
+        var player = world.S.Actor;
+        if (player.TimberFitting is not { } fit) return;
+        var cost = world.Data.Buildings[ThingKind.TimberSupport].Cost;
+        if (world.Occupied || world.Sheltered != 0 || player.IceFall.HasValue || player.GatherTarget != 0 ||
+            player.SurfaceCrossing.Crossing != null || FittingSite(player) is not MineSupports.Site site ||
+            TimberFitter(site.Mine, fit.Depth) != player || !AtTimberStand(site, player.Pos) || !player.Backpack.Has(cost)) {
+            player.TimberFitting = null;
+            return;
+        }
+        float seconds = fit.Seconds + dt;
+        if (seconds < MineSupports.FittingSeconds) {
+            player.TimberFitting = fit with { Seconds = seconds };
+            return;
+        }
+        player.TimberFitting = null;
+        if (player.Backpack.Spend(cost)) FitTimber(site.Mine, fit.Depth);
+    }
+
+    private void FitTimber(Thing mine, int depth) {
+        mine.MineTimberSupports |= MineSupports.Bit(depth);
+        mine.Rounds++;
+        world.Play("place_building", new MinePassage(mine).At(depth - MineSupports.FrameSetback));
     }
 
     private Worker? Carrier(Thing mine) {
@@ -224,7 +309,10 @@ public sealed class Mines(World world) {
         var passage = new MinePassage(mine);
         worker.Status = "Fetching a timber support from Supply";
         if (!world.Walk(worker, passage.Door, dt, .15f, exact: true)) return true;
-        if (mine.Inventory.TransferTo(worker.Bag, MineSupports.Timber, 1, true) > 0) worker.MineSupportFor = mine.Id;
+        if (mine.Inventory.TransferTo(worker.Bag, MineSupports.Timber, 1, true) > 0) {
+            worker.MineSupportFor = mine.Id;
+            worker.Timer = 0;
+        }
         return true;
     }
 
@@ -232,18 +320,29 @@ public sealed class Mines(World world) {
         if (world.Find(worker.MineSupportFor) is not Thing mine || !World.HasDuty(worker, mine.Id, JobKind.Mine) ||
             MineSupports.NeededAt(mine) is not (> 0 and int depth) || worker.Bag[MineSupports.Timber] == 0) {
             worker.MineSupportFor = 0;
+            worker.Timer = 0;
             return false;
         }
         worker.Status = "Carrying a timber support to the mine face";
+        if (TimberFitter(mine, depth) != null) {
+            worker.Status = MineSupports.PlayerFitting;
+            worker.Timer = 0;
+            return true;
+        }
         var passage = new MinePassage(mine);
         if (passage.Depth(worker.Pos) < 0 && Math.Abs(passage.Across(worker.Pos)) > .35f &&
             !world.Walk(worker, passage.Door, dt, .15f, exact: true)) return true;
-        if (!world.Walk(worker, passage.At(depth - MinePassage.StandBack), dt, .18f, exact: true)) return true;
+        var stand = TimberStand(new(mine, passage, depth));
+        if (!world.Walk(worker, stand, dt, .14f, exact: true)) { worker.Timer = 0; return true; }
+        worker.WorkState = WorkerWorkState.Hammering;
+        worker.Status = "Fitting a timber support";
+        worker.Timer = Math.Min(MineSupports.FittingSeconds, worker.Timer + dt);
+        if (worker.Timer < MineSupports.FittingSeconds) return true;
         if (worker.Bag.Remove(MineSupports.Timber, 1) == 0) return true;
         worker.MineSupportFor = 0;
-        mine.MineTimberSupports |= MineSupports.Bit(depth);
-        mine.Rounds++;
-        world.Play("place_building", passage.At(depth));
+        worker.Timer = 0;
+        worker.WorkState = WorkerWorkState.Idle;
+        FitTimber(mine, depth);
         return true;
     }
 

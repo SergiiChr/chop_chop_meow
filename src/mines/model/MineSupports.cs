@@ -1,18 +1,33 @@
 using System;
+using Godot;
 
 namespace ChopChopMeow;
+
+/// <summary>A player's work on a support before Wood is spent and the frame seats.</summary>
+public readonly record struct TimberSupportFitting(int MineId, int Depth, float Seconds) {
+    internal bool Valid => MineId > 0 && Depth is >= MineSupports.Interval and <= MineSupports.LastSupport
+        && Depth % MineSupports.Interval == 0 && Seconds is >= 0 and < MineSupports.FittingSeconds;
+}
 
 /// <summary>Supports stand at the start of each new section, measured in metres from the mouth.</summary>
 internal static class MineSupports {
     internal const int Interval = 5, TimberLimit = 20;
+    internal const float FittingSeconds = 1.2f, FrameSetback = .18f;
     internal const int LastSupport = (int)(MinePassage.StarterLength + (MinePassage.ExcavationLimit - 1) * MinePassage.AdvancePerStone) / Interval * Interval;
     internal const string Timber = "wood";
-    internal const string NeedsTimber = "Put Wood in Supply for the next timber support.";
+    internal const string NeedsTimber = "Fit a Timber support from Building plans or put Wood in Supply for the crew.";
     internal const string NeedsSteel = "Timber limit reached. Fit a steel support or use Ignore safety.";
     internal const string Fitting = "Waiting for a worker to fit a timber support.";
+    internal const string PlayerFitting = "A player is fitting a timber support.";
+
+    internal readonly record struct Site(Thing Mine, MinePassage Passage, int Depth) {
+        internal Vector2 Position => Passage.At(Depth - FrameSetback);
+    }
 
     internal static int Bit(int depth) => 1 << (depth / Interval - 1);
     internal static bool HasTimber(Thing mine, int depth) => (mine.MineTimberSupports & Bit(depth)) != 0;
+    internal static bool TimberAllowed(Thing mine, int depth) =>
+        depth < TimberLimit || mine.MineSafety == MineSafety.DigPastTimberLimit;
 
     internal static float Length(Thing mine) => MinePassage.StarterLength + mine.MineExcavated * MinePassage.AdvancePerStone;
 

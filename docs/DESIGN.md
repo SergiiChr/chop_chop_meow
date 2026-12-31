@@ -2829,7 +2829,9 @@ The mine stops advancing when stone output is full and reports once if there is 
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.
 
 The open mine uses its former frame-material inventory for Supply. A miner takes Wood at the doorway,
-carries it in their normal load slot, and uses it to fit a timber support. The mine stores one bit per installed timber support.
+carries it in their normal load slot, and pauses to seat the timber post. The view matches the miner's hands to the post as it turns upright. The mine spends the Wood and stores one bit per installed support when fitting finishes.
+The Timber support building plan snaps to exposed support points in the player's mine. The player walks to the same fitting stand as a miner and seats the post with the same animation.
+The host saves and sends the player's fitting progress. It checks the stand and materials before spending one Wood from the backpack and setting the support bit at the end of the motion. The crew waits while a player is fitting the support it needs.
 The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
 and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
 At the actual 20 m face, `Mines.Excavate` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.

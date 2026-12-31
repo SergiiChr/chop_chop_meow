@@ -10,6 +10,8 @@ internal sealed partial class MinePassageView : Node3D {
     private static readonly Aabb PassageBounds = MineShape.Passage.GetAabb();
     internal static readonly Aabb FaceBounds = MineShape.WorkingFace.GetAabb();
     private static readonly Material Timber = Wood("805c42");
+    internal const float PostWidth = .23f, PostHeight = MinePassage.Ceiling - .12f;
+    internal const float PostAcross = MinePassage.HalfWidth - PostWidth * .5f;
 
     private readonly Node3D face;
     private readonly MeshInstance3D passage, faceRock;
@@ -28,15 +30,19 @@ internal sealed partial class MinePassageView : Node3D {
         light.LightColor = new Color("d2bda0");
         for (int i = 0; i < timber.Length; i++) {
             int depth = (i + 1) * MineSupports.Interval;
-            var frame = Pivot(this, new Vector3(0, 0, .18f - depth));
-            const float post = .23f, top = MinePassage.Ceiling - .12f;
-            const float span = MinePassage.HalfWidth - post * .5f;
-            for (int side = -1; side <= 1; side += 2)
-                Box(frame, new Vector3(post, top, post), new Vector3(side * span, top * .5f, 0), Timber);
-            var header = Box(frame, new Vector3(2 * MinePassage.HalfWidth, post, post), new Vector3(0, top, 0), Timber);
-            timber[i] = (frame, header);
+            var frame = Pivot(this, new Vector3(0, 0, MineSupports.FrameSetback - depth));
+            timber[i] = (frame, BuildTimberFrame(frame));
         }
         Update(MinePassage.StarterLength, false, false, 0);
+    }
+
+    internal static MeshInstance3D Post(Node3D parent, Vector3 center) =>
+        Box(parent, new Vector3(PostWidth, PostHeight, PostWidth), center, Timber);
+
+    internal static MeshInstance3D BuildTimberFrame(Node3D frame) {
+        for (int side = -1; side <= 1; side += 2)
+            Post(frame, new Vector3(side * PostAcross, PostHeight * .5f, 0));
+        return Box(frame, new Vector3(2 * MinePassage.HalfWidth, PostWidth, PostWidth), new Vector3(0, PostHeight, 0), Timber);
     }
 
     public void Warm() {

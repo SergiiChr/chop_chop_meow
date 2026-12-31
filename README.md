@@ -1855,7 +1855,8 @@ The mine reports when they have nowhere to put it. You can take stone from the m
 An excavated passage stays part of the cliff.
 
 Put Wood in **Supply** in the mine panel, or assign a worker to Haul Wood there from storage.
-A miner carries one Wood from Supply to fit each timber support. The starter passage can be worked up to the first support at 5 m with an empty Supply.
+A miner carries one Wood from Supply and sets the timber upright before digging resumes. The starter passage can be worked up to the first support at 5 m with an empty Supply.
+To fit a support yourself, choose **Timber support** in **Building plans** while inside an open mine. Aim near an exposed support point to see the frame snap across the passage. Confirm it and your character walks up to the post and pushes it upright. Fitting spends one Wood from your backpack when the frame seats. Walking away before then cancels the fitting.
 The **Ignore safety** control in the mine panel has three settings.
 
 - **Work safely** is the default. The crew stops when a timber support is missing at 5, 10 or 15 m. At 20 m it stops for steel and reveals the **Steel supports** goal and the **Metalworking book**.
