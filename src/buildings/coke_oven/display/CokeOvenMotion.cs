@@ -8,37 +8,40 @@ namespace ChopChopMeow;
 /// <summary>The loader faces +Z. The origin is at ground level under the middle of the hatch.</summary>
 internal static class CokeOvenMotion {
     internal const float Impact = .35f;
-    internal const float FirstPieceLands = .42f, PourEnds = .55f;
+    internal const float FirstPieceLands = .55f, PourEnds = .75f;
     private const float Release = .15f, TipAngle = 1.04f;
     internal static readonly Vector3 LeftGrip = new(.19f, 0, -.119f), RightGrip = new(-.19f, 0, -.119f);
-    internal static readonly Transform3D Tipped = new(new Basis(Vector3.Right, TipAngle), new Vector3(0, 1.73f, -.055f));
+    internal static readonly Transform3D Tipped = new(new Basis(Vector3.Right, TipAngle), new Vector3(0, HatchHeight + .74f, -.055f));
 
     private static readonly (Transform3D Root, Pose Body, Transform3D Pan) Pour = Load(PourAt, 0);
 
     /// <summary>One foot bears the weight until the other has landed. On the way down the loader backs down the same treads.</summary>
     internal static (Transform3D Root, Pose Body, Transform3D Pan) Load(float progress, float ground) {
-        float steps = Math.Clamp(Math.Min((progress - .055f) / .321f, (.95f - progress) / .316f), 0, 1);
-        float lift = Mathf.SmoothStep(.05f, .13f, progress) * (1 - Mathf.SmoothStep(.872f, .96f, progress));
-        var start = new Vector2(ground, LoadingStand.Y);
-        var left = steps < .50f ? Step(start, FirstTread, steps / .24f)
-            : Step(FirstTread, Apron, (steps - .50f) / .27f);
-        var right = steps < .78f ? Step(start, SecondTread, (steps - .25f) / .24f)
-            : Step(SecondTread, Apron + new Vector2(0, .055f), (steps - .78f) / .22f);
-        // Rise onto the lower step before moving forward so the knees clear the high edge of the apron.
-        float rise = Mathf.SmoothStep(.155f, .475f, steps) * (FirstTread.X - ground)
-            + Mathf.SmoothStep(.41f, .704f, steps) * (SecondTread.X - FirstTread.X)
-            + Mathf.SmoothStep(.715f, 1, steps) * (Apron.X - SecondTread.X);
-        float stride = Mathf.Lerp(start.Y, FirstTread.Y + .05f, Mathf.SmoothStep(.1f, .47f, steps));
-        float weight = Mathf.Sin(steps * Mathf.Pi);
-        float reach = Mathf.SmoothStep(.325f, .51f, progress) * (1 - Mathf.SmoothStep(.609f, .713f, progress));
-        float tip = Mathf.SmoothStep(.461f, PourAt, progress) * (1 - Mathf.SmoothStep(.612f, .69f, progress));
-        float height = ground + rise;
-        float back = Mathf.Lerp(stride, Apron.Y + .04f, Mathf.SmoothStep(.47f, .985f, steps)) - .046f * reach;
+        const int strides = 7;
+        float steps = strides * Mathf.Clamp(Mathf.Min((progress - .043f) / .374f, (.957f - progress) / .37f), 0, 1);
+        int planted = Math.Min((int)steps, strides - 1);
+        Vector2 Foot(int step) => step <= 0 ? new(ground, LoadingStand.Y) : Treads[step - 1];
+        var support = Foot(planted);
+        var swing = Step(Foot(planted - 1), Foot(planted + 1), steps - planted);
+        var (left, right) = planted % 2 == 0 ? (swing, support) : (support, swing);
+        // Transfer the weight onto each tread as the trailing boot leaves the one below.
+        float height = ground, back = LoadingStand.Y;
+        for (int i = 1; i < strides; i++) {
+            var delta = Foot(i) - Foot(i - 1);
+            float end = Mathf.Min(strides, i + 1.15f);
+            height += delta.X * Mathf.SmoothStep(i - .23f, end, steps);
+            back += delta.Y * Mathf.SmoothStep(i - .53f, end, steps);
+        }
+        float lift = Mathf.SmoothStep(.04f, .095f, progress) * (1 - Mathf.SmoothStep(.905f, .96f, progress));
+        float weight = Mathf.Sin(steps * Mathf.Pi / strides);
+        float reach = Mathf.SmoothStep(.392f, .517f, progress) * (1 - Mathf.SmoothStep(.598f, .667f, progress));
+        float tip = Mathf.SmoothStep(.489f, PourAt, progress) * (1 - Mathf.SmoothStep(.59f, .654f, progress));
+        back -= .049f * reach;
         var root = new Transform3D(Basis.Identity, new Vector3(0, height, -back));
-        var body = new Pose(Lean: 6 + 11 * weight + 27 * reach + 26 * (1 - lift), Head: 8 + 5 * weight + 14 * tip,
-            Sway: 3.5f * Mathf.Sin(steps * 4 * Mathf.Pi), Hips: .786f - .03f * weight - .085f * reach - .19f * (1 - lift));
+        var body = new Pose(Lean: 6 + 9 * weight + 27 * reach + 26 * (1 - lift), Head: 8 + 5 * weight + 14 * tip,
+            Sway: 3.5f * Mathf.Sin(steps * Mathf.Pi), Hips: .778f - .018f * weight - .077f * reach - .19f * (1 - lift));
         body = ActorAnimation.OnUnevenGround(body, new(back - left.Y, left.X - height), new(back - right.Y, right.X - height));
-        var rest = new Vector3(0, SecondTread.X + .017f, -1.125f);
+        var rest = new Vector3(0, Treads[1].X + .017f, -1.884f);
         var carry = root.Origin + new Vector3(0, 1.01f - .035f * weight, .41f + .045f * weight);
         var pan = new Transform3D(new Basis(Vector3.Right, -.05f * lift * (1 - reach)), rest.Lerp(carry, lift).Lerp(Tipped.Origin, reach));
         pan = pan.InterpolateWith(Tipped, tip);
@@ -134,7 +137,7 @@ internal static class CokeOvenMotion {
         const float ground = .017f, speed = .34f;
         float flight = (speed + MathF.Sqrt(speed * speed + 2 * Movement.Gravity * (Tipped.Origin.Y - ground))) / Movement.Gravity;
         float age = Math.Min(time - Release, flight);
-        var at = Tipped.Origin + new Vector3(-2.03f, speed, 1.64f) * age;
+        var at = Tipped.Origin + new Vector3(-2.57f, speed, 2.16f) * age;
         at.Y -= .5f * Movement.Gravity * age * age;
         float spin = age / flight;
         var tilt = new Basis(Vector3.Right, Mathf.Lerp(TipAngle, 0, spin));

@@ -15,9 +15,11 @@ internal static class CokeOvenChecks {
         Test(CheckTheWorkerBracesOnTheRimBeforeFallingThrough);
         Test(CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksThePlan, data);
         Test(CheckOvenPlanNeedsItsSchematicAndLeavesRoomAtAllFourRotations, data);
+        Test(CheckTheOvenLeavesEveryoneAndTheArrivalPointClear, data);
         Test(CheckTheOvenUsesTheSettlementsOwnedLand, data);
         Test(CheckLargeStructuresLeaveTheOvenLoadingStandClear);
         Test(CheckAnExistingSettlementLoadsWithoutOvenState, data);
+        Test(CheckSixSecondLoadStartsTheBatchAtThePour, data);
         Test(CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence, data);
         Test(CheckAGuestCanLoadOnArrivalAndCancelByMovingAgain, data);
         Test(CheckAWorkerHaulsCoalAndCokeAtEveryOvenRotation, data);
@@ -44,7 +46,7 @@ internal static class CokeOvenChecks {
                 .SelectMany(part => part.Mesh.GetFaces().Select(point => part.Transform * point)).ToArray();
             float reach = corners.Max(point => new Vector2(point.X, point.Z).Length());
             Require(reach <= BeehiveCokeOven.Footprint, $"The raking door, steps and masonry should fit the oven site. They reach {reach} m.");
-            float radius = corners.Where(point => point.Y > .5f).Min(point => new Vector2(point.X, point.Z).Length());
+            float radius = corners.Where(point => point.Y > 1.15f).Min(point => new Vector2(point.X, point.Z).Length());
             Require(radius is > .46f and < .48f, "The opening should stay clear for the loader all the way down to the bed.");
             Require(Mathf.IsEqualApprox(corners.Max(point => point.Y), BeehiveCokeOven.HatchHeight),
                 "The top of the brickwork should meet the loader’s hands at the rim.");
@@ -63,7 +65,7 @@ internal static class CokeOvenChecks {
                         $"Both hands should meet the grips on the {skin}’s pan at frame {frame}.");
                     foreach (bool left in (System.ReadOnlySpan<bool>)[true, false]) {
                         var knee = root * rig.KneeJoint(left);
-                        Require(knee.Z < -.98f || knee.Y > .85f, $"The {skin}’s knee should clear the top step at frame {frame}.");
+                        Require(knee.Z < -1f || knee.Y > 1.48f, $"The {skin}’s knee should clear the top step at frame {frame}.");
                     }
                 }
             } finally { rig.Root.Free(); }
@@ -87,7 +89,7 @@ internal static class CokeOvenChecks {
                 }
                 previous = now;
             }
-            Require(crossed > last && previous.Origin.Y < .42f, $"Piece {piece} should cross the hatch in turn and reach the recessed bed.");
+            Require(crossed > last && previous.Origin.Y < .2f, $"Piece {piece} should cross the hatch in turn and reach the recessed bed.");
             last = crossed;
         }
     }
@@ -152,7 +154,8 @@ internal static class CokeOvenChecks {
                 "A build command cannot bypass a locked plan.");
             var oven = Oven(world, turn * (Mathf.Pi / 2));
             var exit = BeehiveCokeOven.Stand(oven);
-            Require(!world.CanStand(oven.Pos) && world.CanStandDry(exit), "The dome should block walking and leave the loading stand clear.");
+            Require(!world.CanStand(oven.Pos.Lerp(exit, .86f)) && world.CanStandDry(exit),
+                "The dome and its steps should block walking and leave the loading stand clear.");
             Give(world, data.Buildings[ThingKind.Chest].Cost);
             Vector2 blocking = exit + (exit - oven.Pos).Normalized() * .76f;
             world.Player = blocking + Vector2.Right * 2;
@@ -161,13 +164,29 @@ internal static class CokeOvenChecks {
         }
     }
 
+    private static void CheckTheOvenLeavesEveryoneAndTheArrivalPointClear(GameData data) {
+        const ThingKind kind = ThingKind.BeehiveCokeOven;
+        var world = EmptyWorld(data);
+        LearnOvenPlan(world);
+        Give(world, data.Buildings[kind].Cost);
+        world.Player = OvenSite + Vector2.Left * 3;
+        Require(world.Construction.PlacementBlock(kind, OvenSite) == null, "The whole site should start clear.");
+        Require(world.Construction.Build(kind, Terrain.Spawn + Vector2.Up * 2) == null, "The steps must leave the arrival point clear.");
+        world.Player = OvenSite + Vector2.Down * 2;
+        Require(world.Construction.Build(kind, OvenSite) == null, "The steps must not trap the builder.");
+        AddWorker(world, world.Player);
+        world.Player = OvenSite + Vector2.Left * 3;
+        Require(world.Construction.Build(kind, OvenSite) == null, "The steps must not trap a worker.");
+        Require(world.Backpack["stone_brick"] == 24 && world.Backpack["iron_bar"] == 4, "Blocked placement should spend no materials.");
+    }
+
     private static void CheckTheOvenUsesTheSettlementsOwnedLand(GameData data) {
         const ThingKind kind = ThingKind.BeehiveCokeOven;
         var world = EmptyWorld(data);
         LearnOvenPlan(world);
         Give(world, data.Buildings[kind].Cost);
         SetCoins(world, 5_000);
-        world.Player = BadlandsTerrain.Point(9, 35);
+        world.Player = BadlandsTerrain.Point(8, 36);
         world.Look();
         var site = BadlandsTerrain.Point(10, 33).Round();
 
@@ -182,8 +201,8 @@ internal static class CokeOvenChecks {
 
     private static void CheckLargeStructuresLeaveTheOvenLoadingStandClear() {
         const ThingKind kind = ThingKind.BeehiveCokeOven;
-        var workshop = new Vector2(0, -WorkshopSite.HalfLength - 1.6f);
-        var pier = new Vector2(0, -3.7f);
+        var workshop = new Vector2(0, -WorkshopSite.HalfLength - 2.5f);
+        var pier = new Vector2(0, -4.6f);
         Require(WorkshopSite.Overlaps(Vector2.Zero, 0, kind, workshop, 0)
             && !WorkshopSite.Overlaps(Vector2.Zero, 0, kind, workshop, Mathf.Pi),
             "A Workshop must leave room for the loading stand as well as the dome.");
@@ -207,6 +226,25 @@ internal static class CokeOvenChecks {
         Require(world.Find(chest.Id)?.Inventory["coal"] == 4 && loaded.Tier == WorkerTier.Motivated
             && World.HasDuty(loaded, chest.Id, JobKind.Haul), "Existing items, worker tiers and jobs should survive the read.");
         Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden, "Existing saves should start with Metalworking locked.");
+    }
+
+    private static void CheckSixSecondLoadStartsTheBatchAtThePour(GameData data) {
+        var world = EmptyWorld(data);
+        var oven = Oven(world);
+        world.Player = BeehiveCokeOven.Stand(oven);
+        LoadCoal(world, oven);
+        world.CokeOven.Load(oven);
+        SafeTick(world, 3);
+        Require(!oven.Processing && oven.Inventory["coal"] == 4, "The pan should still hold all four Coal on the climb.");
+        SafeTick(world, 2.9f);
+        Require(oven.Processing && oven.Inventory["coal"] == 0 && oven.CokeOvenLoading != null,
+            "The batch should already be running while the loader steps back down.");
+        SafeTick(world, .2f);
+        Require(oven.CokeOvenLoading == null, "The loader should finish the descent after six seconds.");
+        SafeTick(world, 23.5f - oven.Progress);
+        Require(oven.Inventory["coke"] == 0, "The batch should still be firing half a second before it finishes.");
+        SafeTick(world, .75f);
+        Require(oven.Inventory["coke"] == 3, "The batch should finish 24 seconds after the pour.");
     }
 
     private static void CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence(GameData data) {
@@ -325,7 +363,7 @@ internal static class CokeOvenChecks {
         world.Player = BeehiveCokeOven.Stand(oven);
         LoadCoal(world, oven, 8);
         world.CokeOven.Load(oven);
-        SafeTick(world, 3, until: () => oven.Processing);
+        SafeTick(world, 4, until: () => oven.Processing);
         Require(oven.CokeOvenLoading is { Progress: >= BeehiveCokeOven.PourAt } && oven.Inventory["coal"] == 4,
             "Save after one load has tipped through the hatch.");
 
@@ -349,12 +387,15 @@ internal static class CokeOvenChecks {
         LoadCoal(world, oven);
         world.CokeOven.Load(oven);
         WaitForLoading(world, oven);
+        // The smaller oven put its loading stand 1.57 m from the center.
+        world.Player = oven.ToWorld(new Vector2(0, 1.57f));
         world.Deserialize(SaveWithoutPlayerLoadLink(world, "owner"));
         world.Vacate();
         world.Arrive("owner", 42);
         oven = world.Find(oven.Id)!;
         SafeTick(world, .25f);
-        Require(oven.CokeOvenLoading is { OperatorId: 42 }, "A legacy save should resume its uniquely identifiable loader.");
+        Require(world.Player == BeehiveCokeOven.Stand(oven) && oven.CokeOvenLoading is { OperatorId: 42 },
+            "A legacy save should resume its uniquely identifiable loader at the new steps.");
     }
 
     private static void CheckStartingANewLoadDiscardsAnAbsentPlayersProgress(GameData data) {

@@ -12,7 +12,7 @@ internal sealed class CokeOvenPan {
 
     internal CokeOvenPan(Node3D parent) {
         Root = ModelKit.Pivot(parent, Vector3.Zero);
-        pan = BeehiveCokeOvenProp.CreatePan(Root);
+        pan = BeehiveCokeOvenProp.EmptyPan(Root);
         for (int i = 0; i < pieces.Length; i++)
             pieces[i] = ModelKit.Add(Root, Lump, NatureShape.CoalRock, Vector3.Zero);
     }
@@ -24,7 +24,7 @@ internal sealed class CokeOvenPan {
         pan.Transform = panPose;
         for (int i = 0; i < pieces.Length; i++) {
             var piece = CokeOvenMotion.Coal(i, panPose, sincePour);
-            pieces[i].Visible = piece.Origin.Y > .405f;
+            pieces[i].Visible = piece.Origin.Y > .15f;
             if (pieces[i].Visible) pieces[i].Transform = piece.ScaledLocal(Size);
         }
     }

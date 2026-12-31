@@ -1142,6 +1142,8 @@ public sealed partial class World {
         if (t.Kind == ThingKind.Tent) return Tent.NearPost(p - t.Pos);
         if (t.Kind == ThingKind.SulfurQuarry) return ChopChopMeow.SulfurQuarry.Blocks(t, p, leaving);
         if (t.Kind == ThingKind.SawingStation) return SawingStation.Blocks(t, p, leaving);
+        // A walker saved next to a smaller oven can still step out of the enlarged footprint.
+        if (t.Kind == ThingKind.BeehiveCokeOven && leaving is Vector2 start && t.Pos.DistanceSquaredTo(start) < t.Pos.DistanceSquaredTo(p)) return false;
         if (t.Pos.DistanceTo(p) < Footprint(t.Kind)) return true;
         if (t.Kind != ThingKind.Reinforced) return false;
         var center = t.ToWorld(BellowsFootprintOffset);
@@ -4013,6 +4015,7 @@ public sealed partial class World {
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var station in loaded.Things.Of(ThingKind.SawingStation)) SawingStation.ResetCrew(station);
         Tunnel.ClearEmbeddedActors();
+        CokeOven.ClearOldSteps();
         foreach (var p in loaded.Absent.Values) {
             TidyHotbar(p); Piers.Release(p); p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;
         }

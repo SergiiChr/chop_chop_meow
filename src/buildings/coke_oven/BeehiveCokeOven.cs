@@ -9,9 +9,9 @@ internal sealed class BeehiveCokeOven(World world) {
     internal const string Coal = "coal";
     internal const string FallCue = "fall_through_hatch", FallSound = "beehive_coke_oven_fall";
     internal const int CoalPerBatch = 4, CokePerBatch = 3;
-    internal const float BatchSeconds = 24, LoadingSeconds = 3.2f, PourAt = .56f;
-    internal const float Footprint = 1.37f, HatchHeight = .99f;
-    internal static readonly Vector2 LoadingStand = new(0, 1.57f);
+    internal const float BatchSeconds = 24, LoadingSeconds = 6, PourAt = .56f;
+    internal const float Footprint = 2.24f, HatchHeight = 1.62f;
+    internal static readonly Vector2 LoadingStand = new(0, 2.47f);
     private const float StandReach = .2f;
     private const int FallOdds = 500;
 
@@ -122,7 +122,7 @@ internal sealed class BeehiveCokeOven(World world) {
                 // Early oven saves held only the peer ID. Reuse it only when it identifies a single player at the steps.
                 foreach (var player in save.Absent.Values) {
                     if (player.Id != load.OperatorId || player.LoadingCokeOvenId != 0 || player.CaveFloor != null ||
-                        player.Sheltered != 0 || player.BoatId != 0 || !AtStand(oven, player.Pos)) continue;
+                        player.Sheltered != 0 || player.BoatId != 0 || !AtStand(oven, player.Pos) && !AtOldSteps(oven, player.Pos)) continue;
                     if (owner != null) { owner = null; break; }
                     owner = player;
                 }
@@ -131,6 +131,25 @@ internal sealed class BeehiveCokeOven(World world) {
             oven.CokeOvenLoading = owner == null ? null : load with { OperatorId = 0 };
         }
         return owners.Count == 0;
+    }
+
+    private static bool AtOldSteps(Thing oven, Vector2 at) => at.DistanceTo(oven.ToWorld(new Vector2(0, 1.57f))) <= StandReach;
+
+    /// <summary>The old loading stand lies inside the larger dome. Move people saved there to the foot of the new steps.</summary>
+    internal void ClearOldSteps() {
+        foreach (var oven in world.ThingsOf(ThingKind.BeehiveCokeOven)) {
+            var stand = Stand(oven);
+            if (!world.CanStandDry(stand)) continue;
+            foreach (var player in world.S.Absent.Values)
+                if (player.CaveFloor == null && player.Sheltered == 0 && player.BoatId == 0 && AtOldSteps(oven, player.Pos))
+                    player.Pos = stand;
+            foreach (var worker in world.Workers) {
+                if (worker.Passage != Passage.None || !AtOldSteps(oven, worker.Pos)) continue;
+                worker.Pos = stand;
+                worker.Route.Clear();
+                worker.RouteRetry = 0;
+            }
+        }
     }
 
     /// <summary>Tips one load in. A worker who slips loses the load and never makes Coke.</summary>

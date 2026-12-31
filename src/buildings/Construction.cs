@@ -119,6 +119,15 @@ public sealed class Construction(World world) {
         if (!digging && TooFar(p) is string far) return far;
         if (!tent && (Terrain.Spawn.DistanceTo(p) < 1.2f || !digging && world.Player.DistanceTo(p) < 1.2f))
             return "Leave your feet and the arrival point clear.";
+        if (kind == ThingKind.BeehiveCokeOven) {
+            const float keep = BeehiveCokeOven.Footprint + CaveMap.BodyRadius;
+            if (Terrain.Spawn.DistanceTo(p) < keep) return "Leave the arrival point clear.";
+            foreach (var person in world.S.Players)
+                if (person.CaveFloor == null && person.Pos.DistanceTo(p) < keep) return "Leave room for everyone to step clear of the oven.";
+            foreach (var worker in world.Workers)
+                if (worker.Passage is Passage.None or Passage.ToLanding && worker.Pos.DistanceTo(p) < keep)
+                    return "Leave room for everyone to step clear of the oven.";
+        }
         if (kind == ThingKind.Reinforced) {
             var bellows = p + World.BellowsFootprintOffset.Rotated(rotation);
             float keep = World.BellowsFootprintRadius + CaveMap.BodyRadius;

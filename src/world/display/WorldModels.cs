@@ -449,7 +449,7 @@ public static class WorldModels {
         ThingKind.CaveAshes => [new Hit(.7f, 0, .5f)],
         ThingKind.Water => new[] { new Hit(1.2f, 0, .5f) },
         ThingKind.Furnace => new[] { new Hit(.72f, 0, 1.15f) },
-        ThingKind.BeehiveCokeOven => [new Hit(1.06f, 0, .68f), new Hit(.64f, .68f, BeehiveCokeOven.HatchHeight)],
+        ThingKind.BeehiveCokeOven => [new Hit(1.75f, 0, .72f), new Hit(1.33f, .72f, 1.23f), new Hit(.86f, 1.23f, BeehiveCokeOven.HatchHeight)],
         ThingKind.Reinforced => new[] { new Hit(.95f, 0, 1.45f) },
         ThingKind.Hut => new[] { new Hit(1.6f, 0, 3.4f) },
         ThingKind.Barrel => new[] { new Hit(.34f, 0, VesselShape.BarrelHeight) },

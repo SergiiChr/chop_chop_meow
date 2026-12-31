@@ -2167,7 +2167,9 @@ The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the step
 Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
 Haulers use the rotated loading stand when they bring Coal, collect Coke or return a load to the oven.
 The saved and networked `CokeOvenLoading` tracks progress and identifies the loader for animation.
-The loader lifts the pan from a step, carries it up with both hands and tips it over the hatch.
+Placement reserves a radius of 2.24 m for the dome, door and steps. The loading stand lies 2.47 m from the center.
+The loader lifts the pan from the second step, climbs six steps with both hands on the grips, tips it over the hatch and backs down.
+The whole action takes six seconds at normal work speed. The 24-second batch starts at the pour.
 Four pieces of Coal slide off in turn. Each tumbles into the oven even if the loader leaves after the pour.
 A manual load belongs to the saved player who started it, even when they return with a new network peer ID.
 The first loading tick can include the guest's arrival at the steps. Movement after that interrupts the load.

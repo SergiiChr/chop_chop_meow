@@ -10,7 +10,7 @@ internal static class CokeOvenReview {
             return;
         }
         Vector2 at = Terrain.Spawn + new Vector2(1, -3);
-        world.S.Things.RemoveAll(t => t.Pos.DistanceSquaredTo(at) < 36);
+        world.S.Things.RemoveAll(t => t.Pos.DistanceSquaredTo(at) < 36 || t.Kind == ThingKind.Tree && t.Pos.DistanceSquaredTo(at) < 100);
         world.S.Time = world.Data.DaySeconds * .22f;
         world.Player = at + new Vector2(2.9f, 2.5f);
         if (mode == "map") {
@@ -55,7 +55,7 @@ internal static class CokeOvenReview {
         }
         world.Look();
         view.CameraOn = at + new Vector2(0, .16f);
-        view.Zoom = Launch.Number("--zoom", 3.2f);
+        view.Zoom = Launch.Number("--zoom", 2.05f);
         if (mode is "player" or "resume" || Launch.Has("--panel")) panel.Select(oven);
         if (Launch.Has("--hide-ui")) ui.Hide();
     }
