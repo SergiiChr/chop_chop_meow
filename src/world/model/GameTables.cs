@@ -5,6 +5,7 @@ namespace ChopChopMeow;
 
 /// <summary>The game's items, buildings, recipes, trade and work values, in the order the menus show them.</summary>
 public sealed partial class GameData {
+    internal const string SteelBarColor = "7fb4d6";
     internal Dictionary<string, CastingPattern> Castings { get; } = new() {
         [IndustrialCokeFurnace.Beam] = new(SteelBars: 6, Coke: 1, MeltSeconds: 14, HeavyPart: ThingKind.SteelBeam),
     };
@@ -73,7 +74,7 @@ public sealed partial class GameData {
         [IndustrialCokeFurnace.Waste] = new() { Name = "Steel waste", Color = "51565b", Description = "A cooled lump from an Industrial coke furnace spill." },
         [BeehiveCokeOven.Coke] = new() { Name = "Coke", Color = "5a585e", Description = "Fuel made from Coal in a Beehive coke oven." },
         ["iron_bar"] = new() { Name = "Iron bar", Color = "8a908f" },
-        ["steel_bar"] = new() { Name = "Steel bar", Color = "7fb4d6" },
+        ["steel_bar"] = new() { Name = "Steel bar", Color = SteelBarColor },
         ["steel_parts"] = new() { Name = "Steel parts", Color = "b5d8e4" },
         ["steel_sheet"] = new() { Name = "Steel sheet", Color = "9cc4dc" },
         ["wood_hammer"] = new() { Name = "Wooden mallet", Color = "b98552", Tool = "hammer" },

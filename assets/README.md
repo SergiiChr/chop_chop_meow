@@ -267,7 +267,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
 - `src/buildings/industrial_coke_furnace/display/` — the Industrial coke furnace has a steel frame around staggered brickwork, a folded hood, a banded flue and a braced ladle on a shared bed with the mold.
-  The refill pan rests on the chute. The operator takes the grips, lifts and tips the pan, then sets it down before letting go. Steel bars and Coke slide into the chamber.
+  The refill pan hinges at the opening. It holds up to six Steel bars in two layers of three, each the same 0.50 m ingot as in a stockpile. Coke feeds from the bin under the front edge.
+  The operator takes the side grip with both hands and tips the pan. The pairs of bars slide through the opening in succession, then the Coke follows. The pan rests on the bin again before the operator lets go.
   `CastingMotion` draws the steel traveling from the tap to the ladle and over its lip. `LadlePool` keeps the surface level.
   The casting spreads from the landing point and cools into the same beam the carriers lift. A defective casting returns to the chamber in two pieces on the sliding mold.
   A spill spreads and cools into Steel waste on the ground.

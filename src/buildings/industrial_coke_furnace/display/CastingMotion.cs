@@ -6,7 +6,8 @@ namespace ChopChopMeow;
 
 /// <summary>Follows a charge from the loading pan to the ladle, then into the mold or onto the ground.</summary>
 internal sealed class CastingMotion {
-    private float cokeTravel, barTravel;
+    private readonly float[] barTravel = new float[Lanes * 2];
+    private float cokeTravel;
     private CastingPhase? lastPhase;
     private float progress, release;
     private CastingOutcome outcome;
@@ -45,29 +46,43 @@ internal sealed class CastingMotion {
     }
 
     internal static Transform3D PanAt(float refill) {
-        float lift = Stroke(refill, .26f, .46f, .66f, .80f);
-        float tip = Stroke(refill, .4f, .60f, .65f, .77f);
-        var at = new Vector3(-.812f + .14f * lift, .843f + .18f * lift, .194f);
-        return new Transform3D(new Basis(Vector3.Up, Mathf.Pi / 2) * new Basis(Vector3.Right, .244f + .69f * tip), at);
+        var tilt = new Basis(Vector3.Right, -.57f * Stroke(refill, .26f, .52f, .70f, .84f));
+        return new Transform3D(tilt, PanHinge + tilt * (Vector3.Back * .325f));
     }
 
     private void Load(IndustrialCokeFurnaceProp prop, Thing furnace, float refill, float remelt, float dt, bool watched, float held) {
         var pan = PanAt(refill);
         if (held < 1) pan = PanAt(0).InterpolateWith(pan, held);
         prop.Pan.Transform = pan;
-        Feed(prop.PanBars, ref barTravel, furnace.Inventory[SteelBar] > 0, Mathf.SmoothStep(.46f, .64f, refill));
-        Feed(prop.PanCoke, ref cokeTravel, furnace.Inventory[BeehiveCokeOven.Coke] > 0,
-            Mathf.SmoothStep(.51f, .69f, refill) + Mathf.SmoothStep(.28f, .46f, remelt));
+        // Only stage the next charge when the furnace is free. A remelt takes Coke and the broken casting.
+        var phase = furnace.Casting?.Phase;
+        bool loading = phase is null or CastingPhase.Refilling;
+        int count = loading ? furnace.Inventory[SteelBar] : 0;
+        bool any = false;
+        for (int i = 0; i < prop.Bars.Length; i++) {
+            int lane = i % Lanes;
+            float start = .375f + .048f * lane;
+            // Each upper bar travels with its support until both are inside the opening.
+            float travel = barTravel[i] = Feed(barTravel[i], i < count, Mathf.SmoothStep(start, start + .17f, refill));
+            var bar = prop.Bars[i];
+            bar.Visible = travel < 1;
+            if (!bar.Visible) continue;
+            any = true;
+            bar.Position = new Vector3((lane - 1) * .155f, (i / Lanes + .5f) * BarHeight, -.062f - .56f * travel);
+        }
+        prop.PanBars.Visible = any;
+        bool fuel = (loading || phase is CastingPhase.Defective or CastingPhase.Remelting) && furnace.Inventory[BeehiveCokeOven.Coke] > 0;
+        float slide = Mathf.SmoothStep(.53f, .70f, refill) + Mathf.SmoothStep(.28f, .46f, remelt);
+        cokeTravel = Feed(cokeTravel, fuel, slide);
+        prop.PanCoke.Visible = cokeTravel < 1;
+        // Fresh Coke comes up from the bin under the front edge, clear of the bars already on the pan.
+        var feed = slide > 0 || held < 1 ? Vector3.Forward * .67f : Vector3.Down * .11f;
+        prop.PanCoke.Position = new Vector3(0, -.006f, .25f) + feed * cokeTravel;
 
-        void Feed(Node3D stock, ref float travel, bool loaded, float slide) {
-            // A newly stocked charge comes out of the side of the chamber onto the docked pan.
-            if (slide > 0 && held == 1) travel = slide;
-            else travel = watched ? Mathf.MoveToward(travel, loaded ? 0 : 1, dt * 2.4f) : loaded ? 0 : 1;
-            stock.Visible = travel < 1;
-            if (!stock.Visible) return;
-            var edge = pan * (Vector3.Back * (.215f * Mathf.SmoothStep(0, .51f, travel)));
-            var chute = new Vector3(-.565f, .706f, -.24f);
-            stock.Transform = new Transform3D(pan.Basis, edge.Lerp(chute, Mathf.SmoothStep(.45f, 1, travel)));
+        float Feed(float previous, bool loaded, float slide) {
+            if (loaded && slide > 0 && held == 1) return slide;
+            float target = loaded ? 0 : 1;
+            return watched ? Mathf.MoveToward(previous, target, dt * 2.4f) : target;
         }
     }
 

@@ -13,6 +13,7 @@ internal static class IndustrialCokeFurnaceChecks {
         Test(CheckHaulerCannotCollectCokeThroughAnObstruction, data);
         Test(CheckFatalSpillNamesTheBurnAndLeavesARecoveryBox, data);
         Test(CheckFurnacePlacementLeavesRoomForTheMoldAndTwoCarriers, data);
+        Test(CheckThePanHoldsOneWholeIngotPerSteelBar, data);
         Test(CheckTheChargeTravelsFromPanToMold, data);
         Test(CheckTheOperatorWalksAroundTheLadleAndMold, data);
         Test(CheckTheWorkerWalksClearOfTheMoldDuringMelting, data);
@@ -170,10 +171,31 @@ internal static class IndustrialCokeFurnaceChecks {
         Require(waited && furnace.Casting?.Phase == CastingPhase.Pouring, "The worker should reach the waiting spot and come back to pour.");
     }
 
+    private static void CheckThePanHoldsOneWholeIngotPerSteelBar(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Sound);
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            int charge = world.CokeFurnace.Pattern(furnace).SteelBars;
+            var bars = ModelSteps.AllMeshes(prop.PanBars);
+            for (int count = 1; count <= charge; count++) {
+                furnace.Inventory.Add(IndustrialCokeFurnace.SteelBar, 1);
+                prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 0, false);
+                var loaded = bars.Where(bar => bar.Visible).ToArray();
+                Require(prop.PanBars.Visible && loaded.Length == count, $"Steel bars on the pan should match the {count} in inventory. Found {loaded.Length}.");
+                foreach (var bar in loaded) {
+                    var size = (bar.Transform * bar.Mesh.GetAabb()).Size;
+                    Require(bar.Mesh == IngotShape.Mesh && Mathf.IsEqualApprox(Mathf.Max(size.X, size.Z), .5f),
+                        "The pan should hold the same full-length ingots as a stockpile.");
+                }
+            }
+        } finally { prop.Root.Free(); }
+    }
+
     private static void CheckTheChargeTravelsFromPanToMold(GameData data) {
         var world = EmptyWorld(data);
         var furnace = Furnace(world, CastingOutcome.Sound);
-        StockFurnace(world, furnace);
+        StockFurnace(world, furnace, coke: 2);
         var prop = new IndustrialCokeFurnaceProp();
         try {
             prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 0, false);
@@ -182,7 +204,9 @@ internal static class IndustrialCokeFurnaceChecks {
             Start(world, furnace, CastingAction.Refill);
             var previous = dock.Origin;
             float heat = 0;
-            bool lifted = false;
+            bool lifted = false, feeding = false;
+            var bars = ModelSteps.AllMeshes(prop.PanBars);
+            var last = bars.Select(bar => bar.Position).ToArray();
             for (int frame = 0; frame < 210; frame++) {
                 world.Tick(1f / 60);
                 prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 1f / 60, true);
@@ -192,9 +216,23 @@ internal static class IndustrialCokeFurnaceChecks {
                 Require(prop.Pan.Visible && previous.DistanceTo(prop.Pan.Position) < .025f, "The pan must stay in view as it lifts, tips and returns.");
                 previous = prop.Pan.Position;
                 lifted |= previous.Y > dock.Origin.Y + .12f;
+                int visible = 0;
+                for (int i = 0; i < bars.Count; i++) {
+                    var bar = bars[i];
+                    if (bar.Visible) {
+                        visible++;
+                        Require(bar.Position.DistanceTo(last[i]) < .04f, "A Steel bar should slide down the pan without jumping.");
+                        last[i] = bar.Position;
+                    } else {
+                        var tail = prop.Pan.Transform * (last[i] + Vector3.Back * .25f);
+                        Require(tail.Z <= IndustrialCokeFurnaceProp.PanHinge.Z, "A whole Steel bar should clear the opening before leaving view.");
+                    }
+                }
+                feeding |= visible > 0 && visible < bars.Count;
             }
-            Require(heat == 1 && lifted && prop.Pan.Transform.IsEqualApprox(dock) && !prop.PanBars.Visible && !prop.PanCoke.Visible,
+            Require(feeding && heat == 1 && lifted && prop.Pan.Transform.IsEqualApprox(dock) && !prop.PanBars.Visible && !prop.PanCoke.Visible,
                 "The empty pan should be back on the same guides before the operator lets go.");
+            Require(furnace.Inventory[BeehiveCokeOven.Coke] == 1, "Spare Coke should stay in storage during melting.");
             ReachPour(world, furnace);
             Start(world, furnace, CastingAction.Pour);
             bool falling = false, reached = false;

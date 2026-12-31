@@ -55,6 +55,8 @@ internal static class IndustrialCokeFurnaceShape {
                     float start = -half + width * (i - .5f * (row % 2));
                     float left = Mathf.Max(-half, start) + .004f, right = Mathf.Min(half, start + width) - .004f;
                     if (right <= left) continue;
+                    // The full-width steel plate around the return opening covers these courses.
+                    if (side == 0 && y >= .292f && y + .113f <= .632f) continue;
                     var tint = shades[(3 * row + i * 2 + side) % shades.Length];
                     Quad(s, At(left, y), At(left, y + .113f), At(right, y + .113f), At(right, y), normal, tint);
                 }

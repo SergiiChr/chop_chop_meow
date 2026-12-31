@@ -12,11 +12,18 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     private static readonly StandardMaterial3D Mortar = Stone("4e3d36", .98f), Firebrick = Stone("916953", .97f);
     private static readonly StandardMaterial3D Iron = Worn("494746"), Rim = Worn("a09a92");
     private static readonly StandardMaterial3D Plate = Worn("65696d"), Strap = Worn("77655a");
-    private static readonly CylinderMesh Bearing = new() { TopRadius = .133f, BottomRadius = .133f, Height = .092f, RadialSegments = 8, Rings = 0 };
-    private static readonly CylinderMesh Collar = new() { TopRadius = .073f, BottomRadius = .073f, Height = .045f, RadialSegments = 8, Rings = 0 };
+    private static readonly CylinderMesh Bearing = new() { TopRadius = .133f, BottomRadius = .133f, Height = .092f, RadialSegments = 6, Rings = 0 };
+    private static readonly CylinderMesh Collar = new() { TopRadius = .073f, BottomRadius = .073f, Height = .045f, RadialSegments = 6, Rings = 0 };
+    private static readonly CylinderMesh Axle = new() { TopRadius = .032f, BottomRadius = .032f, Height = 1, RadialSegments = 7, Rings = 0, CapTop = false, CapBottom = false };
+    private static readonly CylinderMesh Flow = new() { TopRadius = .031f, BottomRadius = .024f, Height = 1, RadialSegments = 6, Rings = 0 };
     private static readonly HeavyLoad BeamSize = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
 
     internal readonly Node3D Pan, PanCoke, PanBars, Ladle, FilledMold, Defective, ReturnLever, ReturnTray, WasteOnGround;
+    internal const int Lanes = 3;
+    internal readonly MeshInstance3D[] Bars = new MeshInstance3D[Lanes * 2];
+    internal static readonly Vector3 PanHinge = new(-.715f, .855f, .05f), PanGrip = new(-.285f, .042f, -.092f);
+    internal static readonly float BarScale = IngotShape.Length / IngotShape.Mesh.GetAabb().Size.X;
+    internal static readonly float BarHeight = IngotShape.Mesh.GetAabb().Size.Y * BarScale;
     internal readonly Node3D[] Halves = new Node3D[2];
     internal readonly StandardMaterial3D CastingSteel = CoolingMetal(HeavyCarryProp.BeamSteel), SpillSteel = CoolingMetal(Ash);
     internal readonly CastingMotion Motion = new();
@@ -60,13 +67,13 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         Box(Body, new(1.51f, .34f, .14f), new(0, .462f, .019f), Iron);
         Box(Body, new(1.45f, .233f, .04f), new(0, .469f, .084f), BeehiveCokeOvenShape.Soot);
 
-        // A sloping hopper feeds through the left cheek. Its rim stays below the tipping pan.
-        Box(Body, new(.198f, .34f, .445f), new(-.575f, .589f, .17f), Iron);
-        Box(Body, new(.048f, .721f, .049f), new(-.821f, .393f, .04f), Strap);
-        Box(Body, new(.048f, .721f, .049f), new(-.821f, .393f, .364f), Strap);
-        Box(Body, new(.45f, .04f, .436f), new(-.715f, .758f, .194f), Plate, new(0, 0, -14));
+        // A reinforced opening takes three pairs of full-length bars. The pan tips about its sill.
+        Box(Body, new(.552f, .74f, .7f), new(-.715f, .86f, -.306f), Iron);
+        Box(Body, new(.486f, .38f, .012f), new(-.715f, 1.02f, .046f), BeehiveCokeOvenShape.Soot);
+        Box(Body, new(.54f, .056f, .063f), PanHinge + Vector3.Down * .037f, Rim);
+        Box(Body, new(.50f, .123f, .159f), new(-.715f, .76f, .62f), Plate);
         for (int side = -1; side <= 1; side += 2)
-            Box(Body, new(.455f, .104f, .021f), new(-.703f, .793f, .194f + side * .215f), Rim, new(0, 0, -14));
+            Box(Body, new(.053f, .76f, .053f), new(-.715f + side * .216f, .402f, .61f), Strap);
         ReturnLever = Pivot(Body, LeverPivot);
         Box(ReturnLever, new(.31f, .049f, .05f), ReturnGrip * .5f, Rim);
         Box(ReturnLever, new(.038f, .038f, .355f), ReturnGrip, Strap);
@@ -78,12 +85,12 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         LipFlow.Hide();
         TapFlow = Box(Body, new(.117f, .022f, .24f), new(0, 1.049f, .15f), Molten, new(5, 0, 0));
         TapFlow.Hide();
-        Cylinder(Ladle, .032f, .032f, .718f, new(.602f, 0, 0), Rim, Across, 7);
-        Cylinder(Ladle, .032f, .032f, .224f, new(-.355f, 0, 0), Rim, Across, 7);
+        Add(Ladle, Axle, Rim, new(.602f, 0, 0), Across, new(1, .718f, 1));
+        Add(Ladle, Axle, Rim, new(-.355f, 0, 0), Across, new(1, .224f, 1));
         Box(Ladle, new(.043f, .047f, .71f), new(.93f, 0, -.325f), Plate);
         Box(Ladle, new(.048f, .048f, .37f), PourGrip, Wood("805b40"));
         Box(Ladle, new(.035f, .061f, .061f), new(.96f, 0, 0), Strap, new(45, 0, 0));
-        Stream = Cylinder(Body, .024f, .031f, 1, Vector3.Zero, Molten, Vector3.Zero, 7);
+        Stream = Add(Body, Flow, Molten, Vector3.Zero);
         Stream.Hide();
 
         ReturnTray = Pivot(Body, MoldSurface);
@@ -101,13 +108,18 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         HeavyCarryProp.BuildBeam(FilledMold, BeamSize, CastingSteel);
         FilledMold.Hide();
 
-        Pan = BeehiveCokeOvenProp.EmptyPan(Body);
+        Pan = Pivot(Body, Vector3.Zero);
         Pan.Transform = CastingMotion.PanAt(0);
-        PanCoke = Pivot(Body, Vector3.Zero);
-        PanBars = Pivot(Body, Vector3.Zero);
-        Add(PanCoke, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, new Vector3(-.056f, .043f, .01f), scale: Vector3.One * .62f);
-        for (int i = 0; i < 3; i++)
-            Box(PanBars, new Vector3(.16f, .027f, .052f), new Vector3(.05f, .037f, i * .067f - .05f), Rim);
+        Box(Pan, new(.49f, .033f, .65f), new(0, -.0165f, 0), Plate);
+        for (int side = -1; side <= 1; side += 2)
+            Box(Pan, new(.018f, .086f, .65f), new(side * .245f, .026f, 0), Iron);
+        Box(Pan, new(.50f, .066f, .022f), new(0, .025f, .314f), Rim);
+        Box(Pan, new(.074f, .046f, .385f), PanGrip, Strap);
+        PanCoke = Add(Pan, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, Vector3.Zero, scale: new(.75f, .72f, .42f));
+        PanBars = Pivot(Pan, Vector3.Zero);
+        var steel = ModelKit.Metal(GameData.SteelBarColor, .45f, .35f);
+        for (int i = 0; i < Bars.Length; i++)
+            Bars[i] = Add(PanBars, IngotShape.Mesh, steel, Vector3.Zero, new(0, 90, 0), Vector3.One * BarScale);
         PanCoke.Hide();
         PanBars.Hide();
         Defective = Pivot(ReturnTray, Vector3.Zero);
@@ -169,7 +181,8 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         new(new(-.81f, 0, -1.27f), new(1.62f, 1.57f, 1.28f)),
         new(new(-.50f, 1.57f, -1.15f), new(1.19f, .31f, 1)),
         new(new(.26f, 1.88f, -.76f), new(.35f, Height - 1.88f, .35f)),
-        new(new(-.96f, .48f, 0), new(.52f, .42f, .43f)),
+        new(new(-.99f, .49f, -.66f), new(.55f, .74f, .71f)),
+        new(new(-1.03f, .77f, .05f), new(.57f, .15f, .65f)),
         new(new(-.5f, .56f, .01f), new(1, .42f, .79f)),
         new(new(-1.69f, 0, .73f), new(3.38f, .24f, .64f)),
         new(new(-.81f, 0, 0), new(1.62f, .09f, .73f)),

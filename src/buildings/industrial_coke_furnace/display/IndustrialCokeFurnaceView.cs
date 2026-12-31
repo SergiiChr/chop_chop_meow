@@ -17,7 +17,7 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
         bool remelting = run.Phase == CastingPhase.Remelting;
         var action = pouring ? CastingAction.Pour : remelting ? CastingAction.Remelt : CastingAction.Refill;
         float progress = furnace.Progress;
-        float release = pouring ? .86f : remelting ? .85f : .80f;
+        float release = pouring ? .86f : remelting ? .85f : .84f;
         float settle = CastingMotion.Stroke(progress, 0, .16f, release + .035f, 1);
         float reach = CastingMotion.Stroke(progress, .105f, .23f, release, .977f);
         var facing = pouring ? new Vector2(-.86f, .51f) : Vector2.Right;
@@ -28,12 +28,12 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
         // Leave the actor facing the station so the next step starts where the hands let go.
         if (settle == 1) { state.Yaw = yaw; state.Turning.Hold(yaw); }
 
-        float effort = pouring ? prop.Ladle.Rotation.X / .89f : remelting ? prop.ReturnLever.Rotation.Z / .25f : prop.Pan.Position.Y - .843f;
+        float effort = pouring ? prop.Ladle.Rotation.X / .89f : remelting ? prop.ReturnLever.Rotation.Z / .25f : prop.Pan.Position.Y - PanHinge.Y;
         float lean = remelting ? 24 : 13;
         var pose = ActorAnimation.OnFeet(new Pose(Lean: lean - effort * 3, Head: 9, Hips: (remelting ? .625f : .72f) + .028f * effort), .07f, -.08f);
         var handle = pouring ? prop.Ladle : remelting ? prop.ReturnLever : prop.Pan;
-        var grip = pouring ? PourGrip : remelting ? ReturnGrip : Vector3.Forward * .119f;
-        var offset = pouring ? Vector3.Back * .14f : remelting ? Vector3.Forward * .14f : Vector3.Right * .185f;
+        var grip = pouring ? PourGrip : remelting ? ReturnGrip : PanGrip;
+        var offset = pouring ? Vector3.Back * .14f : Vector3.Forward * .14f;
         var into = rig.Root.GlobalTransform.AffineInverse() * handle.GlobalTransform;
         rig.WorkAtGrips(Pose.Lerp(rig.ShownPose, pose, settle), settle, into * (grip + offset), into * (grip - offset), reach);
     }
@@ -42,9 +42,9 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
         if (incident.Kind != ThingKind.IndustrialCokeFurnace) return;
         bool spill = incident.Cue == SpillCue;
         var source = !spill && view.World.Find(incident.StationId) is Thing station
-            ? station.ToWorld(new Vector2(-.68f, .19f)) : incident.At;
+            ? station.ToWorld(new Vector2(PanHinge.X, PanHinge.Z + .04f)) : incident.At;
         float ground = view.World.WalkingHeight(source);
-        var at = WorldView.To3(source, ground + (spill ? .04f : .83f));
+        var at = WorldView.To3(source, ground + (spill ? .04f : PanHinge.Y + .11f));
         view.Burst(at, Molten, spill ? 35 : 23, spill ? 3.7f : 2.6f, .72f, 9.8f, .057f, floor: ground);
         view.Burst(at, Ash, 11, 1.5f, .85f, -1.5f, .11f, grow: .21f, floor: ground);
     }

@@ -1049,7 +1049,7 @@ A schematic building’s name and build cost appear in the Recipe map after the 
 ### Industrial coke furnace
 
 The Industrial coke furnace melts Steel bars with Coke and pours the molten steel into molds for large parts.
-For a Steel beam, stock six Steel bars and one Coke. Use **Refill furnace** to walk to the chute and tip in the charge.
+For a Steel beam, stock six Steel bars and one Coke. Each Steel bar appears on the pan as a whole ingot. Use **Refill furnace** to walk to the chute and tip in the charge.
 After it melts, use **Pour mold** to walk to the ladle and pour. Two ordinary carriers can then lift the finished Steel beam from the mold. Leave dry, open ground at both ends so they can carry it out.
 
 Give a worker **Work** to refill and pour, or **Haul** to stock the slots and take away Steel waste.

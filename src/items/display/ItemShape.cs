@@ -106,9 +106,9 @@ internal static class ItemShape {
         [BeehiveCokeOven.Coke] = new(f => Copy(f, BeehiveCokeOvenShape.CokePieces, Transform3D.Identity, Colors.White), BeehiveCokeOvenShape.Coke, .26f, Lay.Loose, .78f),
         ["charcoal"] = new(f => Copy(f, CharcoalShape.Briquette, Transform3D.Identity, Colors.White), CharcoalShape.Material, .32f, Lay.Loose, .8f),
         // Bars heap as six-packs: three lying side by side and three across them.
-        ["iron_bar"] = new(Ingots, Plain, .5f),
-        ["steel_bar"] = new(Ingots, Plain, .5f),
-        ["tin_bar"] = new(Ingots, Plain, .5f),
+        ["iron_bar"] = new(Ingots, Plain, IngotShape.Length),
+        ["steel_bar"] = new(Ingots, Plain, IngotShape.Length),
+        ["tin_bar"] = new(Ingots, Plain, IngotShape.Length),
         ["steel_axe"] = Held("steel_axe"),
         ["steel_pick"] = Held("steel_pick"),
         // The shovel's blade spans the other way from an axe's, so it lies on its back.
