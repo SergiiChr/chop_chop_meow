@@ -53,6 +53,7 @@ public partial class Game {
         await WarpAndWait(home);
     }
 
+    /// <summary>Follow the same miner and rock face from the strike through burial so a jump between the two is visible.</summary>
     private async Task CheckFallingRocksKillAndBuryTheMiner() {
         WorldSteps.RunUntilOnDutyFor(Hosted, 12);
         var start = Hosted.Player;
@@ -68,6 +69,9 @@ public partial class Game {
         MineCaveInSteps.SetCaveInRolls(Hosted, 0);
         await Until(() => view.PropOf(mine.Id) is { Shown: true } && world.Workers.Any(w => w.Id == miner.Id),
             "the miner and passage reaching the window", 3);
+        var tunnel = ((MineProp)view.PropOf(mine.Id)!).Passage;
+        var face = tunnel.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Single(m => m.Mesh == MineShape.WorkingFace);
+        var dugTo = face.GlobalPosition;
         int heard = sounds.Played;
         Hosted.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         await Until(() => miner.Health == 0 && world.Workers.All(w => w.Id != miner.Id)
@@ -84,8 +88,14 @@ public partial class Game {
         var at = new Vector2(rig.Root.GlobalPosition.X, rig.Root.GlobalPosition.Z);
         Require(passage.AtFace(at) && miner.Pos.DistanceTo(at) < .05f && rig.ShownPose.RaiseL > 90,
             $"the rock must hit the bracing miner at the original face. Saw {at} instead of {miner.Pos}, arm at {rig.ShownPose.RaiseL} degrees.");
+        var pieces = tunnel.FindChild("MineRubble", true, false).GetChildren().OfType<MeshInstance3D>().ToArray();
+        Require(pieces.All(p => !p.IsVisibleInTree() || p.GlobalPosition.Y > 1), "the floor must stay clear until the miner is struck");
         await Until(() => rig.Root.IsVisibleInTree() && rig.Head.GlobalPosition.Y < .46f, "the miner falling to the ground", 2);
         await Until(() => !GodotObject.IsInstanceValid(rig.Root) || !rig.Root.IsVisibleInTree(), "the rubble covering the fallen miner", 4);
+        await Until(() => !GodotObject.IsInstanceValid(rock), "the last stones settling", 6);
+        Require(face.GlobalPosition.DistanceTo(dugTo) <= .26f, "the roof must fall in place without sliding the excavated face toward the entrance");
+        Require(pieces.Any(p => p.IsVisibleInTree() && p.GlobalPosition.DistanceTo(WorldView.To3(at)) < .9f)
+            && pieces.Any(p => p.IsVisibleInTree() && p.GlobalPosition.Y > 1.2f), "rubble must stay on the floor at the impact and pile up above it");
         var body = world.ThingsOf(ThingKind.HumanCorpse).Single(t => t.HumanCorpse?.ActorId == miner.Id);
         var box = world.ThingsOf(ThingKind.Grave).Single(t => t.HumanCorpseId == body.Id);
         Require(view.PropOf(body.Id)?.Shown != true && view.PropOf(box.Id)?.Shown != true, "the body and recovery box must stay under the rubble");

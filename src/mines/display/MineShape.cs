@@ -149,6 +149,19 @@ internal static class MineShape {
         return s.Commit();
     }
 
+    /// <summary>A broken piece of the roof with a few large fracture planes.</summary>
+    internal static (Mesh Mesh, Vector3[] Points) Rubble(int variant) {
+        using var mesh = Begin();
+        var (points, triangles) = NatureShape.Shape(Vector3.Zero, Vector3.One, 0, 217 + variant * 7, 3, .24f, .12f, -2, 2);
+        for (int i = 0; i < triangles.Count; i += 3) {
+            var a = points[triangles[i]];
+            var b = points[triangles[i + 1]];
+            var c = points[triangles[i + 2]];
+            Triangle(mesh, a, b, c, a + b + c, "ffffff");
+        }
+        return (mesh.Commit(), points);
+    }
+
     private static ArrayMesh BuildPortal() {
         var s = Begin();
         foreach (float x in new[] { -.83f, .83f }) Bevel(s, new(.2f, 1.8f, .2f), new(x, .9f, .08f), .012f, "8a7a62");

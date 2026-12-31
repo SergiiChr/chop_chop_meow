@@ -573,7 +573,7 @@ Rendering and sound:
 | `src/farms/display/FarmShape.cs` | Tilled soil, wheat, damaged crop remains, churned soil and hoofprints |
 | `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine portal and outcrop |
-| `src/mines/display/MinePassageView.cs` | The walkable mine, its moving rock face and the overhead cutaway |
+| `src/mines/display/MinePassageView.cs` | The mine cutaway, excavated face, falling supports and rubble |
 | `src/mines/display/MineCaveInView.cs` | Falling stones, hard hat impacts and the advancing rubble that buries workers |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
 | `src/actors/enemies/wolf/display/TugView.cs` | A wolf tugging a player out of a doorway, wolves reared up onto the player's arms, and the lunge onto them as they fall |
@@ -2874,7 +2874,9 @@ The fall moves players off the closed floor, including players signed out in the
 `MineCaveIns.Buried` hides bodies and recovery boxes and blocks access until the crew clears their spot.
 The `mine_cave_in` sound starts with loose gravel. `MineCaveInView` uses the preceding fatal hits to show workers bracing where they stood.
 Stones strike their hard hats and the workers fall. The overhead camera follows the advancing rubble back to the player's new position.
-`MinePassageView` tips each broken support as the rubble reaches it and builds up the final pile from the bottom. Loading a save shows the settled pile.
+`MinePassageView` keeps the rock face at the excavated depth. The roof breaks up in sections and the supports tip as the rock comes down.
+Small stones fall first, followed by larger blocks that settle in layers along the closed passage.
+Each block keeps its place until a shovel clears that layer. A second collapse adds to the pile and loading a save shows the same settled rocks.
 The mine returns to Work safely at once. `Thing.MineLastIncidentDay` drives the entrance board and its text in the mine panel.
 The shovel clears one quarter-metre layer at a time without mining the same stone twice. Clearing uses the same support gates and `Mines.SectionOpened` risk as excavation.
 Progress saved within either kind of section does not emit the signal again. Reopening a section that has since collapsed can emit it again.

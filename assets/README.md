@@ -79,8 +79,9 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
   The Timber support plan icon and snapped preview use the same frame.
   Wood in Supply uses the mine’s existing pile of logs beside the entrance.
-  The cave-in face uses the rolling-stone meshes with rock grain that turns with them.
-  Falling stones knock down the miners. The supports buckle as the rubble advances toward the portal.
+  The first rolling stones knock down the miners. The supports buckle as the roof falls toward the portal.
+  `MineShape.Rubble` supplies four 20-triangle fragments for the broken roof. Their rock grain turns with them.
+  A five-metre section uses up to 1,500 triangles of loose rock.
   A board at the portal reads out the days since the last incident.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.

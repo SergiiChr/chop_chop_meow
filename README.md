@@ -1895,6 +1895,7 @@ If there are no supports, it reaches halfway back to the entrance from the start
 For example, a fall at 15 m with supports at 10 m and 5 m brings down both and leaves just 2.5 m open.
 
 You hear loose stones clatter. The workers raise their arms as the roof gives way. Rocks knock them down and the rubble buries them.
+The roof falls in sections toward the entrance. The broken rock stays where it lands until the crew clears it.
 **Every worker caught under the rubble dies**, even someone passing through. Clear the rubble to reach their recovery boxes.
 Players in the collapse move to the open side of the rubble.
 The mine immediately returns to **Work safely**. The board beside the entrance and the mine panel count the days since the last incident.
