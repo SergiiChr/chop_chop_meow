@@ -40,7 +40,9 @@ public partial class Game {
         await Until(() => world.Find(oven!.Id)?.CokeOvenRaking is { Progress: > 0 }, "the guest seeing the rake stroke", 8);
         await Until(() => world.Backpack["coke"] == 3, "the finished Coke reaching the guest's backpack", 6);
         await CloseWithEsc();
+        int windowWarp = world.Me.Warp;
         Signal("coke-oven-guest-raked");
+        await Until(() => world.Me.Warp != windowWarp && world.Find(oven!.Id) == null, "the guest returning from the bottom window");
     }
 
     private async Task HostSharesMetalworkingAndRunsOvenLoads(PlayerState guest) {
