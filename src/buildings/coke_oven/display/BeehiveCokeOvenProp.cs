@@ -18,7 +18,7 @@ internal sealed class BeehiveCokeOvenProp : HearthProp {
     internal BeehiveCokeOvenProp() {
         Add(Body, Masonry, Brick, Vector3.Zero);
         Add(Body, Bed, Soot, new Vector3(0, .427f, 0));
-        Glow = Add(Body, Bed, Ember, new Vector3(0, .45f, 0));
+        Glow = Add(Body, Embers, FurnaceShape.Flame, new Vector3(0, .45f, 0));
         Glow.Hide();
         Vent = new Vector3(0, BeehiveCokeOven.HatchHeight, 0);
         Light = WorldModels.Light(Body, Vent - Vector3.Up * .14f, 2.1f);

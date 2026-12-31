@@ -8,16 +8,11 @@ internal static class BeehiveCokeOvenShape {
     internal static readonly StandardMaterial3D Brick = Vertex(Surface.Stone, 1);
     internal static readonly StandardMaterial3D Soot = Flat(new Color("262022"));
     internal static readonly StandardMaterial3D Iron = Metal("75675c", .55f, .6f);
-    internal static readonly StandardMaterial3D Ember = new() {
-        AlbedoColor = new Color("b93811"),
-        EmissionEnabled = true,
-        Emission = new Color("d9410b"),
-        EmissionEnergyMultiplier = .94f,
-    };
     internal static readonly StandardMaterial3D Coke = Vertex(Surface.Stone, .94f);
     internal static readonly Mesh Bed = new CylinderMesh { TopRadius = .68f, BottomRadius = .68f, Height = .025f, RadialSegments = 16, Rings = 0, CapBottom = false };
-    private static ArrayMesh? masonry, coke;
+    private static ArrayMesh? masonry, coke, embers;
     internal static Mesh Masonry => masonry ??= BuildMasonry();
+    internal static Mesh Embers => embers ??= BuildEmbers();
     internal static Mesh CokePieces => coke ??= BuildCoke();
     private static readonly Color[] Bricks = [new("946851"), new("815344"), new("a37356"), new("92604b"), new("81584a"), new("ad815d")];
     private static readonly Color[] Stones = [new("756f64"), new("72685b"), new("867766"), new("928575")];
@@ -106,6 +101,32 @@ internal static class BeehiveCokeOvenShape {
             Quad(s, right, hi, hi + back, right + back, Vector3.Back, Mortar);
         }
         static Vector3 Arch(float radius, float a) => new(1.15f, .214f + radius * Mathf.Cos(a), radius * Mathf.Sin(a));
+    }
+
+    /// <summary>Low mounds of dark crust on a bed of glowing embers, with heat showing in the cracks.</summary>
+    private static ArrayMesh BuildEmbers() {
+        var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        for (int i = 0; i < 24; i++)
+            Face(s, Vector3.Zero, Polar(.68f, 0, i * Mathf.Tau / 24), Polar(.68f, 0, (i + 1) * Mathf.Tau / 24), Vector3.Up, new Color("d65019"));
+
+        // Stagger the rows and break up the outlines so neighbouring pieces leave narrow, uneven seams.
+        Color[] crust = [new("48231c"), new("71301e"), new("542820"), new("99401f"), new("371f1b")];
+        for (int row = -3; row <= 3; row++) {
+            for (int col = -3; col <= 3; col++) {
+                var center = new Vector3((col + .5f * (row % 2)) * .181f, .001f, row * .157f);
+                if (center.LengthSquared() > .58f * .58f) continue;
+                int seed = (row + 3) * 7 + col + 3;
+                var peak = center + new Vector3(.028f * Mathf.Cos(seed * 5), .036f + .019f * Mathf.Sin(seed), .023f * Mathf.Sin(seed * 1.4f));
+                var color = crust[(seed + seed / 4) % crust.Length];
+                for (int i = 0; i < 6; i++) {
+                    var shade = color.Darkened(.16f * Mathf.Cos(seed + i * 1.7f));
+                    Face(s, peak, Edge(i), Edge((i + 1) % 6), Vector3.Up, shade);
+                }
+                Vector3 Edge(int corner) => center + Polar(.102f + .009f * Mathf.Sin(seed * 5 + corner * 3.7f), 0, (corner + .5f) * Mathf.Pi / 3);
+            }
+        }
+        return s.Commit();
     }
 
     private static ArrayMesh BuildCoke() {

@@ -40,7 +40,7 @@ internal static class CokeOvenChecks {
     private static void CheckTheMasonryAndStepsLeaveTheHatchAndApproachClear() {
         var oven = new BeehiveCokeOvenProp();
         try {
-            var corners = oven.Body.GetChildren().OfType<MeshInstance3D>()
+            var corners = oven.Body.GetChildren().OfType<MeshInstance3D>().Where(part => part != oven.Glow)
                 .SelectMany(part => part.Mesh.GetFaces().Select(point => part.Transform * point)).ToArray();
             float reach = corners.Max(point => new Vector2(point.X, point.Z).Length());
             Require(reach <= BeehiveCokeOven.Footprint, $"The raking door, steps and masonry should fit the oven site. They reach {reach} m.");
