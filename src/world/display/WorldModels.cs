@@ -308,7 +308,7 @@ public static class WorldModels {
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
                 if (prop is IndustrialCokeFurnaceProp casting) {
                     casting.Pan.Show(); casting.Defective.Show(); casting.Glow.Show(); casting.Stream.Show();
-                    casting.FilledMold.Show(); casting.ReturnFrame.Show(); casting.WasteOnGround.Show();
+                    casting.FilledMold.Show(); casting.Pool.Surface.Show(); casting.TapFlow.Show(); casting.LipFlow.Show(); casting.WasteOnGround.Show();
                 }
                 if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Root.Show(); }
                 if (prop is FarmProp farm) {
@@ -457,7 +457,7 @@ public static class WorldModels {
         ThingKind.CaveAshes => [new Hit(.7f, 0, .5f)],
         ThingKind.Water => new[] { new Hit(1.2f, 0, .5f) },
         ThingKind.Furnace => new[] { new Hit(.72f, 0, 1.15f) },
-        ThingKind.IndustrialCokeFurnace => [new Hit(1.4f, 0, 1.10f), new Hit(.61f, 1.10f, 1.69f)],
+        ThingKind.IndustrialCokeFurnace => [new Hit(1.4f, 0, 1.57f), new Hit(.92f, 1.57f, IndustrialCokeFurnaceShape.Height)],
         ThingKind.BeehiveCokeOven => [new Hit(1.75f, 0, .72f), new Hit(1.33f, .72f, 1.23f), new Hit(.86f, 1.23f, BeehiveCokeOven.HatchHeight)],
         ThingKind.Reinforced => new[] { new Hit(.95f, 0, 1.45f) },
         ThingKind.Hut => new[] { new Hit(1.6f, 0, 3.4f) },

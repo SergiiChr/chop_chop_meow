@@ -38,7 +38,7 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
         }
         if (mode == "carry") AddWorker("Hazel", at + new Vector2(-2.12f, 1.1f), WorkerTier.Base);
         world.Look();
-        view.Zoom = Launch.Number("--zoom", mode == "production" ? 2.25f : 3.35f);
+        view.Zoom = Launch.Number("--zoom", mode == "production" ? 2.25f : 2.57f);
         view.CameraOn = at + (mode == "production" ? new Vector2(-1.8f, .25f) : new Vector2(0, .25f));
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         view.CameraPitch = Launch.Number("--camera-pitch", 36);

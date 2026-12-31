@@ -14,6 +14,8 @@ internal static class IndustrialCokeFurnaceChecks {
         Test(CheckFatalSpillNamesTheBurnAndLeavesARecoveryBox, data);
         Test(CheckFurnacePlacementLeavesRoomForTheMoldAndTwoCarriers, data);
         Test(CheckFurnaceFitsTheBuildingTriangleCeiling);
+        Test(CheckTheLadleHasAnAxleOutToTheCrank);
+        Test(CheckTheSteelStaysLevelAndRunsOverTheLip);
         Test(CheckThePlayerRefillsAndPoursAHeavySteelBeamAfterReloading, data);
         Test(CheckAPlayerCanRemeltTheDefectiveCastingWithoutMoreSteelBars, data);
         Test(CheckASpillBurnsTheOperatorAndAnyoneNearbyAndLeavesSteelWaste, data);
@@ -126,6 +128,39 @@ internal static class IndustrialCokeFurnaceChecks {
         try {
             int triangles = ModelSteps.Triangles(prop.Root);
             Require(triangles <= 2500, $"The furnace and its work props should fit in 2500 triangles, got {triangles}.");
+        } finally { prop.Root.Free(); }
+    }
+
+    private static void CheckTheLadleHasAnAxleOutToTheCrank() {
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            var parts = ModelSteps.AllMeshes(prop.Ladle).Where(part => part.Visible)
+                .Select(part => part.Transform * part.Mesh.GetAabb()).ToArray();
+            // The axle runs along the rotation axis, so these contacts stay put through the whole pour.
+            for (int cm = 26; cm <= 92; cm++) {
+                var point = Vector3.Right * (cm * .01f);
+                Require(parts.Any(bounds => bounds.HasPoint(point)), $"The ladle should connect to the crank through its axle at {cm} cm.");
+            }
+        } finally { prop.Root.Free(); }
+    }
+
+    private static void CheckTheSteelStaysLevelAndRunsOverTheLip() {
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            for (int degree = 0; degree <= 50; degree++) {
+                float tilt = Mathf.DegToRad(degree);
+                prop.Ladle.Rotation = Vector3.Right * tilt;
+                prop.Pool.Update(1, tilt);
+                var edge = prop.Pool.Edge;
+                float level = (prop.Ladle.Transform * edge[0]).Y;
+                float reach = 0;
+                foreach (var point in edge) {
+                    Require(Mathf.Abs((prop.Ladle.Transform * point).Y - level) < .001f, $"The steel must stay level at {degree} degrees.");
+                    reach = Mathf.Max(reach, point.Z);
+                }
+                if (degree == 0) Require(reach < .34f, "The full ladle should hold the steel below the lip at rest.");
+                if (degree >= 10) Require(reach >= .353f, $"The steel should reach the inner edge of the pouring lip at {degree} degrees.");
+            }
         } finally { prop.Root.Free(); }
     }
 
