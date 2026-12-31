@@ -50,8 +50,9 @@ internal sealed partial class MinePassageView : Node3D {
         var rock = (StandardMaterial3D)CaveBlockageProp.Rock.Duplicate();
         rock.AlbedoColor = rock.Emission = new Color(tint);
         rock.EmissionTexture = rock.AlbedoTexture;
+        rock.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
         rock.EmissionEnabled = true;
-        rock.EmissionEnergyMultiplier = .24f;
+        rock.EmissionEnergyMultiplier = .34f;
         return rock;
     }
 
@@ -66,11 +67,17 @@ internal sealed partial class MinePassageView : Node3D {
                 var rock = Add(parent, NatureShape.RollingStone(random.Next(8)), (col + row) % 3 == 0 ? LooseRock : DarkRock, new Vector3(x, y, z));
                 rock.Scale = new Vector3(.28f + random.NextSingle() * .22f, .23f + random.NextSingle() * .23f, .29f + random.NextSingle() * .13f);
                 rock.RotationDegrees = new Vector3(random.Next(115), random.Next(360), random.Next(95));
-                if (row == 0) {
-                    y = 0;
-                    foreach (var point in rock.Mesh.GetFaces()) y = Math.Max(y, -(rock.Basis * point).Y);
-                    rock.Position = new Vector3(x, y, z);
+                // A rounded corner must stay inside the cutaway even when the rock turns as it falls.
+                var basis = rock.Basis;
+                float width = 0, bottom = 0;
+                foreach (var point in rock.Mesh.GetFaces()) {
+                    var offset = basis * point;
+                    width = Math.Max(width, Math.Abs(offset.X));
+                    bottom = Math.Max(bottom, -offset.Y);
                 }
+                float limit = MinePassage.HalfWidth - width;
+                if (row == 0) y = bottom + .012f;
+                rock.Position = new Vector3(Math.Clamp(x, -limit, limit), y, z);
                 float delay = .19f + row * .41f + random.NextSingle() * .26f;
                 stones.Add((rock, rock.Transform, delay, MinePassage.Ceiling + .14f - y));
             }
