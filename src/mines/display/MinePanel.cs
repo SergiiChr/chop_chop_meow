@@ -105,8 +105,8 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
         AddChild(explanation);
         live.Watch(() => thing.MineSafety, mode => explanation.Text = mode switch {
             MineSafety.WorkSafely => "The crew fits timber supports every 5 m. At 20 m, steel supports are needed.",
-            MineSafety.DigPastTimberLimit => "Timber supports past 20 m carry a 5% collapse chance per new section. Any worker inside earns double wages for the day.",
-            _ => "Past the supported stretch, each new section carries a 30% collapse chance. Any worker inside earns double wages for the day."
+            MineSafety.DigPastTimberLimit => "Timber past 20 m has a 5% collapse risk per new section. Workers caught in rubble die. Everyone inside earns double wages for the day.",
+            _ => "Each unsupported section has a 30% collapse risk. Workers caught in rubble die. Everyone inside earns double wages for the day."
         });
         var stop = Style.Wrapped("", 14, Style.Warn);
         stop.Name = "mine_support_stop";

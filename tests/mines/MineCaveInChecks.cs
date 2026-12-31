@@ -10,11 +10,54 @@ using static WorldSteps;
 internal static class MineCaveInChecks {
     public static void Run(GameData data) {
         Test(CheckACaveInClosesThePassageAndRestoresSafeWork, data);
-        Test(CheckTimberLimitCaveInDestroysTheNearestSupportAndInjuresTheCrew, data);
-        Test(CheckWorkersMiningCoveredOreCanBeInjured, data);
+        Test(CheckAFallAtFifteenMetresBreaksBothSupports, data);
+        Test(CheckTimberLimitCaveInKillsTheMinerAndLeavesEarlierSupports, data);
+        Test(CheckWorkersMiningCoveredOreDieInTheFall, data);
         Test(CheckCoveredOreAndSupportsReturnThroughSafeClearing, data);
         Test(CheckBuriedDeepOreKeepsItsSurveyReserveThroughReloadAndClearing, data);
         Test(CheckIgnoringSafetyDuringClearingCanCauseASecondCaveIn, data);
+    }
+
+    private static void CheckAFallAtFifteenMetresBreaksBothSupports(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        var miner = AddMinerWithTimber(world, mine, 2);
+        Work(world, 200, () => MinePassage.Length(mine) == 15);
+        Require(MinePassage.Length(mine) == 15 && mine.MineTimberSupports == 0b11, "the crew must reach 15 m with timber at 5 and 10 m");
+        var passage = new MinePassage(mine);
+        var caught = AddWorker(world, passage.At(4));
+        var safe = AddWorker(world, passage.At(2));
+        Give(world, "steel_pick");
+        SetCaveInRolls(world, 0);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        WorkMineFace(world, mine);
+        Require(MinePassage.Length(mine) == 2.5f && mine.MineTimberSupports == 0,
+            $"a fall at 15 m must break both supports and leave 2.5 m open. Saw {MinePassage.Length(mine)} m and {mine.MineTimberSupports}.");
+        Require(miner.Health == 0 && caught.Health == 0 && world.Workers.Single() == safe && safe.Health == 100,
+            "the fall must kill the miner and the bystander behind the 5 m support but spare the worker on open ground");
+        Require(safe.WageDue == 2 * safe.Wage, "the surviving worker must keep the unsafe wage");
+        Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 2 && world.ThingsOf(ThingKind.Grave).Single().Inventory["steel_pick"] == 1,
+            "each victim must leave one body and the miner must leave the pickaxe");
+        var loaded = EmptyWorld(data);
+        loaded.Deserialize(world.Serialize());
+        Require(loaded.Workers.Single().Id == safe.Id && loaded.ThingsOf(ThingKind.HumanCorpse).Count == 2,
+            "loading a cave-in must keep the survivor and both deaths");
+        var box = loaded.ThingsOf(ThingKind.Grave).Single();
+        loaded.Player = passage.At(1);
+        Require(!loaded.Reaches(box) && box.Inventory["steel_pick"] == 1, "the buried pickaxe must stay out of reach through a save");
+        mine = loaded.Find(mine.Id)!;
+        var replacement = loaded.Workers.Single();
+        replacement.Tool = "steel_shovel";
+        loaded.SetDuty(replacement, mine, JobKind.Mine, true);
+        Work(loaded, 35, () => MinePassage.Length(mine) == 5);
+        Require(MinePassage.Length(mine) == 5 && loaded.Mines.SupportBlock(mine) == MineSupports.NeedsTimber,
+            "the survivor must need replacement timber at 5 m");
+        Give(loaded, "wood", 3);
+        Require(loaded.Mines.Supply(mine, "wood", 3) == 3, "the crew must be able to resupply");
+        Work(loaded, 175, () => mine.MineRubble == 0);
+        Require(MinePassage.Length(mine) == 15.25f && mine.MineTimberSupports == 0b111 && loaded.Reaches(box),
+            "the survivor must fit the 5, 10 and 15 m supports and uncover the recovery box");
+        Require(loaded.Transfer(box.Inventory, loaded.Backpack, "steel_pick", 1) == 1, "the uncovered pickaxe must be recoverable");
     }
 
     private static void CheckACaveInClosesThePassageAndRestoresSafeWork(GameData data) {
@@ -38,27 +81,22 @@ internal static class MineCaveInChecks {
             "both players must reach clear ground beside the chest, including a player signed out in the fall");
     }
 
-    private static void CheckTimberLimitCaveInDestroysTheNearestSupportAndInjuresTheCrew(GameData data) {
+    private static void CheckTimberLimitCaveInKillsTheMinerAndLeavesEarlierSupports(GameData data) {
         var world = FundedWorld(data);
         var mine = OpenIronMine(world);
         var miner = AddMinerWithTimber(world, mine, 5);
         SetCaveInRolls(world, .05f, .049f);
         world.Mines.SetSafety(mine, MineSafety.DigPastTimberLimit);
         Work(world, 380, () => mine.MineLastIncidentDay > 0);
-        Require(MinePassage.Length(mine) == 22.5f && mine.MineTimberSupports == 0b1111,
-            $"the first risky section must survive, then the fall must take the 25 m support and cover back to halfway toward 20 m. Saw {MinePassage.Length(mine)} m and {miner.Status}.");
-        Require(miner.Health == 70 && miner.WageDue == 2 * miner.Wage && new MinePassage(mine).Contains(miner.Pos),
-            "the miner must retreat injured and keep the unsafe wage for the day");
+        Require(MinePassage.Length(mine) == 17.5f && mine.MineTimberSupports == 0b111,
+            $"the first risky section must survive, then the fall must break the 25 and 20 m supports and stop halfway to 15 m. Saw {MinePassage.Length(mine)} m.");
+        Require(miner.Health == 0 && world.Workers.Count == 0, "the miner caught in a timber-limit fall must die");
+        Give(world, "steel_shovel");
+        for (int i = 0; i < 10; i++) WorkMineFace(world, mine);
         Require(mine.MineSafety == MineSafety.WorkSafely && world.Mines.SupportBlock(mine) == MineSupports.NeedsSteel,
-            "the unsupported timber depth must still require steel after the fall");
+            "safe clearing back to 20 m must still require steel");
         RunUntilDusk(world);
-        Require(miner.MedicalLeaveReturnDay == world.Day + 4, "a worker at 70% health must receive three full days of medical leave");
-        var loaded = EmptyWorld(data);
-        loaded.Deserialize(world.Serialize());
-        var restored = loaded.Workers.Single(w => w.Id == miner.Id);
-        Require(restored.Health == miner.Health && restored.MedicalLeaveReturnDay == miner.MedicalLeaveReturnDay
-            && restored.WageDue == miner.WageDue,
-            "a save must keep the miner's injury, medical leave and unsafe wage after a cave-in");
+        Require(world.Workers.Count == 0 && !miner.OnMedicalLeave, "a dead miner must not return on medical leave");
     }
 
     private static void CheckCoveredOreAndSupportsReturnThroughSafeClearing(GameData data) {
@@ -87,7 +125,8 @@ internal static class MineCaveInChecks {
         mine = loaded.Find(id)!;
         Require(mine.MineLastIncidentDay == loaded.Day && MinePassage.Length(mine) == 2.5f, "the board date and closed floor must survive a load");
         Require(loaded.GatherBlock(mine)?.Contains("shovel") == true, "a pickaxe cannot clear rubble");
-        miner = loaded.Workers.Single();
+        Require(loaded.Workers.Count == 0, "the off-duty miner inside the buried section must not survive the collapse");
+        miner = AddWorker(loaded, Mines.Door(mine));
         miner.Tool = "steel_shovel";
         loaded.SetDuty(miner, mine, JobKind.Mine, true);
         Work(loaded, 50, () => miner.Status == MineSupports.NeedsTimber);
@@ -102,7 +141,7 @@ internal static class MineCaveInChecks {
             "clearing must uncover the same spent and partly worked deposits without creating or refilling either one");
     }
 
-    private static void CheckWorkersMiningCoveredOreCanBeInjured(GameData data) {
+    private static void CheckWorkersMiningCoveredOreDieInTheFall(GameData data) {
         var world = FundedWorld(data);
         var mine = OpenIronMine(world);
         Give(world, "steel_pick");
@@ -118,8 +157,8 @@ internal static class MineCaveInChecks {
         Work(world, 2, () => worker.WorkState == WorkerWorkState.Gathering);
         Require(worker.WorkState == WorkerWorkState.Gathering, "the worker must be digging ore before the cave-in");
         WorkMineFace(world, mine);
-        Require(worker.Health == 70 && world.Mines.DepositPassage(ore) == null,
-            "a cave-in must injure a worker digging ore in its path");
+        Require(worker.Health == 0 && !world.Workers.Contains(worker) && world.Mines.DepositPassage(ore) == null,
+            "a cave-in must kill a worker digging ore in its path");
     }
 
     private static void CheckBuriedDeepOreKeepsItsSurveyReserveThroughReloadAndClearing(GameData data) {

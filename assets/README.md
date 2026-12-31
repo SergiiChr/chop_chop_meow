@@ -80,7 +80,8 @@ Models are assembled from code-built or baked Godot meshes.
   The Timber support plan icon and snapped preview use the same frame.
   Wood in Supply uses the mine’s existing pile of logs beside the entrance.
   The cave-in face uses the rolling-stone meshes with rock grain that turns with them.
-  Smaller stones glance off the miners' hard hats as the rubble piles up. A board at the portal reads out the days since the last incident.
+  Falling stones knock down the miners. The supports buckle as the rubble advances toward the portal.
+  A board at the portal reads out the days since the last incident.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.

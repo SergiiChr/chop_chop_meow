@@ -8,7 +8,6 @@ namespace ChopChopMeow;
 /// <summary>Applies cave-ins on the host as miners open sections and records the lasting damage.</summary>
 internal sealed class MineCaveIns(World world) {
     internal const string Cue = "mine_cave_in";
-    private const float Injury = 30;
     private const float ShallowestFall = MineSupports.Interval * .5f;
 
     internal Random Rolls { private get; set; } = Random.Shared;
@@ -18,10 +17,14 @@ internal sealed class MineCaveIns(World world) {
             || Rolls.NextSingle() >= section.CollapseChance) return;
 
         var before = new MinePassage(mine);
-        int broken = MineSupports.NearestInstalled(mine, section.StartDepth);
-        int intact = MineSupports.NearestInstalled(mine, broken - MineSupports.Interval);
-        float edge = ((broken > 0 ? broken : section.StartDepth) + intact) * .5f;
-        if (broken > 0) MineSupports.Destroy(mine, broken);
+        int last = section.StartDepth;
+        int support = MineSupports.NearestInstalled(mine, last);
+        for (int i = 0; i < 2 && support > 0; i++) {
+            MineSupports.Destroy(mine, support);
+            last = support;
+            support = MineSupports.NearestInstalled(mine, last - MineSupports.Interval);
+        }
+        float edge = (last + support) * .5f;
 
         mine.MineRubble += (int)((before.OpenLength - edge) / MinePassage.AdvancePerStone);
         mine.MineLastIncidentDay = world.Day;
@@ -34,20 +37,23 @@ internal sealed class MineCaveIns(World world) {
         foreach (var worker in world.Workers) {
             if (world.Ferries.Hides(worker) || !before.Contains(worker.Pos)) continue;
             worker.UnsafeMineWage = true;
-            if (after.Contains(worker.Pos)) continue;
-            bool digging = Mines.AtWork(worker, mine) || worker.WorkState == WorkerWorkState.Gathering
-                && world.Find(worker.Assignment)?.MineDepositOf == mine.Id;
-            // The cave-in view times the visible blow to the falling stone. A fatal fall uses the usual corpse reaction.
-            if (digging) injuries.Add(new(worker, Injury, worker.Health <= Injury ? WorkerSafetyReaction.Blood : WorkerSafetyReaction.Recoil));
-            worker.Pos = OpenEdge(worker.Pos, after);
-            worker.SurfaceCrossing = default;
-            worker.Route.Clear();
-            worker.RouteRetry = 0;
-            worker.WorkState = WorkerWorkState.Idle;
-            worker.Status = "Retreated from the cave-in";
+            // Leave bodies and recovery boxes where the roof came down, even for someone just passing through.
+            if (!after.Contains(worker.Pos)) injuries.Add(new(worker, Worker.FullHealth));
         }
         world.WorkerSafety.Report(mine, after.Face, miner,
             "The roof gave way. The mine returned to Work safely.", Cue, Cue, CollectionsMarshal.AsSpan(injuries));
+    }
+
+    /// <summary>A recovery box or a body in the excavated passage stays buried until the crew clears that spot.</summary>
+    internal bool Buried(Thing thing) {
+        if (thing.Kind is not (ThingKind.Grave or ThingKind.HumanCorpse) || thing.CaveFloor != null) return false;
+        foreach (var mine in world.ThingsOf(ThingKind.Mine)) {
+            if (mine.MineRubble == 0) continue;
+            var passage = new MinePassage(mine);
+            if (passage.Depth(thing.Pos) >= passage.OpenLength &&
+                (passage with { OpenLength = MinePassage.ExcavatedLength(mine) }).Contains(thing.Pos)) return true;
+        }
+        return false;
     }
 
     private void ClearPlayer(PlayerState player, MinePassage before, MinePassage after) {

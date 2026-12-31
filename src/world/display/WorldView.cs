@@ -38,6 +38,7 @@ public partial class WorldView : Node3D {
     public bool Paused;
     private bool worldReplaced;
     private readonly CombatReactions combatReactions = new();
+    private readonly List<(CombatImpact Hit, Pose Start)> mineDeaths = new();
     private MineCaveInView? mineCaveIn;
     /// <summary>Where blows have just landed, and until when the bodies there hold their pose, as the game holds their place.</summary>
     private readonly List<(Vector2 At, float Until)> hitStops = new(4);
@@ -330,7 +331,7 @@ public partial class WorldView : Node3D {
 
     public override void _Ready() {
         World.Replaced += () => {
-            combatReactions.Clear(); localWindup.Clear(); corpseStarts.Clear();
+            combatReactions.Clear(); localWindup.Clear(); corpseStarts.Clear(); mineDeaths.Clear();
             logSplitting.Clear();
             worldReplaced = true; Footpaths.Clear(); counterHits.Clear(); playerSleep.Clear();
             foreach (var other in others.Values) other.Sleep.Clear();
@@ -525,6 +526,8 @@ public partial class WorldView : Node3D {
             hit.CaveFloor is float floor && Math.Abs(floor - World.Caves.Floor) >= CaveMap.StepHeight ||
             World.Player.DistanceSquaredTo(hit.At) > World.Data.SightRadius * World.Data.SightRadius) return;
         if (hit.Fatal) RememberCorpseStart(hit.Kind, hit.Id, hit.At);
+        if (mineShown.HasValue && hit is { Fatal: true, Blood: false, Kind: CombatantKind.Worker })
+            mineDeaths.Add((hit, crew.TryGetValue(hit.Id, out var worker) ? worker.Rig.ShownPose : new Pose()));
         combatReactions.Hit(hit, Elapsed);
         hitStops.Add((hit.At, Elapsed + World.HitStopSeconds));
         if (hit.BoarCharge) Sounds?.Play("wolf_hit", hit.Id == World.Me.Id ? null : hit.At, pitch: .78f);
@@ -545,17 +548,18 @@ public partial class WorldView : Node3D {
     internal event Action<WorkerSafetyIncident>? WorkerSafetyIncidentShown;
 
     internal void ShowWorkerSafetyIncident(WorkerSafetyIncident incident) {
-        if (World.Caves.Underground || World.Player.DistanceSquaredTo(incident.At) > World.Data.SightRadius * World.Data.SightRadius) return;
-        WorkerSafetyIncidentShown?.Invoke(incident);
+        if (!World.Caves.Underground && World.Player.DistanceSquaredTo(incident.At) <= World.Data.SightRadius * World.Data.SightRadius)
+            WorkerSafetyIncidentShown?.Invoke(incident);
+        mineDeaths.Clear();
     }
 
     private void ShowMineCaveIn(WorkerSafetyIncident incident) {
-        if (incident.Kind != ThingKind.Mine || incident.Cue != MineCaveIns.Cue || World.Find(incident.StationId) is not Thing mine || !IsShownMine(mine)) return;
-        mineCaveIn?.Clear();
-        mineCaveIn = new MineCaveInView(this, scene, mine, incident.At);
-        // The reliable injury messages precede the incident. The worker update can arrive on either side of it.
-        foreach (var (id, entry) in crew) {
-            if (combatReactions.WorkerHit(id, incident.At) is Vector2 at) mineCaveIn.Strike(id, entry.Rig, at);
+        if (incident.Kind == ThingKind.Mine && incident.Cue == MineCaveIns.Cue && World.Find(incident.StationId) is Thing mine
+            && mineShown is MinePassage passage && IsShownMine(mine)) {
+            mineCaveIn?.Clear();
+            // The reliable hits precede the incident even when the update removing the workers has already arrived.
+            int supports = PropOf(mine.Id)?.Look.MineTimberSupports ?? 0;
+            mineCaveIn = new MineCaveInView(this, scene, passage, supports, sawFrom, incident.At, mineDeaths);
         }
     }
 
@@ -648,7 +652,7 @@ public partial class WorldView : Node3D {
     /// <summary>Where the window's own player's blow lands, or null when it lands on nothing.</summary>
     public Vector3? PlayerMark => player.Mark;
     public ActorAction OtherAnimation(int id) => others.TryGetValue(id, out var other) ? other.State.Action : ActorAction.Idle;
-    internal ActorRig WorkerRig(int id) => crew[id].Rig;
+    internal ActorRig WorkerRig(int id) => mineCaveIn?.RigOf(id) ?? crew[id].Rig;
     public ActorAction WorkerAnimation(int id) => crew.TryGetValue(id, out var entry) ? entry.State.Action : ActorAction.Idle;
     /// <summary>The tool a worker's figure shows in hand, or null for none.</summary>
     public string? WorkerTool(int id) => crew.TryGetValue(id, out var entry) ? entry.Rig.ToolShown : null;
@@ -713,6 +717,7 @@ public partial class WorldView : Node3D {
             firstPerson.Frame(camera, firstPerson.StandingEye(at, floor));
             return;
         }
+        if (mineCaveIn != null && !worldReplaced) followed = mineCaveIn.Follow(followed);
         if (camera.Projection != Camera3D.ProjectionType.Orthogonal) {
             camera.SetOrthogonal(BaseSize, 1, OverheadFar);
             camera.CullMask |= FirstPersonCamera.HeadLayer;
@@ -1087,7 +1092,7 @@ public partial class WorldView : Node3D {
         CollectDrawnThings(picking, everything: false);
         bool firstPerson = FirstPerson;
         foreach (var drawn in picking) {
-            if (drawn.MineDepositOf != 0 && !mineShown.HasValue) continue;
+            if (HiddenInMine(drawn)) continue;
             if (drawn.Remaining <= 0 && drawn.IsResource && drawn.Kind is not (ThingKind.Berries or ThingKind.Tree) || World.Find(drawn.Id) is not Thing t) continue;
             // The first-person view shows the valley, but its pointer works on nearby live objects.
             if (firstPerson && drawn != t) continue;
@@ -1635,7 +1640,7 @@ public partial class WorldView : Node3D {
                 continue;
             }
             entry.Rig.NetHandling?.Hide();
-            if (mineCaveIn?.DrawMiner(worker, entry.Rig, state, dt) == true) continue;
+            if (mineCaveIn?.RigOf(worker.Id) != null) { entry.Rig.Root.Hide(); continue; }
             // Someone standing on a ferry's deck is carried along without taking a step.
             var deck = ferries.Stand(World, worker, out float hop);
             bool aboard = worker.Passage == Passage.Aboard;
@@ -2529,6 +2534,7 @@ public partial class WorldView : Node3D {
 
     private bool DrawsAt(Vector2 at) => PassageShown ? World.Sees(at) && InShownPassage(at) : SurfaceFirstPerson || World.Sees(at);
     private bool IsShownMine(Thing t) => t.Kind == ThingKind.Mine && t.Pos == mineShown?.Cliff.MineSpot;
+    private bool HiddenInMine(Thing t) => t.MineDepositOf != 0 && !mineShown.HasValue || World.Mines.CaveIns.Buried(t);
     private Vector2 PointerAnchor(Thing t) => mineShown is MinePassage passage && IsShownMine(t) ? passage.Mouth : World.Diary.At(t);
     private bool DrawsPassageThing(Thing t) => t.CaveFloor == null && (IsShownMine(t) || DrawsAt(t.Pos));
     /// <summary>Whether this window's player sees a thing now: in the valley from the valley, in the caves from its level of them.</summary>
@@ -2575,7 +2581,7 @@ public partial class WorldView : Node3D {
         CollectDrawnThings(known, everything);
         bool dark = Dark;
         foreach (var t in known) {
-            if (t.MineDepositOf != 0 && !mineShown.HasValue) continue;
+            if (HiddenInMine(t)) continue;
             seen.Add(t.Id);
             var prop = PropFor(t);
             if (RecoveryBoxObscuresFall(t)) { Show(prop, false); continue; }
@@ -3375,7 +3381,7 @@ public partial class WorldView : Node3D {
                 bool inside = IsShownMine(t);
                 var passage = new MinePassage(t);
                 mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside, t.MineTimberSupports, t.MineRubble > 0,
-                    inside ? mineCaveIn?.Age : null);
+                    inside ? mineCaveIn : null);
                 int days = MineCaveIns.DaysSinceIncident(t, World.Day);
                 if (mine.ShownIncidentDays != days) {
                     mine.ShownIncidentDays = days;

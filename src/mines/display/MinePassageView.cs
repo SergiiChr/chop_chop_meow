@@ -16,7 +16,7 @@ internal sealed partial class MinePassageView : Node3D {
     internal const float PostWidth = .23f, PostHeight = MinePassage.Ceiling - .12f;
     internal const float PostAcross = MinePassage.HalfWidth - PostWidth * .5f;
     internal static readonly Material LooseRock = RubbleMaterial("c3b4a0");
-    private static readonly Material DarkRock = RubbleMaterial("998e83");
+    internal static readonly Material DarkRock = RubbleMaterial("998e83");
 
     private readonly Node3D face, rubble;
     private readonly List<(MeshInstance3D Rock, Transform3D Seat, float Start, float Drop)> stones = new();
@@ -113,23 +113,30 @@ internal sealed partial class MinePassageView : Node3D {
         rubble.Visible = true;
     }
 
-    public void Update(float openLength, bool cutaway, bool occupied, int installed, bool collapsed, float? fallAge = null) {
-        rubble.Visible = collapsed || fallAge.HasValue;
-        if (fallAge is float age) Fall(age);
-        else if (falling) {
+    public void Update(float openLength, bool cutaway, bool occupied, int installed, bool collapsed, MineCaveInView? fall = null) {
+        rubble.Visible = collapsed || fall != null;
+        if (fall != null) {
+            openLength = Math.Max(openLength, fall.Length);
+            Fall(fall.PileAge);
+        } else if (falling) {
             foreach (var stone in stones) {
                 stone.Rock.Visible = true;
                 stone.Rock.Transform = stone.Seat;
             }
         }
-        falling = fallAge.HasValue;
-        if (shownTimber != installed || cut != cutaway) {
+        if (fall != null || falling || shownTimber != installed || cut != cutaway) {
             shownTimber = installed;
             for (int i = 0; i < timber.Length; i++) {
-                timber[i].Frame.Visible = (installed & (1 << i)) != 0;
-                timber[i].Header.Visible = !cutaway;
+                var (frame, header) = timber[i];
+                int depth = (i + 1) * MineSupports.Interval;
+                bool breaking = fall != null && depth > fall.Passage.OpenLength && (fall.Supports & (1 << i)) != 0;
+                float tilt = breaking ? Mathf.SmoothStep(.49f, -.04f, fall!.TimeUntilBuried(depth)) : 0;
+                frame.Visible = breaking ? tilt < 1 : (installed & (1 << i)) != 0;
+                frame.Rotation = Vector3.Right * (tilt * 1.38f);
+                header.Visible = !cutaway || tilt > 0;
             }
         }
+        falling = fall != null;
         if (length != openLength) {
             length = openLength;
             passage.CustomAabb = new Aabb(PassageBounds.Position with { Z = -length }, PassageBounds.Size with { Z = length });

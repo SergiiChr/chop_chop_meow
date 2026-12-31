@@ -79,18 +79,20 @@ public partial class Game {
         Hosted.ResetGather();
         Warp(HostedMe, hostHome);
         MineCaveInSteps.SetCaveInRolls(Hosted, 0);
+        var worker = WorkerSteps.AddWorkerOnStrike(Hosted, new MinePassage(mine).At(3.75f, -.82f));
         Warp(guest, new MinePassage(mine).At(4.18f));
         Signal("mine-cave-in-ready");
         await Until(() => mine.MineLastIncidentDay > 0 && new MinePassage(mine).Contains(guest.Pos),
             "the guest opening a section that collapses and being moved clear on the server", 14);
         await Signaled("mine-cave-in-seen");
+        Require(worker.Health == 0 && !Hosted.Workers.Contains(worker), "the guest's collapse must kill the worker on the host");
         Require(MinePassage.Length(mine) > 2.5f && mine.MineSafety == MineSafety.WorkSafely,
             "the guest must be able to shovel the rubble after the server restores safe work");
         Warp(guest, home);
         Drop(Hosted, "steel_pick", hostPicks);
         Drop(guest, "steel_pick", guestPicks);
         Drop(guest, "steel_shovel", guestShovels);
-        RemoveThings(Hosted, t => t == mine || t.MineDepositOf == mine.Id);
+        RemoveThings(Hosted, t => t == mine || t.MineDepositOf == mine.Id || t.HumanCorpse?.ActorId == worker.Id);
     }
 
     private async Task GuestSeesTheMineCaveIn() {
@@ -98,6 +100,8 @@ public partial class Game {
         var mine = await Until(() => world.ThingsOf(ThingKind.Mine).SingleOrDefault(),
             t => t != null && new MinePassage(t).AtFace(world.Player), "the guest arriving at the open 5 m face", 8);
         var before = new MinePassage(mine!);
+        var worker = await Until(() => world.Workers.FirstOrDefault(w => before.Contains(w.Pos)),
+            w => w != null, "the guest seeing the worker in the passage", 6);
         await Until(() => view.PickMineFace(view.Screen(before.Face, .95f), out _)?.Id == mine!.Id, "the guest seeing the mine face under the pointer", 5);
         int heard = sounds.Played;
         world.Mines.SetSafety(mine!, MineSafety.DigWithoutSupports);
@@ -107,12 +111,18 @@ public partial class Game {
             && new MinePassage(collapsed).Contains(world.Player) && sounds.Heard("mine_cave_in", heard),
             "the guest seeing the collapsed face, hearing it and being moved out of the rubble", 8);
         RightRelease(point);
+        await Until(() => world.Workers.All(w => w.Id != worker!.Id)
+            && world.ThingsOf(ThingKind.HumanCorpse).Any(t => t.HumanCorpse?.ActorId == worker!.Id),
+            "the guest seeing the worker's death from the same cave-in", 6);
         var after = new MinePassage(world.Find(mine!.Id)!);
         Require(after.OpenLength == 2.5f && !world.CanStand(before.At(4)), "the guest must see the same closed floor as the server");
+        var rock = view.FindChild($"MineCaveInRock{worker!.Id}", true, false);
+        Require(rock != null, "the guest must see the rock falling on the worker even if the worker's removal arrives first");
         panel.Select(world.Find(mine.Id)!);
         await Until(() => HasLabel(panel, "0 days since the last incident") && OnPage("mine_safety") is OptionButton { Selected: 0 },
             "the mine panel showing the new incident date and safe setting", 5);
         await CloseWithEsc();
+        await Until(() => !GodotObject.IsInstanceValid(rock), "the fall finishing before aiming at the new face", 9);
         point = RightPress(after.Face, .52f);
         await Until(() => MinePassage.Length(world.Find(mine.Id)!) > after.OpenLength, "the guest shoveling the rubble through real input", 8);
         RightRelease(point);

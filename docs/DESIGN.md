@@ -254,7 +254,7 @@ Simulation and data:
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Timber support points, safety settings and the collapse chance for a new section |
-| `src/mines/MineCaveIns.cs` | Cave-in rolls, closed passage, worker injuries and the incident date |
+| `src/mines/MineCaveIns.cs` | Cave-in rolls, closed passage, worker deaths and the incident date |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
 | `src/resources/wood/model/HandheldSaw.cs`, `src/resources/wood/display/HandheldSawShape.cs`, `src/resources/wood/display/SawStroke.cs` | Sawing a grounded Log from one end, and the saw, grip and stroke the player shows |
@@ -574,7 +574,7 @@ Rendering and sound:
 | `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine portal and outcrop |
 | `src/mines/display/MinePassageView.cs` | The walkable mine, its moving rock face and the overhead cutaway |
-| `src/mines/display/MineCaveInView.cs` | Falling stones, hard hat impacts and the miners' retreat |
+| `src/mines/display/MineCaveInView.cs` | Falling stones, hard hat impacts and the advancing rubble that buries workers |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
 | `src/actors/enemies/wolf/display/TugView.cs` | A wolf tugging a player out of a doorway, wolves reared up onto the player's arms, and the lunge onto them as they fall |
 | `src/actors/enemies/wolf/display/FeedingSpots.cs` | Where a pinning wolf's forepaws stand on the chest |
@@ -2865,13 +2865,16 @@ Dig past the timber limit still requires timber, including at 20 and 25 m. Dig w
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
 It supplies the mine, the section's starting depth, the chance from `MineSupports.CollapseChance` and the miner if a worker opened it.
 An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.
-`MineCaveIns` rolls this chance on the host. A cave-in closes the new section and destroys the nearest installed support.
-The new rubble face lies halfway from that support toward the next intact support or the portal. With no nearby installed support it lies halfway from the start of the new section to the portal.
+`MineCaveIns` rolls this chance on the host. A cave-in closes the new section and destroys up to two installed supports, starting with the nearest.
+The new rubble face lies halfway between the last support destroyed and the next intact support or the portal.
+With no installed supports it lies halfway from the start of the new section to the portal.
 `MinePassage.Length` subtracts `Thing.MineRubble` from the deepest excavated ground. Ore records keep their IDs and amounts while covered, including spent deposits.
-The fall shifts players and workers off the closed floor, including players signed out in the passage. `WorkerSafety.Report` reports injuries to workers caught digging at the face or mining an ore deposit and sends the positional impact cue.
-The `mine_cave_in` sound starts with loose gravel. In the open passage, `MineCaveInView` matches the preceding worker hits to the incident and shows the crew bracing at the new edge.
-A stone strikes each injured survivor's hard hat as the heavier rocks start falling. The miner ducks under the blow and runs to catch up with their retreat.
-`MinePassageView` drops the bottom stones first, then builds up the rubble above them. Loading a save shows the settled pile.
+The fall moves players off the closed floor, including players signed out in the passage.
+`WorkerSafety.Report` kills every worker on that floor regardless of duty and sends the positional impact cue.
+`MineCaveIns.Buried` hides bodies and recovery boxes and blocks access until the crew clears their spot.
+The `mine_cave_in` sound starts with loose gravel. `MineCaveInView` uses the preceding fatal hits to show workers bracing where they stood.
+Stones strike their hard hats and the workers fall. The overhead camera follows the advancing rubble back to the player's new position.
+`MinePassageView` tips each broken support as the rubble reaches it and builds up the final pile from the bottom. Loading a save shows the settled pile.
 The mine returns to Work safely at once. `Thing.MineLastIncidentDay` drives the entrance board and its text in the mine panel.
 The shovel clears one quarter-metre layer at a time without mining the same stone twice. Clearing uses the same support gates and `Mines.SectionOpened` risk as excavation.
 Progress saved within either kind of section does not emit the signal again. Reopening a section that has since collapsed can emit it again.
