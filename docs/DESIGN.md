@@ -2172,6 +2172,8 @@ The loader lifts the pan from the second step, climbs six steps with both hands 
 The whole action takes six seconds at normal work speed. The 24-second batch starts at the pour.
 Four pieces of Coal slide off in turn. Each tumbles into the oven even if the loader leaves after the pour.
 A manual load belongs to the saved player who started it, even when they return with a new network peer ID.
+When an earlier oven save puts a loader inside the enlarged dome, the loader resumes at the new steps if clear.
+Other walkers inside the dome move to open ground at its edge. Loading a save leaves nearby buildings in place.
 The first loading tick can include the guest's arrival at the steps. Movement after that interrupts the load.
 Before the pour, an absent loader's progress waits for them. Starting a fresh load from the steps clears the paused attempt.
 Leaving before the pour leaves the Coal at the steps. Once tipped in, the batch no longer needs an operator.

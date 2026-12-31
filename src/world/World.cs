@@ -4015,7 +4015,7 @@ public sealed partial class World {
         foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
         foreach (var station in loaded.Things.Of(ThingKind.SawingStation)) SawingStation.ResetCrew(station);
         Tunnel.ClearEmbeddedActors();
-        CokeOven.ClearOldSteps();
+        CokeOven.ClearEmbeddedActors();
         foreach (var p in loaded.Absent.Values) {
             TidyHotbar(p); Piers.Release(p); p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;
         }

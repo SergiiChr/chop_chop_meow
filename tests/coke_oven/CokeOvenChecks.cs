@@ -17,6 +17,7 @@ internal static class CokeOvenChecks {
         Test(CheckOvenPlanNeedsItsSchematicAndLeavesRoomAtAllFourRotations, data);
         Test(CheckTheOvenLeavesEveryoneAndTheArrivalPointClear, data);
         Test(CheckTheOvenUsesTheSettlementsOwnedLand, data);
+        Test(CheckAWorkerBesideTheSmallerOvenCanStillReachTheSteps, data);
         Test(CheckLargeStructuresLeaveTheOvenLoadingStandClear);
         Test(CheckAnExistingSettlementLoadsWithoutOvenState, data);
         Test(CheckSixSecondLoadStartsTheBatchAtThePour, data);
@@ -376,6 +377,19 @@ internal static class CokeOvenChecks {
         Require(oven.CokeOvenLoading is { OperatorId: 42 }, "The same loader should finish stepping back from the hatch.");
         WaitForCoke(world, oven);
         Require(oven.BatchNumber == 1 && oven.Inventory["coal"] == 4, "Resuming after the pour must leave the second load untouched.");
+    }
+
+    private static void CheckAWorkerBesideTheSmallerOvenCanStillReachTheSteps(GameData data) {
+        var world = EmptyWorld(data);
+        var oven = Oven(world);
+        LoadCoal(world, oven);
+        var worker = Loader(world, oven, WorkerTier.Skilled, fall: false);
+        // A worker beside the original 1.37 m footprint could stand here on the way to the steps.
+        worker.Pos = oven.Pos + Vector2.Right * 1.41f;
+        world.Deserialize(world.Serialize());
+        oven = world.Find(oven.Id)!;
+        SafeTick(world, 12, until: () => oven.Processing);
+        Require(oven.Processing, $"The saved worker should reach the new steps. {world.Workers.Single().Status}.");
     }
 
     private static void CheckTheFirstOvenSavesStillResumeAnIdentifiableLoader(GameData data) {

@@ -135,21 +135,38 @@ internal sealed class BeehiveCokeOven(World world) {
 
     private static bool AtOldSteps(Thing oven, Vector2 at) => at.DistanceTo(oven.ToWorld(new Vector2(0, 1.57f))) <= StandReach;
 
-    /// <summary>The old loading stand lies inside the larger dome. Move people saved there to the foot of the new steps.</summary>
-    internal void ClearOldSteps() {
+    /// <summary>Return old loaders to the new steps and clear walkers saved inside the enlarged dome.</summary>
+    internal void ClearEmbeddedActors() {
         foreach (var oven in world.ThingsOf(ThingKind.BeehiveCokeOven)) {
-            var stand = Stand(oven);
-            if (!world.CanStandDry(stand)) continue;
-            foreach (var player in world.S.Absent.Values)
-                if (player.CaveFloor == null && player.Sheltered == 0 && player.BoatId == 0 && AtOldSteps(oven, player.Pos))
-                    player.Pos = stand;
+            foreach (var player in world.S.Absent.Values) {
+                if (player.CaveFloor != null || player.Sheltered != 0 || player.BoatId != 0 || player.RespawnIn > 0) continue;
+                if (player.Pos.DistanceTo(oven.Pos) >= Footprint) continue;
+                player.Pos = OpenEdge(oven, player.Pos);
+                player.SurfaceCrossing = default;
+            }
             foreach (var worker in world.Workers) {
-                if (worker.Passage != Passage.None || !AtOldSteps(oven, worker.Pos)) continue;
-                worker.Pos = stand;
+                if (worker.Passage is not (Passage.None or Passage.ToLanding) || worker.FishingTrip != null) continue;
+                if (worker.Pos.DistanceTo(oven.Pos) >= Footprint) continue;
+                worker.Pos = OpenEdge(oven, worker.Pos);
+                worker.SurfaceCrossing = default;
                 worker.Route.Clear();
                 worker.RouteRetry = 0;
             }
         }
+    }
+
+    private Vector2 OpenEdge(Thing oven, Vector2 from) {
+        var stand = Stand(oven);
+        if (AtOldSteps(oven, from) && world.CanStandDry(stand)) return stand;
+        var outward = oven.Pos.DirectionTo(from) * LoadingStand.Y;
+        var edge = oven.Pos + outward;
+        if (outward != Vector2.Zero && world.CanStandDry(edge)) return edge;
+        if (world.CanStandDry(stand)) return stand;
+        for (int i = 1; i < 16; i++) {
+            edge = oven.ToWorld(LoadingStand.Rotated(i * Mathf.Tau / 16));
+            if (world.CanStandDry(edge)) return edge;
+        }
+        return from;
     }
 
     /// <summary>Tips one load in. A worker who slips loses the load and never makes Coke.</summary>
