@@ -9,6 +9,9 @@ using static WorldSteps;
 internal static class CokeOvenChecks {
     internal static void Run(GameData data) {
         Test(CheckOvenModelStaysWithinTheBuildingTriangleCeiling);
+        Test(CheckTheLoaderHoldsThePanAndClearsTheSteps);
+        Test(CheckFourPiecesDropThroughTheHatchInSuccession);
+        Test(CheckTheWorkerBracesOnTheRimBeforeFallingThrough);
         Test(CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksThePlan, data);
         Test(CheckOvenPlanNeedsItsSchematicAndLeavesRoomAtAllFourRotations, data);
         Test(CheckTheOvenUsesTheSettlementsOwnedLand, data);
@@ -31,6 +34,71 @@ internal static class CokeOvenChecks {
             int triangles = ModelSteps.Triangles(prop.Root);
             Require(triangles <= 2500, $"The whole oven including its loading pan should fit the building triangle ceiling, got {triangles}.");
         } finally { prop.Root.Free(); }
+    }
+
+    private static void CheckTheLoaderHoldsThePanAndClearsTheSteps() {
+        foreach (var skin in new[] { ActorSkin.Player, ActorSkin.Worker }) {
+            var rig = new ActorRig(skin);
+            try {
+                for (int frame = 0; frame <= 60 * BeehiveCokeOven.LoadingSeconds; frame++) {
+                    var (root, pose, pan) = CokeOvenMotion.Load(frame / (60 * BeehiveCokeOven.LoadingSeconds), 0);
+                    rig.Show(pose, null, false);
+                    Require((root * rig.Fist(true)).DistanceTo(pan * CokeOvenMotion.LeftGrip) < .01f &&
+                        (root * rig.Fist(false)).DistanceTo(pan * CokeOvenMotion.RightGrip) < .01f,
+                        $"Both hands should meet the grips on the {skin}’s pan at frame {frame}.");
+                    foreach (bool left in (System.ReadOnlySpan<bool>)[true, false]) {
+                        var knee = root * rig.KneeJoint(left);
+                        Require(knee.Z < -.98f || knee.Y > .85f, $"The {skin}’s knee should clear the top step at frame {frame}.");
+                    }
+                }
+            } finally { rig.Root.Free(); }
+        }
+    }
+
+    private static void CheckFourPiecesDropThroughTheHatchInSuccession() {
+        int last = -1;
+        for (int piece = 0; piece < BeehiveCokeOven.CoalPerBatch; piece++) {
+            int crossed = -1;
+            var previous = CokeOvenMotion.Coal(piece, CokeOvenMotion.Tipped, 0);
+            for (int frame = 1; frame <= 60 * CokeOvenMotion.PourEnds; frame++) {
+                float time = frame / 60f;
+                var now = CokeOvenMotion.Coal(piece, CokeOvenMotion.Tipped, time);
+                Require(now.Origin.Y <= previous.Origin.Y, $"Piece {piece} should keep sliding or falling.");
+                if (previous.Origin.Y > BeehiveCokeOven.HatchHeight && now.Origin.Y <= BeehiveCokeOven.HatchHeight) {
+                    crossed = frame;
+                    Require(new Vector2(now.Origin.X, now.Origin.Z).Length() < .38f, $"Piece {piece} should clear the inside edge of the brickwork.");
+                    var falling = CokeOvenMotion.Coal(piece, CokeOvenMotion.Fall(time).Pan, time);
+                    Require(now.IsEqualApprox(falling), "The falling worker’s pan should leave the released Coal behind.");
+                }
+                previous = now;
+            }
+            Require(crossed > last && previous.Origin.Y < .42f, $"Piece {piece} should cross the hatch in turn and reach the recessed bed.");
+            last = crossed;
+        }
+    }
+
+    private static void CheckTheWorkerBracesOnTheRimBeforeFallingThrough() {
+        var pour = CokeOvenMotion.Load(BeehiveCokeOven.PourAt, 0);
+        var start = CokeOvenMotion.Fall(0);
+        Require(pour.Root.IsEqualApprox(start.Root) && pour.Pan.IsEqualApprox(start.Pan), "A slip should begin at the pour without a jump.");
+        var rig = new ActorRig(ActorSkin.Worker);
+        try {
+            foreach (bool left in new[] { true, false }) {
+                for (int frame = 0; frame <= 60 * CokeOvenMotion.Impact; frame++) {
+                    var (root, pose, _) = CokeOvenMotion.Fall(frame / 60f);
+                    rig.Show(pose, null, false);
+                    var (toe, heel) = rig.BootSole(left);
+                    Require(Mathf.Min((root * toe).Y, (root * heel).Y) >= BeehiveCokeOvenProp.Apron.X - .005f,
+                        $"The worker’s boots should stay clear of the top step during the slip at frame {frame}.");
+                }
+                var impact = CokeOvenMotion.Fall(CokeOvenMotion.Impact);
+                rig.Show(impact.Body, null, false);
+                var hand = impact.Root * rig.Fist(left);
+                float radius = new Vector2(hand.X, hand.Z).Length();
+                Require(radius is > .469f and < .54f && Mathf.Abs(hand.Y - BeehiveCokeOven.HatchHeight) < .06f,
+                    "Both hands should catch the brick rim at impact.");
+            }
+        } finally { rig.Root.Free(); }
     }
 
     private static void CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksThePlan(GameData data) {

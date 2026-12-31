@@ -2167,12 +2167,14 @@ The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the step
 Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
 Haulers use the rotated loading stand when they bring Coal, collect Coke or return a load to the oven.
 The saved and networked `CokeOvenLoading` tracks progress and identifies the loader for animation.
+The loader lifts the pan from a step, carries it up with both hands and tips it over the hatch.
+Four pieces of Coal slide off in turn. Each tumbles into the oven even if the loader leaves after the pour.
 A manual load belongs to the saved player who started it, even when they return with a new network peer ID.
 The first loading tick can include the guest's arrival at the steps. Movement after that interrupts the load.
 Before the pour, an absent loader's progress waits for them. Starting a fresh load from the steps clears the paused attempt.
 Leaving before the pour leaves the Coal at the steps. Once tipped in, the batch no longer needs an operator.
 An ordinary worker has about a 1 in 500 chance per load. The draw is keyed to the oven and batch attempt, so a reload preserves it.
-A fall loses the worker and that load. The safety report shows the slip, impact and flare at the hatch.
+A fall loses the worker and that load. The worker drops the pan, catches the rim and pitches through the hatch as sparks flare.
 A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.

@@ -3106,13 +3106,14 @@ public partial class WorldView : Node3D {
                 float coking = oven.Burning(live && t.Processing, dt);
                 ShowGlow(oven.Glow, coking);
                 oven.Light.LightEnergy = coking * (1.5f + flicker * .2f) * (.45f + night);
-                Smoke(oven, coking > 0, dt, FurnaceSmoke);
+                Smoke(oven, coking > 0 && t.Progress >= CokeOvenMotion.FirstPieceLands, dt, FurnaceSmoke);
                 ActorRig? loader = live && t.CokeOvenLoading is { } load
                     ? load.Worker ? crew.GetValueOrDefault(load.OperatorId).Rig
                         : load.OperatorId == World.Me.Id ? playerRig : others.GetValueOrDefault(load.OperatorId)?.Rig
                     : null;
                 if (loader?.Root.Visible == true && t.CokeOvenLoading is { } loading) cokeOvens.Load(t, oven, loader, loading.Progress);
-                else if (oven.Pan.Visible) oven.Pan.Hide();
+                else if (live && t.Processing && t.Progress < CokeOvenMotion.PourEnds) cokeOvens.FinishPour(t, oven);
+                else if (oven.Pan.Root.Visible) oven.Pan.Root.Hide();
                 break;
             case FurnaceProp furnace:
                 if (live) WorldModels.SyncFuel(furnace, t, World.Data);
