@@ -14,7 +14,8 @@ internal sealed class IndustrialCokeFurnace(World world) {
     private const float MoldGap = .37f;
     internal static readonly Vector2 RefillStand = new(-1.25f, .22f), PourStand = new(1.23f, -.32f);
     internal static readonly Vector2 BodyCenter = new(0, -.62f), MoldCenter = new(0, 1.05f), SpillCenter = new(.90f, .56f);
-    private const float RefillSeconds = 2.6f, PourSeconds = 2.15f, RemeltSeconds = 2.8f;
+    internal const float PourSeconds = 2.15f;
+    private const float RefillSeconds = 2.6f, RemeltSeconds = 2.8f;
     private static readonly Vector2 BodyHalfSize = new(.85f, .64f);
     private const float BurnRadius = 1.18f, RefillDamage = 18, SpillDamage = 28;
     private readonly List<WorkerSafetyInjury> burnInjuries = new();

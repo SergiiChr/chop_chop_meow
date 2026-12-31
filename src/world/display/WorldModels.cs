@@ -309,6 +309,7 @@ public static class WorldModels {
                 if (prop is IndustrialCokeFurnaceProp casting) {
                     casting.PanBars.Show(); casting.PanCoke.Show(); casting.Defective.Show(); casting.Glow.Show(); casting.Stream.Show();
                     casting.FilledMold.Show(); casting.Pool.Surface.Show(); casting.TapFlow.Show(); casting.LipFlow.Show(); casting.WasteOnGround.Show();
+                    casting.Spill.Flow.Show();
                 }
                 if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Root.Show(); }
                 if (prop is FarmProp farm) {

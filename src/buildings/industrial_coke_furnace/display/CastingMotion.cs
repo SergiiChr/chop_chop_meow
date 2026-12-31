@@ -9,7 +9,8 @@ internal sealed class CastingMotion {
     private readonly float[] barTravel = new float[Lanes * 2];
     private float cokeTravel;
     private CastingPhase? lastPhase;
-    private float progress, release;
+    private float progress, release, spillHeat;
+    private const float SettleSeconds = .4f;
     private CastingOutcome outcome;
 
     internal void Show(IndustrialCokeFurnaceProp prop, Thing furnace, CastingOutcome draw, float dt, bool watched) {
@@ -18,7 +19,7 @@ internal sealed class CastingMotion {
         bool interrupted = watched && (lastPhase, phase) is (CastingPhase.Refilling, null)
             or (CastingPhase.Pouring, CastingPhase.Molten) or (CastingPhase.Remelting, CastingPhase.Defective);
         if (interrupted && release < 1) {
-            release = Mathf.MoveToward(release, 1, dt * 2.5f);
+            release = Mathf.MoveToward(release, 1, dt / SettleSeconds);
             phase = lastPhase;
         } else {
             lastPhase = phase;
@@ -33,16 +34,18 @@ internal sealed class CastingMotion {
         float pour = phase == CastingPhase.Pouring ? progress : 0;
         Load(prop, furnace, refill, remelt, dt, watched, held);
         bool spill = pour > 0 && outcome == CastingOutcome.Spill;
-        float spread = Mathf.SmoothStep(.39f, .755f, pour) * held;
+        float spread = spill ? 0 : Mathf.SmoothStep(.39f, .755f, pour) * held;
         bool defective = phase is CastingPhase.Defective or CastingPhase.Remelting || spread > 0 && outcome == CastingOutcome.Defective;
         float heat = 1 - Mathf.SmoothStep(.72f, .99f, pour);
-        var landing = spill ? Spill(prop, furnace, spread, heat) : Cast(prop, spread, heat, defective, remelt);
-        if (!spill) {
-            prop.WasteOnGround.Visible = furnace.Inventory[Waste] > 0;
-            prop.WasteOnGround.Scale = Vector3.One;
-            prop.SpillSteel.EmissionEnergyMultiplier = 0;
-        }
-        LadleFlow(prop, phase, pour, landing, held);
+        var landing = Cast(prop, spread, heat, defective, remelt);
+        LadleFlow(prop, phase, pour, landing, held, spill);
+        float pool = prop.Spill.Update(spill ? pour : 0, release * SettleSeconds, held);
+        bool waste = furnace.Inventory[Waste] > 0;
+        if (spill) spillHeat = held * Mathf.SmoothStep(0, .09f, pool);
+        else spillHeat = watched && waste ? Mathf.MoveToward(spillHeat, 0, dt * .9f) : 0;
+        prop.WasteOnGround.Visible = waste || pool > 0;
+        if (prop.WasteOnGround.Visible) prop.WasteOnGround.Scale = waste ? Vector3.One : Vector3.One * Mathf.Sqrt(pool);
+        prop.SpillSteel.EmissionEnergyMultiplier = spillHeat * 1.45f;
     }
 
     internal static Transform3D PanAt(float refill) {
@@ -86,14 +89,15 @@ internal sealed class CastingMotion {
         }
     }
 
-    private void LadleFlow(IndustrialCokeFurnaceProp prop, CastingPhase? phase, float pour, Vector3 landing, float held) {
+    private void LadleFlow(IndustrialCokeFurnaceProp prop, CastingPhase? phase, float pour, Vector3 landing, float held, bool spill) {
         float melt = phase == CastingPhase.Melting ? progress : 0;
-        float tilt = (.168f * Mathf.SmoothStep(.23f, .33f, pour) + .722f * Mathf.SmoothStep(.33f, .68f, pour))
-            * (1 - Mathf.SmoothStep(.726f, .86f, pour)) * held;
+        float tilt = spill ? MoldSpill.Tilt(pour) : (.168f * Mathf.SmoothStep(.23f, .33f, pour) + .722f * Mathf.SmoothStep(.33f, .68f, pour))
+            * (1 - Mathf.SmoothStep(.726f, .86f, pour));
+        tilt *= held;
         prop.Ladle.Rotation = Vector3.Right * tilt;
         float fill = phase switch {
             CastingPhase.Molten => 1,
-            CastingPhase.Pouring => pour < .68f ? 1 : 1 - held,
+            CastingPhase.Pouring => pour < (spill ? MoldSpill.Stop : .68f) ? 1 : 1 - held,
             _ => Mathf.SmoothStep(.803f, .994f, melt)
         };
         prop.Pool.Update(fill, tilt);
@@ -103,11 +107,13 @@ internal sealed class CastingMotion {
         var lip = IndustrialCokeFurnaceShape.Spout + Vector3.Up * .006f;
         // When the handle is released early, drain only the steel already in motion.
         float drain = Mathf.SmoothStep(0, .26f, release);
-        Channel(prop.LipFlow, lip - Vector3.Back * .05f, lip, pour, .33f, .346f, .668f, .684f, drain);
-        if (phase == CastingPhase.Melting) {
+        float start = spill ? MoldSpill.Start : .346f, stop = spill ? MoldSpill.Stop : .684f;
+        Channel(prop.LipFlow, lip - Vector3.Back * .05f, lip, pour, start - .016f, start, stop - .016f, stop, drain);
+        if (spill) prop.Stream.Hide();
+        else if (phase == CastingPhase.Melting) {
             var pool = LadlePivot + new Vector3(0, Mathf.Lerp(IndustrialCokeFurnaceShape.FloorY, .10f, fill), -.08f);
             Stream(prop.Stream, new(0, 1.038f, .27f), pool, melt, .79f, .803f, .98f, .994f);
-        } else Stream(prop.Stream, prop.Ladle.Transform * lip, landing, pour, .346f, .39f, .684f, .726f, drain);
+        } else Stream(prop.Stream, prop.Ladle.Transform * lip, landing, pour, start, .39f, stop, .726f, drain);
     }
 
     private static void Channel(MeshInstance3D flow, Vector3 from, Vector3 to, float time, float start, float full, float stop, float end, float drain = 0) {
@@ -159,21 +165,6 @@ internal sealed class CastingMotion {
             } else prop.FilledMold.Position = MoldSurface + Vector3.Up * (.05f * depth);
         }
         return MoldSurface + Vector3.Up * (depth * (defective ? .22f : .20f));
-    }
-
-    private static Vector3 Spill(IndustrialCokeFurnaceProp prop, Thing furnace, float spread, float heat) {
-        prop.FilledMold.Hide();
-        prop.Defective.Hide();
-        if (furnace.Inventory[Waste] > 0) {
-            heat *= Mathf.SmoothStep(0, .24f, spread);
-            spread = 1;
-        }
-        prop.WasteOnGround.Visible = spread > 0;
-        if (spread > 0) {
-            prop.WasteOnGround.Scale = Vector3.One * Mathf.Sqrt(spread);
-            prop.SpillSteel.EmissionEnergyMultiplier = heat * 1.45f;
-        }
-        return WorldView.To3(SpillCenter, .04f);
     }
 
     internal static float Stroke(float progress, float start, float lifted, float lower, float end) =>

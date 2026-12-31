@@ -18,6 +18,7 @@ internal static class IndustrialCokeFurnaceChecks {
         Test(CheckTheOperatorWalksAroundTheLadleAndMold, data);
         Test(CheckTheWorkerWalksClearOfTheMoldDuringMelting, data);
         Test(CheckWalkingAwayLeavesTheLadleFullWithoutPouringAgain, data);
+        Test(CheckSpilledSteelFallsIntoTheMoldBeforeOverflowing, data);
         Test(CheckSpilledSteelReachesTheGroundBeforeHeatingOldWaste, data);
         Test(CheckFurnaceFitsTheBuildingTriangleCeiling);
         Test(CheckTheLadleHasAnAxleOutToTheCrank);
@@ -279,6 +280,58 @@ internal static class IndustrialCokeFurnaceChecks {
         } finally { prop.Root.Free(); }
     }
 
+    private static void CheckSpilledSteelFallsIntoTheMoldBeforeOverflowing(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Spill);
+        StockFurnace(world, furnace);
+        Start(world, furnace, CastingAction.Refill);
+        ReachPour(world, furnace);
+        Start(world, furnace, CastingAction.Pour);
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            bool inside = false, over = false, landed = false, accelerated = false;
+            float previousDrop = 0, lastY = 0;
+            for (int frame = 1; frame <= 130; frame++) {
+                world.Tick(1f / 60);
+                prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 1f / 60, true);
+                if (prop.Spill.Flow.Visible) {
+                    var jet = prop.Spill.Jet;
+                    foreach (var point in jet) Require(Mathf.Abs(point.X) < .05f, "The ladle tips forward, so the jet cannot fly sideways.");
+                    float y = jet[^1].Y;
+                    if (!inside && y > .1f && lastY > 0) {
+                        float drop = lastY - y;
+                        if (previousDrop > 0) {
+                            Require(Mathf.Abs((drop - previousDrop) * 3600 - 9.8f) < .1f, "Falling steel should accelerate under gravity.");
+                            accelerated = true;
+                        }
+                        previousDrop = drop;
+                    }
+                    lastY = y;
+                    inside |= y <= .1f && jet[^1].Z is > .895f and < 1.205f;
+                    bool pooled = false;
+                    foreach (var point in prop.Spill.Overflow) {
+                        pooled |= Mathf.Abs(point.X) < .1f && point.Y > .11f;
+                        if (point.Z is < .89f and > .79f) {
+                            Require(inside && point.Y >= .229f, "The surge must reach the mold and clear its rear rim.");
+                            if (!over) Require(pooled, "The mold should hold steel beneath the ladle as the surge breaks over the rim.");
+                            over = true;
+                        }
+                        if (point.Y < .05f && point.Z < .7f) {
+                            Require(over && Mathf.Abs(point.X - .90f) <= .08f && Mathf.Abs(point.Z - .56f) <= .05f,
+                                "The overflow should land at the burn site beside the crank.");
+                            landed = true;
+                        }
+                    }
+                }
+                Require(!prop.WasteOnGround.Visible || landed, "Steel waste should appear only after the overflow hits the ground.");
+            }
+            Require(accelerated && inside && over && landed && prop.WasteOnGround.Visible && !prop.FilledMold.Visible, "A spill should leave Steel waste without a beam.");
+            Require(prop.SpillSteel.EmissionEnergyMultiplier > 0, "The pool should still be hot when the burn is reported.");
+            for (int frame = 0; frame < 90; frame++) prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 1f / 60, true);
+            Require(prop.WasteOnGround.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0, "The steel should cool where it landed.");
+        } finally { prop.Root.Free(); }
+    }
+
     private static void CheckSpilledSteelReachesTheGroundBeforeHeatingOldWaste(GameData data) {
         var world = EmptyWorld(data);
         var furnace = Furnace(world, CastingOutcome.Spill);
@@ -291,17 +344,27 @@ internal static class IndustrialCokeFurnaceChecks {
         try {
             SafeTick(world, 2, 1f / 60, until: () => furnace.Progress >= .36f);
             prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 0, false);
-            Require(prop.Stream.Visible && prop.WasteOnGround.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0,
+            Require(prop.Spill.Flow.Visible && prop.WasteOnGround.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0,
                 "Old Steel waste should stay cold while the new spill is still falling.");
-            SafeTick(world, 1, until: () => furnace.Progress >= .54f);
+            SafeTick(world, 1, 1f / 60, until: () => furnace.Progress >= .78f);
+            prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 0, false);
+            Require(prop.Spill.Flow.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0, "The overflow should clear the rim before heating old Steel waste.");
+            SafeTick(world, 1, 1f / 60, until: () => furnace.Progress >= .91f);
             prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 0, false);
             Require(prop.SpillSteel.EmissionEnergyMultiplier > 0, "Fresh steel should glow when it lands.");
+            float near = float.MaxValue, far = float.MinValue;
+            foreach (var point in prop.Spill.Overflow) {
+                if (Mathf.Abs(point.X) > .1f) continue;
+                near = Mathf.Min(near, point.Z);
+                far = Mathf.Max(far, point.Z);
+            }
+            Require(far - near > .15f, "The cooling steel in the mold should settle across the bed as the overflow lands.");
             world.Player += Vector2.Right;
             world.Tick(1f / 60);
             prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 1f / 60, true);
-            Require(prop.Stream.Visible, "Steel in flight should finish falling when the operator releases the crank.");
+            Require(prop.Spill.Flow.Visible, "Steel in flight should finish falling when the operator releases the crank.");
             for (int frame = 0; frame < 30; frame++) prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 1f / 60, true);
-            Require(!prop.Stream.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0 && prop.WasteOnGround.Visible,
+            Require(!prop.Spill.Flow.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0 && prop.WasteOnGround.Visible,
                 "An interrupted pour should drain and leave the previous Steel waste in place.");
         } finally { prop.Root.Free(); }
     }

@@ -27,6 +27,22 @@ internal static class IndustrialCokeFurnaceShape {
     internal static Mesh Masonry => masonry ??= BuildMasonry();
     internal static Mesh Hood => hood ??= BuildHood();
     internal static Mesh Ladle => ladle ??= BuildLadle();
+    internal static readonly Mesh Puddle = BuildPuddle();
+
+    private static Mesh BuildPuddle() {
+        var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        // A single low pool fans out from the impact, with a short edge against the bed.
+        Vector3[] edge = [
+            new(.49f, 0, 0), new(.38f, 0, .09f), new(.34f, 0, .163f), new(.09f, 0, .16f),
+            new(-.047f, 0, .15f), new(-.071f, 0, .084f), new(-.164f, 0, .033f), new(-.125f, 0, -.105f),
+            new(-.17f, 0, -.16f), new(-.04f, 0, -.266f), new(.029f, 0, -.238f), new(.12f, 0, -.327f),
+            new(.24f, 0, -.225f), new(.32f, 0, -.237f), new(.33f, 0, -.122f), new(.43f, 0, -.11f)
+        ];
+        for (int i = 0; i < edge.Length; i++)
+            Face(s, Vector3.Up * .043f, edge[i], edge[(i + 1) % edge.Length], Vector3.Up, i % 3 == 0 ? "b7adb0" : "e7dddc");
+        return s.Commit();
+    }
 
     internal static StandardMaterial3D Worn(string tint) {
         var material = ModelKit.Vertex(Surface.Metal, .78f, .39f, tint);

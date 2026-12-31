@@ -11,7 +11,16 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
         if (furnace.Casting is { Phase: CastingPhase.Pouring, Worker: true } work)
             foreach (var worker in view.World.Workers)
                 if (worker.Id == work.OperatorId) { tier = worker.Tier; break; }
+        bool inMold = prop.Spill.HitMold, onGround = prop.Spill.HitGround;
         prop.Motion.Show(prop, furnace, PourOutcome(furnace.Id, furnace.BatchNumber, tier), dt, watched);
+        if (watched && !inMold && prop.Spill.HitMold) {
+            var atMold = prop.Body.ToGlobal(MoldSurface);
+            view.Burst(atMold, Molten, 12, 1.7f, .34f, 9.8f, .028f, floor: atMold.Y);
+        }
+        if (watched && !onGround && prop.Spill.HitGround) {
+            var splash = prop.Body.ToGlobal(WorldView.To3(SpillCenter));
+            view.Burst(splash + Vector3.Up * .022f, Molten, 18, 2.1f, .47f, 9.8f, .033f, floor: splash.Y);
+        }
         if (person.Rig is not { Root.Visible: true } rig || person.State is not { } state || furnace.Casting is not { } run) return;
         bool pouring = run.Phase == CastingPhase.Pouring;
         bool remelting = run.Phase == CastingPhase.Remelting;
@@ -45,7 +54,7 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
             ? station.ToWorld(new Vector2(PanHinge.X, PanHinge.Z + .04f)) : incident.At;
         float ground = view.World.WalkingHeight(source);
         var at = WorldView.To3(source, ground + (spill ? .04f : PanHinge.Y + .11f));
-        view.Burst(at, Molten, spill ? 35 : 23, spill ? 3.7f : 2.6f, .72f, 9.8f, .057f, floor: ground);
-        view.Burst(at, Ash, 11, 1.5f, .85f, -1.5f, .11f, grow: .21f, floor: ground);
+        view.Burst(at, Molten, spill ? 17 : 23, spill ? 2.9f : 2.6f, .72f, 9.8f, spill ? .038f : .057f, floor: ground);
+        view.Burst(at, Ash, 11, spill ? .5f : 1.5f, .85f, -1.5f, .11f, grow: .21f, floor: ground);
     }
 }

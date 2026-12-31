@@ -1054,7 +1054,8 @@ After it melts, use **Pour mold** to walk to the ladle and pour. Two ordinary ca
 
 Give a worker **Work** to refill and pour, or **Haul** to stock the slots and take away Steel waste.
 The player and ordinary workers can be burned during refilling, leave a visibly defective casting, or spill molten steel.
-A spill leaves Steel waste in the furnace and can burn the operator and anyone passing close by.
+During a spill, steel surges over the mold beside the crank. It can burn the operator and anyone passing close by.
+The pool cools into Steel waste, which you can collect from the furnace.
 A Skilled worker prevents these incidents.
 
 Use **Remelt casting** to return a defective casting to the furnace with fresh Coke. A worker assigned **Work** can do this too.

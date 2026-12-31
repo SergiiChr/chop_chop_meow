@@ -29,6 +29,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal readonly CastingMotion Motion = new();
     internal readonly MeshInstance3D Glow, Stream, LipFlow, TapFlow;
     internal readonly LadlePool Pool;
+    internal readonly MoldSpill Spill;
     internal static readonly Vector3 LadlePivot = new(0, .785f, .53f);
     internal static readonly Vector3 MoldSurface = WorldView.To3(MoldCenter, .10f);
     internal static readonly Vector3 ReturnTravel = new(0, .135f, -.36f);
@@ -132,8 +133,9 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         }
         Box(Halves[0], new(.19f, .059f, .105f), new(.692f, .108f, .022f), CastingSteel, new(0, 13, 0));
         Defective.Hide();
-        WasteOnGround = Pivot(Body, WorldView.To3(SpillCenter, .022f));
-        Add(WasteOnGround, WasteMesh, SpillSteel, Vector3.Zero, scale: new Vector3(1.7f, .21f, 1.4f));
+        Spill = new MoldSpill(Body);
+        WasteOnGround = Pivot(Body, WorldView.To3(SpillCenter));
+        Add(WasteOnGround, Puddle, SpillSteel, Vector3.Zero);
         WasteOnGround.Hide();
     }
 
