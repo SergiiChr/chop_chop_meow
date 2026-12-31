@@ -10,7 +10,13 @@ internal sealed partial class BeehiveCokeOvenPanel(PageTools tools, Thing oven) 
         var input = stationSlots.Slot(thing.Inventory, BeehiveCokeOven.Coal, true,
             takes: held => held.Stack is { Box: 0, Item: BeehiveCokeOven.Coal },
             put: (item, count) => world.LoadInput(thing, item, count), controls: StationSlots.SlotHint);
-        var output = stationSlots.Slot(thing.Inventory, BeehiveCokeOven.Coke, false, controls: StationSlots.SlotHint);
+        var output = stationSlots.Slot(thing.Inventory, BeehiveCokeOven.Coke, false,
+            controls: "LMB: rake into backpack · RMB: rake half · Shift or Ctrl: rake a stack");
+        void RakeStack() => panel.Player.RakeCoke(thing, thing.Inventory.Free(BeehiveCokeOven.Coke));
+        output.Controls = new SlotInput(cursor) {
+            Click = RakeStack, Batch = RakeStack,
+            RightClick = () => panel.Player.RakeCoke(thing, (thing.Inventory.Free(BeehiveCokeOven.Coke) + 1) / 2)
+        };
         var load = kit.Button("Load hatch", () => panel.Player.LoadCokeOven(thing));
         load.Name = "load_coke_oven";
         Style.SkinPill(load, Style.Sage);

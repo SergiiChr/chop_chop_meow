@@ -377,7 +377,7 @@ UI and input:
 | `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
 | `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
-| `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, and the loading, firing and fall presentation |
+| `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, the bottom window and the loading, firing, raking and fall animations |
 | `src/showcase/CokeOvenReview.cs` | Beehive coke oven review fixtures for the player, an ordinary or Skilled loader, and a fatal slip |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
@@ -2165,9 +2165,14 @@ A smith stays with a running batch and fetches the next load once it is done.
 The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the steps is the recipe input and the oven has no separate fuel slot.
 **Load hatch** walks the player to the loading stand if needed and starts their load. **Work** brings a worker to the same stand. **Haul** stocks the input and takes finished Coke.
 Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
-Haulers use the rotated loading stand when they bring Coal, collect Coke or return a load to the oven.
+Haulers bring Coal to the steps. They collect or return Coke at the bottom window on the next side of the oven.
+Choosing the Coke slot walks the player to the same window. A secondary press takes half, rounded up.
+One operator opens the iron door, draws the Coke out with a rake and closes the door in three seconds.
+The output stays in the oven until the stroke finishes. Walking away or interrupting the haul leaves the stock in place.
+The saved and networked `CokeOvenRaking` tracks the operator, amount and progress separately from the batch.
+A returning player can finish the stroke on a new peer unless someone else has claimed the window in their absence.
 The saved and networked `CokeOvenLoading` tracks progress and identifies the loader for animation.
-Placement reserves a radius of 2.24 m for the dome, door and steps. The loading stand lies 2.47 m from the center.
+Placement reserves a radius of 2.24 m for the dome, door and steps. The loading stand lies 2.47 m from the center. The operator at the bottom window stands clear of the door swing.
 The loader lifts the pan from the second step, climbs six steps with both hands on the grips, tips it over the hatch and backs down.
 The whole action takes six seconds at normal work speed. The 24-second batch starts at the pour.
 Four pieces of Coal slide off in turn. Each tumbles into the oven even if the loader leaves after the pour.
