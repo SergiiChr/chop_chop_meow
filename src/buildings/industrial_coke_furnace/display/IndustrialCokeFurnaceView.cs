@@ -6,83 +6,46 @@ namespace ChopChopMeow;
 
 /// <summary>Shows the operator's contact with the refill pan, ladle arm and remelt lever.</summary>
 internal sealed class IndustrialCokeFurnaceView(WorldView view) {
-    internal void Update(Thing furnace, IndustrialCokeFurnaceProp prop, ActorRig? rig, CastingRun? run, bool live) {
-        var phase = run?.Phase;
-        float progress = furnace.Progress;
-        bool pouring = phase == CastingPhase.Pouring;
-        bool refilling = phase == CastingPhase.Refilling;
-        bool remelting = phase == CastingPhase.Remelting;
-        // Ease the full ladle up to its lip, then keep tipping as the steel runs out.
-        float tilt = pouring ? (.168f * Mathf.SmoothStep(.19f, .4f, progress) + .722f * Mathf.SmoothStep(.4f, .8f, progress))
-            * (1 - Mathf.SmoothStep(.8f, .94f, progress)) : 0;
-        prop.Ladle.Rotation = new Vector3(tilt, 0, 0);
-        float fill = phase switch {
-            CastingPhase.Melting => Mathf.SmoothStep(.80f, 1, progress),
-            CastingPhase.Molten => 1,
-            CastingPhase.Pouring when progress < .8f => 1,
-            _ => 0
-        };
-        prop.Pool.Update(fill, tilt);
-        prop.ReturnLever.Rotation = new Vector3(0, 0, remelting ? Stroke(progress, .18f, .40f, .71f, .9f) * .25f : 0);
-        prop.Pan.Visible = refilling && rig != null;
-        prop.Defective.Visible = phase == CastingPhase.Defective || remelting && progress < .78f;
-        prop.WasteOnGround.Visible = furnace.Inventory[Waste] > 0;
-        float back = remelting ? Stroke(progress, .37f, .76f, .80f, 1) : 0;
-        prop.ReturnTray.Position = MoldSurface + ReturnTravel * back;
-
+    internal void Update(Thing furnace, IndustrialCokeFurnaceProp prop, (ActorRig? Rig, ActorState? State) person, float dt, bool watched) {
         WorkerTier? tier = null;
-        if (pouring && run is { Worker: true } work)
+        if (furnace.Casting is { Phase: CastingPhase.Pouring, Worker: true } work)
             foreach (var worker in view.World.Workers)
                 if (worker.Id == work.OperatorId) { tier = worker.Tier; break; }
-        bool spilling = pouring && PourOutcome(furnace.Id, furnace.BatchNumber, tier) == CastingOutcome.Spill;
-        prop.FilledMold.Visible = pouring && !spilling && progress >= .40f;
-        if (prop.FilledMold.Visible) prop.FilledMold.Scale = new Vector3(Mathf.Lerp(.06f, 1, Mathf.SmoothStep(.40f, .87f, progress)), 1, 1);
-        prop.TapFlow.Visible = live && phase == CastingPhase.Melting && fill > 0;
-        prop.LipFlow.Visible = live && pouring && progress is >= .40f and < .80f;
-        prop.Stream.Visible = prop.TapFlow.Visible || prop.LipFlow.Visible;
-        if (prop.Stream.Visible) {
-            var spout = pouring ? prop.Ladle.Transform * IndustrialCokeFurnaceShape.Spout : new Vector3(0, 1.04f, .255f);
-            var landing = pouring ? MoldSurface : LadlePivot + new Vector3(0, Mathf.Lerp(IndustrialCokeFurnaceShape.FloorY, .10f, fill), -.08f);
-            if (spilling) landing = MoldSurface.Lerp(WorldView.To3(SpillCenter, .04f), Mathf.SmoothStep(.43f, .59f, progress));
-            var line = spout - landing;
-            prop.Stream.Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, line.Normalized())).ScaledLocal(new Vector3(1, line.Length() + .034f, 1)),
-                (spout + landing) * .5f);
-        }
-        if (rig?.Root.Visible != true || (!refilling && !pouring && !remelting)) return;
-
-        var action = pouring ? CastingAction.Pour : refilling ? CastingAction.Refill : CastingAction.Remelt;
+        prop.Motion.Show(prop, furnace, PourOutcome(furnace.Id, furnace.BatchNumber, tier), dt, watched);
+        if (person.Rig is not { Root.Visible: true } rig || person.State is not { } state || furnace.Casting is not { } run) return;
+        bool pouring = run.Phase == CastingPhase.Pouring;
+        bool remelting = run.Phase == CastingPhase.Remelting;
+        var action = pouring ? CastingAction.Pour : remelting ? CastingAction.Remelt : CastingAction.Refill;
+        float progress = furnace.Progress;
+        float release = pouring ? .86f : remelting ? .85f : .80f;
+        float settle = CastingMotion.Stroke(progress, 0, .16f, release + .035f, 1);
+        float reach = CastingMotion.Stroke(progress, .105f, .23f, release, .977f);
+        var facing = pouring ? new Vector2(-.86f, .51f) : Vector2.Right;
+        float yaw = ActorAnimation.Yaw(facing.Rotated(furnace.Rotation), state.Yaw);
         var at = Stand(furnace, action);
-        var facing = pouring ? new Vector3(-.86f, 0, .51f) : Vector3.Right;
-        var rightTurn = new Basis(Vector3.Up, -furnace.Rotation);
-        rig.Root.Transform = new Transform3D(Basis.LookingAt(-(rightTurn * facing), Vector3.Up),
-            WorldView.To3(at, view.World.WalkingHeight(at)));
-        float reach = Stroke(progress, 0, .18f, pouring ? .92f : .88f, 1);
-        rig.Show(ActorAnimation.OnFeet(new Pose(Lean: reach * (remelting ? 24 : 13), Hips: .78f - reach * (remelting ? .155f : .06f)), .07f, -.08f), null, false);
-        if (refilling) {
-            float feed = Stroke(progress, .14f, .57f, .69f, .98f);
-            var pan = new Transform3D(new Basis(Vector3.Right, .95f * feed), new Vector3(0, .89f + .11f * feed, .33f + .24f * feed));
-            prop.Pan.GlobalTransform = rig.Root.GlobalTransform * pan;
-            prop.PanStock.Visible = progress < .64f;
-            rig.ReachGrips(pan * new Vector3(.185f, 0, -.119f), pan * new Vector3(-.185f, 0, -.119f), reach);
-        } else {
-            var lever = pouring ? prop.Ladle : prop.ReturnLever;
-            var grip = pouring ? PourGrip : ReturnGrip;
-            var offset = Vector3.Back * (pouring ? .14f : -.14f);
-            var left = grip + offset;
-            var right = grip - offset;
-            rig.ReachGrips(rig.Root.ToLocal(lever.ToGlobal(left)), rig.Root.ToLocal(lever.ToGlobal(right)), reach);
-        }
+        var target = new Transform3D(new Basis(Vector3.Up, yaw), WorldView.To3(at, view.World.WalkingHeight(at)));
+        rig.Root.Transform = rig.Root.Transform.InterpolateWith(target, settle);
+        // Leave the actor facing the station so the next step starts where the hands let go.
+        if (settle == 1) { state.Yaw = yaw; state.Turning.Hold(yaw); }
+
+        float effort = pouring ? prop.Ladle.Rotation.X / .89f : remelting ? prop.ReturnLever.Rotation.Z / .25f : prop.Pan.Position.Y - .843f;
+        float lean = remelting ? 24 : 13;
+        var pose = ActorAnimation.OnFeet(new Pose(Lean: lean - effort * 3, Head: 9, Hips: (remelting ? .625f : .72f) + .028f * effort), .07f, -.08f);
+        var handle = pouring ? prop.Ladle : remelting ? prop.ReturnLever : prop.Pan;
+        var grip = pouring ? PourGrip : remelting ? ReturnGrip : Vector3.Forward * .119f;
+        var offset = pouring ? Vector3.Back * .14f : remelting ? Vector3.Forward * .14f : Vector3.Right * .185f;
+        var into = rig.Root.GlobalTransform.AffineInverse() * handle.GlobalTransform;
+        rig.WorkAtGrips(Pose.Lerp(rig.ShownPose, pose, settle), settle, into * (grip + offset), into * (grip - offset), reach);
     }
 
     internal void Incident(WorkerSafetyIncident incident) {
         if (incident.Kind != ThingKind.IndustrialCokeFurnace) return;
         bool spill = incident.Cue == SpillCue;
-        float ground = view.World.WalkingHeight(incident.At);
-        var at = WorldView.To3(incident.At, ground + (spill ? .26f : .86f));
+        var source = !spill && view.World.Find(incident.StationId) is Thing station
+            ? station.ToWorld(new Vector2(-.68f, .19f)) : incident.At;
+        float ground = view.World.WalkingHeight(source);
+        var at = WorldView.To3(source, ground + (spill ? .04f : .83f));
         view.Burst(at, Molten, spill ? 35 : 23, spill ? 3.7f : 2.6f, .72f, 9.8f, .057f, floor: ground);
         view.Burst(at, Ash, 11, 1.5f, .85f, -1.5f, .11f, grow: .21f, floor: ground);
     }
-
-    private static float Stroke(float progress, float start, float lifted, float lower, float end) =>
-        Mathf.SmoothStep(start, lifted, progress) * (1 - Mathf.SmoothStep(lower, end, progress));
 }

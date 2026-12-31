@@ -89,7 +89,7 @@ internal static class IndustrialCokeFurnaceShape {
             (.17f, 2.404f, "866e59"), (.17f, 2.452f, "65564c"), (.15f, 2.46f, "b29e89"),
             (.15f, Height - .032f, "555458"), (.165f, Height, "826c59"), (.125f, Height, "b5a692"),
             (.125f, 2.49f, "211d1b"), (0, 2.49f, "110f10")
-        ], 9);
+        ], 8);
         return s.Commit();
     }
 

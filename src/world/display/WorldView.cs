@@ -3154,11 +3154,13 @@ public partial class WorldView : Node3D {
                 ShowGlow(casting.Glow, castingHeat);
                 casting.Light.LightEnergy = castingHeat * (1.6f + flicker * .24f) * (.45f + night);
                 Smoke(casting, castingHeat > 0, dt, FurnaceSmoke);
-                ActorRig? operatorRig = live && t.Casting is { OperatorId: > 0 } run
-                    ? run.Worker ? crew.GetValueOrDefault(run.OperatorId).Rig
-                        : run.OperatorId == World.Me.Id ? playerRig : others.GetValueOrDefault(run.OperatorId)?.Rig
-                    : null;
-                cokeFurnaces.Update(t, casting, operatorRig, t.Casting, live);
+                (ActorRig?, ActorState?) person = (null, null);
+                if (live && t.Casting is { OperatorId: > 0 } run) {
+                    if (run.Worker && crew.TryGetValue(run.OperatorId, out var operatorWorker)) person = (operatorWorker.Rig, operatorWorker.State);
+                    else if (!run.Worker && run.OperatorId == World.Me.Id) person = (playerRig, player);
+                    else if (!run.Worker && others.TryGetValue(run.OperatorId, out var guest)) person = (guest.Rig, guest.State);
+                }
+                cokeFurnaces.Update(t, casting, person, dt, watched);
                 break;
             case BeehiveCokeOvenProp oven:
                 float coking = oven.Burning(live && t.Processing, dt);

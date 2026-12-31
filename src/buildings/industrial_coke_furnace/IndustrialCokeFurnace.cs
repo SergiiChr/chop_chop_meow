@@ -31,20 +31,35 @@ internal sealed class IndustrialCokeFurnace(World world) {
     internal static Vector2 Stand(Thing furnace, CastingAction action) => furnace.ToWorld(action == CastingAction.Pour ? PourStand : RefillStand);
     internal bool AtStand(Thing furnace, CastingAction action) =>
         world.Near(furnace, StandReach, Stand(furnace, action)) && !world.Occupied;
-    internal static bool Blocks(Thing furnace, Vector2 at) {
-        var local = ToBody(furnace, at).Abs();
-        return local.X < BodyHalfSize.X && local.Y < BodyHalfSize.Y;
+
+    // Route operators around the working parts. The bed itself must remain accessible to lift and carry a beam.
+    private static readonly Vector2 FrameHalfSize = new(1.06f, 1.16f), FrameCenter = new(0, -.20f);
+    private static readonly Vector2 MoldHalfSize = new(1.80f, .46f);
+
+    internal static readonly float ApproachRadius = (MoldCenter + MoldHalfSize).Length();
+
+    internal static bool Approach(Thing furnace, Vector2 from, Vector2 destination) =>
+        (destination == furnace.ToWorld(RefillStand) || destination == furnace.ToWorld(PourStand)) && !Blocks(furnace, from, working: true);
+
+    internal static bool Blocks(Thing furnace, Vector2 at, bool working = false) {
+        var local = (at - furnace.Pos).Rotated(-furnace.Rotation);
+        return working ? Inside(local - FrameCenter, FrameHalfSize) || Inside(local - MoldCenter, MoldHalfSize)
+            : Inside(local - BodyCenter, BodyHalfSize);
     }
 
-    internal static bool Blocks(Thing furnace, Vector2 from, Vector2 to) {
-        var start = ToBody(furnace, from);
-        var step = ToBody(furnace, to) - start;
+    private static bool Inside(Vector2 offset, Vector2 half) => Math.Abs(offset.X) < half.X && Math.Abs(offset.Y) < half.Y;
+
+    internal static bool Blocks(Thing furnace, Vector2 from, Vector2 to, bool working = false) {
+        var start = (from - furnace.Pos).Rotated(-furnace.Rotation);
+        var step = (to - from).Rotated(-furnace.Rotation);
+        return working ? Crosses(start - FrameCenter, step, FrameHalfSize) || Crosses(start - MoldCenter, step, MoldHalfSize)
+            : Crosses(start - BodyCenter, step, BodyHalfSize);
+    }
+
+    private static bool Crosses(Vector2 start, Vector2 step, Vector2 half) {
         float enter = 0, leave = 1;
-        return OverlapsBody(start.X, step.X, BodyHalfSize.X, ref enter, ref leave)
-            && OverlapsBody(start.Y, step.Y, BodyHalfSize.Y, ref enter, ref leave);
+        return OverlapsBody(start.X, step.X, half.X, ref enter, ref leave) && OverlapsBody(start.Y, step.Y, half.Y, ref enter, ref leave);
     }
-
-    private static Vector2 ToBody(Thing furnace, Vector2 at) => (at - furnace.Pos).Rotated(-furnace.Rotation) - BodyCenter;
 
     private static bool OverlapsBody(float from, float step, float half, ref float enter, ref float leave) {
         if (Math.Abs(step) < .00001f) return Math.Abs(from) < half;

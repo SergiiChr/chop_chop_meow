@@ -7,11 +7,13 @@ namespace ChopChopMeow;
 internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView view, SidePanel panel, Control ui, string mode) : Node {
     private Thing furnace = null!;
     private Worker? operatorWorker;
-    private bool startedRemelt, startedCarry, addedBystander;
+    private bool startedRemelt, startedCarry;
+    private int lastPour = -1;
     private int firstAttempt;
 
     public override void _Ready() {
-        var at = Terrain.Spawn + new Vector2(0, -3);
+        // The waiting worker is already beside the mold when a spill reaches the ground.
+        var at = mode is "spill" or "skilled" ? Terrain.Spawn - SpillCenter - new Vector2(.7f, .06f) : Terrain.Spawn + new Vector2(0, -3);
         world.S.Time = world.Data.DaySeconds * .14f;
         world.S.Things.RemoveAll(t => t.Kind != ThingKind.Water && !t.IsPage && t.Pos.DistanceSquaredTo(at) < 64);
         world.S.Workers.Clear();
@@ -36,13 +38,14 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
             world.S.Milestones.Add("assigned");
             GetTree().CreateTimer(.65).Timeout += () => world.SetDuty(operatorWorker, furnace, JobKind.OperateCokeFurnace, true);
         }
+        if (mode is "spill" or "skilled") AddWorker("Hazel", Terrain.Spawn, WorkerTier.Base);
         if (mode == "carry") AddWorker("Hazel", at + new Vector2(-2.12f, 1.1f), WorkerTier.Base);
         world.Look();
         view.Zoom = Launch.Number("--zoom", mode == "production" ? 2.25f : 2.57f);
         view.CameraOn = at + (mode == "production" ? new Vector2(-1.8f, .25f) : new Vector2(0, .25f));
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         view.CameraPitch = Launch.Number("--camera-pitch", 36);
-        if (Launch.Has("--panel")) panel.Select(furnace); else panel.Close();
+        if (Launch.Has("--panel") || mode == "remelt") panel.Select(furnace); else panel.Close();
         if (Launch.Has("--hide-ui")) ui.Hide();
         if (mode == "remelt") GetTree().CreateTimer(.65).Timeout += () => world.CokeFurnace.Operate(furnace, CastingAction.Refill);
     }
@@ -59,20 +62,13 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
     }
 
     public override void _Process(double delta) {
-        if (mode is "spill" or "skilled" && !addedBystander && furnace.Casting is { Phase: CastingPhase.Pouring } && furnace.Progress >= .84f) {
-            addedBystander = true;
-            AddWorker("Hazel", furnace.ToWorld(SpillCenter) + new Vector2(-.02f, -.29f), WorkerTier.Base);
-        }
-        if (mode == "remelt" && furnace.Casting is { Phase: CastingPhase.Molten }) {
-            world.Player = Stand(furnace, CastingAction.Pour);
-            world.CokeFurnace.Operate(furnace, CastingAction.Pour);
+        if (mode == "remelt" && furnace.Casting is { Phase: CastingPhase.Molten } && lastPour != furnace.BatchNumber) {
+            lastPour = furnace.BatchNumber;
+            panel.Player.OperateCokeFurnace(furnace, CastingAction.Pour);
         }
         if (mode == "remelt" && !startedRemelt && furnace.Casting is { Phase: CastingPhase.Defective }) {
             startedRemelt = true;
-            GetTree().CreateTimer(2).Timeout += () => {
-                world.Player = Stand(furnace, CastingAction.Remelt);
-                world.CokeFurnace.Operate(furnace, CastingAction.Remelt);
-            };
+            GetTree().CreateTimer(2).Timeout += () => panel.Player.OperateCokeFurnace(furnace, CastingAction.Remelt);
         }
         if (mode == "carry" && !startedCarry && furnace.BatchNumber > firstAttempt && world.ThingsOf(ThingKind.SteelBeam) is { Count: > 0 } beams) {
             startedCarry = true;

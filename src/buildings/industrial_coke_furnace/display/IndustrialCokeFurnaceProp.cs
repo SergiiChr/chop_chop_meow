@@ -14,11 +14,13 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     private static readonly StandardMaterial3D Plate = Worn("65696d"), Strap = Worn("77655a");
     private static readonly CylinderMesh Bearing = new() { TopRadius = .133f, BottomRadius = .133f, Height = .092f, RadialSegments = 8, Rings = 0 };
     private static readonly CylinderMesh Collar = new() { TopRadius = .073f, BottomRadius = .073f, Height = .045f, RadialSegments = 8, Rings = 0 };
-    private static readonly StandardMaterial3D DefectiveSteel = Metal("504e52", .85f, .31f);
     private static readonly HeavyLoad BeamSize = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
 
-    internal readonly Node3D Pan, PanStock, Ladle, Defective, ReturnLever, ReturnTray, WasteOnGround;
-    internal readonly MeshInstance3D Glow, Stream, FilledMold, LipFlow, TapFlow;
+    internal readonly Node3D Pan, PanCoke, PanBars, Ladle, FilledMold, Defective, ReturnLever, ReturnTray, WasteOnGround;
+    internal readonly Node3D[] Halves = new Node3D[2];
+    internal readonly StandardMaterial3D CastingSteel = CoolingMetal(HeavyCarryProp.BeamSteel), SpillSteel = CoolingMetal(Ash);
+    internal readonly CastingMotion Motion = new();
+    internal readonly MeshInstance3D Glow, Stream, LipFlow, TapFlow;
     internal readonly LadlePool Pool;
     internal static readonly Vector3 LadlePivot = new(0, .785f, .53f);
     internal static readonly Vector3 MoldSurface = WorldView.To3(MoldCenter, .10f);
@@ -49,8 +51,8 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         Glow = Box(Body, new(.428f, .082f, .01f), new(0, 1.075f, .04f), Molten);
         Glow.Hide();
         Box(Body, new(.271f, .036f, .30f), new(0, 1.024f, .104f), Rim, new(5, 0, 0));
-        Box(Body, new(1.05f, .26f, .14f), new(0, .345f, .019f), Iron);
-        Box(Body, new(.91f, .16f, .04f), new(0, .345f, .084f), BeehiveCokeOvenShape.Soot);
+        Box(Body, new(1.51f, .34f, .14f), new(0, .462f, .019f), Iron);
+        Box(Body, new(1.45f, .233f, .04f), new(0, .469f, .084f), BeehiveCokeOvenShape.Soot);
 
         // A sloping hopper feeds through the left cheek. Its rim stays below the tipping pan.
         Box(Body, new(.198f, .34f, .445f), new(-.575f, .589f, .17f), Iron);
@@ -66,7 +68,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         Ladle = Pivot(Body, LadlePivot);
         Add(Ladle, IndustrialCokeFurnaceShape.Ladle, IndustrialCokeFurnaceShape.Steel, Vector3.Zero);
         Pool = new LadlePool(Ladle);
-        LipFlow = Box(Ladle, new(.048f, .017f, .074f), Spout + new Vector3(0, .006f, -.026f), Molten);
+        LipFlow = Box(Ladle, new(.048f, .017f, .05f), Spout + new Vector3(0, .006f, -.026f), Molten);
         LipFlow.Hide();
         TapFlow = Box(Body, new(.117f, .022f, .24f), new(0, 1.049f, .15f), Molten, new(5, 0, 0));
         TapFlow.Hide();
@@ -89,29 +91,40 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
                 Box(ReturnTray, new(.052f, .208f, .144f), new(i * .745f, .04f, side * .216f), Strap);
         }
         Box(ReturnTray, new(BeamSize.Length, .035f, BeamSize.Width), new(0, -.031f, 0), Ash);
-        FilledMold = Box(ReturnTray, new(BeamSize.Length, .024f, BeamSize.Width), new(0, -.009f, 0), Molten);
+        FilledMold = Pivot(Body, WorldView.To3(MoldCenter, BeamSize.Height / 2));
+        HeavyCarryProp.BuildBeam(FilledMold, BeamSize, CastingSteel);
         FilledMold.Hide();
 
         Pan = BeehiveCokeOvenProp.EmptyPan(Body);
-        PanStock = Pivot(Pan, new Vector3(0, .014f, .01f));
-        Add(PanStock, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, new Vector3(-.056f, .029f, .01f), scale: Vector3.One * .62f);
+        Pan.Transform = CastingMotion.PanAt(0);
+        PanCoke = Pivot(Body, Vector3.Zero);
+        PanBars = Pivot(Body, Vector3.Zero);
+        Add(PanCoke, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, new Vector3(-.056f, .043f, .01f), scale: Vector3.One * .62f);
         for (int i = 0; i < 3; i++)
-            Box(PanStock, new Vector3(.16f, .027f, .052f), new Vector3(.05f, .023f, i * .067f - .06f), Rim);
-        Pan.Hide();
+            Box(PanBars, new Vector3(.16f, .027f, .052f), new Vector3(.05f, .037f, i * .067f - .05f), Rim);
+        PanCoke.Hide();
+        PanBars.Hide();
         Defective = Pivot(ReturnTray, Vector3.Zero);
         // A cold shut leaves a dark break through both short, misshapen halves of the casting.
         for (int end = -1; end <= 1; end += 2) {
-            var half = Pivot(Defective, new Vector3(end * .80f, .04f, 0));
-            half.Rotation = new(0, end * .022f, end * .036f);
-            Box(half, new Vector3(1.37f, .16f, .096f), Vector3.Up * .073f, DefectiveSteel);
-            Box(half, new Vector3(1.40f, .043f, .23f), Vector3.Up * .017f, Iron);
-            Box(half, new Vector3(1.21f, .04f, .20f), new Vector3(end * .06f, .161f, .022f), Rim);
+            var half = Halves[(end + 1) / 2] = Pivot(Defective, new Vector3(end * .80f, .04f, 0));
+            Box(half, new Vector3(1.37f, .16f, .096f), Vector3.Up * .073f, CastingSteel);
+            Box(half, new Vector3(1.40f, .043f, .23f), Vector3.Up * .017f, CastingSteel);
+            Box(half, new Vector3(1.21f, .04f, .20f), new Vector3(end * .06f, .161f, .022f), CastingSteel);
         }
-        Box(Defective, new Vector3(.35f, .07f, .083f), new Vector3(.04f, .046f, .047f), DefectiveSteel).RotationDegrees = new(0, 17, 0);
+        Box(Halves[0], new(.19f, .059f, .105f), new(.692f, .108f, .022f), CastingSteel, new(0, 13, 0));
         Defective.Hide();
         WasteOnGround = Pivot(Body, WorldView.To3(SpillCenter, .022f));
-        Add(WasteOnGround, WasteMesh, Ash, Vector3.Zero, scale: new Vector3(1.7f, .21f, 1.4f));
+        Add(WasteOnGround, WasteMesh, SpillSteel, Vector3.Zero, scale: new Vector3(1.7f, .21f, 1.4f));
         WasteOnGround.Hide();
+    }
+
+    private static StandardMaterial3D CoolingMetal(StandardMaterial3D cold) {
+        var metal = (StandardMaterial3D)cold.Duplicate();
+        metal.EmissionEnabled = true;
+        metal.Emission = Molten.AlbedoColor;
+        metal.EmissionEnergyMultiplier = 0;
+        return metal;
     }
 
     private void BuildSide(int side) {

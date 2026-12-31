@@ -2187,6 +2187,7 @@ A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
 The Industrial coke furnace takes Steel bars and Coke through its input slots. Players approach the refill chute and ladle handle separately.
+When walking to either work spot, operators go around the ladle and mold. Both ends stay accessible to carriers lifting the Steel beam.
 The server advances the saved `CastingRun` through refill, melt and pour. The completed refill consumes one charge.
 An interrupted pour leaves the charge molten, and an interrupted remelt leaves the defective casting in the mold.
 A defective casting reuses its Steel bars and consumes fresh Coke. A spill yields Steel waste and reports burns through `WorkerSafety.Report`.

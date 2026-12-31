@@ -13,6 +13,9 @@ internal static class IndustrialCokeFurnaceChecks {
         Test(CheckHaulerCannotCollectCokeThroughAnObstruction, data);
         Test(CheckFatalSpillNamesTheBurnAndLeavesARecoveryBox, data);
         Test(CheckFurnacePlacementLeavesRoomForTheMoldAndTwoCarriers, data);
+        Test(CheckTheChargeTravelsFromPanToMold, data);
+        Test(CheckTheOperatorWalksAroundTheLadleAndMold, data);
+        Test(CheckWalkingAwayLeavesTheLadleFullWithoutPouringAgain, data);
         Test(CheckFurnaceFitsTheBuildingTriangleCeiling);
         Test(CheckTheLadleHasAnAxleOutToTheCrank);
         Test(CheckTheSteelStaysLevelAndRunsOverTheLip);
@@ -121,6 +124,99 @@ internal static class IndustrialCokeFurnaceChecks {
                 && !world.CanStand(furnace.ToWorld(IndustrialCokeFurnace.BodyCenter)), "Both work spots should be open and the furnace itself solid.");
             Require(world.Construction.Dismantle(furnace), "The empty furnace can be taken down.");
         }
+    }
+
+    private static void CheckTheOperatorWalksAroundTheLadleAndMold(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Sound);
+        foreach (int turn in new[] { 0, 1, 2, 3 }) {
+            furnace.Rotation = turn * Mathf.Pi / 2;
+            var refill = IndustrialCokeFurnace.Stand(furnace, CastingAction.Refill);
+            var pour = IndustrialCokeFurnace.Stand(furnace, CastingAction.Pour);
+            foreach (var (from, to) in new[] { (refill, pour), (pour, refill) }) {
+                var route = new List<Vector2>();
+                var search = new WalkSearch(world);
+                var result = search.Begin(from, to, route, true, LedgeRule.Person, wholeWalk: true);
+                while (result == WalkSearch.Result.Searching) result = search.Continue(route, 256);
+                Require(result == WalkSearch.Result.Found && route[^1] == to, "Both work spots should remain reachable.");
+                var previous = from;
+                foreach (var next in route) {
+                    for (int sample = 0; sample < 30; sample++) {
+                        var at = (previous.Lerp(next, sample / 30f) - furnace.Pos).Rotated(-furnace.Rotation);
+                        Require(Mathf.Abs(at.X) > .97f || at.Y < -1.24f || at.Y > .85f, $"The walk should clear the chamber and ladle at {at}.");
+                        Require(Mathf.Abs(at.X) > 1.69f || at.Y < .72f || at.Y > 1.37f, $"The walk should clear the mold at {at}.");
+                    }
+                    previous = next;
+                }
+            }
+        }
+    }
+
+    private static void CheckTheChargeTravelsFromPanToMold(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Sound);
+        StockFurnace(world, furnace);
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 0, false);
+            var dock = prop.Pan.Transform;
+            Require(prop.Pan.Visible && prop.PanBars.Visible && prop.PanCoke.Visible, "The loaded pan should already rest on the chute.");
+            Start(world, furnace, CastingAction.Refill);
+            var previous = dock.Origin;
+            bool lifted = false;
+            for (int frame = 0; frame < 170; frame++) {
+                world.Tick(1f / 60);
+                prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 1f / 60, true);
+                Require(prop.Pan.Visible && previous.DistanceTo(prop.Pan.Position) < .025f, "The pan must stay in view as it lifts, tips and returns.");
+                previous = prop.Pan.Position;
+                lifted |= previous.Y > dock.Origin.Y + .12f;
+            }
+            Require(lifted && prop.Pan.Transform.IsEqualApprox(dock) && !prop.PanBars.Visible && !prop.PanCoke.Visible,
+                "The empty pan should be back on the same guides before the operator lets go.");
+            ReachPour(world, furnace);
+            Start(world, furnace, CastingAction.Pour);
+            bool falling = false, reached = false;
+            for (int frame = 0; frame < 140; frame++) {
+                world.Tick(1f / 60);
+                if (furnace.Casting == null) break;
+                prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 1f / 60, true);
+                falling |= prop.Stream.Visible && !prop.FilledMold.Visible;
+                reached |= prop.Stream.Visible && prop.FilledMold.Visible;
+            }
+            Require(falling && reached && prop.FilledMold.Visible, "Steel should travel over the lip and down to the mold before the beam fills out.");
+            var beam = world.ThingsOf(ThingKind.SteelBeam).Single();
+            var cast = ModelSteps.AllMeshes(prop.FilledMold).Select(part => prop.FilledMold.Transform * part.Transform * part.Mesh.GetAabb()).ToArray();
+            var carried = new HeavyCarryProp(beam.Kind);
+            try {
+                var released = ModelSteps.AllMeshes(carried.Body).Select(part => carried.Body.Transform * part.Transform * part.Mesh.GetAabb()).ToArray();
+                Require(cast.Length == released.Length && cast.Zip(released).All(pair =>
+                    pair.First.Size.IsEqualApprox(pair.Second.Size) && pair.First.Position.IsEqualApprox(pair.Second.Position + new Vector3(0, 0, 1.05f))),
+                    "The physical beam should replace the cooled casting in exactly the same pose.");
+            } finally { carried.Root.Free(); }
+        } finally { prop.Root.Free(); }
+    }
+
+    private static void CheckWalkingAwayLeavesTheLadleFullWithoutPouringAgain(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Sound);
+        StockFurnace(world, furnace);
+        Start(world, furnace, CastingAction.Refill);
+        ReachPour(world, furnace);
+        Start(world, furnace, CastingAction.Pour);
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            SafeTick(world, 3, until: () => furnace.Progress >= .8f);
+            prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 0, false);
+            Require(prop.FilledMold.Visible && !prop.Stream.Visible, "The last drop should land while the crank is returning.");
+            world.Player += Vector2.Right;
+            for (int frame = 0; frame < 32; frame++) {
+                world.Tick(1f / 60);
+                prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 1f / 60, true);
+                Require(!prop.Stream.Visible, "Releasing an already drained ladle should never replay the pour.");
+            }
+            Require(prop.Pool.Surface.Visible && prop.Ladle.Rotation.IsZeroApprox() && !prop.FilledMold.Visible
+                && world.ThingsOf(ThingKind.SteelBeam).Count == 0, "An interrupted pour should settle back to one full ladle and an empty mold.");
+        } finally { prop.Root.Free(); }
     }
 
     private static void CheckFurnaceFitsTheBuildingTriangleCeiling() {
