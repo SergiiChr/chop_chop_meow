@@ -3111,8 +3111,12 @@ public sealed partial class World {
         // A cart rolls only where someone with their hands full could walk; a wolf also takes the ledges it can jump.
         var ledges = walker switch { Worker w => SurfaceCrossing.LedgesFor(w.Bag), TradeOrder => LedgeRule.HandsFull, _ => LedgeRule.Wolf };
         bool open = walker switch { Worker => true, TradeOrder => SurfaceCrossing.RouteOpen(this, walker.Pos, next, ledges), _ => WolfJumps.WayOpen(walker.Pos, next) };
-        if (exact && worker is { Doing: JobKind.OperateCokeFurnace } && Find(worker.Assignment) is { } furnace
-            && IndustrialCokeFurnace.Approach(furnace, worker.Pos, destination) && IndustrialCokeFurnace.Blocks(furnace, next, working: true)) open = false;
+        if (worker is { Assignment: > 0, Doing: JobKind.OperateCokeFurnace or null } && Find(worker.Assignment) is { Kind: ThingKind.IndustrialCokeFurnace } furnace
+            && IndustrialCokeFurnace.Approach(furnace, worker.Pos, destination)
+            && IndustrialCokeFurnace.Blocks(furnace, worker.Pos, destination, working: true)) {
+            if (worker.Doing == null && CanStand(destination)) exact = true;
+            if (exact) open = false;
+        }
         if (walker.Route.Count == 0 && CanStand(next) && open) {
             walker.Pos = worker == null ? next : worker.SurfaceCrossing.Advance(this, walker.Pos, next, walkingSeconds,
                 SurfaceCrossing.LedgesFor(worker.Bag), destination);

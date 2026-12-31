@@ -15,7 +15,9 @@ internal static class IndustrialCokeFurnaceChecks {
         Test(CheckFurnacePlacementLeavesRoomForTheMoldAndTwoCarriers, data);
         Test(CheckTheChargeTravelsFromPanToMold, data);
         Test(CheckTheOperatorWalksAroundTheLadleAndMold, data);
+        Test(CheckTheWorkerWalksClearOfTheMoldDuringMelting, data);
         Test(CheckWalkingAwayLeavesTheLadleFullWithoutPouringAgain, data);
+        Test(CheckSpilledSteelReachesTheGroundBeforeHeatingOldWaste, data);
         Test(CheckFurnaceFitsTheBuildingTriangleCeiling);
         Test(CheckTheLadleHasAnAxleOutToTheCrank);
         Test(CheckTheSteelStaysLevelAndRunsOverTheLip);
@@ -152,6 +154,22 @@ internal static class IndustrialCokeFurnaceChecks {
         }
     }
 
+    private static void CheckTheWorkerWalksClearOfTheMoldDuringMelting(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = world.Add(ThingKind.IndustrialCokeFurnace, Terrain.Spawn + Vector2.Up * 3);
+        StockFurnace(world, furnace);
+        world.Player = furnace.Pos + Vector2.Left * 4;
+        var worker = AssignOperator(world, furnace, WorkerTier.Skilled);
+        bool waited = false;
+        for (int frame = 0; frame < 28 * 30 && furnace.Casting?.Phase != CastingPhase.Pouring; frame++) {
+            world.Tick(1f / 30);
+            var at = worker.Pos - furnace.Pos;
+            Require(Mathf.Abs(at.X) > 1.69f || at.Y < .72f || at.Y > 1.37f, $"The waiting worker walked through the mold at {at}.");
+            waited |= furnace.Casting?.Phase == CastingPhase.Melting && worker.Pos.DistanceTo(Terrain.Spawn) <= World.WalkReach;
+        }
+        Require(waited && furnace.Casting?.Phase == CastingPhase.Pouring, "The worker should reach the waiting spot and come back to pour.");
+    }
+
     private static void CheckTheChargeTravelsFromPanToMold(GameData data) {
         var world = EmptyWorld(data);
         var furnace = Furnace(world, CastingOutcome.Sound);
@@ -163,15 +181,19 @@ internal static class IndustrialCokeFurnaceChecks {
             Require(prop.Pan.Visible && prop.PanBars.Visible && prop.PanCoke.Visible, "The loaded pan should already rest on the chute.");
             Start(world, furnace, CastingAction.Refill);
             var previous = dock.Origin;
+            float heat = 0;
             bool lifted = false;
-            for (int frame = 0; frame < 170; frame++) {
+            for (int frame = 0; frame < 210; frame++) {
                 world.Tick(1f / 60);
                 prop.Motion.Show(prop, furnace, CastingOutcome.Sound, 1f / 60, true);
+                float next = prop.Heat(furnace, true, 1f / 60);
+                Require(next >= heat && next - heat < .06f, "The fire should brighten gradually as melting begins.");
+                heat = next;
                 Require(prop.Pan.Visible && previous.DistanceTo(prop.Pan.Position) < .025f, "The pan must stay in view as it lifts, tips and returns.");
                 previous = prop.Pan.Position;
                 lifted |= previous.Y > dock.Origin.Y + .12f;
             }
-            Require(lifted && prop.Pan.Transform.IsEqualApprox(dock) && !prop.PanBars.Visible && !prop.PanCoke.Visible,
+            Require(heat == 1 && lifted && prop.Pan.Transform.IsEqualApprox(dock) && !prop.PanBars.Visible && !prop.PanCoke.Visible,
                 "The empty pan should be back on the same guides before the operator lets go.");
             ReachPour(world, furnace);
             Start(world, furnace, CastingAction.Pour);
@@ -216,6 +238,33 @@ internal static class IndustrialCokeFurnaceChecks {
             }
             Require(prop.Pool.Surface.Visible && prop.Ladle.Rotation.IsZeroApprox() && !prop.FilledMold.Visible
                 && world.ThingsOf(ThingKind.SteelBeam).Count == 0, "An interrupted pour should settle back to one full ladle and an empty mold.");
+        } finally { prop.Root.Free(); }
+    }
+
+    private static void CheckSpilledSteelReachesTheGroundBeforeHeatingOldWaste(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Spill);
+        StockFurnace(world, furnace);
+        Start(world, furnace, CastingAction.Refill);
+        ReachPour(world, furnace);
+        furnace.Inventory.Add(IndustrialCokeFurnace.Waste, 1);
+        Start(world, furnace, CastingAction.Pour);
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            SafeTick(world, 2, 1f / 60, until: () => furnace.Progress >= .36f);
+            prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 0, false);
+            Require(prop.Stream.Visible && prop.WasteOnGround.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0,
+                "Old Steel waste should stay cold while the new spill is still falling.");
+            SafeTick(world, 1, until: () => furnace.Progress >= .54f);
+            prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 0, false);
+            Require(prop.SpillSteel.EmissionEnergyMultiplier > 0, "Fresh steel should glow when it lands.");
+            world.Player += Vector2.Right;
+            world.Tick(1f / 60);
+            prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 1f / 60, true);
+            Require(prop.Stream.Visible, "Steel in flight should finish falling when the operator releases the crank.");
+            for (int frame = 0; frame < 30; frame++) prop.Motion.Show(prop, furnace, CastingOutcome.Spill, 1f / 60, true);
+            Require(!prop.Stream.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0 && prop.WasteOnGround.Visible,
+                "An interrupted pour should drain and leave the previous Steel waste in place.");
         } finally { prop.Root.Free(); }
     }
 

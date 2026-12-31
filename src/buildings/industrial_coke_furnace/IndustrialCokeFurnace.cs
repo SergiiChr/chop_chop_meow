@@ -38,8 +38,14 @@ internal sealed class IndustrialCokeFurnace(World world) {
 
     internal static readonly float ApproachRadius = (MoldCenter + MoldHalfSize).Length();
 
-    internal static bool Approach(Thing furnace, Vector2 from, Vector2 destination) =>
-        (destination == furnace.ToWorld(RefillStand) || destination == furnace.ToWorld(PourStand)) && !Blocks(furnace, from, working: true);
+    internal static bool Approach(Thing furnace, Vector2 from, Vector2 destination) {
+        var refill = furnace.ToWorld(RefillStand);
+        var pour = furnace.ToWorld(PourStand);
+        if (destination == refill || destination == pour) return !Blocks(furnace, from, working: true);
+        // Leaving a stand during the melt needs the same clearance as walking to the other side to pour.
+        return (from.DistanceSquaredTo(refill) < StandReach * StandReach || from.DistanceSquaredTo(pour) < StandReach * StandReach)
+            && !Blocks(furnace, from, working: true) && !Blocks(furnace, destination, working: true);
+    }
 
     internal static bool Blocks(Thing furnace, Vector2 at, bool working = false) {
         var local = (at - furnace.Pos).Rotated(-furnace.Rotation);

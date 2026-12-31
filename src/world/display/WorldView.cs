@@ -2692,7 +2692,13 @@ public partial class WorldView : Node3D {
             if (person != World.Me && others.TryGetValue(person.Id, out var other)) Hold(other.Rig, other.State, person.HeavyCarryId);
 
         void Hold(ActorRig rig, ActorState state, int id) {
-            if (!rig.Root.Visible || World.HeavyCarry.InHands(id) is not Thing load || PropOf(id) is not HeavyCarryProp model) {
+            var load = World.HeavyCarry.InHands(id);
+            // The order finishes before the last few frames of lowering the beam and letting go.
+            if (id == 0 && state.CarriedBeam != 0 && !worldReplaced && state.Action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run &&
+                World.Find(state.CarriedBeam) is { HeavyCarried: false } resting && PropOf(resting.Id) is HeavyCarryProp { Shown: true })
+                load = resting;
+            if (!rig.Root.Visible || load == null || PropOf(load.Id) is not HeavyCarryProp model) {
+                state.CarriedBeam = 0;
                 if (rig.Root.Visible && !worldReplaced && state.CarriedLog != 0 && id == 0) {
                     foreach (var station in World.ThingsOf(ThingKind.SawingStation)) {
                         if (PropOf(station.Id) is not SawingStationProp { Shown: true } saw || saw.DeliveryId != state.CarriedLog) continue;
@@ -2703,25 +2709,11 @@ public partial class WorldView : Node3D {
                 state.CarriedLog = 0;
                 state.HeavyCarryFeet?.Reset(); return;
             }
-            var ahead = Vector2.FromAngle(model.Angle);
-            bool far = (state.Position - load.Pos).Dot(Vector2.FromAngle(load.Rotation)) > 0;
+            bool far = id == 0 ? state.FarEnd : (state.Position - load.Pos).Dot(Vector2.FromAngle(load.Rotation)) > 0;
             state.CarriedLog = load.Kind == ThingKind.Log ? id : 0;
+            state.CarriedBeam = load.Kind == ThingKind.SteelBeam ? load.Id : 0;
             state.FarEnd = far;
-            var foot = HeavyLoad.Of(load.Kind)!.Value.End(model.Center, model.Angle, far);
-            float yaw = ActorAnimation.Yaw(far ? -ahead : ahead, state.Yaw);
-            rig.Root.Position = To3(foot, World.WalkingHeight(foot));
-            rig.Root.Rotation = new Vector3(0, yaw, 0);
-            var gait = state.HeavyCarryFeet ??= new AimGait();
-            gait.Advance(foot, yaw, dt);
-            var pose = state.Pose;
-            float bend = 1 - model.Lift;
-            pose = pose with { Lean = 11 + 29 * bend, Hips = pose.HipHeight - .24f * bend - gait.Dip };
-            rig.HoldHeavyLoad(pose, model.Grip(far, true), model.Grip(far, false), model.Lift);
-            foreach (bool left in (ReadOnlySpan<bool>)[true, false]) {
-                var (at, lift, _) = gait.Boot(left);
-                var ankle = To3(at, World.WalkingHeight(at) + ActorAnimation.AboveSole + lift);
-                rig.PlaceBoot(left, rig.Root.ToLocal(ankle), Basis.Identity);
-            }
+            model.Hold(World, rig, state, far, id == 0, dt);
         }
     }
 
@@ -3150,7 +3142,7 @@ public partial class WorldView : Node3D {
                 prop.Body.Scale = new Vector3(1 + wobble * .04f, 1 - wobble * .03f, 1 + wobble * .04f);
                 break;
             case IndustrialCokeFurnaceProp casting:
-                float castingHeat = casting.Burning(live && t.Casting?.Phase is CastingPhase.Melting or CastingPhase.Molten or CastingPhase.Pouring, dt);
+                float castingHeat = casting.Heat(t, live, dt);
                 ShowGlow(casting.Glow, castingHeat);
                 casting.Light.LightEnergy = castingHeat * (1.6f + flicker * .24f) * (.45f + night);
                 Smoke(casting, castingHeat > 0, dt, FurnaceSmoke);

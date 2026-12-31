@@ -71,7 +71,7 @@ Turn the station through every allowed placement angle and compare the walking f
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
-- `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
+- `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and Steel beam. Both carriers crouch to grip the underside of the top flange, lift the beam clear of the mold and release it after setting it down.
 - `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
 - `src/resources/wood/sawing_station/display/SawingStationProp.cs` — the timber frame, sliding supports, feed rollers and joint saw. Both pairs of hands guide the Log, then follow the grips on the same moving blade through the lift after the final stroke.
 - `src/buildings/display/BenchShape.cs` — the Crafting bench's split-timber top with bark edges, trimmed legs and wooden pegs. The vise and slotted tools sit on its hewn face.

@@ -86,33 +86,32 @@ internal sealed class CastingMotion {
         // The leading edge travels down each channel before it falls. The tail follows after the supply stops.
         Channel(prop.TapFlow, new(0, 1.059f, .03f), new(0, 1.038f, .27f), melt, .77f, .79f, .96f, .98f);
         var lip = IndustrialCokeFurnaceShape.Spout + Vector3.Up * .006f;
-        Channel(prop.LipFlow, lip - Vector3.Back * .05f, lip, pour, .33f, .346f, .668f, .684f);
-        if (held < 1) {
-            prop.LipFlow.Hide();
-            prop.Stream.Hide();
-        } else if (phase == CastingPhase.Melting) {
+        // When the handle is released early, drain only the steel already in motion.
+        float drain = Mathf.SmoothStep(0, .26f, release);
+        Channel(prop.LipFlow, lip - Vector3.Back * .05f, lip, pour, .33f, .346f, .668f, .684f, drain);
+        if (phase == CastingPhase.Melting) {
             var pool = LadlePivot + new Vector3(0, Mathf.Lerp(IndustrialCokeFurnaceShape.FloorY, .10f, fill), -.08f);
             Stream(prop.Stream, new(0, 1.038f, .27f), pool, melt, .79f, .803f, .98f, .994f);
-        } else Stream(prop.Stream, prop.Ladle.Transform * lip, landing, pour, .346f, .39f, .684f, .726f);
+        } else Stream(prop.Stream, prop.Ladle.Transform * lip, landing, pour, .346f, .39f, .684f, .726f, drain);
     }
 
-    private static void Channel(MeshInstance3D flow, Vector3 from, Vector3 to, float time, float start, float full, float stop, float end) {
-        float head = Mathf.SmoothStep(start, full, time), tail = Mathf.SmoothStep(stop, end, time);
+    private static void Channel(MeshInstance3D flow, Vector3 from, Vector3 to, float time, float start, float full, float stop, float end, float drain = 0) {
+        float head = Mathf.SmoothStep(start, full, time), tail = Mathf.Lerp(Mathf.SmoothStep(stop, end, time), 1, drain);
         flow.Visible = head > tail;
         if (!flow.Visible) return;
         flow.Position = from.Lerp(to, (head + tail) * .5f);
         flow.Scale = new Vector3(1, 1, head - tail);
     }
 
-    private static void Stream(MeshInstance3D stream, Vector3 from, Vector3 to, float time, float start, float full, float stop, float end) {
-        stream.Visible = time > start && time < end;
+    private static void Stream(MeshInstance3D stream, Vector3 from, Vector3 to, float time, float start, float full, float stop, float end, float drain = 0) {
+        stream.Visible = time > start && time < end && drain < 1;
         if (!stream.Visible) return;
-        float head = Mathf.Clamp((time - start) / (full - start), 0, 1);
-        float tail = Mathf.Clamp((time - stop) / (end - stop), 0, 1);
+        float head = Mathf.Lerp(Mathf.Clamp((time - start) / (full - start), 0, 1), 1, drain);
+        float tail = Mathf.Lerp(Mathf.Clamp((time - stop) / (end - stop), 0, 1), 1, drain);
         var top = from.Lerp(to, tail * tail);
         var bottom = from.Lerp(to, head * head);
         var line = top - bottom;
-        float width = Stroke(time, start, full, stop - .04f, end);
+        float width = Stroke(time, start, full, stop - .04f, end) * (1 - drain);
         stream.Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, (from - to).Normalized()))
             .ScaledLocal(new Vector3(width, line.Length() + .016f * width, width)), (top + bottom) * .5f);
     }
@@ -150,7 +149,10 @@ internal sealed class CastingMotion {
     private static Vector3 Spill(IndustrialCokeFurnaceProp prop, Thing furnace, float spread, float heat) {
         prop.FilledMold.Hide();
         prop.Defective.Hide();
-        if (furnace.Inventory[Waste] > 0) spread = 1;
+        if (furnace.Inventory[Waste] > 0) {
+            heat *= Mathf.SmoothStep(0, .24f, spread);
+            spread = 1;
+        }
         prop.WasteOnGround.Visible = spread > 0;
         if (spread > 0) {
             prop.WasteOnGround.Scale = Vector3.One * Mathf.Sqrt(spread);

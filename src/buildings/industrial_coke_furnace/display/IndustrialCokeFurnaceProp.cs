@@ -29,6 +29,12 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     private static readonly Vector3 LeverPivot = new(-.63f, .665f, .22f);
     private static readonly Vector3 Across = new(0, 0, 90);
 
+    internal float Heat(Thing furnace, bool live, float dt) {
+        var phase = furnace.Casting?.Phase;
+        float heat = Burning(live && phase is CastingPhase.Melting or CastingPhase.Molten or CastingPhase.Pouring, dt);
+        return phase == CastingPhase.Melting ? heat * Mathf.SmoothStep(0, .045f, furnace.Progress) : heat;
+    }
+
     internal IndustrialCokeFurnaceProp() {
         var core = WorldView.To3(BodyCenter);
         // The bed runs all the way under the chamber and meets the full width of the mold.
