@@ -2834,7 +2834,7 @@ The Timber support building plan snaps to exposed support points in the player's
 The host saves and sends the player's fitting progress. It checks the stand and materials before spending one Wood from the backpack and setting the support bit at the end of the motion. The crew waits while a player is fitting the support it needs.
 The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
 and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
-At the actual 20 m face, `Mines.Excavate` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+When work advances the face to 20 m, `Mines.Work` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
 
 Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
