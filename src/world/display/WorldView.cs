@@ -3105,8 +3105,8 @@ public partial class WorldView : Node3D {
             case BeehiveCokeOvenProp oven:
                 float coking = oven.Burning(live && t.Processing, dt);
                 ShowGlow(oven.Glow, coking);
-                oven.Light.LightEnergy = coking * (1.5f + flicker * .2f) * (.45f + night);
-                Smoke(oven, coking > 0 && t.Progress >= CokeOvenMotion.FirstPieceLands, dt, FurnaceSmoke);
+                oven.Light.LightEnergy = coking * (1.12f + flicker * .13f) * (.45f + night);
+                Smoke(oven, coking > 0 && t.Progress >= CokeOvenMotion.FirstPieceLands, dt, CokeOvenSmoke);
                 ActorRig? loader = live && t.CokeOvenLoading is { } load
                     ? load.Worker ? crew.GetValueOrDefault(load.OperatorId).Rig
                         : load.OperatorId == World.Me.Id ? playerRig : others.GetValueOrDefault(load.OperatorId)?.Rig
@@ -3393,6 +3393,7 @@ public partial class WorldView : Node3D {
     private readonly record struct SmokeStyle(float Every, Color Color, float Size, float Grow);
     private static readonly SmokeStyle CampfireSmoke = new(.5f, new Color(.62f, .62f, .6f, .38f), .14f, 2.2f);
     private static readonly SmokeStyle FurnaceSmoke = new(.3f, new Color(.58f, .58f, .56f, .42f), .14f, 2.4f);
+    private static readonly SmokeStyle CokeOvenSmoke = new(.12f, new Color(.42f, .39f, .35f, .16f), .095f, 3.4f);
     private static readonly SmokeStyle ForgeSmoke = new(.16f, new Color(.36f, .36f, .36f, .55f), .2f, 2.8f);
 
     private void Smoke(HearthProp prop, bool active, float dt, SmokeStyle smoke) {

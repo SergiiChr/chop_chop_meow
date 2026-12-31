@@ -65,11 +65,11 @@ internal sealed class BeehiveCokeOvenView(WorldView view, Node3D scene) {
             PoseFall(fall);
             if (before < CokeOvenMotion.Impact && fall.Elapsed >= CokeOvenMotion.Impact) {
                 var rim = fall.Frame * new Vector3(0, HatchHeight + .04f, -.44f);
-                view.Burst(rim, Blood, 23, 2.9f, .75f, 8, .059f, floor: rim.Y - .39f);
-                view.Burst(rim, Sparks, 22, 2.3f, .65f, 8, .042f, floor: rim.Y - .52f);
+                view.Burst(rim, Blood, 14, 2.2f, .65f, 9.81f, .032f, floor: rim.Y - .39f);
+                view.Burst(rim, Sparks, 16, 2.3f, .65f, 8, .023f, floor: rim.Y - .52f);
             }
             if (before < .7f && fall.Elapsed >= .7f)
-                view.Burst(fall.Frame * Vector3.Up * HatchHeight, Sparks, 56, 4.75f, .8f, 8, .055f);
+                view.Burst(fall.Frame * Vector3.Up * HatchHeight, Sparks, 31, 3.85f, .84f, 8, .025f);
         }
     }
 

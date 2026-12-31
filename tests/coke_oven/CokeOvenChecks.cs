@@ -9,6 +9,7 @@ using static WorldSteps;
 internal static class CokeOvenChecks {
     internal static void Run(GameData data) {
         Test(CheckOvenModelStaysWithinTheBuildingTriangleCeiling);
+        Test(CheckTheMasonryAndStepsLeaveTheHatchAndApproachClear);
         Test(CheckTheLoaderHoldsThePanAndClearsTheSteps);
         Test(CheckFourPiecesDropThroughTheHatchInSuccession);
         Test(CheckTheWorkerBracesOnTheRimBeforeFallingThrough);
@@ -34,6 +35,20 @@ internal static class CokeOvenChecks {
             int triangles = ModelSteps.Triangles(prop.Root);
             Require(triangles <= 2500, $"The whole oven including its loading pan should fit the building triangle ceiling, got {triangles}.");
         } finally { prop.Root.Free(); }
+    }
+
+    private static void CheckTheMasonryAndStepsLeaveTheHatchAndApproachClear() {
+        var oven = new BeehiveCokeOvenProp();
+        try {
+            var corners = oven.Body.GetChildren().OfType<MeshInstance3D>()
+                .SelectMany(part => part.Mesh.GetFaces().Select(point => part.Transform * point)).ToArray();
+            float reach = corners.Max(point => new Vector2(point.X, point.Z).Length());
+            Require(reach <= BeehiveCokeOven.Footprint, $"The raking door, steps and masonry should fit the oven site. They reach {reach} m.");
+            float radius = corners.Where(point => point.Y > .5f).Min(point => new Vector2(point.X, point.Z).Length());
+            Require(radius is > .46f and < .48f, "The opening should stay clear for the loader all the way down to the bed.");
+            Require(Mathf.IsEqualApprox(corners.Max(point => point.Y), BeehiveCokeOven.HatchHeight),
+                "The top of the brickwork should meet the loader’s hands at the rim.");
+        } finally { oven.Root.Free(); }
     }
 
     private static void CheckTheLoaderHoldsThePanAndClearsTheSteps() {

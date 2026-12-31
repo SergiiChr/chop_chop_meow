@@ -1,4 +1,3 @@
-using System;
 using Godot;
 using static ChopChopMeow.ModelKit;
 
@@ -8,58 +7,105 @@ namespace ChopChopMeow;
 internal static class BeehiveCokeOvenShape {
     internal static readonly StandardMaterial3D Brick = Vertex(Surface.Stone, 1);
     internal static readonly StandardMaterial3D Soot = Flat(new Color("262022"));
-    internal static readonly StandardMaterial3D Iron = Metal("4c4746", .55f, .6f);
+    internal static readonly StandardMaterial3D Iron = Metal("75675c", .55f, .6f);
     internal static readonly StandardMaterial3D Ember = new() {
-        AlbedoColor = new Color("fd651b"),
+        AlbedoColor = new Color("b93811"),
         EmissionEnabled = true,
-        Emission = new Color("ee3107"),
-        EmissionEnergyMultiplier = 1.25f,
+        Emission = new Color("d9410b"),
+        EmissionEnergyMultiplier = .94f,
     };
     internal static readonly StandardMaterial3D Coke = Vertex(Surface.Stone, .94f);
-    internal static readonly Mesh Bed = new CylinderMesh { TopRadius = .39f, BottomRadius = .39f, Height = .025f, RadialSegments = 16, Rings = 0 };
+    internal static readonly Mesh Bed = new CylinderMesh { TopRadius = .68f, BottomRadius = .68f, Height = .025f, RadialSegments = 16, Rings = 0, CapBottom = false };
     private static ArrayMesh? masonry, coke;
     internal static Mesh Masonry => masonry ??= BuildMasonry();
     internal static Mesh CokePieces => coke ??= BuildCoke();
-    private static readonly Color[] Bricks = [new("a96144"), new("8d4132"), new("ae684c"), new("994f3a"), new("b87457")];
-    private static readonly Color Mortar = new("4f3931");
+    private static readonly Color[] Bricks = [new("946851"), new("815344"), new("a37356"), new("92604b"), new("81584a"), new("ad815d")];
+    private static readonly Color[] Stones = [new("756f64"), new("72685b"), new("867766"), new("928575")];
+    private static readonly Color Mortar = new("635747");
 
     private static ArrayMesh BuildMasonry() {
-        (float R, float Y, int Bricks)[] courses = [
-            (1.05f, .02f, 20), (1.06f, .18f, 20), (1.01f, .34f, 18),
-            (.93f, .49f, 20), (.82f, .64f, 18), (.69f, .77f, 16),
-            (.54f, .89f, 14), (.54f, BeehiveCokeOven.HatchHeight, 14),
+        var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        // A rough stone footing, then short horizontal beds of firebrick corbelled in towards the hatch.
+        (float Radius, float Height, int Count)[] courses = [
+            (1.09f, -.035f, 17), (1.079f, .128f, 28), (1.024f, .221f, 28), (1.02f, .313f, 28),
+            (1.003f, .405f, 28), (.97f, .497f, 26), (.921f, .582f, 26), (.855f, .658f, 24),
+            (.778f, .727f, 22), (.691f, .787f, 20), (.601f, .839f, 18), (.563f, .902f, 24),
+            (.563f, BeehiveCokeOven.HatchHeight, 24),
         ];
-        var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
-        for (int layer = 0; layer < courses.Length - 1; layer++) {
-            var (baseRadius, baseY, count) = courses[layer];
-            var (topRadius, topY, _) = courses[layer + 1];
+        for (int row = 0; row < courses.Length - 1; row++) {
+            var (radius, height, count) = courses[row];
+            var (next, top, _) = courses[row + 1];
+            bool crown = row == courses.Length - 2;
             float span = Mathf.Tau / count;
-            for (int brick = 0; brick < count; brick++) {
-                float start = span * (brick + (layer % 2) * .5f);
-                float end = start + span;
-                Wedge(s, baseRadius - .027f, baseY, topRadius - .027f, topY, start, end, .055f, Mortar);
-                float gap = .008f / baseRadius;
-                Wedge(s, baseRadius, baseY + .007f, topRadius, topY - .007f, start + gap, end - gap,
-                    layer == courses.Length - 2 ? .07f : .049f, Bricks[(brick * 7 + layer * 3) % Bricks.Length]);
+            float offset = (row % 2) * .5f + .038f * row;
+            var colors = row == 0 ? Stones : Bricks;
+            for (int i = 0; i < count; i++) {
+                float start = (i + offset) * span;
+                float end = (i + offset + 1) * span;
+                float joint = end - .009f / radius;
+                var normal = Polar(1, 0, (start + end) * .5f);
+                // Offset the ends of adjacent bricks by a few millimetres, keeping each course level.
+                int seed = row * 31 + i;
+                float relief = (row == 0 ? .014f : .006f) * Mathf.Sin(seed * 13.74f);
+                var color = colors[(i * 7 + row * 3 + i / 4) % colors.Length];
+                float soot = row < 8 ? 0 : (row - 7) * .108f;
+                color = color.Darkened(soot + .06f * Mathf.Sin(seed * 5.9f));
+                var a = Polar(radius + relief, height, start);
+                var b = Polar(radius + relief, height, joint);
+                var c = Polar(next + relief, top - .009f, joint);
+                var d = Polar(next + relief, top - .009f, start);
+                Quad(s, a, b, c, d, normal, color);
+                Quad(s, d, c, Polar(next, top, end), Polar(next, top, start), Vector3.Up + normal, Mortar.Darkened(soot));
+                if (!crown) continue;
+                Quad(s, Polar(next, top, start), Polar(next, top, joint), Polar(.469f, top, joint), Polar(.469f, top, start),
+                    Vector3.Up, color.Darkened(.18f));
+                Quad(s, Polar(next, top, joint), Polar(next, top, end), Polar(.469f, top, end), Polar(.469f, top, joint),
+                    Vector3.Up, new Color("302924"));
             }
         }
-        // The inner wall stays open all the way to a recessed bed.
-        for (int i = 0; i < 24; i++) {
-            float a = Mathf.Tau * i / 24, b = Mathf.Tau * (i + 1) / 24;
-            Quad(s, Polar(.469f, .43f, a), Polar(.469f, .43f, b), Polar(.469f, BeehiveCokeOven.HatchHeight, b),
-                Polar(.469f, BeehiveCokeOven.HatchHeight, a), -Polar(1, 0, (a + b) / 2), new Color("392722"));
+        // Recessed mortar fills the vertical joints between the uneven brick faces.
+        for (int row = 0; row < courses.Length - 1; row += 2) {
+            var (radius, height, _) = courses[row];
+            var (next, top, _) = courses[row + 2];
+            for (int i = 0; i < 24; i++) {
+                float a = i * Mathf.Tau / 24, b = (i + 1) * Mathf.Tau / 24;
+                Quad(s, Polar(radius - .022f, height, a), Polar(radius - .022f, height, b),
+                    Polar(next - .022f, top, b), Polar(next - .022f, top, a), Polar(1, 0, (a + b) / 2), Mortar);
+            }
         }
+        // The blackened throat widens into the chamber under the dome.
+        for (int i = 0; i < 24; i++) {
+            float a = i * Mathf.Tau / 24, b = (i + 1) * Mathf.Tau / 24;
+            var inward = -Polar(1, 0, (a + b) / 2);
+            Quad(s, Polar(.469f, .86f, a), Polar(.469f, .86f, b), Polar(.469f, BeehiveCokeOven.HatchHeight, b),
+                Polar(.469f, BeehiveCokeOven.HatchHeight, a), inward, new Color("382e28"));
+            Quad(s, Polar(.66f, .42f, a), Polar(.66f, .42f, b), Polar(.469f, .86f, b), Polar(.469f, .86f, a),
+                inward, new Color("261e19"));
+        }
+        DoorArch(s);
         return s.Commit();
     }
 
-    private static void Wedge(SurfaceTool s, float r0, float y0, float r1, float y1, float a, float b, float depth, Color color) {
-        Vector3 lo = Polar(r0, y0, a), hi = Polar(r0, y0, b);
-        Vector3 topLo = Polar(r1, y1, a), topHi = Polar(r1, y1, b);
-        Vector3 inTopLo = Polar(r1 - depth, y1, a), inTopHi = Polar(r1 - depth, y1, b);
-        Quad(s, lo, hi, topHi, topLo, Polar(1, 0, (a + b) / 2), color);
-        Quad(s, topLo, topHi, inTopHi, inTopLo, Vector3.Up, color.Lightened(.09f));
-        Quad(s, lo, topLo, inTopLo, Polar(r0 - depth, y0, a), Polar(1, 0, a - Mathf.Pi / 2), color.Darkened(.19f));
-        Quad(s, hi, topHi, inTopHi, Polar(r0 - depth, y0, b), Polar(1, 0, b + Mathf.Pi / 2), color.Darkened(.19f));
+    private static void DoorArch(SurfaceTool s) {
+        // Each stone bears against the next from one jamb to the other, with the keystone at the top.
+        const int stones = 9;
+        const float span = 1.06f;
+        for (int i = 0; i < stones; i++) {
+            float a = -span + i * 2 * span / stones, b = -span + (i + 1) * 2 * span / stones - .013f;
+            var color = Stones[i % Stones.Length];
+            var lo = Arch(.314f, a);
+            var hi = Arch(.314f, b);
+            var left = Arch(.462f, a);
+            var right = Arch(.462f, b);
+            var back = Vector3.Left * .4f;
+            Quad(s, lo, hi, right, left, Vector3.Right, color);
+            Quad(s, left, right, right + back, left + back, Vector3.Up, color.Darkened(.1f));
+            Quad(s, lo, hi, hi + back, lo + back, Vector3.Down, Mortar);
+            Quad(s, left, lo, lo + back, left + back, Vector3.Forward, Mortar);
+            Quad(s, right, hi, hi + back, right + back, Vector3.Back, Mortar);
+        }
+        static Vector3 Arch(float radius, float a) => new(1.15f, .214f + radius * Mathf.Cos(a), radius * Mathf.Sin(a));
     }
 
     private static ArrayMesh BuildCoke() {

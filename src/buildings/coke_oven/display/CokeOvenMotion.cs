@@ -38,7 +38,7 @@ internal static class CokeOvenMotion {
         var body = new Pose(Lean: 6 + 11 * weight + 27 * reach + 26 * (1 - lift), Head: 8 + 5 * weight + 14 * tip,
             Sway: 3.5f * Mathf.Sin(steps * 4 * Mathf.Pi), Hips: .786f - .03f * weight - .085f * reach - .19f * (1 - lift));
         body = ActorAnimation.OnUnevenGround(body, new(back - left.Y, left.X - height), new(back - right.Y, right.X - height));
-        var rest = new Vector3(0, SecondTread.X + .04f, -1.13f);
+        var rest = new Vector3(0, SecondTread.X + .017f, -1.125f);
         var carry = root.Origin + new Vector3(0, 1.01f - .035f * weight, .41f + .045f * weight);
         var pan = new Transform3D(new Basis(Vector3.Right, -.05f * lift * (1 - reach)), rest.Lerp(carry, lift).Lerp(Tipped.Origin, reach));
         pan = pan.InterpolateWith(Tipped, tip);
@@ -85,7 +85,6 @@ internal static class CokeOvenMotion {
     internal static (Transform3D Root, Pose Body, Transform3D Pan) Fall(float time) {
         float buckle = Mathf.SmoothStep(0, Impact, time);
         float roll = Mathf.SmoothStep(.15f, .68f, time);
-        float slip = Mathf.SmoothStep(.43f, .68f, time);
         float drop = Math.Max(0, time - .47f);
         var hips = Pour.Root.Origin + Vector3.Up * Pour.Body.HipHeight;
         hips.Z = Mathf.Lerp(hips.Z, -.49f, buckle) + .48f * Mathf.SmoothStep(.31f, .76f, time);
@@ -93,9 +92,9 @@ internal static class CokeOvenMotion {
         var turn = new Basis(Vector3.Right, 2.98f * roll);
         var root = new Transform3D(turn, hips - turn * Vector3.Up * Pour.Body.HipHeight);
 
-        var brace = new Pose(Hips: Pour.Body.Hips, Lean: 42, Head: -12, SwingL: -5, SwingR: -19,
+        var brace = new Pose(Hips: Pour.Body.Hips, Lean: 42, Twist: -8, Head: -12, SwingL: -5, SwingR: -19,
             KneeL: 62, KneeR: 43, FootL: 2, FootR: 12, SplayL: 5, SplayR: 10);
-        var tuck = new Pose(Hips: Pour.Body.Hips, Lean: 10, Head: 16, SwingL: 18, SwingR: 7, KneeL: 30, KneeR: 22, FootL: 3, FootR: 7);
+        var tuck = new Pose(Hips: Pour.Body.Hips, Lean: 10, Twist: 5, Head: 16, SwingL: 18, SwingR: 7, KneeL: 30, KneeR: 22, FootL: 3, FootR: 7);
         // Bend over the planted toes before the trailing boot kicks up.
         var crouch = ActorAnimation.OnUnevenGround(Pour.Body with { Hips = Mathf.Max(.43f, hips.Y - Apron.X) },
             new(-hips.Z - Apron.Y, 0), new(-hips.Z - Apron.Y - .055f, 0));
@@ -113,7 +112,10 @@ internal static class CokeOvenMotion {
         return (root, Hands(body, left, right), DroppedPan(time));
 
         Vector3 Brace(int side, Vector3 grip) {
-            float reach = Mathf.SmoothStep(Release, Impact, time);
+            // The free hand catches first. The hand on the side of the dropped pan loses its hold first.
+            bool free = side == BodySide.Left;
+            float reach = Mathf.SmoothStep(Release, free ? Impact - .035f : Impact, time);
+            float slip = Mathf.SmoothStep(free ? .45f : .405f, .68f, time);
             var rim = new Vector3(side * .3f, HatchHeight + .04f, -.397f);
             var hand = (Tipped * grip).Lerp(rim, reach);
             hand.X += side * .13f * Mathf.Sin(reach * Mathf.Pi);
@@ -129,16 +131,16 @@ internal static class CokeOvenMotion {
 
     private static Transform3D DroppedPan(float time) {
         if (time <= Release) return Tipped;
-        const float ground = .04f, speed = .90f;
+        const float ground = .017f, speed = .34f;
         float flight = (speed + MathF.Sqrt(speed * speed + 2 * Movement.Gravity * (Tipped.Origin.Y - ground))) / Movement.Gravity;
         float age = Math.Min(time - Release, flight);
-        var at = Tipped.Origin + new Vector3(-2.45f, speed, 1.85f) * age;
+        var at = Tipped.Origin + new Vector3(-2.03f, speed, 1.64f) * age;
         at.Y -= .5f * Movement.Gravity * age * age;
         float spin = age / flight;
-        var tilt = new Basis(Vector3.Right, Mathf.Lerp(TipAngle, Mathf.Tau, spin));
+        var tilt = new Basis(Vector3.Right, Mathf.Lerp(TipAngle, 0, spin));
         float bounce = Mathf.Clamp((time - Release - flight) / .22f, 0, 1);
-        at.Y += .24f * bounce * (1 - bounce);
+        at.Y += .11f * bounce * (1 - bounce);
         at.X -= .15f * bounce;
-        return new(new Basis(Vector3.Up, spin * 2.1f) * tilt, at);
+        return new(new Basis(Vector3.Up, spin * 1.25f) * tilt, at);
     }
 }
