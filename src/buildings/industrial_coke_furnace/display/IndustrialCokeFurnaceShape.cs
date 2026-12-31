@@ -12,7 +12,9 @@ internal static class IndustrialCokeFurnaceShape {
     internal static Vector3 Floor(int i) => Point(FloorRadius, FloorY, i);
     internal static Vector3 Lip(int i) => Point(LipRadius, Spout.Y, i, true);
     private static readonly NoiseTexture2D Wear = new() {
-        Width = 256, Height = 256, Seamless = true,
+        Width = 256,
+        Height = 256,
+        Seamless = true,
         Noise = new FastNoiseLite { Seed = 79, Frequency = .054f, FractalOctaves = 5, FractalGain = .64f },
         ColorRamp = new Gradient {
             Offsets = [0, .22f, .31f, .39f, .61f, .8f, 1],
