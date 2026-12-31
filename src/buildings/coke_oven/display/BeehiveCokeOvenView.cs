@@ -34,7 +34,7 @@ internal sealed class BeehiveCokeOvenView(WorldView view, Node3D scene) {
 
     /// <summary>After the Coal is spent, leaving the steps no longer interrupts its fall.</summary>
     internal void FinishPour(Thing oven, BeehiveCokeOvenProp prop) =>
-        prop.Pan.Show(FacingHatch(oven.Pos, oven.Rotation), CokeOvenMotion.Tipped, oven.Progress, showTray: false);
+        prop.Pan.Show(FacingHatch(oven.Pos, oven.Rotation), CokeOvenMotion.Tipped, oven.Progress, showPan: false);
 
     internal bool Falling(int workerId) {
         foreach (var fall in falls) if (fall.WorkerId == workerId) return true;
