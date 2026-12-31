@@ -104,7 +104,7 @@ public partial class Game {
         await Until(() => world.Find(mine!.Id)?.MineSafety == MineSafety.DigWithoutSupports, "the unsafe setting reaching the guest", 6);
         var point = RightPress(before.Face, .95f);
         await Until(() => world.Find(mine!.Id) is { MineRubble: > 0, MineSafety: MineSafety.WorkSafely } collapsed
-            && new MinePassage(collapsed).Contains(world.Player) && sounds.Heard(MineCaveIns.Sound, heard),
+            && new MinePassage(collapsed).Contains(world.Player) && sounds.Heard("mine_cave_in", heard),
             "the guest seeing the collapsed face, hearing it and being moved out of the rubble", 8);
         RightRelease(point);
         var after = new MinePassage(world.Find(mine!.Id)!);

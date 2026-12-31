@@ -79,7 +79,8 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
   The Timber support plan icon and snapped preview use the same frame.
   Wood in Supply uses the mine’s existing pile of logs beside the entrance.
-  The cave-in face uses the rolling-stone meshes, and a board at the portal reads out the days since the last incident.
+  The cave-in face uses the rolling-stone meshes with rock grain that turns with them.
+  Smaller stones glance off the miners' hard hats as the rubble piles up. A board at the portal reads out the days since the last incident.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -634,6 +635,10 @@ The shotgun's sounds are cut with ffmpeg from four recordings supplied for this 
 Spent casings reaching the ground play `rail_clink`.
 
 Credits: Kenney ([www.kenney.nl](https://www.kenney.nl)) and Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com)).
+
+`mine_cave_in` uses iwanPlays' [Bricks/Stones/Rocks/Gravel Falling](https://freesound.org/people/iwanPlays/sounds/567249/) (CC0 1.0).
+The mono mix starts with a few settling pebbles. The main fall starts 0.42 seconds later, slowed to 90% with a lower layer at 60% for the heavy impacts.
+It fades as the last stones settle and measures about −16 LUFS.
 
 `explosion`, an explosive charge going off, is [Explosion](https://pixabay.com/sound-effects/film-special-effects-explosion-80108/),
 and `rock_blast`, laid over it when the blast brings down a wolf den, is

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Godot;
 using static ChopChopMeow.ModelKit;
 
@@ -13,8 +15,12 @@ internal sealed partial class MinePassageView : Node3D {
     private static readonly Material Timber = Wood("805c42");
     internal const float PostWidth = .23f, PostHeight = MinePassage.Ceiling - .12f;
     internal const float PostAcross = MinePassage.HalfWidth - PostWidth * .5f;
+    internal static readonly Material LooseRock = RubbleMaterial("c3b4a0");
+    private static readonly Material DarkRock = RubbleMaterial("998e83");
 
     private readonly Node3D face, rubble;
+    private readonly List<(MeshInstance3D Rock, Transform3D Seat, float Start, float Drop)> stones = new();
+    private bool falling;
     private readonly MeshInstance3D passage, faceRock;
     private readonly OmniLight3D light;
     private readonly (Node3D Frame, MeshInstance3D Header)[] timber = new (Node3D, MeshInstance3D)[MineSupports.LastSupport / MineSupports.Interval];
@@ -39,19 +45,34 @@ internal sealed partial class MinePassageView : Node3D {
         Update(MinePassage.StarterLength, false, false, 0, false);
     }
 
-    private static void BuildRubble(Node3D parent) {
-        var gray = Stone("7d766a", .94f);
-        var tan = Stone("998977", .94f);
+    // The grain turns with the rocks. Keep it visible on the shaded side of the cutaway, like the rock face.
+    private static Material RubbleMaterial(string tint) {
+        var rock = (StandardMaterial3D)CaveBlockageProp.Rock.Duplicate();
+        rock.AlbedoColor = rock.Emission = new Color(tint);
+        rock.EmissionTexture = rock.AlbedoTexture;
+        rock.EmissionEnabled = true;
+        rock.EmissionEnergyMultiplier = .24f;
+        return rock;
+    }
+
+    private void BuildRubble(Node3D parent) {
         var random = new System.Random(1472);
         for (int row = 0; row < 4; row++) {
             int count = row % 2 == 0 ? 5 : 4;
             for (int col = 0; col < count; col++) {
                 float x = ((col + .5f) / count - .5f) * 2.64f + (random.NextSingle() - .5f) * .26f;
-                float y = .16f + row * .48f + (random.NextSingle() - .5f) * .30f;
-                float z = .25f - row * .16f + (random.NextSingle() - .5f) * .28f;
-                var rock = Add(parent, NatureShape.RollingStone(random.Next(8)), (col + row) % 3 == 0 ? tan : gray, new Vector3(x, y, z));
+                float y = .28f + row * .48f + (random.NextSingle() - .5f) * .25f;
+                float z = .28f - row * .07f + (random.NextSingle() - .5f) * .21f;
+                var rock = Add(parent, NatureShape.RollingStone(random.Next(8)), (col + row) % 3 == 0 ? LooseRock : DarkRock, new Vector3(x, y, z));
                 rock.Scale = new Vector3(.28f + random.NextSingle() * .22f, .23f + random.NextSingle() * .23f, .29f + random.NextSingle() * .13f);
                 rock.RotationDegrees = new Vector3(random.Next(115), random.Next(360), random.Next(95));
+                if (row == 0) {
+                    y = 0;
+                    foreach (var point in rock.Mesh.GetFaces()) y = Math.Max(y, -(rock.Basis * point).Y);
+                    rock.Position = new Vector3(x, y, z);
+                }
+                float delay = .19f + row * .41f + random.NextSingle() * .26f;
+                stones.Add((rock, rock.Transform, delay, MinePassage.Ceiling + .14f - y));
             }
         }
     }
@@ -65,13 +86,36 @@ internal sealed partial class MinePassageView : Node3D {
         return Box(frame, new Vector3(2 * MinePassage.HalfWidth, PostWidth, PostWidth), new Vector3(0, PostHeight, 0), Timber);
     }
 
+    /// <summary>The bottom course lands first. Each higher stone drops onto those below it.</summary>
+    private void Fall(float age) {
+        foreach (var (rock, rest, start, drop) in stones) {
+            float t = age - start;
+            rock.Visible = t >= 0;
+            if (!rock.Visible) continue;
+            float left = Math.Max(0, drop - Movement.Gravity * t * t / 2);
+            float bounce = Math.Clamp(t - MathF.Sqrt(2 * drop / Movement.Gravity), 0, .19f);
+            float height = left + Movement.Rise(bounce, .19f);
+            var basis = rest.Basis.Rotated(Vector3.Right, -left * .68f);
+            float emerge = Mathf.SmoothStep(0, .12f, t);
+            rock.Transform = new Transform3D(basis, rest.Origin + new Vector3(0, height, -.46f * (1 - emerge) - left * .09f));
+        }
+    }
+
     public void Warm() {
         timber[0].Frame.Visible = true;
         rubble.Visible = true;
     }
 
-    public void Update(float openLength, bool cutaway, bool occupied, int installed, bool collapsed) {
-        rubble.Visible = collapsed;
+    public void Update(float openLength, bool cutaway, bool occupied, int installed, bool collapsed, float? fallAge = null) {
+        rubble.Visible = collapsed || fallAge.HasValue;
+        if (fallAge is float age) Fall(age);
+        else if (falling) {
+            foreach (var stone in stones) {
+                stone.Rock.Visible = true;
+                stone.Rock.Transform = stone.Seat;
+            }
+        }
+        falling = fallAge.HasValue;
         if (shownTimber != installed || cut != cutaway) {
             shownTimber = installed;
             for (int i = 0; i < timber.Length; i++) {

@@ -38,6 +38,7 @@ public partial class WorldView : Node3D {
     public bool Paused;
     private bool worldReplaced;
     private readonly CombatReactions combatReactions = new();
+    private MineCaveInView? mineCaveIn;
     /// <summary>Where blows have just landed, and until when the bodies there hold their pose, as the game holds their place.</summary>
     private readonly List<(Vector2 At, float Until)> hitStops = new(4);
 
@@ -549,13 +550,12 @@ public partial class WorldView : Node3D {
     }
 
     private void ShowMineCaveIn(WorkerSafetyIncident incident) {
-        if (incident.Kind != ThingKind.Mine || incident.Cue != MineCaveIns.Cue || World.Find(incident.StationId) is not Thing mine) return;
-        var passage = new MinePassage(mine);
-        var outward = -To3(passage.Inward);
-        for (int side = -1; side <= 1; side++) {
-            var at = To3(incident.At + passage.Right * (side * .78f));
-            Burst(at + Vector3.Up * 2.05f, Mat("8e8476"), 9, 4.1f, .85f, 13, .14f, push: outward - Vector3.Up * 1.25f);
-            Burst(at + Vector3.Up * .43f, FallDust, 9, 2.5f, 1.45f, -.2f, .29f, 1.8f, push: outward);
+        if (incident.Kind != ThingKind.Mine || incident.Cue != MineCaveIns.Cue || World.Find(incident.StationId) is not Thing mine || !IsShownMine(mine)) return;
+        mineCaveIn?.Clear();
+        mineCaveIn = new MineCaveInView(this, scene, mine, incident.At);
+        // The reliable injury messages precede the incident. The worker update can arrive on either side of it.
+        foreach (var (id, entry) in crew) {
+            if (combatReactions.WorkerHit(id, incident.At) is Vector2 at) mineCaveIn.Strike(id, entry.Rig, at);
         }
     }
 
@@ -1340,6 +1340,10 @@ public partial class WorldView : Node3D {
         // The review camera follows its actor to where it moved this frame.
         if (AnimationReview) { UpdateReview(dt); SyncCamera(); UpdateFog(); overlay.QueueRedraw(); return; }
         SyncPassageView();
+        if (mineCaveIn != null && (worldReplaced || mineShown?.Cliff != mineCaveIn.Passage.Cliff || mineCaveIn.Advance(dt))) {
+            mineCaveIn.Clear();
+            mineCaveIn = null;
+        }
         // A menu holds everyone still, but what a replaced world had goes at once, or the start menu would show it.
         bool moved = dt > 0 || worldReplaced;
         if (moved || EnvironmentReview) {
@@ -1631,6 +1635,7 @@ public partial class WorldView : Node3D {
                 continue;
             }
             entry.Rig.NetHandling?.Hide();
+            if (mineCaveIn?.DrawMiner(worker, entry.Rig, state, dt) == true) continue;
             // Someone standing on a ferry's deck is carried along without taking a step.
             var deck = ferries.Stand(World, worker, out float hop);
             bool aboard = worker.Passage == Passage.Aboard;
@@ -3369,7 +3374,8 @@ public partial class WorldView : Node3D {
                 bool finished = t.MineStage == MineStage.Open;
                 bool inside = IsShownMine(t);
                 var passage = new MinePassage(t);
-                mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside, t.MineTimberSupports, t.MineRubble > 0);
+                mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside, t.MineTimberSupports, t.MineRubble > 0,
+                    inside ? mineCaveIn?.Age : null);
                 int days = MineCaveIns.DaysSinceIncident(t, World.Day);
                 if (mine.ShownIncidentDays != days) {
                     mine.ShownIncidentDays = days;

@@ -84,6 +84,7 @@ public partial class Sounds : Node {
         ["bucket_hit"] = -6,
         ["explosion"] = 0,
         ["rock_blast"] = 0,
+        [MineCaveIns.Cue] = 0,
         [BeehiveCokeOven.FallSound] = -2,
         [GoalPopup.NewSound] = -3,
         [GoalPopup.CompletedSound] = -10.5f,
@@ -229,8 +230,8 @@ public partial class Sounds : Node {
     /// </summary>
     private float ReachOf(string name) => IsHowl(name) ? World.Data.HowlRadius : name switch {
         "wolf_growl_distance" => 2 * World.Data.WolfSightRange,
-        // A blast is heard across the valley.
-        "explosion" or "rock_blast" => World.Data.HowlRadius,
+        // A blast or a mine cave-in is heard across the valley.
+        "explosion" or "rock_blast" or MineCaveIns.Cue => World.Data.HowlRadius,
         // So is a shot.
         "shotgun_shot" => World.Data.HowlRadius,
         _ => Reach
@@ -238,7 +239,7 @@ public partial class Sounds : Node {
     // A howl keeps its pitch, so it lasts exactly as long as the wolf holds its howl, and the mortar's, so its tap lands as the pestle comes down.
     // The goal popups' chimes keep theirs, since they are short tunes.
     // Anvil strikes play at their recorded pitch.
-    private static bool KeepsPitch(string name) => IsHowl(name) || name is "anvil_work" or "grind_mortar" or GoalPopup.NewSound or GoalPopup.CompletedSound;
+    private static bool KeepsPitch(string name) => IsHowl(name) || name is "anvil_work" or "grind_mortar" or MineCaveIns.Cue or GoalPopup.NewSound or GoalPopup.CompletedSound;
     /// <summary>The volume scale of the last sound started, from one at full volume.</summary>
     public float LastFade { get; private set; }
     /// <summary>Whether the last sound started plays from a place in the world, panning with it.</summary>

@@ -51,8 +51,12 @@ internal sealed class CombatReactions {
         if (hit.Kind is not (CombatantKind.Player or CombatantKind.Worker)) return;
         var actor = (hit.Kind, hit.Id);
         if (hit.Fatal || hit.BoarCharge) { reactions.Remove(actor); return; }
-        reactions[actor] = new(hit.Direction, now, Mathf.Lerp(.66f, 1, Math.Clamp(hit.Damage / 10, 0, 1)));
+        reactions[actor] = new(hit.At, hit.Direction, now, Mathf.Lerp(.66f, 1, Math.Clamp(hit.Damage / 10, 0, 1)));
     }
+
+    /// <summary>Where the worker took a blow that is still playing, even if their next step has reached the window.</summary>
+    internal Vector2? WorkerHit(int id, Vector2 from) => reactions.TryGetValue((CombatantKind.Worker, id), out var hit)
+        && hit.Direction.IsEqualApprox(from.DirectionTo(hit.At)) ? hit.At : null;
 
     internal Reaction At(CombatantKind kind, int id, float now) {
         if (!reactions.TryGetValue((kind, id), out var hit)) return default;
@@ -74,5 +78,5 @@ internal sealed class CombatReactions {
 
     internal void Clear() => reactions.Clear();
 
-    private readonly record struct HitAt(Vector2 Direction, float Time, float Strength);
+    private readonly record struct HitAt(Vector2 At, Vector2 Direction, float Time, float Strength);
 }

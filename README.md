@@ -1889,7 +1889,10 @@ The **Ignore safety** control in the mine panel has three settings.
 
 Any worker who spends time inside while either unsafe setting is active earns double their full wage at the next dawn, even if the crew returns to **Work safely** before then.
 
-A cave-in blocks the new section, destroys its nearest installed support and closes the passage about halfway toward the next intact support. Workers digging in the fall can be injured. The mine immediately returns to **Work safely**. The board beside the entrance and the mine panel count the days since the last incident.
+A cave-in blocks the new section, destroys its nearest installed support and closes the passage about halfway toward the next intact support.
+You hear loose stones clatter, then heavier rocks tumble from the roof and pile up at the face.
+Workers digging in the fall can be injured. They raise their arms, duck as rocks strike their hard hats and scramble clear.
+The mine immediately returns to **Work safely**. The board beside the entrance and the mine panel count the days since the last incident.
 
 Miners switch to shovels to clear the rubble. You can also shovel the rubble by holding the right mouse button on it. The crew stops for replacement supports and waits if Supply is empty. As the passage reopens, any covered ore deposits have the same ore left as before the fall. Turning **Ignore safety** back on can cause another cave-in as a new section is cleared.
 

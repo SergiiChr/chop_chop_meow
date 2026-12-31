@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 
 /// <summary>Applies cave-ins on the host as miners open sections and records the lasting damage.</summary>
 internal sealed class MineCaveIns(World world) {
-    internal const string Cue = "mine_cave_in", Sound = "rock_blast";
+    internal const string Cue = "mine_cave_in";
     private const float Injury = 30;
     private const float ShallowestFall = MineSupports.Interval * .5f;
 
@@ -37,7 +37,8 @@ internal sealed class MineCaveIns(World world) {
             if (after.Contains(worker.Pos)) continue;
             bool digging = Mines.AtWork(worker, mine) || worker.WorkState == WorkerWorkState.Gathering
                 && world.Find(worker.Assignment)?.MineDepositOf == mine.Id;
-            if (digging) injuries.Add(new(worker, Injury, WorkerSafetyReaction.Blood));
+            // The cave-in view times the visible blow to the falling stone. A fatal fall uses the usual corpse reaction.
+            if (digging) injuries.Add(new(worker, Injury, worker.Health <= Injury ? WorkerSafetyReaction.Blood : WorkerSafetyReaction.Recoil));
             worker.Pos = OpenEdge(worker.Pos, after);
             worker.SurfaceCrossing = default;
             worker.Route.Clear();
@@ -46,7 +47,7 @@ internal sealed class MineCaveIns(World world) {
             worker.Status = "Retreated from the cave-in";
         }
         world.WorkerSafety.Report(mine, after.Face, miner,
-            "The roof gave way. The mine returned to Work safely.", Cue, Sound, CollectionsMarshal.AsSpan(injuries));
+            "The roof gave way. The mine returned to Work safely.", Cue, Cue, CollectionsMarshal.AsSpan(injuries));
     }
 
     private void ClearPlayer(PlayerState player, MinePassage before, MinePassage after) {

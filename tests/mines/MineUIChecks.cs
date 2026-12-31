@@ -14,6 +14,7 @@ public partial class Game {
         await TestClean(CheckMineSwitchesToTheCutawayAtTheMouth);
         await TestClean(CheckRightMouseExcavatesTheOpenMineFace);
         await TestClean(CheckTheTimberSupportPreviewSnapsAndThePlayerCanPlaceIt);
+        await TestClean(CheckFallingRocksStrikeTheMinerBeforeTheyRetreat);
         await TestClean(CheckMinePageFollowsTheMineThroughItsStages);
     }
 
@@ -50,6 +51,42 @@ public partial class Game {
         Drop(Hosted, "steel_pick", picks);
         RemoveThings(Hosted, t => t == mine || t.MineDepositOf == mine.Id);
         await WarpAndWait(home);
+    }
+
+    private async Task CheckFallingRocksStrikeTheMinerBeforeTheyRetreat() {
+        WorldSteps.RunUntilOnDutyFor(Hosted, 12);
+        var start = Hosted.Player;
+        var cliff = await StandAtIronCliff();
+        var mine = Hosted.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
+        OpenMine(mine);
+        mine.MineExcavated = 8;
+        var passage = new MinePassage(mine);
+        await WarpAndWait(passage.At(1));
+        var miner = AddWorker(Hosted, passage.At(4.18f, -.82f));
+        miner.Tool = "steel_pick";
+        Hosted.SetDuty(miner, mine, JobKind.Mine, true);
+        MineCaveInSteps.SetCaveInRolls(Hosted, 0);
+        await Until(() => view.PropOf(mine.Id) is { Shown: true } && world.Workers.Any(w => w.Id == miner.Id),
+            "the miner and passage reaching the window", 3);
+        int heard = sounds.Played;
+        Hosted.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        await Until(() => miner.Health == 70 && world.Find(mine.Id)?.MineRubble > 0, "the rockfall injuring the miner", 8);
+        await Until(() => sounds.Heard("mine_cave_in", heard), "hearing the mine cave-in", 2);
+        Require(!sounds.Heard("rock_blast", heard) && !sounds.Heard("explosion", heard), "a cave-in must not play a blast");
+        var rig = view.WorkerRig(miner.Id);
+        var rock = view.FindChild($"MineCaveInRock{miner.Id}", true, false) as MeshInstance3D;
+        Require(rock != null, "a loose rock must fall toward the miner");
+        var vertices = rock.Mesh.GetFaces();
+        await Until(() => rock.IsVisibleInTree() && vertices.Any(point =>
+            (rock.GlobalTransform * point).DistanceTo(rig.Head.GlobalTransform * new Vector3(0, .333f, 0)) < .025f),
+            "the falling rock touching the ridge of the miner's hard hat", 2);
+        await Until(() => rig.Root.Visible && rig.ShownPose.Hips is > 0 and < .55f && rig.ShownPose.RaiseL > 90,
+            "the miner crouching under the rocks with an arm over their head", 2);
+        await Until(() => rig.ShownPose.HipHeight > .68f && rig.ShownPose.RaiseL < 70, "the miner getting back up", 3);
+        Hosted.Fire(miner);
+        RemoveThings(Hosted, t => t == mine || t.MineDepositOf == mine.Id || t.Kind == ThingKind.Grave && t.Pos.DistanceTo(mine.Pos) < 8);
+        await WarpAndWait(start);
+        await CloseWithEsc();
     }
 
     /// <summary>Marks a mine on every ore through the build plan and a ground click, which snaps it to the cliff and opens its page on its two stages.</summary>
