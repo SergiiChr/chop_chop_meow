@@ -500,12 +500,12 @@ Both are normalised to -18 LUFS integrated loudness.
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
 
-The Industrial coke furnace uses three effects mixed from CC0 1.0 Freesound recordings.
-All three layer different parts of bottles' [Sizzle / Acid Burn](https://freesound.org/people/bottles/sounds/382313/), recorded on a hot frying pan.
-The `steel_pour` loop slows and crossfades Erbsland-Music's [Pour Water in Metal Pot](https://freesound.org/people/Erbsland-Music/sounds/634134/).
-The first surge of qubodup's [Water Splash 2](https://freesound.org/people/qubodup/sounds/210427/) sounds as `steel_overflow` at the rim.
-The lower-pitched pavement impact in `steel_splash` comes from DinoKid's [Throwing water](https://freesound.org/people/DinoKid/sounds/683621/).
-The splash fades before the sizzle.
+The Industrial coke furnace uses effects generated with OpenAI Sound and mixed with bottles'
+[Sizzle / Acid Burn](https://freesound.org/people/bottles/sounds/382313/) (Freesound, CC0 1.0), recorded on a hot frying pan.
+The `steel_pour` loop layers slow folds of wet clay and bubbling mud over the low rumble of moving lava.
+The ends overlap in a crossfade so the flow can continue through the loop.
+At the mold rim, `steel_overflow` uses a shorter, heavier surge from separate parts of those sounds.
+At ground impact, `steel_splash` layers two heavy clay splats with smaller blobs and lets the sizzle die away last.
 
 The anvil and weapon station play three `anvil_work` variants.
 The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
