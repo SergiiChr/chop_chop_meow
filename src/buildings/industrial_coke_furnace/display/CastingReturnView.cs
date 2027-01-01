@@ -79,8 +79,8 @@ internal static class CastingReturnView {
         float distance = new Vector2(actor.Origin.X, actor.Origin.Z).DistanceTo(PanStand);
         float raise = 1 - Mathf.SmoothStep(.33f, 1.05f, distance);
         float forward = place * (index == 0 ? 1 : .4f);
-        var standing = ActorAnimation.OnFeet(new Pose(Lean: 10 + 56 * lower + 8 * forward, Head: 9 - 19 * lower, Hips: .82f - .48f * lower)
-            { HipShift = .127f * forward }, .095f, -.03f);
+        var lean = new Pose(Lean: 10 + 56 * lower + 8 * forward, Head: 9 - 19 * lower, Hips: .82f - .48f * lower) { HipShift = .127f * forward };
+        var standing = ActorAnimation.OnFeet(lean, .095f, -.03f);
         var pose = Pose.Lerp(rig.ShownPose, standing, settle * (1 - release));
         var carried = actor * new Transform3D(new Basis(Vector3.Up, Mathf.Pi), new Vector3(0, 1.07f + .535f * raise, .41f - .113f * raise));
         var tray = prop.Defective.Transform;

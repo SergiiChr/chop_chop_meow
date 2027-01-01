@@ -170,7 +170,8 @@ internal sealed class IndustrialCokeFurnace(World world) {
         if (action is CastingAction.Tip or CastingAction.Remelt) {
             furnace.Casting = furnace.Casting!.Value with {
                 Phase = action == CastingAction.Tip ? CastingPhase.Tipping : CastingPhase.Remelting,
-                OperatorId = id, Worker = worker
+                OperatorId = id,
+                Worker = worker
             };
             return;
         }
