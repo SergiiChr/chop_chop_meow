@@ -13,6 +13,7 @@ internal static class IndustrialCokeFurnaceChecks {
         Test(CheckEveryShortPourKeepsTheUnpouredSteel, data);
         Test(CheckTheWorkerReturnsBothPiecesAroundTheMold, data);
         Test(CheckInterruptingTheSecondTripKeepsTheFirstPieceOnThePan, data);
+        Test(CheckEachDeliveryStaysOnThePanWhenTheOperatorLeaves, data);
         Test(CheckReloadingWithSpaceHeldClosesTheTapAtTheSavedLevel, data);
         Test(CheckReleasingAPlayerClosesTheTapAndFinishesTheShortCasting, data);
         Test(CheckTheFireCoolsAndRelightsWithoutLosingSteel, data);
@@ -103,6 +104,32 @@ internal static class IndustrialCokeFurnaceChecks {
             Require(passed == 3 && returned && furnace.PotBars == 6,
                 $"The worker must carry both pieces around the mold on turn {turn}. Reached {worker.Pos - furnace.Pos} at {furnace.Progress}.");
         }
+    }
+
+    private static void CheckEachDeliveryStaysOnThePanWhenTheOperatorLeaves(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Sound);
+        furnace.Casting = new(CastingPhase.Defective, Bars: 4);
+        furnace.PotBars = 2;
+        furnace.CokeSeconds = 60;
+        furnace.Heat = World.SteelHeat;
+        for (int piece = 1; piece <= 2; piece++) {
+            Start(world, furnace, CastingAction.Remelt);
+            SafeTick(world, 2, until: () => CastingReturn.Carrying(furnace.Progress));
+            Require(CastingReturn.Carrying(furnace.Progress), $"The operator should lift piece {piece}.");
+            world.Player = furnace.ToWorld(CastingReturn.PanStand);
+            SafeTick(world, 1.08f);
+            world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+            Require(furnace.Progress == piece * CastingReturn.SecondPiece && furnace.Casting is { Phase: CastingPhase.Defective, SetDown: null },
+                $"Piece {piece} must stay on the pan when the operator lets go.");
+        }
+        Start(world, furnace, CastingAction.Remelt);
+        SafeTick(world, 1.35f);
+        world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+        world.Deserialize(world.Serialize());
+        furnace = world.Find(furnace.Id)!;
+        SafeTick(world, 4);
+        Require(furnace.PotBars == 6 && furnace.Casting?.Phase == CastingPhase.Molten, "Both pieces must finish sliding into the pot after the operator leaves.");
     }
 
     private static void CheckInterruptingTheSecondTripKeepsTheFirstPieceOnThePan(GameData data) {

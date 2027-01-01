@@ -363,21 +363,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
             // Once the casting is sliding the mold returns under its own weight.
             furnace.Casting = run with { OperatorId = 0, Worker = false };
         } else if (action == CastingAction.Remelt) {
-            // After the load leaves the pan it must finish falling even if the operator leaves.
-            if (CastingReturn.PanStroke(furnace.Progress) >= FirstBar) {
-                furnace.Casting = run with { OperatorId = 0, Worker = false };
-                return;
-            }
-            var at = run.SetDown?.Position;
-            if (CastingReturn.Carrying(furnace.Progress)) {
-                if (run.Worker) {
-                    foreach (var worker in world.Workers)
-                        if (worker.Id == run.OperatorId) { at = worker.Pos; break; }
-                } else at = world.PlayerById(run.OperatorId)?.Pos;
-            }
-            furnace.Progress = furnace.Progress >= CastingReturn.Tilt ? CastingReturn.Tilt
-                : furnace.Progress >= CastingReturn.SecondPiece ? CastingReturn.SecondPiece : 0;
-            furnace.Casting = new(CastingPhase.Defective, Bars: run.Bars, SetDown: at is Vector2 spot ? new(spot.X, spot.Y) : null);
+            CastingReturn.Pause(world, furnace, run);
         } else Rest(furnace);
     }
 

@@ -29,6 +29,27 @@ internal static class CastingReturn {
         return furnace.ToWorld(new Vector2(progress < SecondPiece ? -offset : offset, OutputCenter.Y + PickupReach));
     }
 
+    internal static void Pause(World world, Thing furnace, CastingRun run) {
+        float progress = furnace.Progress;
+        if (PanStroke(progress) >= FirstBar) {
+            // Both pieces are sliding. Finish the tilt without the operator.
+            furnace.Casting = run with { OperatorId = 0, Worker = false };
+            return;
+        }
+        var pickup = run.SetDown;
+        if (Carrying(progress)) {
+            Vector2? at = null;
+            if (run.Worker) {
+                foreach (var worker in world.Workers)
+                    if (worker.Id == run.OperatorId) { at = worker.Pos; break; }
+            } else at = world.PlayerById(run.OperatorId)?.Pos;
+            if (at is Vector2 spot) pickup = new(spot.X, spot.Y);
+        }
+        // Once the operator has reached the pan, leave this piece there even during the placing stroke.
+        furnace.Progress = progress > SecondPiece + Lift ? Tilt : progress > Lift ? SecondPiece : 0;
+        furnace.Casting = new(CastingPhase.Defective, Bars: run.Bars, SetDown: pickup);
+    }
+
     internal static void Advance(Thing furnace, float dt) {
         float progress = furnace.Progress;
         if (progress >= Tilt) {
