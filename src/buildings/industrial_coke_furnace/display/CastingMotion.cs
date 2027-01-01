@@ -17,7 +17,6 @@ internal sealed class CastingMotion {
     internal void Show(IndustrialCokeFurnaceProp prop, Thing furnace, int full, float dt, bool watched) {
         var phase = furnace.Casting?.Phase;
         bool interrupted = watched && (lastPhase == CastingPhase.Refilling && phase is not (CastingPhase.Refilling or CastingPhase.Dropping)
-            || lastPhase == CastingPhase.Remelting && phase == CastingPhase.Defective
             || lastPhase == CastingPhase.Pouring && phase != lastPhase && progress <= OpenTap);
         if (interrupted && release < 1) {
             release = Mathf.MoveToward(release, 1, dt / SettleSeconds);
@@ -29,7 +28,8 @@ internal sealed class CastingMotion {
         }
         float held = 1 - Mathf.SmoothStep(0, 1, release);
         float refill = phase is CastingPhase.Refilling or CastingPhase.Dropping ? progress * held : 0;
-        float remelt = phase == CastingPhase.Remelting ? progress * held : 0;
+        bool returning = phase is CastingPhase.Remelting or CastingPhase.Defective;
+        if (returning) refill = CastingReturn.PanStroke(progress);
         float pour = phase == CastingPhase.Pouring ? progress * held : 0;
         int landed = Load(prop, furnace, refill, dt, watched);
 
@@ -37,7 +37,6 @@ internal sealed class CastingMotion {
         bool spill = Outcome(stop) == CastingOutcome.Spill;
         float close = SteelFlow.Shut(full, stop) * PourSeconds;
         float time = pour * PourSeconds;
-        Pot(prop, furnace, Remaining(furnace, full), landed, dt, watched);
         Tap(prop, time, stop, close);
 
         bool tipping = phase == CastingPhase.Tipping;
@@ -49,8 +48,11 @@ internal sealed class CastingMotion {
         float spread = tipping ? fraction : SteelFlow.Drawn(full, stop, Mathf.Lerp(OpenTap, GreenEnd, arrival)) / full;
         float heat = tipping ? 0 : 1 - Mathf.SmoothStep(spill ? .91f : .75f, 1, pour);
         // The two halves separate as the steel cools. The entire top flange stays full through the overflow.
-        float split = broken ? 1 : stop != 0 && Outcome(stop) != CastingOutcome.Sound ? Mathf.SmoothStep(spill ? .92f : .7f, .997f, pour) : 0;
-        float height = Cast(prop, spread, fraction, heat, split, tip, remelt);
+        float split = broken ? 1 : Outcome(stop) == CastingOutcome.Defective ? Mathf.SmoothStep(.7f, .997f, pour) : 0;
+        float height = Cast(prop, spread, fraction, heat, split, tip);
+        float bars = Remaining(furnace, full);
+        if (returning) bars += CastingReturnView.RestingPieces(prop, furnace, Level(bars));
+        Pot(prop, furnace, bars, landed, dt, watched);
         float pool = prop.Flow.Update(time, close, height, spill);
         bool waste = furnace.Inventory[Waste] > 0;
         if (spill) spillHeat = Mathf.SmoothStep(0, .09f, pool);
@@ -71,6 +73,7 @@ internal sealed class CastingMotion {
         var pan = PanAt(refill);
         prop.Pan.Transform = pan;
         int count = Mathf.Min(furnace.Inventory[SteelBar], Capacity - furnace.PotBars);
+        if (furnace.Casting?.Phase is CastingPhase.Remelting or CastingPhase.Defective || furnace.Casting is { Phase: CastingPhase.Tipping, Bars: > 0 }) count = 0;
         if (furnace.Casting is { Phase: CastingPhase.Refilling } run) count = Mathf.Min(count, run.Bars);
         if (furnace.Casting is { Phase: CastingPhase.Dropping } dropping) count = dropping.Bars;
         int landed = 0;
@@ -95,7 +98,7 @@ internal sealed class CastingMotion {
         }
         prop.PanBars.Visible = any;
         bool fuel = furnace.CokeSeconds <= 0 && furnace.Inventory[BeehiveCokeOven.Coke] > 0;
-        float slide = Mathf.SmoothStep(.46f, .70f, refill);
+        float slide = furnace.Casting?.Phase == CastingPhase.Remelting ? 0 : Mathf.SmoothStep(.46f, .70f, refill);
         cokeTravel = slide > 0 ? 1 : Feed(cokeTravel, fuel);
         prop.PanCoke.Visible = slide > 0 ? fuel && slide < 1 : cokeTravel < 1;
         prop.PanCoke.Position = new Vector3(-.715f, .785f - .11f * (slide == 0 ? cokeTravel : slide), .404f - .51f * slide);
@@ -179,18 +182,13 @@ internal sealed class CastingMotion {
     }
 
     // The link raises the back of the mold. Its front wall folds down before the casting slides out.
-    private static Transform3D Tip(IndustrialCokeFurnaceProp prop, float tip, float remelt) {
+    private static Transform3D Tip(IndustrialCokeFurnaceProp prop, float tip) {
         float angle = MoldAngle * Stroke(tip, .23f, .48f, .68f, .89f);
         var tilt = new Basis(Vector3.Right, angle);
         prop.MoldLever.Basis = tilt;
         prop.MoldLink.Position = prop.MoldLever.Transform * LinkPin;
         prop.Mold.Transform = new Transform3D(tilt, MoldHinge + tilt * (MoldSurface - MoldHinge));
         prop.FrontWall.Rotation = Vector3.Right * (Mathf.Pi / 2 * Stroke(tip, .23f, .40f, .76f, .89f));
-
-        float back = Stroke(remelt, .18f, .35f, .81f, .95f);
-        prop.ReturnLever.Rotation = Vector3.Back * (.25f * back);
-        float across = Stroke(remelt, .35f, .45f, .74f, .81f);
-        prop.ReturnTray.Position = Output + Vector3.Up * (.35f * back) + Vector3.Forward * (.57f * across);
 
         // The lower flange leaves the bed first. The casting levels out on the lowered wall.
         float slide = Mathf.SmoothStep(SlideOut, .68f, tip);
@@ -203,10 +201,10 @@ internal sealed class CastingMotion {
         return new Transform3D(new Basis(Vector3.Right, angle * (1 - flat)), new Vector3(0, height, at));
     }
 
-    private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip, float remelt) {
-        var support = Tip(prop, tip, remelt);
+    private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip) {
+        var support = Tip(prop, tip);
         prop.FilledMold.Visible = split == 0 && spread > 0;
-        prop.Defective.Visible = split > 0 && remelt < .78f;
+        prop.Defective.Visible = split > 0;
         float depth = Mathf.SmoothStep(0, 1, spread);
         prop.CastingSteel.EmissionEnergyMultiplier = (split == 1 ? 0 : heat) * 1.45f;
         if (prop.FilledMold.Visible) {
@@ -215,21 +213,19 @@ internal sealed class CastingMotion {
             prop.FilledMold.Transform = support * new Transform3D(Basis.Identity.Scaled(scale), Vector3.Up * (top - .15f * scale.Y));
         }
         if (prop.Defective.Visible) {
-            prop.Defective.Transform = tip == 1 ? prop.ReturnTray.Transform : support;
+            prop.Defective.Transform = support;
             // The fracture opens at the height the pour reached. A short casting cannot grow while cooling.
             float fill = Mathf.SmoothStep(0, 1, fraction);
             float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, fill);
             float scale = Mathf.Lerp(.028f, 1, fill) * 1.46f;
             float y = Mathf.Lerp(top - .193f * scale, .018f, split);
             for (int i = 0; i < 2; i++) {
-                float feed = remelt - .15f * i;
-                float center = Mathf.SmoothStep(.44f, .55f, feed);
-                float enter = .36f * Mathf.SmoothStep(.43f, .51f, feed) + 1.04f * Mathf.SmoothStep(.51f, .63f, feed);
                 int side = 2 * i - 1;
                 var piece = prop.Halves[i];
+                piece.Visible = true;
                 piece.Scale = new Vector3(fraction * Mathf.Lerp(1.14f, 1, split), scale, 1);
-                piece.Position = new Vector3(Mathf.Lerp(side * .80f * fraction, 0, center), y, -enter);
-                piece.Rotation = new(0, side * .022f * split * (1 - center), side * .023f * split * (1 - center));
+                piece.Position = new Vector3(side * .80f * fraction, y, 0);
+                piece.Rotation = new(0, side * .022f * split, side * .023f * split);
             }
         }
         return Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, depth);

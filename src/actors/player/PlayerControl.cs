@@ -166,10 +166,27 @@ public sealed class PlayerControl {
     internal void OperateCokeFurnace(Thing furnace, CastingAction action) {
         if (kit.Paused || action == CastingAction.None) return;
         cabinApproach.Cancel();
-        interactionApproach.Start(furnace, IndustrialCokeFurnace.Stand(furnace, action), world.CokeFurnace.AtStand(furnace, action),
+        interactionApproach.Start(furnace, world.CokeFurnace.WorkSpot(furnace, action), world.CokeFurnace.AtStand(furnace, action),
             station => {
                 if (action != CastingAction.Pour || heldTap == station.Id) world.CokeFurnace.Operate(station, action);
             }, "No clear path to the furnace work spot.");
+    }
+
+    private bool ReturnCasting(bool busy) {
+        foreach (var furnace in world.ThingsOf(ThingKind.IndustrialCokeFurnace)) {
+            if (furnace.Casting is not { Phase: CastingPhase.Remelting, Worker: false } run || run.OperatorId != world.Me.Id
+                || !busy && !CastingReturn.Walking(furnace.Progress)) continue;
+            var spot = world.CokeFurnace.WorkSpot(furnace, CastingAction.Remelt);
+            if (busy || interactionApproach.Unreached == spot) {
+                interactionApproach.Cancel();
+                interactionApproach.ForgetUnreached();
+                world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+            } else {
+                interactionApproach.Start(furnace, spot, false, static _ => { }, "No clear path to return the casting.", anySelection: true, slow: true);
+            }
+            return true;
+        }
+        return false;
     }
 
     /// <summary>Walks to the spot for working a recipe at a station, even from within reach; a recipe that needs nobody there leaves the player where they are.</summary>
@@ -284,8 +301,10 @@ public sealed class PlayerControl {
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         var heldDirection = editingText ? Vector2.Zero : HeldDirection();
         bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || heldDirection != Vector2.Zero;
-        StepOntoBlowStand(busy, dt);
-        workSpotPull.Tick(busy, dt);
+        if (!ReturnCasting(busy)) {
+            StepOntoBlowStand(busy, dt);
+            workSpotPull.Tick(busy, dt);
+        }
         var own = world.Door == Doorway.None ? heldDirection : Vector2.Zero;
         var direction = cabinApproach.Active ? cabinApproach.Direction() : interactionApproach.Direction(own, panel.Selection.Thing);
         direction = Gather(direction, right, dt, out var sawStand);

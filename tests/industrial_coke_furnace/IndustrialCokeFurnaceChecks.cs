@@ -11,12 +11,14 @@ internal static class IndustrialCokeFurnaceChecks {
     internal static void Run(GameData data) {
         Test(CheckAPlayerCanCloseTheTapBeforeFlowAndSaveAShortPour, data);
         Test(CheckEveryShortPourKeepsTheUnpouredSteel, data);
+        Test(CheckTheWorkerReturnsBothPiecesAroundTheMold, data);
+        Test(CheckInterruptingTheSecondTripKeepsTheFirstPieceOnThePan, data);
         Test(CheckReloadingWithSpaceHeldClosesTheTapAtTheSavedLevel, data);
         Test(CheckReleasingAPlayerClosesTheTapAndFinishesTheShortCasting, data);
         Test(CheckTheFireCoolsAndRelightsWithoutLosingSteel, data);
         Test(CheckThePotTakesAnyNumberOfBarsAndKeepsItsHeat, data);
         Test(CheckOneFireCanSupplySeveralPours, data);
-        Test(CheckAnOverpourRequiresSurplusAndReturnsTheCastingToThePot, data);
+        Test(CheckOnlySurplusSteelSpillsAndTheBeamStaysIntact, data);
         Test(CheckHaulerCanCollectCokeWhileTheOvenLoaderWaitsAtTheSteps, data);
         Test(CheckHaulerCannotCollectCokeThroughAnObstruction, data);
         Test(CheckFatalSpillNamesTheBurnAndLeavesARecoveryBox, data);
@@ -63,17 +65,76 @@ internal static class IndustrialCokeFurnaceChecks {
         Require(furnace.Casting is { Phase: CastingPhase.Defective, Bars: 3 } && furnace.PotBars == 6 && world.Health == 100, "An early release leaves a short casting.");
         string saved = world.Serialize();
         Start(world, furnace, CastingAction.Remelt);
-        SafeTick(world, 5);
+        ReachPour(world, furnace);
         world.Deserialize(saved);
         furnace = world.Find(furnace.Id)!;
         Start(world, furnace, CastingAction.Remelt);
-        SafeTick(world, 5);
+        ReachPour(world, furnace);
         Start(world, furnace, CastingAction.Pour);
         SafeTick(world, 2.45f);
         world.CokeFurnace.Operate(furnace, CastingAction.Stop);
         FinishPour(world, furnace);
         Require(furnace.PotBars == 3 && world.ThingsOf(ThingKind.SteelBeam).Count == 1 && world.Health == 100 && furnace.Inventory["steel_waste"] == 0,
             "The green zone should override any worker risk for a player.");
+    }
+
+    private static void CheckTheWorkerReturnsBothPiecesAroundTheMold(GameData data) {
+        for (int turn = 0; turn < 4; turn++) {
+            var world = EmptyWorld(data);
+            var furnace = world.Add(ThingKind.IndustrialCokeFurnace, CokeOvenSteps.OvenSite, rotation: turn * Mathf.Pi / 2);
+            furnace.PotBars = 2;
+            furnace.CokeSeconds = 60;
+            furnace.Heat = World.SteelHeat;
+            furnace.Casting = new(CastingPhase.Defective, Bars: 4);
+            var worker = AssignOperator(world, furnace, WorkerTier.Skilled);
+            int passed = 0;
+            bool returned = false;
+            for (int tick = 0; tick < 30 * 25 && furnace.PotBars < 6; tick++) {
+                world.Tick(1f / 30);
+                if (furnace.Casting?.Phase != CastingPhase.Remelting) continue;
+                var local = (worker.Pos - furnace.Pos).Rotated(-furnace.Rotation);
+                Require(!IndustrialCokeFurnace.Blocks(furnace, worker.Pos, working: true),
+                    $"The operator crossed the mold at {local} on turn {turn}.");
+                if (local.X < -1.79f && local.Y is > .8f and < 1.9f) {
+                    if (CastingReturn.Carrying(furnace.Progress)) passed |= furnace.Progress < CastingReturn.SecondPiece ? 1 : 2;
+                    else if (furnace.Progress == CastingReturn.SecondPiece) returned = true;
+                }
+            }
+            Require(passed == 3 && returned && furnace.PotBars == 6,
+                $"The worker must carry both pieces around the mold on turn {turn}. Reached {worker.Pos - furnace.Pos} at {furnace.Progress}.");
+        }
+    }
+
+    private static void CheckInterruptingTheSecondTripKeepsTheFirstPieceOnThePan(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Sound);
+        furnace.PotBars = 2;
+        furnace.CokeSeconds = 60;
+        furnace.Heat = World.SteelHeat;
+        furnace.Casting = new(CastingPhase.Defective, Bars: 4);
+        furnace.Inventory.Add("steel_bar", 6);
+        Start(world, furnace, CastingAction.Remelt);
+        SafeTick(world, 6, until: () => {
+            if (furnace.Progress == CastingReturn.SecondPiece + CastingReturn.Lift) return true;
+            if (CastingReturn.Walking(furnace.Progress)) world.Player = world.CokeFurnace.WorkSpot(furnace, CastingAction.Remelt);
+            return false;
+        });
+        world.Player = furnace.ToWorld(new Vector2(-2.1f, 1.6f));
+        world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+        world.Deserialize(world.Serialize());
+        furnace = world.Find(furnace.Id)!;
+        Require(furnace.Casting is { Phase: CastingPhase.Defective, SetDown: { } at } && at.Position == world.Player
+            && furnace.Progress == CastingReturn.SecondPiece, "Resume from the piece set down beside the mold.");
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            prop.Motion.Show(prop, furnace, 6, 0, false);
+            var pan = prop.Pan.Transform.AffineInverse() * prop.Defective.Transform * prop.Halves[0].Position;
+            Require(!prop.PanBars.Visible && pan.Y is > 0 and < .02f && Mathf.Abs(pan.Z) < .25f,
+                "The first half must rest on the empty pan, with fresh bars still in the bin.");
+        } finally { prop.Root.Free(); }
+        Start(world, furnace, CastingAction.Remelt);
+        ReachPour(world, furnace);
+        Require(furnace.PotBars == 6 && furnace.Inventory["steel_bar"] == 6, "The two pieces should return once without taking fresh stock.");
     }
 
     private static void CheckEveryShortPourKeepsTheUnpouredSteel(GameData data) {
@@ -208,7 +269,7 @@ internal static class IndustrialCokeFurnaceChecks {
             "Reloading the remaining six bars should allow exactly one more beam.");
     }
 
-    private static void CheckAnOverpourRequiresSurplusAndReturnsTheCastingToThePot(GameData data) {
+    private static void CheckOnlySurplusSteelSpillsAndTheBeamStaysIntact(GameData data) {
         foreach (int bars in new[] { 6, 8 }) {
             var world = EmptyWorld(data);
             var furnace = Furnace(world, CastingOutcome.Spill, cleanNext: true);
@@ -222,14 +283,11 @@ internal static class IndustrialCokeFurnaceChecks {
                     "The last six bars cannot overflow a six-bar mold.");
                 continue;
             }
-            Require(furnace.Inventory["steel_waste"] == 1 && furnace.Casting?.Phase == CastingPhase.Defective && world.Health == 72,
-                "Overfilling should waste one bar, burn the operator and leave a ruined beam.");
-            Start(world, furnace, CastingAction.Remelt);
-            SafeTick(world, 5);
-            Start(world, furnace, CastingAction.Pour);
-            FinishPour(world, furnace);
-            Require(furnace.PotBars == 1 && furnace.Casting?.Phase == CastingPhase.Molten && world.ThingsOf(ThingKind.SteelBeam).Count == 1,
-                "Remelting and pouring again should recover six bars and leave the eighth in the pot.");
+            Require(furnace.Inventory["steel_waste"] == 1 && furnace.PotBars == 1 && world.Health == 72,
+                "Overfilling should waste one bar, burn the operator and leave the eighth bar in the pot.");
+            Require(world.ThingsOf(ThingKind.SteelBeam).Single().Pos == IndustrialCokeFurnace.OutputAt(furnace)
+                && furnace.Rounds == 1 && world.CokeFurnace.NextAction(furnace) != CastingAction.Remelt,
+                "The mold should release one finished beam after an overflow.");
         }
     }
 
@@ -477,7 +535,7 @@ internal static class IndustrialCokeFurnaceChecks {
             Require(furnace.Casting is { Phase: CastingPhase.Tipping, OperatorId: > 0 },
                 "The operator must take the mold lever as part of the same pour.");
             var prop = new IndustrialCokeFurnaceProp();
-            bool sound = hold == 2.5f;
+            bool sound = hold >= 2.5f;
             try {
                 var casting = sound ? prop.FilledMold : prop.Defective;
                 var last = IndustrialCokeFurnace.MoldCenter.Y;
@@ -713,7 +771,8 @@ internal static class IndustrialCokeFurnaceChecks {
                     Require(world.Health == (prop.Flow.HitGround ? 72 : 100), $"The burn must coincide with the first drop on the ground at frame {frame}.");
                 Require(!prop.WasteOnGround.Visible || landed, "Steel waste should appear only after the overflow hits the ground.");
             }
-            Require(accelerated && inside && over && landed && prop.WasteOnGround.Visible && prop.Defective.Visible, "A spill should leave Steel waste and a defective casting.");
+            Require(accelerated && inside && over && landed && prop.WasteOnGround.Visible && prop.FilledMold.Visible && !prop.Defective.Visible,
+                "A spill should leave Steel waste and a full casting.");
             Require(prop.SpillSteel.EmissionEnergyMultiplier > 0, "The pool should still be hot when the burn is reported.");
             for (int frame = 0; frame < 90; frame++) prop.Motion.Show(prop, furnace, 6, 1f / 60, true);
             Require(prop.WasteOnGround.Visible && prop.SpillSteel.EmissionEnergyMultiplier == 0, "The steel should cool where it landed.");
@@ -847,7 +906,7 @@ internal static class IndustrialCokeFurnaceChecks {
         Start(world, furnace, CastingAction.Pour);
         FinishPour(world, furnace, hold: 1.5f);
         Require(furnace.Casting is { Phase: CastingPhase.Defective } && world.ThingsOf(ThingKind.SteelBeam).Count == 0,
-            "A bad pour leaves a defective casting on the return tray.");
+            "A short pour leaves a defective casting on the tray.");
         world.Deserialize(world.Serialize());
         furnace = world.Find(furnace.Id)!;
         Start(world, furnace, CastingAction.Remelt);
@@ -874,10 +933,10 @@ internal static class IndustrialCokeFurnaceChecks {
         WorkerSafetyIncident? seen = null;
         world.WorkerSafety.Incident += incident => seen = incident;
         SafeTick(world, 32, until: () => seen != null);
-        SafeTick(world, 3, until: () => furnace.Casting?.Phase == CastingPhase.Defective);
+        SafeTick(world, 3, until: () => world.ThingsOf(ThingKind.SteelBeam).Count == 1);
         Require(seen?.Cue == IndustrialCokeFurnace.SpillCue && furnace.Inventory["steel_waste"] == 1
-            && world.ThingsOf(ThingKind.SteelBeam).Count == 0 && furnace.PotBars == 6 && furnace.Casting is { Phase: CastingPhase.Defective, Bars: 6 },
-            "The spilled bar should become Steel waste, with six in the casting and six still in the pot.");
+            && world.ThingsOf(ThingKind.SteelBeam).Count == 1 && furnace.PotBars == 6 && furnace.Rounds == 1,
+            "The spilled bar should become Steel waste, with six in the finished beam and six still in the pot.");
         Require(worker.Health == 72 && near.Health == 72 && world.Health == 72 && far.Health == 100,
             $"Expected the operator, nearby worker and player at 72 health and the distant worker at 100. Got {worker.Health}, {near.Health}, {world.Health} and {far.Health}.");
         world.Collect(furnace);

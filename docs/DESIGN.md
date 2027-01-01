@@ -2196,13 +2196,17 @@ Players and workers approach the loading pan and tap separately. Both ends of th
 The server keeps the pot's contents, heat, remaining fire and melt time between pours. It sends those values and the current `CastingRun` with the furnace.
 Holding Space opens the tap. The server measures when the player lets go. A release before the flow starts cancels the pour.
 An operator who leaves closes the tap. Steel already released finishes falling. The green zone in `PourGauge` marks a complete fill.
-A short pour traps only the bars that left the pot. An overpour fills the mold first, spoils the full casting and spends one surplus bar on Steel waste.
+A short pour traps only the bars that left the pot. An overpour leaves the full casting intact and spends one surplus bar on Steel waste.
 `SteelFlow` times the gate, the channel, the fall into the mold and the overflow. The gate finishes the current bar as it slides shut.
 A spill reports nearby burns through `WorkerSafety.Report` when it hits the ground. The operator flinches but stays braced at the tap. A pot with just enough steel cannot overflow.
 Ordinary workers can stop early or late. Skilled workers stop in the green zone and avoid refill burns.
 After the pour cools, the same operator takes the mold lever and tips the casting onto the tray.
 If interrupted before the casting slides free, the lever waits for an operator. Once the casting starts sliding it finishes the trip.
-The saved stroke and casting travel together in `CastingRun` and the furnace progress. Remelting returns only the steel in the defective casting.
+The saved stroke and casting travel together in `CastingRun` and the furnace progress. Only a short pour needs remelting.
+`CastingReturn` pauses progress while the player or worker walks around the mold. Each trip takes one broken piece to the loading pan.
+The first piece stays on the pan while the operator goes back for the second. An interrupted carry saves the pickup spot in `CastingRun`.
+The operator tips both pieces back into the pot with the same pan used for whole ingots.
+The pour sounds while steel flows. The overflow sounds at the rim. A splash and sizzle accompany the burn at ground level.
 
 A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
 A mold with a heavy part emits one world object on the tray in front of the mold, using `HeavyLoad.Of` for its load and dimensions.

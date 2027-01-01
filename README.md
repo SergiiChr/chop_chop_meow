@@ -1064,8 +1064,8 @@ If the operator leaves before the casting slides out, choose **Resume tipping** 
 Two ordinary carriers can lift the finished Steel beam. Leave both ends clear and move it off the tray before the next pour.
 
 - Release early and a short casting remains. The unused steel stays in the pot.
-- Hold too long with spare steel and the full mold overflows. The spill ruins the casting, turns one extra bar into Steel waste and can burn the operator and bystanders. With just enough steel for a beam there is no surplus to spill.
-- Use **Remelt casting** after either mistake. Only the steel in the defective casting goes back into the pot. Steel waste stays separate.
+- Hold too long with spare steel and the full mold overflows. The beam stays intact. The spill turns one extra bar into Steel waste and can burn the operator and bystanders. With just enough steel for a beam there is no surplus to spill.
+- Choose **Remelt casting** after a short pour. The operator lifts each piece with both hands, carries it around the mold and sets it on the loading pan. The pan tips both pieces back into the pot. If interrupted, the next operator picks up where the last one stopped.
 
 Assign **Work** to refill, pour and remelt, or **Haul** to stock the furnace and collect Steel waste.
 Players and ordinary workers risk burns while refilling. Ordinary workers can also close the tap too early or too late.

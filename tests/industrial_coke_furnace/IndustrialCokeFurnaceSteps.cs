@@ -33,7 +33,7 @@ internal static class IndustrialCokeFurnaceSteps {
     }
 
     internal static void Start(World world, Thing furnace, CastingAction action) {
-        world.Player = IndustrialCokeFurnace.Stand(furnace, action);
+        world.Player = world.CokeFurnace.WorkSpot(furnace, action);
         world.CokeFurnace.Operate(furnace, action);
         var expected = action == CastingAction.Pour ? CastingPhase.Pouring
             : action == CastingAction.Tip ? CastingPhase.Tipping : action == CastingAction.Remelt ? CastingPhase.Remelting : CastingPhase.Refilling;
@@ -48,7 +48,12 @@ internal static class IndustrialCokeFurnaceSteps {
     }
 
     internal static void ReachPour(World world, Thing furnace) {
-        SafeTick(world, 30, until: () => furnace.Casting is { Phase: CastingPhase.Molten });
+        // These simulation checks put the player at each stand. The game window exercises the walks.
+        SafeTick(world, 30, until: () => {
+            if (furnace.Casting is { Phase: CastingPhase.Remelting, Worker: false } && CastingReturn.Walking(furnace.Progress))
+                world.Player = world.CokeFurnace.WorkSpot(furnace, CastingAction.Remelt);
+            return furnace.Casting is { Phase: CastingPhase.Molten };
+        });
         Require(furnace.Casting is { Phase: CastingPhase.Molten }, "The charge should become ready to pour.");
     }
 

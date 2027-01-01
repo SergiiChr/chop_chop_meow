@@ -17,7 +17,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     private static readonly CylinderMesh Axle = new() { TopRadius = .032f, BottomRadius = .032f, Height = 1, RadialSegments = 7, Rings = 0, CapTop = false, CapBottom = false };
     private static readonly HeavyLoad BeamSize = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
 
-    internal readonly Node3D Pan, PanCoke, PanBars, Crank, FilledMold, Defective, ReturnLever, ReturnTray, WasteOnGround;
+    internal readonly Node3D Pan, PanCoke, PanBars, Crank, FilledMold, Defective, WasteOnGround;
     internal readonly Node3D Mold, MoldLever, MoldLink, FrontWall;
     internal static readonly Vector3 MoldHinge = new(0, .052f, 1.205f), MoldPivot = new(1.21f, .57f, .37f);
     internal static readonly Vector3 MoldGrip = new(0, .499f, -.418f), LinkPin = new(0, .15f, -.38f);
@@ -38,8 +38,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal const float CrankLift = .42f;
     internal static readonly Vector3 MoldSurface = WorldView.To3(MoldCenter, .10f);
     internal static readonly Vector3 Output = WorldView.To3(OutputCenter);
-    internal static readonly Vector3 PourGrip = new(.93f, 0, -.67f), ReturnGrip = new(-.31f, 0, 0);
-    private static readonly Vector3 LeverPivot = new(-.63f, .665f, .22f);
+    internal static readonly Vector3 PourGrip = new(.93f, 0, -.67f);
     private static readonly Vector3 Across = new(0, 0, 90);
 
     internal float Heat(Thing furnace, bool live, float dt) {
@@ -85,9 +84,6 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         Box(Body, new(.674f, .704f, .55f), new(-.897f, 1.196f, -.241f), Iron);
         for (int side = -1; side <= 1; side += 2)
             Box(Body, new(.225f, .096f, .05f), PanHinge + new Vector3(-.092f, -.032f, side * .281f), Strap);
-        ReturnLever = Pivot(Body, LeverPivot);
-        Box(ReturnLever, new(.31f, .049f, .05f), ReturnGrip * .5f, Rim);
-        Box(ReturnLever, new(.038f, .038f, .355f), ReturnGrip, Strap);
 
         // The lever turns a short arm on the same shaft. Its pin lifts the sliding gate at the tap.
         Crank = Pivot(Body, CrankPivot);
@@ -126,11 +122,11 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
                 Box(wall, new(.052f, .269f, .144f), offset + new Vector3(i * 1.49f, .086f, side * .216f), Strap);
         }
         Box(Mold, new(BeamSize.Length, .035f, BeamSize.Width), new(0, -.031f, 0), Ash);
-        ReturnTray = Pivot(Body, Output);
-        Box(ReturnTray, new(BeamSize.Length + .09f, .045f, .32f), Vector3.Down * .009f, Plate);
+        var tray = Pivot(Body, Output);
+        Box(tray, new(BeamSize.Length + .09f, .045f, .32f), Vector3.Down * .009f, Plate);
         for (int side = -1; side <= 1; side += 2) {
             Box(Body, new(.10f, .070f, .565f), new(side * 1.635f, .015f, 1.48f), Iron);
-            Box(ReturnTray, new(.047f, .39f, .093f), new(side * 1.616f, -.164f, 0), Rim);
+            Box(tray, new(.047f, .39f, .093f), new(side * 1.616f, -.164f, 0), Rim);
         }
         FilledMold = Pivot(Body, WorldView.To3(MoldCenter, BeamSize.Height / 2));
         HeavyCarryProp.BuildBeam(FilledMold, BeamSize, CastingSteel);
@@ -142,7 +138,8 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
             Box(Pan, new(PanHalfLength * 2, .033f, .093f), new(0, -.0165f, side * .219f), Plate);
         for (int side = -1; side <= 1; side += 2)
             Box(Pan, new(PanHalfLength * 2, .084f, .02f), new(0, .025f, side * .269f), Rim);
-        Box(Pan, new(.023f, .077f, .54f), new(-PanHalfLength, .018f, 0), Iron);
+        Box(Pan, new(PanHalfLength * 2, .033f, .092f), new(0, -.0165f, 0), Plate);
+        Box(Pan, new(.023f, .077f, .54f), new(-PanHalfLength, -.04f, 0), Iron);
         Box(Pan, new(.059f, -PanGrip.Y, .042f), new(PanGrip.X, PanGrip.Y / 2, .285f), Strap);
         Box(Pan, new(.053f, .053f, .395f), PanGrip, Wood("865433"));
         PanCoke = Add(Body, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, Vector3.Zero, scale: new(.75f, .72f, .42f));
