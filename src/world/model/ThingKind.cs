@@ -86,6 +86,7 @@ public enum ThingKind {
     BeehiveCokeOven,
     TimberSupport,
     IndustrialCokeFurnace,
+    SteelSupport,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

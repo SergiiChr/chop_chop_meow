@@ -47,9 +47,8 @@ internal sealed partial class MinePassageView : Node3D {
         }
         for (int i = 0; i < steel.Length; i++) {
             int depth = MineSupports.TimberLimit + i * MineSupports.Interval;
-            var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
-            steel[i] = Pivot(this, new Vector3(0, MinePassage.Ceiling - load.Height / 2, MineSupports.FrameSetback - depth));
-            HeavyCarryProp.BuildBeam(steel[i], load, HeavyCarryProp.BeamSteel);
+            steel[i] = Pivot(this, new Vector3(0, 0, MineSupports.FrameSetback - depth));
+            BuildSteelSupport(steel[i]);
         }
         Update(MinePassage.StarterLength, false, false, 0, 0, MinePassage.StarterLength);
     }
@@ -100,6 +99,12 @@ internal sealed partial class MinePassageView : Node3D {
                 }
             }
         }
+    }
+
+    internal static void BuildSteelSupport(Node3D frame) {
+        var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
+        var beam = Pivot(frame, Vector3.Up * (MinePassage.Ceiling - load.Height / 2));
+        HeavyCarryProp.BuildBeam(beam, load, HeavyCarryProp.BeamSteel);
     }
 
     internal static MeshInstance3D Post(Node3D parent, Vector3 center) =>

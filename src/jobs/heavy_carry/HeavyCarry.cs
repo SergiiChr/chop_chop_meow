@@ -100,40 +100,50 @@ public sealed class HeavyCarry(World world) {
             world.Say("The carriers need more Strength."); return false;
         }
         var carry = new Carry(thing, clearance, world.S.Actor, player, first, second, playerAtFarEnd, destination, station, alignedAngle: alignedAngle, supplyMine: supplyMine);
-        if (player != null) {
-            var result = approach.Begin(player.Pos, near, carry.PlayerWalk, exact: true, LedgeRule.HandsFull, wholeWalk: true);
-            if (result == WalkSearch.Result.Searching) result = approach.Continue(carry.PlayerWalk, 4096);
-            if (result != WalkSearch.Result.Found) { world.Say("There is no open walk to this end of the load."); return false; }
-            world.ResetGather();
-            world.Release();
-            GroundHoles.Clear(player);
-            BucketPouring.Clear(player);
-            player.Swing = null;
-            player.HeavyCarryId = thing.Id;
-            player.Sprinting = false;
-            player.Warp++;
-        }
+        if (player != null && !ApproachPlayer(carry, player, near)) return false;
         Reserve(carry);
         if (supplyMine != null) world.Say("The crew will deliver the Steel beam to the mine’s Supply.");
         return true;
     }
 
-    internal bool StartMineSupport(Thing beam, Worker miner, Thing mine, int depth, CarryPose destination) {
-        if (!CanJoin(miner, mine) || beam.HeavyOrderBy != 0 || mine.MineFittingBeam != 0) return false;
-        var load = HeavyLoad.Of(beam.Kind)!.Value;
+    internal bool StartMineSupport(Thing beam, Worker? miner, Thing mine, int depth, CarryPose destination) {
+        if (beam.HeavyOrderBy != 0 || mine.MineFittingBeam != 0 || miner != null && !CanJoin(miner, mine)) return false;
+        var player = miner == null ? world.S.Actor : null;
+        var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
         var near = load.End(beam.Pos, beam.Rotation, false);
         var far = load.End(beam.Pos, beam.Rotation, true);
-        bool minerAtFar = miner.Pos.DistanceSquaredTo(far) < miner.Pos.DistanceSquaredTo(near);
-        var helper = Nearest(minerAtFar ? near : far, miner, mine);
-        if (helper == null || !Strength.Meets(load.Weight, [miner.Strength, helper.Strength])) return false;
-        var clearance = new CarryClearance(world, load);
-        if (!clearance.Fits(new(beam.Pos, beam.Rotation)) || !clearance.Fits(destination)) {
-            miner.Status = World.BlockedPath;
+        var actorPos = miner?.Pos ?? player!.Pos;
+        bool actorAtFar = actorPos.DistanceSquaredTo(far) < actorPos.DistanceSquaredTo(near);
+        var helper = Nearest(actorAtFar ? near : far, miner, mine);
+        if (helper == null || !Strength.Meets(load.Weight, [miner?.Strength ?? player!.Strength, helper.Strength])) {
+            if (player != null) world.Say("An available worker is needed at the other end.");
             return false;
         }
-        var carry = new Carry(beam, clearance, world.S.Actor, null, miner, helper, minerAtFar, destination.At, null, mine, depth, destination.Angle);
+        var clearance = new CarryClearance(world, load);
+        if (!clearance.Fits(new(beam.Pos, beam.Rotation)) || !clearance.Fits(destination)) {
+            if (miner != null) miner.Status = World.BlockedPath;
+            else world.Say("Clear a path for the Steel beam and both carriers.");
+            return false;
+        }
+        var carry = new Carry(beam, clearance, world.S.Actor, player, miner, helper, actorAtFar, destination.At, null, mine, depth, destination.Angle);
+        if (player != null && !ApproachPlayer(carry, player, actorAtFar ? far : near)) return false;
         mine.MineFittingBeam = beam.Id;
         Reserve(carry);
+        return true;
+    }
+
+    private bool ApproachPlayer(Carry carry, PlayerState player, Vector2 end) {
+        var result = approach.Begin(player.Pos, end, carry.PlayerWalk, exact: true, LedgeRule.HandsFull, wholeWalk: true);
+        if (result == WalkSearch.Result.Searching) result = approach.Continue(carry.PlayerWalk, 4096);
+        if (result != WalkSearch.Result.Found) { world.Say("There is no open walk to this end of the load."); return false; }
+        world.ResetGather();
+        world.Release();
+        GroundHoles.Clear(player);
+        BucketPouring.Clear(player);
+        player.Swing = null;
+        player.HeavyCarryId = carry.Thing.Id;
+        player.Sprinting = false;
+        player.Warp++;
         return true;
     }
 
@@ -211,7 +221,7 @@ public sealed class HeavyCarry(World world) {
         (carry.SupplyMine == null || world.Find(carry.SupplyMine.Id) == carry.SupplyMine) &&
         Valid(carry.Second, carry.Mine ?? carry.SupplyMine) && (carry.First == null || Valid(carry.First, carry.Mine ?? carry.SupplyMine)) &&
         (carry.Mine == null || world.Find(carry.Mine.Id) == carry.Mine && MineSteelSupports.CanFit(carry.Mine, carry.SupportDepth)
-            && World.HasDuty(carry.First!, carry.Mine.Id, JobKind.Mine)) &&
+            && (carry.First == null || World.HasDuty(carry.First, carry.Mine.Id, JobKind.Mine))) &&
         (carry.Player == null || (carry.Player.Health > 0 && !carry.Player.BoarHit.HasValue && carry.Player.RespawnIn <= 0 && !carry.Player.Mauled && carry.Player.CaveFloor == null));
 
     private bool Valid(Worker worker, Thing? mine) => world.Workers.Contains(worker) && worker.Health > 0 && StillAvailable(worker, mine);
@@ -250,6 +260,8 @@ public sealed class HeavyCarry(World world) {
     }
 
     private bool Move(Carry carry, float dt) {
+        if (carry.Mine != null && (carry.Fitting > 0 || carry.Route.Count > 0 && carry.Waypoint == carry.Route.Count))
+            return FitSupport(carry, dt);
         var from = carry.Pose;
         carry.IntentLeft -= dt;
         if (carry.Player != null && carry.IntentLeft > 0 && carry.Intent != Vector2.Zero) {
@@ -263,12 +275,10 @@ public sealed class HeavyCarry(World world) {
             var turned = next with { Angle = from.Angle + Mathf.Clamp(turn, -dt * 1.1f, dt * 1.1f) };
             if (carry.Clearance.Between(from, turned)) Place(carry, turned);
             else if (carry.Clearance.Between(from, next)) Place(carry, next);
-            return AtDestination(carry);
+            return AtDestination(carry) && Arrived(carry, dt);
         }
         carry.IdleFor += dt;
         if (carry.IdleFor < WorkerTakesOverAfter || carry.RouteBlocked) return false;
-        if (carry.Mine != null && (carry.Fitting > 0 || carry.Route.Count > 0 && carry.Waypoint == carry.Route.Count))
-            return FitSupport(carry, dt);
         if (carry.Route.Count == 0) {
             WalkSearch.Result result;
             if (carry.Search == null) {
@@ -297,7 +307,8 @@ public sealed class HeavyCarry(World world) {
     private bool Arrived(Carry carry, float dt) => carry.Mine == null || FitSupport(carry, dt);
 
     private bool FitSupport(Carry carry, float dt) {
-        carry.First!.Status = carry.Second.Status = "Fitting a steel support";
+        carry.Second.Status = "Fitting a steel support";
+        if (carry.First != null) carry.First.Status = carry.Second.Status;
         carry.Fitting += dt;
         if (carry.Fitting < MineSteelSupports.FitSeconds) return false;
         world.Mines.Steel.Fit(carry.Mine!, carry.SupportDepth, carry.Thing);
@@ -341,6 +352,17 @@ public sealed class HeavyCarry(World world) {
     private void Tell(Carry carry, string message) {
         using var acting = world.ActAs(carry.OrderedBy);
         world.Say(message);
+    }
+
+    /// <summary>Sets down beams whose carriers or load are in the section that just closed.</summary>
+    internal void MineCollapsed(MinePassage before, MinePassage after) {
+        bool Covered(Vector2 at) => before.Contains(at) && !after.Contains(at);
+        for (int i = active.Count - 1; i >= 0; i--) {
+            var carry = active[i];
+            if (carry.Thing.Kind != ThingKind.SteelBeam) continue;
+            if (Covered(carry.Thing.Pos) || Covered(carry.Second.Pos)
+                || Covered(carry.Player?.Pos ?? carry.First!.Pos)) Finish(i);
+        }
     }
 
     internal void Reset() => active.Clear();

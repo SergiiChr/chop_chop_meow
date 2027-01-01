@@ -29,6 +29,7 @@ internal sealed class MineCaveIns(World world) {
         mine.MineLastIncidentDay = world.Day;
         mine.MineSafety = MineSafety.WorkSafely;
         var after = new MinePassage(before.Cliff, edge);
+        world.HeavyCarry.MineCollapsed(before, after);
         foreach (var player in world.Players) ClearPlayer(player, before, after);
         foreach (var player in world.S.Absent.Values) ClearPlayer(player, before, after);
 
@@ -43,9 +44,9 @@ internal sealed class MineCaveIns(World world) {
             "The roof gave way. The mine returned to Work safely.", Cue, Cue, CollectionsMarshal.AsSpan(injuries));
     }
 
-    /// <summary>A recovery box or a body in the excavated passage stays buried until the crew clears that spot.</summary>
+    /// <summary>A body, recovery box or Steel beam stays buried until the crew clears its spot.</summary>
     internal bool Buried(Thing thing) {
-        if (thing.Kind is not (ThingKind.Grave or ThingKind.HumanCorpse) || thing.CaveFloor != null) return false;
+        if (thing.Kind is not (ThingKind.Grave or ThingKind.HumanCorpse or ThingKind.SteelBeam) || thing.CaveFloor != null) return false;
         foreach (var mine in world.ThingsOf(ThingKind.Mine)) {
             if (mine.MineRubble == 0) continue;
             var passage = new MinePassage(mine);

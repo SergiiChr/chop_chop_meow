@@ -115,7 +115,7 @@ public partial class ModeLabel : VBoxContainer {
         rescueShortcut.Visible = rescue.Hover || rescue.Carrying;
         rescueAction.Text = rescue.Carrying ? "Bring them inside an unlocked cabin" : "Carry the collapsed player";
         pipeKeys.Visible = shown.Placing == ThingKind.SteelPiping;
-        timberShortcut.Visible = shown.Placing == ThingKind.TimberSupport;
+        timberShortcut.Visible = shown.Placing is ThingKind support && MineSupports.IsPlan(support);
         title.Text = rescue.Carrying ? "Carrying the collapsed player · Esc to set down" : shown switch {
             { Placing: ThingKind.SteelPiping } => "Place steel piping",
             ClickMode.Assign => "Click on a resource for a worker to gather. Or choose one from the list.",
@@ -125,6 +125,7 @@ public partial class ModeLabel : VBoxContainer {
             { Placing: ThingKind.Tunnel } => "MARK TUNNEL · Left click the cliff outline or GPS site · Esc to cancel",
             { Placing: ThingKind.MountainStairs } => "MARK MOUNTAIN STAIRS · C / V to turn uphill · Esc to cancel",
             { Placing: ThingKind.Mine } => "PLACE MINE · Left click ground · Esc to cancel",
+            { Placing: ThingKind.SteelSupport } => "PLACE STEEL SUPPORT · Aim near an open support point · Esc to cancel",
             { Placing: ThingKind.TimberSupport } => "PLACE TIMBER SUPPORT · Aim near an open support point · Esc to cancel",
             ClickMode.Dig => "DIG · Hold right mouse on open ground",
             { Placing: ThingKind kind } => $"PLACE {world.Data.Name(kind).ToUpperInvariant()} · Left click ground · C / V to turn · Esc to cancel",

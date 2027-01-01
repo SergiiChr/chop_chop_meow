@@ -14,6 +14,7 @@ internal static class MineSupportChecks {
         Test(CheckTheTimberSupportPlanRespectsTheTimberLimit, data);
         Test(CheckTheTimberSupportFittingCanResumeAfterReload, data);
         Test(CheckARealSteelBeamDeliveredToSupplyLetsMinersWorkSafelyPastTheLimit, data);
+        Test(CheckThePlayerFitsASteelSupportFromBuildingPlansWithOneHelper, data);
         Test(CheckACaveInCanDestroyASteelSupportAndTheCrewCanFitAReplacement, data);
         Test(CheckAnAvailableMinerCanFitASupportWhenItsCarrierStrikes, data);
         Test(CheckTimberAndUnsupportedSectionsReportTheirOwnRisk, data);
@@ -121,7 +122,8 @@ internal static class MineSupportChecks {
         Work(world, 30, () => worker.Status == MineSupports.NeedsTimber);
         Require(new MinePassage(mine).OpenLength == 5 && worker.Status == MineSupports.NeedsTimber,
             "the crew must start safely and stop at 5 m with Supply empty");
-        Require(world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Hidden, "the first timber stop must not reveal the steel goal");
+        Require(world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Hidden && !world.Construction.PlanKnown(ThingKind.SteelSupport),
+            "the first timber stop must leave the steel goal and plan hidden");
         Give(world, "stone", 1);
         Require(world.Transfer(world.Backpack, mine.Inventory, "stone", 1) == 0 && mine.Inventory["stone"] == 0,
             "generic inventory moves must respect the open mine's dedicated Supply slot");
@@ -139,7 +141,8 @@ internal static class MineSupportChecks {
         Require(new MinePassage(mine).OpenLength == 20 && world.Mines.SupportBlock(mine) == MineSupports.NeedsSteel,
             "work safely must stop at the timber limit");
         Require(world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active &&
-            world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active, "the steel-support goal and book must appear together");
+            world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && world.Construction.PlanKnown(ThingKind.SteelSupport),
+            "the steel support plan, goal and book must appear together");
         Give(world, "wood", 1);
         Require(world.Mines.Supply(mine, "wood", 1) == 1, "Supply can take timber for digging past the timber limit");
         var sections = new List<MineSection>();
@@ -169,7 +172,8 @@ internal static class MineSupportChecks {
         world.Player = post.Pos;
         ProgressionSteps.BuyOne(world, post, Schematics.MetalworkingBook);
         world.Schematics.Read(Schematics.MetalworkingBook);
-        Require(world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "the delivered book must teach the casting plan");
+        Require(world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace) && world.Construction.PlanKnown(ThingKind.BeehiveCokeOven),
+            "one delivered book must teach both Coke buildings");
 
         var passage = new MinePassage(mine);
         var furnace = world.Add(ThingKind.IndustrialCokeFurnace, passage.At(-9));
@@ -196,6 +200,31 @@ internal static class MineSupportChecks {
             "loading must restore the fitted beam and its milestone without emitting another event");
     }
 
+    private static void CheckThePlayerFitsASteelSupportFromBuildingPlansWithOneHelper(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        var worker = MineCaveInSteps.AddMinerWithTimber(world, mine, 3);
+        Work(world, 340, () => MinePassage.Length(mine) == 20);
+        Require(MinePassage.Length(mine) == 20, "the mine must reach the first steel support point");
+        world.SetDuty(worker, mine, JobKind.Mine, false);
+        var passage = new MinePassage(mine);
+        var aim = passage.At(19.8f, .4f);
+        worker.Pos = passage.Door;
+        world.Player = passage.At(18.9f);
+        Give(world, "steel_pick");
+        Require(world.Construction.PlacementBlock(ThingKind.SteelSupport, aim) == "Bring a Steel beam to Supply first.",
+            "the plan must require a physical Steel beam");
+        var beam = world.Add(ThingKind.SteelBeam, passage.At(-3.7f), 1, passage.Inward.Angle());
+        world.Construction.Build(ThingKind.SteelSupport, aim);
+        Require(world.Me.HeavyCarryId == beam.Id && worker.HeavyCarryId == beam.Id && !MineSupports.HasSteel(mine, 20),
+            "placing the plan must claim that beam for the player and one worker before fitting");
+        Work(world, 90, () => world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed);
+        Require(mine.MineSteelSupports == 8 && world.Find(beam.Id) == null && world.Me.HeavyCarryId == 0,
+            "the player and helper must seat the beam and finish the goal");
+        ExcavateLayer(world, mine);
+        Require(MinePassage.Length(mine) == 20.25f, "the player can dig safely past the new steel support");
+    }
+
     private static void CheckACaveInCanDestroyASteelSupportAndTheCrewCanFitAReplacement(GameData data) {
         var world = FundedWorld(data);
         var mine = OpenIronMine(world);
@@ -214,10 +243,12 @@ internal static class MineSupportChecks {
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         MineCaveInSteps.SetCaveInRolls(world, 0);
         Give(world, "steel_pick");
+        miner.Pos = passage.At(24.18f);
         WorkMineFace(world, mine);
-        Require(mine.MineRubble > 0 && mine.MineSteelSupports == 0 && mine.MineSafety == MineSafety.WorkSafely,
-            $"opening the unsupported 25 m section can destroy the installed support at 20 m. {MinePassage.Length(mine)} m, {mine.MineSafety}, {world.GatherBlock(mine)}");
-        world.SetDuty(miner, mine, JobKind.Mine, false);
+        Require(mine.MineRubble > 0 && mine.MineSteelSupports == 0 && mine.MineSafety == MineSafety.WorkSafely
+            && MinePassage.Length(mine) == 17.5f && !world.Workers.Contains(miner),
+            "the roof must destroy the 20 m steel support, kill the miner and retreat halfway toward the standing 15 m timber");
+        AddWorker(world, passage.Door);
         Give(world, "steel_shovel");
         for (int layer = 0; layer < 10; layer++) WorkMineFace(world, mine);
         Require(world.Mines.SupportBlock(mine) == MineSupports.NeedsSteel, "the shovel must stop for a replacement steel support");

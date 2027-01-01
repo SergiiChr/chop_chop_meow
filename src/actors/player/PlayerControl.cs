@@ -370,7 +370,7 @@ public sealed class PlayerControl {
         PlaceHeld(overPanel);
         var placement = heldPlacement ?? Mode;
         if (placement.Placing is not ThingKind kind || kind == ThingKind.Hole) return false;
-        if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.TimberSupport) return true;
+        if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel || MineSupports.IsPlan(kind)) return true;
         int fullTurn = kind == ThingKind.MountainStairs ? MountainStairSegment.HeadingCount : 4;
         var turned = placement with { Turns = (placement.Turns + quarters + fullTurn) % fullTurn };
         if (heldPlacement != null) heldPlacement = turned;
@@ -958,17 +958,23 @@ public sealed class PlayerControl {
     private void Place(Vector2 screen) {
         if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
                 tunnelPlan: Mode.Placing == ThingKind.Tunnel, mountainStairPlan: Mode.Placing == ThingKind.MountainStairs)) return;
-        var at = Mode.Placing is ThingKind.MountainStairs or ThingKind.TimberSupport ? ground : ground.Round();
+        var at = Mode.Placing is ThingKind kind && (kind == ThingKind.MountainStairs || MineSupports.IsPlan(kind)) ? ground : ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();
             return;
         }
         bool fits = Fits(at);
-        if (fits && Mode.Placing == ThingKind.TimberSupport && world.Mines.TimberSupportAt(at) is MineSupports.Site site) {
+        if (fits && Mode.Placing == ThingKind.TimberSupport && world.Mines.SupportAt(at) is MineSupports.Site site) {
             Stop();
             world.ResetGather();
             interactionApproach.Start(site.Mine, world.Mines.TimberStand(site), ready: false,
                 _ => world.Construction.Build(ThingKind.TimberSupport, site.Position), "No clear path to the timber support point.", anySelection: true);
+        } else if (fits && Mode.Placing == ThingKind.SteelSupport) {
+            Stop();
+            world.Construction.Build(ThingKind.SteelSupport, at);
+            Mode = new ClickMode.Normal();
+            if (placingHeld && cursor.Plan != null) cursor.Release();
+            return;
         } else if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.

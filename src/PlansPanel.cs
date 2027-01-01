@@ -10,7 +10,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
     private static readonly TooltipTemplate.Shortcut[] GridPlanShortcuts = [new("", "Pick up plan"), new("Double", "Build")];
 
     protected override void Build() {
-        RedrawOnChange(() => (world.Reached(TunnelProject.Discovery), world.Construction.PlanUnavailable(ThingKind.SawingStation), world.Construction.PlanUnavailable(ThingKind.BeehiveCokeOven)));
+        RedrawOnChange(() => (world.Reached(TunnelProject.Discovery), world.Construction.PlanUnavailable(ThingKind.SawingStation), world.Construction.PlanUnavailable(ThingKind.BeehiveCokeOven), world.Schematics.MetalworkingRevealed));
         var grid = NewGrid(); AddChild(grid);
         var details = Style.Wrapped("Hover a plan to see what it needs. Pick it up and click open ground nearby, or put it on a hotbar slot.", 14, Style.Beige);
         foreach (var (id, def) in world.Data.Buildings) {
@@ -57,6 +57,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
     }
 
     private static Control PlanMaterials(World world, ThingKind kind, float width) {
+        if (kind == ThingKind.SteelSupport) return Style.Wrapped(PlanNeeds(world, kind), 14, Style.Rim);
         if (kind == ThingKind.Pier) return TooltipTemplate.Requirements(world, world.Data.PierMaterials, "Build with");
         if (kind is not (ThingKind.Mine or ThingKind.MountainStairs)) return TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost);
         var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -84,6 +85,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         ThingKind.Tunnel or ThingKind.SulfurQuarry => "",
         ThingKind.MountainStairs => $"Mark for free\nStage 1 · Trim with a pickaxe\nStage 2 · Deliver {PageText.Cost(world, world.Data.MountainStairMaterials)}\nStage 3 · Fit the steps with a hammer",
         ThingKind.Mine => PageText.MinePlan(world, explainMineMarking),
+        ThingKind.SteelSupport => "Needs one Steel beam in mine Supply and an available worker.",
         ThingKind.Pier => $"Build with: {PageText.Needs(world, world.Data.PierMaterials)}",
         _ => $"Needs: {PageText.Needs(world, world.Data.Buildings[kind].Cost)}"
     };

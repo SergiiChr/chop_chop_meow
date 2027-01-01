@@ -11,7 +11,7 @@ internal readonly record struct MapBuilding(ThingKind Kind, IReadOnlyDictionary<
     public string? MainMaterial => Materials.Count == 0 ? null : Materials.MaxBy(cost => cost.Value).Key;
 
     public static MapBuilding Of(GameData data, ThingKind kind) =>
-        new(kind, kind switch { ThingKind.Mine => data.Mine.Materials, ThingKind.Pier => data.PierMaterials, ThingKind.Tunnel => TunnelProject.Materials, _ => data.Buildings[kind].Cost });
+        new(kind, kind switch { ThingKind.Mine => data.Mine.Materials, ThingKind.SteelSupport => MineSteelSupports.Materials, ThingKind.Pier => data.PierMaterials, ThingKind.Tunnel => TunnelProject.Materials, _ => data.Buildings[kind].Cost });
 
     public static IEnumerable<MapBuilding> Available(World world) => world.Data.Buildings.Keys
         .Where(kind => world.Construction.PlanUnavailable(kind) == null).Select(kind => Of(world.Data, kind));

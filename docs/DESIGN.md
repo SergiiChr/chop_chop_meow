@@ -2867,7 +2867,7 @@ The mine stops advancing when stone output is full and reports once if there is 
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.
 
 The open mine uses its former frame-material inventory for Supply. A miner takes Wood at the doorway,
-carries it in their normal load slot, and pauses to seat the timber post. The view matches the miner's hands to the post as it turns upright. The mine spends the Wood and stores one bit per installed support when fitting finishes.
+carries it in their normal load slot, and pauses to seat the timber post. The view matches the miner's hands to the post as it turns upright. The mine spends the Wood and sets the installed timber support bit when fitting finishes.
 The Timber support building plan snaps to exposed support points in the player's mine. The player walks to the same fitting stand as a miner and seats the post with the same animation.
 The host saves and sends the player's fitting progress. It checks the stand and materials before spending one Wood from the backpack and setting the support bit at the end of the motion. The crew waits while a player is fitting the support it needs.
 The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
@@ -2876,6 +2876,8 @@ When work advances the face to 20 m, `Mines.AdvanceFace` calls `Schematics.Reach
 The player orders shared heavy transport from a cast Steel beam by choosing the mine as its destination.
 The two carriers set the beam down in Supply aligned to the passage.
 A miner and a second available worker lift the beam, carry it through the portal and spend three seconds fitting it at the next steel support point.
+The Steel support plan snaps to that point and lets the player take the miner’s end of the beam. The same heavy carry handles lifting, movement and fitting.
+A save during a carry leaves the beam at the saved position. A miner can resume the carry or the player can choose the plan again.
 The 3.2 m cast beam crosses the 2.86 m passage, with both ends embedded in the rock.
 `MineSteelSupports.FirstSupportFitted` fires once on the host and the saved milestone completes Steel supports.
 
@@ -2889,7 +2891,7 @@ With no installed supports it lies halfway from the start of the new section to 
 `MinePassage.Length` subtracts `Thing.MineRubble` from the deepest excavated ground. Ore records keep their IDs and amounts while covered, including spent deposits.
 The fall moves players off the closed floor, including players signed out in the passage.
 `WorkerSafety.Report` kills every worker on that floor regardless of duty and sends the positional impact cue.
-`MineCaveIns.Buried` hides bodies and recovery boxes and blocks access until the crew clears their spot.
+`MineCaveIns.Buried` hides bodies, recovery boxes and Steel beams and blocks access until the crew clears their spot.
 The `mine_cave_in` sound starts with loose gravel. `MineCaveInView` uses the preceding fatal hits to show workers bracing where they stood.
 Stones strike their hard hats and the workers fall. The overhead camera follows the advancing rubble back to the player's new position.
 `MinePassageView` keeps the rock face at the excavated depth. The roof breaks up in sections and the closest support tips as the rock comes down.

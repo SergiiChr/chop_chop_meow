@@ -41,7 +41,7 @@ internal static class MineCaveInChecks {
         });
         Require(MinePassage.Length(mine) == 2.5f && world.Me.TimberFitting == null && world.Backpack["wood"] == 1,
             "a collapse must cancel the buried fitting immediately and leave the Wood in the backpack");
-        Require(world.Mines.TimberSupportAt(site) == null, "a support cannot be fitted through rubble");
+        Require(world.Mines.SupportAt(site) == null, "a support cannot be fitted through rubble");
         world.As(guest, () => {
             Give(world, "steel_shovel");
             for (int i = 0; i < 10; i++) WorkMineFace(world, mine);

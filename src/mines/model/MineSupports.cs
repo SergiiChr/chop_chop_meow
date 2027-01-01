@@ -16,13 +16,15 @@ internal static class MineSupports {
     internal const int LastSupport = (int)(MinePassage.StarterLength + (MinePassage.ExcavationLimit - 1) * MinePassage.AdvancePerStone) / Interval * Interval;
     internal const string Timber = "wood";
     internal const string NeedsTimber = "Fit a Timber support from Building plans or put Wood in Supply for the crew.";
-    internal const string NeedsSteel = "Bring a Steel beam to Supply and assign a miner. Use Ignore safety to dig at a risk of collapse.";
+    internal const string NeedsSteel = "Bring a Steel beam to Supply. Choose Steel support from Building plans to fit it or assign a miner. Use Ignore safety to dig at a risk of collapse.";
     internal const string Fitting = "Waiting for a worker to fit a timber support.";
     internal const string PlayerFitting = "A player is fitting a timber support.";
 
     internal readonly record struct Site(Thing Mine, MinePassage Passage, int Depth) {
         internal Vector2 Position => Passage.At(Depth - FrameSetback);
     }
+
+    internal static bool IsPlan(ThingKind kind) => kind is ThingKind.TimberSupport or ThingKind.SteelSupport;
 
     internal static int Bit(int depth) => 1 << (depth / Interval - 1);
     internal static bool HasTimber(Thing mine, int depth) => (mine.MineTimberSupports & Bit(depth)) != 0;
@@ -32,7 +34,7 @@ internal static class MineSupports {
     internal static bool NeedsSteelAt(Thing mine, int depth) =>
         mine.MineSafety == MineSafety.WorkSafely && depth >= TimberLimit;
 
-    private static bool HasSteel(Thing mine, int depth) => (mine.MineSteelSupports & Bit(depth)) != 0;
+    internal static bool HasSteel(Thing mine, int depth) => (mine.MineSteelSupports & Bit(depth)) != 0;
     private static bool InstalledAt(Thing mine, int depth) => HasTimber(mine, depth) || HasSteel(mine, depth);
 
     internal static int NearestInstalled(Thing mine, int depth) {

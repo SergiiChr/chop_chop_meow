@@ -232,7 +232,7 @@ public sealed class Mines {
     }
 
     /// <summary>The exposed support point under the pointer in the mine the player is in.</summary>
-    internal MineSupports.Site? TimberSupportAt(Vector2 point) {
+    internal MineSupports.Site? SupportAt(Vector2 point) {
         if (world.Caves.Underground) return null;
         foreach (var mine in world.ThingsOf(ThingKind.Mine)) {
             if (mine.MineStage != MineStage.Open || mine.Pos.DistanceSquaredTo(world.Player) > MinePassage.SearchRadius * MinePassage.SearchRadius) continue;
@@ -258,6 +258,7 @@ public sealed class Mines {
 
     internal string? TimberPlacementBlock(MineSupports.Site site) {
         if (MineSupports.HasTimber(site.Mine, site.Depth)) return "There is already a timber support here.";
+        if (MineSupports.HasSteel(site.Mine, site.Depth)) return "There is already a steel support here.";
         if (!MineSupports.TimberAllowed(site.Mine, site.Depth)) return MineSupports.NeedsSteel;
         if (world.S.Actor.TimberFitting != null || TimberFitter(site.Mine, site.Depth) != null) return MineSupports.PlayerFitting;
         if (MineSupports.NeededAt(site.Mine) == site.Depth && Carrier(site.Mine) is { WorkState: WorkerWorkState.Hammering })
@@ -280,7 +281,7 @@ public sealed class Mines {
     internal MineSupports.Site? FittingSite(PlayerState player) {
         if (player.TimberFitting is not { Valid: true } fit || player.CaveFloor != null ||
             world.Find(fit.MineId) is not { Kind: ThingKind.Mine, MineStage: MineStage.Open } mine ||
-            MineSupports.HasTimber(mine, fit.Depth) || !MineSupports.TimberAllowed(mine, fit.Depth)) return null;
+            (MineSupports.HasTimber(mine, fit.Depth) || MineSupports.HasSteel(mine, fit.Depth)) || !MineSupports.TimberAllowed(mine, fit.Depth)) return null;
         var passage = new MinePassage(mine);
         return fit.Depth <= passage.OpenLength && passage.Contains(player.Pos) ? new(mine, passage, fit.Depth) : null;
     }

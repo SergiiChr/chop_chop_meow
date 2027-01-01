@@ -3914,12 +3914,13 @@ public partial class WorldView : Node3D {
         bool digging = kind == ThingKind.Hole;
         bool canPoint = Placing != null && Layer == Layer.Surface
             && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath, tunnelPlan: kind == ThingKind.Tunnel, mountainStairPlan: kind == ThingKind.MountainStairs));
-        var support = canPoint && kind == ThingKind.TimberSupport ? World.Mines.TimberSupportAt(ground) : null;
-        if (kind == ThingKind.TimberSupport) canPoint = World.Me.TimberFitting == null &&
-            support is MineSupports.Site site && !MineSupports.HasTimber(site.Mine, site.Depth);
+        bool supportPlan = MineSupports.IsPlan(kind);
+        var support = canPoint && supportPlan ? World.Mines.SupportAt(ground) : null;
+        if (supportPlan) canPoint = World.Me.TimberFitting == null && support is MineSupports.Site site &&
+            (kind == ThingKind.TimberSupport ? !MineSupports.HasTimber(site.Mine, site.Depth) : site.Depth >= MineSupports.TimberLimit && !MineSupports.HasSteel(site.Mine, site.Depth));
         var at = canPoint ? support?.Position ?? World.Construction.Snap(kind, kind == ThingKind.MountainStairs ? ground : ground.Round()) : Vector2.Zero;
         bool sand = canPoint && digging && Beach.IsSand(at);
-        placeTile.Visible = canPoint && kind != ThingKind.TimberSupport && (!digging || sand);
+        placeTile.Visible = canPoint && !supportPlan && (!digging || sand);
         var shown = !canPoint || sand ? null : kind == ThingKind.Mine ? mineGhosts[Cliff.Nearest(at).Ore] : ghosts[kind];
         if (shown != ghost) {
             if (ghost != null) ghost.Root.Visible = false;

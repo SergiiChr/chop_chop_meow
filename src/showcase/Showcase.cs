@@ -126,20 +126,47 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             panel.Select(beam);
             return;
         }
-        if (stage == "supply") foreach (var w in world.Workers) world.SetDuty(w, mine, JobKind.Mine, false);
+        if (stage is "goal" or "metalworking" or "schematics") {
+            var post = world.Add(ThingKind.Signpost, passage.At(-7.8f, -3.5f));
+            world.Player = post.Pos + passage.Inward;
+            if (stage == "schematics") panel.ShowSchematics();
+            else {
+                var wanted = stage == "goal" ? GoalId.SteelSupports : GoalId.Metalworking;
+                foreach (var goal in Goals.Entries) if (goal.Id == wanted) menu.OpenGoal(goal);
+            }
+            return;
+        }
+        bool manual = stage is "manual" or "manual-fitting";
+        if (stage == "supply" || manual) foreach (var w in world.Workers) world.SetDuty(w, mine, JobKind.Mine, false);
         if (!world.HeavyCarry.Start(beam, default, false, mine))
             throw new InvalidOperationException("The review crew could not start its delivery.");
         for (int i = 0; i < 360; i++) {
             world.Tick(.25f, true);
+            if (manual && world.Mines.Steel.Supplied(mine) == 1 && world.Me.HeavyCarryId == 0 && beam.HeavyOrderBy == 0) {
+                world.Player = passage.At(18.9f, .35f);
+                view.CameraOn = passage.At(19.6f);
+                if (stage == "manual") { panel.Open(Page.Build); return; }
+                world.Construction.Build(ThingKind.SteelSupport, passage.At(19.8f));
+                if (world.Me.HeavyCarryId != beam.Id) throw new InvalidOperationException("The review player could not start fitting the beam.");
+                manual = false;
+            }
             if (stage == "supply" && world.Mines.Steel.Supplied(mine) == 1) {
                 view.CameraOn = passage.At(-3.4f);
                 panel.Select(mine);
                 return;
             }
-            if (stage == "fitting" && beam.HeavyCarried && passage.Depth(beam.Pos) > 14) {
-                world.Player = passage.At(passage.Depth(beam.Pos) - 2);
+            if (stage is "fitting" or "manual-fitting" && beam.HeavyCarried && passage.Depth(beam.Pos) > 14) {
+                if (stage == "fitting") world.Player = passage.At(passage.Depth(beam.Pos) - 2);
                 view.CameraOn = beam.Pos + passage.Inward * 2.2f;
                 panel.Select(mine);
+                return;
+            }
+            if (stage == "recovery" && MinePassage.Length(mine) == 25) {
+                world.Player = passage.At(23.8f);
+                view.CameraOn = passage.At(19.5f);
+                panel.Select(mine);
+                world.Mines.CaveIns.Rolls = new Random(1);
+                view.GetTree().CreateTimer(.8).Timeout += () => world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
                 return;
             }
             if (stage == "fitted" && MinePassage.Length(mine) > MineSupports.TimberLimit + 1) {
