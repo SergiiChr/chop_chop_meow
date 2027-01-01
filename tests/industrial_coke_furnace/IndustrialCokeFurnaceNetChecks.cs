@@ -47,10 +47,12 @@ public partial class Game {
             await Until(() => furnace.Casting is { Phase: CastingPhase.Pouring } && furnace.Progress > 0, "the window receiving the visible pouring progress");
             await Until(() => seen?.Cue == IndustrialCokeFurnace.SpillCue
                 && sounds.Heard(IndustrialCokeFurnace.IncidentSound, heard), "the window showing the spill and playing its sound");
+            await Until(() => furnace.Casting is { Phase: CastingPhase.Tipping, Bars: 6, OperatorId: > 0 } && furnace.Progress > 0,
+                "the guest working the mold lever after the spill");
             await Until(() => furnace.PotBars == 6 && furnace.Casting is { Phase: CastingPhase.Defective, Bars: 6 } && furnace.Inventory[IndustrialCokeFurnace.Waste] == 1 && world.Health == health - 28,
                 "the window receiving the Steel waste and reduced health");
-            // The next scene starts with a walk. Finish the burn reaction before the host puts the guest back.
-            await Seconds(World.HitStopSeconds + PlayerControl.StaggerSeconds);
+            Require(world.CokeFurnace.AtStand(furnace, CastingAction.Tip),
+                "The burned operator must finish tipping without a second action or a shove away from the tap.");
             Signal("casting-guest-saw-spill");
             await Until(() => world.Me.Warp != workWarp && world.Health == health && world.Find(furnace.Id) == null,
                 "the host restoring the guest and removing the furnace before the next scene", 5);

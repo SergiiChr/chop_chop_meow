@@ -2121,14 +2121,16 @@ public sealed partial class World {
 
     /// <summary>Reports only damage actually taken, before a reaction moves or removes the target.</summary>
     internal void ReportCombatImpact(CombatantKind kind, int id, Vector2 at, float aboveFeet, float? floor,
-        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None, bool boarCharge = false, bool blood = true) {
+        Vector2 from, float before, float after, bool canKill = true, Wound wound = Wound.None, bool boarCharge = false, bool blood = true, bool braced = false) {
         float loss = Math.Max(0, before) - Math.Max(0, after);
         if (loss <= 0) return;
         hitStops.Add((at, HitStopSeconds));
         if (CombatImpacted == null) return;
         float height = (floor ?? WalkingHeight(at)) + aboveFeet;
         bool fatal = canKill && after <= 0;
-        CombatImpacted(new(kind, id, at, height, floor, FallAway(from, at), loss, fatal, fatal ? wound : Wound.None, boarCharge, blood));
+        // A braced operator flinches but stays at the controls. Fatal impacts keep their fall direction.
+        var direction = braced && !fatal ? Vector2.Zero : FallAway(from, at);
+        CombatImpacted(new(kind, id, at, height, floor, direction, loss, fatal, fatal ? wound : Wound.None, boarCharge, blood));
     }
 
     private static Vector2 FallAway(Vector2 from, Vector2 at) => from == at ? Vector2.Down : from.DirectionTo(at);
@@ -2207,11 +2209,11 @@ public sealed partial class World {
             ReportCombatImpact(CombatantKind.Player, player.Id, contact, height, player.CaveFloor, from, health, S.Health);
     }
 
-    internal void BurnByStation(PlayerState victim, Vector2 from, float damage) {
+    internal void BurnByStation(PlayerState victim, Vector2 from, float damage, bool braced) {
         using var acting = ActAs(victim);
         float health = S.Health;
         HurtPlayer(damage);
-        ReportCombatImpact(CombatantKind.Player, victim.Id, BodyOf(victim), HitHeight(victim), null, from, health, S.Health, blood: false);
+        ReportCombatImpact(CombatantKind.Player, victim.Id, BodyOf(victim), HitHeight(victim), null, from, health, S.Health, blood: false, braced: braced);
         if (S.Health <= 0) Deaths.Die(DeathCause.Burn, FallAway(from, Player));
         else if (Sleep.SleepingAt != 0) Sleep.WakeActor("A burn wakes you.");
         else Say("You were burned.");

@@ -26,7 +26,7 @@ public sealed class Construction(World world) {
         [ThingKind.Hut] = [(BarrelHaul.LadderApproach, "Leave dry, open ground at the cabin's ladder.")],
         [ThingKind.Reinforced] = [(World.BellowsStand, "Leave dry, open ground at the furnace's bellows."), (GlassBlowing.BlowStand, "Leave dry, open ground in front of the furnace for the glass blower.")],
         [ThingKind.Packer] = [(World.PackStand, "Leave dry, open ground where the packer stands.")],
-        [ThingKind.IndustrialCokeFurnace] = [(IndustrialCokeFurnace.RefillStand, "Leave dry, open ground at the refill chute."),
+        [ThingKind.IndustrialCokeFurnace] = [(IndustrialCokeFurnace.RefillStand, "Leave dry, open ground at the loading pan."),
             (IndustrialCokeFurnace.PourStand, "Leave dry, open ground at the tap.")],
         [ThingKind.BeehiveCokeOven] = [(BeehiveCokeOven.LoadingStand, "Leave dry, open ground at the oven’s loading steps.")],
     };
@@ -366,11 +366,11 @@ public sealed class Construction(World world) {
     private bool DryCastingGround(Vector2 center, float rotation) {
         if (!DryFootprint(center, IndustrialCokeFurnace.Footprint)) return false;
         var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
-        var mold = center + IndustrialCokeFurnace.MoldCenter.Rotated(rotation);
+        var output = center + IndustrialCokeFurnace.OutputCenter.Rotated(rotation);
         var end = Vector2.Right.Rotated(rotation) * load.CarrierDistance;
         var outOfMold = Vector2.Down.Rotated(rotation) * IndustrialCokeFurnace.CarryOutDistance;
-        return DryOpen(mold - end) && DryOpen(mold + end)
-            && DryOpen(mold - end + outOfMold) && DryOpen(mold + end + outOfMold);
+        return DryOpen(output - end) && DryOpen(output + end)
+            && DryOpen(output - end + outOfMold) && DryOpen(output + end + outOfMold);
     }
 
     private bool DryFootprint(Vector2 center, float radius) {

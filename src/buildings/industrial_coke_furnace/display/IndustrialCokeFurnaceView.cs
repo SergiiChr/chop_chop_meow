@@ -4,7 +4,7 @@ using static ChopChopMeow.IndustrialCokeFurnaceProp;
 
 namespace ChopChopMeow;
 
-/// <summary>Shows the operator's contact with the refill pan, tap handle and remelt lever.</summary>
+/// <summary>Shows the operator's contact with the refill pan, tap, mold lever and remelt lever.</summary>
 internal sealed class IndustrialCokeFurnaceView(WorldView view) {
     internal void Update(Thing furnace, IndustrialCokeFurnaceProp prop, (ActorRig? Rig, ActorState? State) person, float dt, bool watched) {
         bool inMold = prop.Flow.HitMold;
@@ -16,12 +16,13 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
         if (person.Rig is not { Root.Visible: true } rig || person.State is not { } state || furnace.Casting is not { } run) return;
         bool pouring = run.Phase == CastingPhase.Pouring;
         bool remelting = run.Phase == CastingPhase.Remelting;
-        var action = pouring ? CastingAction.Pour : remelting ? CastingAction.Remelt : CastingAction.Refill;
+        bool tipping = run.Phase == CastingPhase.Tipping;
+        var action = pouring || tipping ? CastingAction.Pour : remelting ? CastingAction.Remelt : CastingAction.Refill;
         float progress = furnace.Progress;
-        float release = pouring ? .82f : remelting ? .85f : .84f;
+        float release = pouring ? .82f : remelting ? .85f : .89f;
         float settle = CastingMotion.Stroke(progress, 0, pouring ? .1f : .16f, release + .035f, 1);
         float reach = CastingMotion.Stroke(progress, pouring ? .02f : .105f, pouring ? .115f : .23f, release, .977f);
-        var facing = pouring ? new Vector2(-.86f, .51f) : Vector2.Right;
+        var facing = tipping ? Vector2.Down : pouring ? new Vector2(-.86f, .51f) : Vector2.Right;
         float yaw = ActorAnimation.Yaw(facing.Rotated(furnace.Rotation), state.Yaw);
         var at = Stand(furnace, action);
         var target = new Transform3D(new Basis(Vector3.Up, yaw), WorldView.To3(at, view.World.WalkingHeight(at)));
@@ -29,12 +30,14 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
         // Leave the actor facing the station so the next step starts where the hands let go.
         if (settle == 1) { state.Yaw = yaw; state.Turning.Hold(yaw); }
 
-        float effort = pouring ? prop.Crank.Rotation.X / CrankLift : remelting ? prop.ReturnLever.Rotation.Z / .25f : prop.Pan.Position.Y - PanHinge.Y;
+        var (handle, grip, offset, effort) = run.Phase switch {
+            CastingPhase.Tipping => (prop.MoldLever, MoldGrip, Vector3.Right * .135f, prop.MoldLever.Rotation.X / MoldAngle),
+            CastingPhase.Pouring => (prop.Crank, PourGrip, Vector3.Back * .14f, prop.Crank.Rotation.X / CrankLift),
+            CastingPhase.Remelting => (prop.ReturnLever, ReturnGrip, Vector3.Forward * .14f, prop.ReturnLever.Rotation.Z / .25f),
+            _ => (prop.Pan, PanGrip, Vector3.Forward * .14f, prop.Pan.Position.Y - PanHinge.Y)
+        };
         float lean = remelting ? 24 : 13;
         var pose = ActorAnimation.OnFeet(new Pose(Lean: lean - effort * 3, Head: 9, Hips: (remelting ? .625f : .72f) + .028f * effort), .07f, -.08f);
-        var handle = pouring ? prop.Crank : remelting ? prop.ReturnLever : prop.Pan;
-        var grip = pouring ? PourGrip : remelting ? ReturnGrip : PanGrip;
-        var offset = pouring ? Vector3.Back * .14f : Vector3.Forward * .14f;
         var into = rig.Root.GlobalTransform.AffineInverse() * handle.GlobalTransform;
         rig.WorkAtGrips(Pose.Lerp(rig.ShownPose, pose, settle), settle, into * (grip + offset), into * (grip - offset), reach);
     }

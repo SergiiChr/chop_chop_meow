@@ -162,7 +162,7 @@ public sealed class PlayerControl {
         return true;
     }
 
-    /// <summary>Walks to the refill chute or tap and only starts pouring if Space is still down.</summary>
+    /// <summary>Walks to the loading pan or tap and only starts pouring if Space is still down.</summary>
     internal void OperateCokeFurnace(Thing furnace, CastingAction action) {
         if (kit.Paused || action == CastingAction.None) return;
         cabinApproach.Cancel();

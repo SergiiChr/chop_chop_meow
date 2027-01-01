@@ -36,7 +36,7 @@ internal static class IndustrialCokeFurnaceSteps {
         world.Player = IndustrialCokeFurnace.Stand(furnace, action);
         world.CokeFurnace.Operate(furnace, action);
         var expected = action == CastingAction.Pour ? CastingPhase.Pouring
-            : action == CastingAction.Remelt ? CastingPhase.Remelting : CastingPhase.Refilling;
+            : action == CastingAction.Tip ? CastingPhase.Tipping : action == CastingAction.Remelt ? CastingPhase.Remelting : CastingPhase.Refilling;
         Require(furnace.Casting?.Phase == expected, $"The player should start {action} at the work spot.");
     }
 
@@ -57,7 +57,7 @@ internal static class IndustrialCokeFurnaceSteps {
             SafeTick(world, hold, 1f / 60);
             world.CokeFurnace.Operate(furnace, CastingAction.Stop);
         }
-        SafeTick(world, 6, until: () => furnace.Casting is not { Phase: CastingPhase.Pouring });
-        Require(furnace.Casting is not { Phase: CastingPhase.Pouring }, "The pour should finish.");
+        SafeTick(world, 7, until: () => furnace.Casting is not { Phase: CastingPhase.Pouring or CastingPhase.Tipping });
+        Require(furnace.Casting is not { Phase: CastingPhase.Pouring or CastingPhase.Tipping }, "The pour should finish.");
     }
 }
