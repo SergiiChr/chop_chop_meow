@@ -30,7 +30,6 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal readonly Node3D[] Halves = new Node3D[2];
     internal readonly StandardMaterial3D CastingSteel = CoolingMetal(HeavyCarryProp.BeamSteel), SpillSteel = CoolingMetal(Ash);
     internal readonly CastingMotion Motion = new();
-    private readonly Node3D beamCasting;
     private readonly MeshInstance3D smallCasting, insert;
     private static Mesh? cylinderCasting, flywheelCasting;
     private string? shownMold;
@@ -133,10 +132,10 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
             Box(tray, new(.047f, .39f, .093f), new(side * 1.616f, -.164f, 0), Rim);
         }
         FilledMold = Pivot(Body, WorldView.To3(MoldCenter, BeamSize.Height / 2));
-        beamCasting = Pivot(FilledMold, Vector3.Zero);
-        HeavyCarryProp.BuildBeam(beamCasting, BeamSize, CastingSteel);
-        smallCasting = new MeshInstance3D { Position = Vector3.Down * .15f, MaterialOverride = CastingSteel };
-        FilledMold.AddChild(smallCasting);
+        HeavyCarryProp.BuildBeam(FilledMold, BeamSize, CastingSteel);
+        smallCasting = new MeshInstance3D { MaterialOverride = CastingSteel };
+        Body.AddChild(smallCasting);
+        smallCasting.Hide();
         insert = Box(Mold, new(.76f, .056f, .34f), new(0, -.043f, 0), Rim);
         insert.Hide();
         FilledMold.Hide();
@@ -176,17 +175,22 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal void ShowMold(string id) {
         if (shownMold == id) return;
         shownMold = id;
-        bool beam = id == Beam;
-        beamCasting.Visible = beam;
-        insert.Visible = !beam;
-        smallCasting.Visible = !beam;
         smallCasting.Mesh = id switch {
             SteamEngines.Cylinder => cylinderCasting ??= ItemShape.Piece(SteamEngines.Cylinder),
             SteamEngines.Flywheel => flywheelCasting ??= ItemShape.Piece(SteamEngines.Flywheel),
             _ => null
         };
-        smallCasting.RotationDegrees = new(0, 90, 0);
-        smallCasting.Scale = new Vector3(1, id == SteamEngines.Cylinder ? .80f : .46f, 1);
+        insert.Visible = smallCasting.Mesh != null;
+    }
+
+    internal void ShowCasting(bool visible, Transform3D placement) {
+        FilledMold.Visible = visible && smallCasting.Mesh == null;
+        smallCasting.Visible = visible && smallCasting.Mesh != null;
+        if (FilledMold.Visible) FilledMold.Transform = placement;
+        if (smallCasting.Visible) {
+            var basis = new Basis(Vector3.Up, Mathf.Pi / 2).Scaled(new Vector3(1, shownMold == SteamEngines.Cylinder ? .80f : .46f, 1));
+            smallCasting.Transform = placement * new Transform3D(basis, Vector3.Down * .15f);
+        }
     }
 
     private static StandardMaterial3D HeatedSteel() => new() {

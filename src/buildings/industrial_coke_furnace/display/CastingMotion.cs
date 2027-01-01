@@ -206,22 +206,20 @@ internal sealed class CastingMotion {
 
     private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip, float width) {
         var support = Tip(prop, tip);
-        prop.FilledMold.Visible = split == 0 && spread > 0;
         prop.Defective.Visible = split > 0;
         float depth = Mathf.SmoothStep(0, 1, spread);
+        float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, depth);
         prop.CastingSteel.EmissionEnergyMultiplier = (split == 1 ? 0 : heat) * 1.45f;
-        if (prop.FilledMold.Visible) {
-            float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, depth);
-            var scale = new Vector3(Mathf.Max(.001f, spread), Mathf.Lerp(.028f, 1, depth), 1);
-            prop.FilledMold.Transform = support * new Transform3D(Basis.Identity.Scaled(scale), Vector3.Up * (top - .15f * scale.Y));
-        }
+        var shape = new Vector3(Mathf.Max(.001f, spread), Mathf.Lerp(.028f, 1, depth), 1);
+        prop.ShowCasting(split == 0 && spread > 0,
+            support * new Transform3D(Basis.Identity.Scaled(shape), Vector3.Up * (top - .15f * shape.Y)));
         if (prop.Defective.Visible) {
             prop.Defective.Transform = support;
             // The fracture opens at the height the pour reached. A short casting cannot grow while cooling.
             float fill = Mathf.SmoothStep(0, 1, fraction);
-            float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, fill);
+            float filledTop = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, fill);
             float scale = Mathf.Lerp(.028f, 1, fill) * 1.46f;
-            float y = Mathf.Lerp(top - .193f * scale, .018f, split);
+            float y = Mathf.Lerp(filledTop - .193f * scale, .018f, split);
             for (int i = 0; i < 2; i++) {
                 int side = 2 * i - 1;
                 var piece = prop.Halves[i];
@@ -231,7 +229,7 @@ internal sealed class CastingMotion {
                 piece.Rotation = new(0, side * .022f * split, side * .023f * split);
             }
         }
-        return Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, depth);
+        return top;
     }
 
     internal static float Stroke(float progress, float start, float lifted, float lower, float end) =>

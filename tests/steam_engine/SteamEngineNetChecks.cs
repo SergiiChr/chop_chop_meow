@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Checks;
@@ -6,19 +7,27 @@ using static SetupSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
-    private NetScene SteamEngineNetScene => new("steam_engine", () => SteamEngineSteps.LearnSteamTechnology(Hosted),
+    private NetScene SteamEngineNetScene => new("steam_engine", null,
         HostSeesTheGuestAssembleAnEngine, GuestAssemblesAnEngine, Slow: true);
 
     private async Task HostSeesTheGuestAssembleAnEngine(PlayerState guest) {
         var home = guest.Pos;
-        var workshop = Hosted.Add(ThingKind.Workshop, new Vector2(26, 26));
+        var workshop = Hosted.Add(ThingKind.Workshop, new Vector2(26, 26), rotation: Mathf.Pi / 2);
+        var exit = workshop.ToWorld(WorkshopSite.Checkout);
         Warp(guest, Hosted.SteamEngines.Stand(workshop));
-        int original = guest.Backpack["steel_sheet"];
+        int sheets = guest.Backpack["steel_sheet"], engines = guest.Backpack[SteamEngines.Item];
         Give(guest, "steel_sheet", 2);
-        Signal("steam-workshop", $"{workshop.Id}:{original}");
-        await Until(() => workshop.WorkshopWork is { Project: SteamEngines.Item, Step: 1 } && workshop.Inventory["steel_sheet"] == 0
-            && guest.Backpack["steel_sheet"] == original, "the host seeing the guest finish fitting the engine base", 30);
-        await Signaled("steam-base-seen");
+        Give(guest, SteamEngines.Cylinder);
+        Give(guest, SteamEngines.Flywheel);
+        Give(guest, "steel_parts", 2);
+        Signal("steam-workshop", $"{workshop.Id}:{sheets}:{engines}");
+        await Signaled("steam-locked-seen");
+        SteamEngineSteps.LearnSteamTechnology(Hosted);
+        var engine = await Until(() => Hosted.ThingsOf(ThingKind.SteamEngine).FirstOrDefault(t => t.Pos == exit),
+            t => t != null && workshop.WorkshopWork == null && workshop.Inventory.Count == 0 && guest.Backpack["steel_sheet"] == sheets,
+            "the host receiving the guest's work and seeing the completed engine at the rotated Workshop exit", 55);
+        await Until(() => Hosted.Find(engine!.Id) == null && guest.Backpack[SteamEngines.Item] == engines + 1,
+            "the host seeing that the guest picked up the completed engine", 20);
         RemoveThings(Hosted, t => t == workshop);
         Warp(guest, home);
         Signal("steam-workshop-return", GD.VarToStr(home));
@@ -26,18 +35,31 @@ public partial class Game {
 
     private async Task GuestAssemblesAnEngine() {
         var start = (await Signaled("steam-workshop")).Split(':');
-        int id = int.Parse(start[0]), original = int.Parse(start[1]);
-        var workshop = await Until(() => world.Find(id),
-            t => t != null && world.SteamEngines.Known && world.Player.DistanceSquaredTo(world.SteamEngines.Stand(t)) < .01f && world.Backpack["steel_sheet"] == original + 2,
-            "the unlocked Workshop and the guest's sheets coming into reach", 20);
-        world.Transfer(world.Backpack, workshop!.Inventory, "steel_sheet", 2);
+        int id = int.Parse(start[0]), sheets = int.Parse(start[1]), engines = int.Parse(start[2]);
+        var workshop = (await Until(() => world.Find(id),
+            t => t != null && world.Player.DistanceSquaredTo(world.SteamEngines.Stand(t)) < .01f && world.Backpack["steel_sheet"] == sheets + 2,
+            "the Workshop and the guest's sheets coming into reach", 20))!;
+        Require(!world.SteamEngines.Known, "The guest should see the schematic locked before the settlement reads the book.");
+        Signal("steam-locked-seen");
+        await Until(() => world.SteamEngines.Known, "the guest seeing the settlement learn Steam technology", 15);
+        world.Transfer(world.Backpack, workshop.Inventory, "steel_sheet", 2);
         await Until(() => workshop.Inventory["steel_sheet"] == 2, "the sheets on the receiving shelf", 15);
         world.SteamEngines.Toggle(workshop);
-        await Until(() => workshop.WorkshopWork is { Step: 1, Progress: 0 } && workshop.Inventory["steel_sheet"] == 0,
+        await Until(() => workshop.WorkshopWork is { Step: 1, Progress: 0, Builder: 0 } && workshop.Inventory["steel_sheet"] == 0,
             "the guest seeing the host fit the base and wait for the cylinder", 15);
-        Signal("steam-base-seen");
+        world.Transfer(world.Backpack, workshop.Inventory, SteamEngines.Cylinder, 1);
+        world.Transfer(world.Backpack, workshop.Inventory, SteamEngines.Flywheel, 1);
+        world.Transfer(world.Backpack, workshop.Inventory, "steel_parts", 2);
+        await Until(() => workshop.Inventory[SteamEngines.Cylinder] == 1 && workshop.Inventory[SteamEngines.Flywheel] == 1 && workshop.Inventory["steel_parts"] == 2,
+            "the remaining parts on the receiving shelf", 15);
+        world.SteamEngines.Toggle(workshop);
+        var exit = workshop.ToWorld(WorkshopSite.Checkout);
+        var engine = await Until(() => world.ThingsOf(ThingKind.SteamEngine).FirstOrDefault(t => t.Pos.DistanceSquaredTo(exit) < .01f),
+            t => t != null && workshop.WorkshopWork == null && world.Near(t),
+            "the guest seeing the engine outside the Workshop and coming within reach", 30);
+        world.Gather(engine!, 0);
         var home = GD.StrToVar(await Signaled("steam-workshop-return")).AsVector2();
-        await Until(() => world.Find(id) == null && world.Player.DistanceTo(home) < .05f,
-            "the Workshop removed and the guest standing at their original position", 20);
+        await Until(() => world.Find(id) == null && world.Player.DistanceTo(home) < .05f && world.Backpack[SteamEngines.Item] == engines + 1,
+            "the completed engine in the guest's backpack and the guest standing at their original position", 20);
     }
 }
