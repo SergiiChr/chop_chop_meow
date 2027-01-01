@@ -94,7 +94,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 worker.Pos = entrance.Door;
                 world.SetDuty(worker, mine, JobKind.Mine, true);
             }
-            for (int i = 0; i < 320 && MinePassage.Length(mine) < 5; i++) world.Tick(.25f);
+            for (int i = 0; i < 320 && world.Mines.SupportBlock(mine) != MineSupports.NeedsTimber; i++) world.Tick(.25f);
         }
         var passage = new MinePassage(mine);
         world.Player = Launch.Has("--mine-exterior") ? passage.At(-5.3f) : passage.At(passage.OpenLength - 2.2f);

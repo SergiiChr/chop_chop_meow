@@ -70,7 +70,7 @@ public partial class Game {
         await Until(() => view.PropOf(mine.Id) is { Shown: true } && world.Workers.Any(w => w.Id == miner.Id),
             "the miner and passage reaching the window", 3);
         var tunnel = ((MineProp)view.PropOf(mine.Id)!).Passage;
-        var face = tunnel.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().Single(m => m.Mesh == MineShape.WorkingFace);
+        var face = ModelSteps.AllMeshes(tunnel).Single(m => m.Mesh == MineShape.WorkingFace);
         var dugTo = face.GlobalPosition;
         int heard = sounds.Played;
         Hosted.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
@@ -169,6 +169,11 @@ public partial class Game {
         Give(Hosted, "steel_pick", 1);
         await Until(() => view.PropOf(mine.Id) is { Shown: true } && world.Backpack["steel_pick"] > 0,
             "the open mine appearing and the player carrying the steel pick", 2);
+        var tunnel = ((MineProp)view.PropOf(mine.Id)!).Passage;
+        var rock = ModelSteps.AllMeshes(tunnel).Single(m => m.Mesh == MineShape.WorkingFace);
+        var points = rock.Mesh.GetFaces();
+        Require(points.Any(p => p.Y < .4f && p.Z > .15f) && points.Any(p => p.Y > 1.5f && p.Z > .15f)
+            && points.All(p => p.Z < .4f && p.Y >= 0), "the rock face must jut out near the floor and overhead without reaching the miner or crossing the floor");
         await CloseWithEsc();
         var face = passage.Face;
         await Until(() => view.PickMineFace(view.Screen(face, .95f), out _)?.Id == mine.Id, "the mine face picking from the overhead view", 3);

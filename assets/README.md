@@ -79,7 +79,7 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
   The Timber support plan icon and snapped preview use the same frame.
   Wood in Supply uses the mine’s existing pile of logs beside the entrance.
-  The first rolling stones knock down the miners. The supports buckle as the roof falls toward the portal.
+  The first rolling stones knock down the miners. The closest support buckles as the roof falls toward the portal.
   `MineShape.Rubble` supplies four 20-triangle fragments for the broken roof. Their rock grain turns with them.
   A five-metre section uses up to 1,500 triangles of loose rock.
   A board at the portal reads out the days since the last incident.
@@ -315,6 +315,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   Uprooted crops lie sideways on churned soil. A separate trail of split hoofprints follows the boar's approach and remains through the next morning.
   `FarmSoil` darkens irregular patches on the pad or rows as the plot fills with water, retaining the soil scan.
 - `MineShape` builds a portal frame, a tapered entrance, the recessed rock walls and floor, and the fractured rock face.
+  Interlocking boulders and smaller stones jut out from the working face.
   The mine uses the cave rock scan and an uneven rim. `MinePassageView` reveals rock in place as the face advances.
   Crossing the mouth switches to the underground view and lights the opening with `CaveMouthLight`, shared with the utility tunnel.
 - `MineRockShape` — a continuous single-mesh outcrop at the cave mouth. Its rear is embedded beneath the mountain triangles sampled by `MountainShape`. The middle cliff columns are removed, and the mountain triangles are clipped around the tunnel to leave its interior clear.

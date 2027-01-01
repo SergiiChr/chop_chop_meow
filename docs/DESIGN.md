@@ -2865,8 +2865,8 @@ Dig past the timber limit still requires timber, including at 20 and 25 m. Dig w
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
 It supplies the mine, the section's starting depth, the chance from `MineSupports.CollapseChance` and the miner if a worker opened it.
 An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.
-`MineCaveIns` rolls this chance on the host. A cave-in closes the new section and destroys up to two installed supports, starting with the nearest.
-The new rubble face lies halfway between the last support destroyed and the next intact support or the portal.
+`MineCaveIns` rolls this chance on the host. A cave-in closes the new section and destroys the nearest installed support.
+The new rubble face lies halfway between the destroyed support and the next intact support or the portal.
 With no installed supports it lies halfway from the start of the new section to the portal.
 `MinePassage.Length` subtracts `Thing.MineRubble` from the deepest excavated ground. Ore records keep their IDs and amounts while covered, including spent deposits.
 The fall moves players off the closed floor, including players signed out in the passage.
@@ -2874,7 +2874,7 @@ The fall moves players off the closed floor, including players signed out in the
 `MineCaveIns.Buried` hides bodies and recovery boxes and blocks access until the crew clears their spot.
 The `mine_cave_in` sound starts with loose gravel. `MineCaveInView` uses the preceding fatal hits to show workers bracing where they stood.
 Stones strike their hard hats and the workers fall. The overhead camera follows the advancing rubble back to the player's new position.
-`MinePassageView` keeps the rock face at the excavated depth. The roof breaks up in sections and the supports tip as the rock comes down.
+`MinePassageView` keeps the rock face at the excavated depth. The roof breaks up in sections and the closest support tips as the rock comes down.
 Small stones fall first, followed by larger blocks that settle in layers along the closed passage.
 Each block keeps its place until a shovel clears that layer. A second collapse adds to the pile and loading a save shows the same settled rocks.
 The mine returns to Work safely at once. `Thing.MineLastIncidentDay` drives the entrance board and its text in the mine panel.

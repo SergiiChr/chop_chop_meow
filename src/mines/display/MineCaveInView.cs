@@ -5,7 +5,7 @@ using static ChopChopMeow.WorldView;
 
 namespace ChopChopMeow;
 
-/// <summary>Shows the roof falling over the crew and back through the supports toward the entrance.</summary>
+/// <summary>Shows the roof falling over the crew and past the closest support toward the entrance.</summary>
 internal sealed class MineCaveInView {
     internal static readonly StandardMaterial3D Dust = ModelKit.Flat(new Color(.53f, .47f, .39f, .16f));
     private static readonly StandardMaterial3D Chips = ModelKit.Mat("b29f8a", .94f, glow: .32f, surface: Surface.Stone);

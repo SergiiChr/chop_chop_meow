@@ -10,7 +10,7 @@ using static WorldSteps;
 internal static class MineCaveInChecks {
     public static void Run(GameData data) {
         Test(CheckACaveInClosesThePassageAndRestoresSafeWork, data);
-        Test(CheckAFallAtFifteenMetresBreaksBothSupports, data);
+        Test(CheckAFallAtFifteenMetresStopsHalfwayBetweenSupports, data);
         Test(CheckTimberLimitCaveInKillsTheMinerAndLeavesEarlierSupports, data);
         Test(CheckWorkersMiningCoveredOreDieInTheFall, data);
         Test(CheckCoveredOreAndSupportsReturnThroughSafeClearing, data);
@@ -18,23 +18,23 @@ internal static class MineCaveInChecks {
         Test(CheckIgnoringSafetyDuringClearingCanCauseASecondCaveIn, data);
     }
 
-    private static void CheckAFallAtFifteenMetresBreaksBothSupports(GameData data) {
+    private static void CheckAFallAtFifteenMetresStopsHalfwayBetweenSupports(GameData data) {
         var world = FundedWorld(data);
         var mine = OpenIronMine(world);
         var miner = AddMinerWithTimber(world, mine, 2);
         Work(world, 200, () => MinePassage.Length(mine) == 15);
         Require(MinePassage.Length(mine) == 15 && mine.MineTimberSupports == 0b11, "the crew must reach 15 m with timber at 5 and 10 m");
         var passage = new MinePassage(mine);
-        var caught = AddWorker(world, passage.At(4));
-        var safe = AddWorker(world, passage.At(2));
+        var caught = AddWorker(world, passage.At(7.75f));
+        var safe = AddWorker(world, passage.At(7.25f));
         Give(world, "steel_pick");
         SetCaveInRolls(world, 0);
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         WorkMineFace(world, mine);
-        Require(MinePassage.Length(mine) == 2.5f && mine.MineTimberSupports == 0,
-            $"a fall at 15 m must break both supports and leave 2.5 m open. Saw {MinePassage.Length(mine)} m and {mine.MineTimberSupports}.");
+        Require(MinePassage.Length(mine) == 7.5f && mine.MineTimberSupports == 0b1,
+            $"a fall at 15 m must break only the 10 m support and leave 7.5 m open. Saw {MinePassage.Length(mine)} m and {mine.MineTimberSupports}.");
         Require(miner.Health == 0 && caught.Health == 0 && world.Workers.Single() == safe && safe.Health == 100,
-            "the fall must kill the miner and the bystander behind the 5 m support but spare the worker on open ground");
+            "the fall must kill the miner and the bystander at 7.75 m but spare the worker at 7.25 m");
         Require(safe.WageDue == 2 * safe.Wage, "the surviving worker must keep the unsafe wage");
         Require(world.ThingsOf(ThingKind.HumanCorpse).Count == 2 && world.ThingsOf(ThingKind.Grave).Single().Inventory["steel_pick"] == 1,
             "each victim must leave one body and the miner must leave the pickaxe");
@@ -49,14 +49,15 @@ internal static class MineCaveInChecks {
         var replacement = loaded.Workers.Single();
         replacement.Tool = "steel_shovel";
         loaded.SetDuty(replacement, mine, JobKind.Mine, true);
-        Work(loaded, 35, () => MinePassage.Length(mine) == 5);
-        Require(MinePassage.Length(mine) == 5 && loaded.Mines.SupportBlock(mine) == MineSupports.NeedsTimber,
-            "the survivor must need replacement timber at 5 m");
-        Give(loaded, "wood", 3);
-        Require(loaded.Mines.Supply(mine, "wood", 3) == 3, "the crew must be able to resupply");
+        Require(MinePassage.Length(mine) == 7.5f && mine.MineTimberSupports == 1, "the 5 m support and open floor must survive a reload");
+        Work(loaded, 35, () => MinePassage.Length(mine) == 10);
+        Require(MinePassage.Length(mine) == 10 && loaded.Mines.SupportBlock(mine) == MineSupports.NeedsTimber,
+            "the survivor must need replacement timber at 10 m");
+        Give(loaded, "wood", 2);
+        Require(loaded.Mines.Supply(mine, "wood", 2) == 2, "the crew must be able to resupply");
         Work(loaded, 175, () => mine.MineRubble == 0);
         Require(MinePassage.Length(mine) == 15.25f && mine.MineTimberSupports == 0b111 && loaded.Reaches(box),
-            "the survivor must fit the 5, 10 and 15 m supports and uncover the recovery box");
+            "the survivor must replace the 10 m support, fit the 15 m support and uncover the recovery box");
         Require(loaded.Transfer(box.Inventory, loaded.Backpack, "steel_pick", 1) == 1, "the uncovered pickaxe must be recoverable");
     }
 
@@ -88,13 +89,13 @@ internal static class MineCaveInChecks {
         SetCaveInRolls(world, .05f, .049f);
         world.Mines.SetSafety(mine, MineSafety.DigPastTimberLimit);
         Work(world, 380, () => mine.MineLastIncidentDay > 0);
-        Require(MinePassage.Length(mine) == 17.5f && mine.MineTimberSupports == 0b111,
-            $"the first risky section must survive, then the fall must break the 25 and 20 m supports and stop halfway to 15 m. Saw {MinePassage.Length(mine)} m.");
+        Require(MinePassage.Length(mine) == 22.5f && mine.MineTimberSupports == 0b1111,
+            $"the first risky section must survive, then the fall must break the 25 m support and stop halfway to 20 m. Saw {MinePassage.Length(mine)} m.");
         Require(miner.Health == 0 && world.Workers.Count == 0, "the miner caught in a timber-limit fall must die");
         Give(world, "steel_shovel");
-        for (int i = 0; i < 10; i++) WorkMineFace(world, mine);
-        Require(mine.MineSafety == MineSafety.WorkSafely && world.Mines.SupportBlock(mine) == MineSupports.NeedsSteel,
-            "safe clearing back to 20 m must still require steel");
+        WorkMineFace(world, mine);
+        Require(MinePassage.Length(mine) == 22.5f && mine.MineSafety == MineSafety.WorkSafely && world.Mines.SupportBlock(mine) == MineSupports.NeedsSteel,
+            "safe clearing beyond 20 m must still require steel");
         RunUntilDusk(world);
         Require(world.Workers.Count == 0 && !miner.OnMedicalLeave, "a dead miner must not return on medical leave");
     }

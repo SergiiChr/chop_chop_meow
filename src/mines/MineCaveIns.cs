@@ -17,14 +17,13 @@ internal sealed class MineCaveIns(World world) {
             || Rolls.NextSingle() >= section.CollapseChance) return;
 
         var before = new MinePassage(mine);
-        int last = section.StartDepth;
-        int support = MineSupports.NearestInstalled(mine, last);
-        for (int i = 0; i < 2 && support > 0; i++) {
+        int support = MineSupports.NearestInstalled(mine, section.StartDepth);
+        float edge = section.StartDepth * .5f;
+        if (support > 0) {
             MineSupports.Destroy(mine, support);
-            last = support;
-            support = MineSupports.NearestInstalled(mine, last - MineSupports.Interval);
+            int next = MineSupports.NearestInstalled(mine, support - MineSupports.Interval);
+            edge = (support + next) * .5f;
         }
-        float edge = (last + support) * .5f;
 
         mine.MineRubble += (int)((before.OpenLength - edge) / MinePassage.AdvancePerStone);
         mine.MineLastIncidentDay = world.Day;
