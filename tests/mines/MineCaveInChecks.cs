@@ -11,11 +11,48 @@ internal static class MineCaveInChecks {
     public static void Run(GameData data) {
         Test(CheckACaveInClosesThePassageAndRestoresSafeWork, data);
         Test(CheckAFallAtFifteenMetresStopsHalfwayBetweenSupports, data);
+        Test(CheckACaveInInterruptsFittingUntilTheGuestClearsTheSite, data);
         Test(CheckTimberLimitCaveInKillsTheMinerAndLeavesEarlierSupports, data);
         Test(CheckWorkersMiningCoveredOreDieInTheFall, data);
         Test(CheckCoveredOreAndSupportsReturnThroughSafeClearing, data);
         Test(CheckBuriedDeepOreKeepsItsSurveyReserveThroughReloadAndClearing, data);
         Test(CheckIgnoringSafetyDuringClearingCanCauseASecondCaveIn, data);
+    }
+
+    private static void CheckACaveInInterruptsFittingUntilTheGuestClearsTheSite(GameData data) {
+        var world = FundedWorld(data);
+        var mine = OpenIronMine(world);
+        Give(world, "steel_pick");
+        Give(world, "wood");
+        for (int i = 0; i < 8; i++) ExcavateLayer(world, mine);
+        world.ResetGather();
+        var passage = new MinePassage(mine);
+        world.Player = passage.At(4.4f, .9f);
+        var site = passage.At(4.82f);
+        var guest = world.Arrive("guest", GuestId);
+        SetCaveInRolls(world, 0);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        world.Construction.Build(ThingKind.TimberSupport, site);
+        Work(world, .35f);
+        Require(world.Me.TimberFitting is { Depth: 5, Seconds: > 0 }, "the player must be fitting the post when the guest digs");
+        world.As(guest, () => {
+            Give(world, "steel_pick");
+            WorkMineFace(world, mine);
+        });
+        Require(MinePassage.Length(mine) == 2.5f && world.Me.TimberFitting == null && world.Backpack["wood"] == 1,
+            "a collapse must cancel the buried fitting immediately and leave the Wood in the backpack");
+        Require(world.Mines.TimberSupportAt(site) == null, "a support cannot be fitted through rubble");
+        world.As(guest, () => {
+            Give(world, "steel_shovel");
+            for (int i = 0; i < 10; i++) WorkMineFace(world, mine);
+        });
+        Require(MinePassage.Length(mine) == 5 && world.Mines.SupportBlock(mine) == MineSupports.NeedsTimber,
+            "the guest must be able to shovel back to the first support point");
+        world.Player = passage.At(4.4f, .9f);
+        world.Construction.Build(ThingKind.TimberSupport, site);
+        Work(world, 3, () => MineSupports.HasTimber(mine, 5));
+        Require(MineSupports.HasTimber(mine, 5) && world.Backpack["wood"] == 0 && mine.MineRubble == 1,
+            "the player must be able to seat the support with the original Wood before the last layer is cleared");
     }
 
     private static void CheckAFallAtFifteenMetresStopsHalfwayBetweenSupports(GameData data) {
@@ -210,7 +247,10 @@ internal static class MineCaveInChecks {
         WorkMineFace(world, mine);
         Require(MinePassage.Length(mine) == 5 && mine.MineLastIncidentDay == 1, "the first fall must come at 10 m and leave the first 5 m open");
         RunUntilDawn(world);
-        Require(MineCaveIns.DaysSinceIncident(mine, world.Day) == 1, "the board must advance at the next dawn");
+        int days = MineCaveIns.DaysSinceIncident(mine, world.Day);
+        Require(MineCaveIns.BoardText(days) == "1 day since the last incident" &&
+            MineCaveIns.BoardText(days, onBoard: true) == "1 day\nsince the\nlast incident",
+            "the mine panel and board must show one day at the next dawn");
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         WorkMineFace(world, mine);
         Require(MinePassage.Length(mine) == 2.5f && mine.MineSafety == MineSafety.WorkSafely && mine.MineLastIncidentDay == 2,

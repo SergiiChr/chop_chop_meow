@@ -59,6 +59,7 @@ internal sealed class MineCaveIns(World world) {
         if (player.CaveFloor != null || !before.Contains(player.Pos) || after.Contains(player.Pos)) return;
         player.Pos = OpenEdge(player.Pos, after);
         player.SurfaceCrossing = default;
+        player.TimberFitting = null;
         player.GatherTarget = 0;
         player.GatherClock = 0;
         player.Warp++;
@@ -80,8 +81,11 @@ internal sealed class MineCaveIns(World world) {
 
     internal static int DaysSinceIncident(Thing mine, int day) => mine.MineLastIncidentDay == 0 ? -1 : day - mine.MineLastIncidentDay;
 
-    internal static string BoardText(int days, bool onBoard = false) => days < 0 ? "No incidents"
-        : onBoard ? $"{days} days\nsince the\nlast incident" : $"{days} days since the last incident";
+    internal static string BoardText(int days, bool onBoard = false) {
+        if (days < 0) return "No incidents";
+        string count = days == 1 ? "1 day" : $"{days} days";
+        return onBoard ? $"{count}\nsince the\nlast incident" : $"{count} since the last incident";
+    }
 
     internal static bool Valid(Thing thing, int day) {
         if (thing.MineLastIncidentDay == 0) return thing.MineRubble == 0;

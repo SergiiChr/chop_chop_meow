@@ -21,6 +21,7 @@ internal static class MineSupportChecks {
     private static void CheckTheTimberSupportPlanRespectsTheTimberLimit(GameData data) {
         var world = FundedWorld(data);
         var mine = OpenIronMine(world);
+        MineCaveInSteps.SetCaveInRolls(world);
         Give(world, "steel_pick");
         Give(world, "wood", 2);
         world.Player = Mines.Door(mine);
