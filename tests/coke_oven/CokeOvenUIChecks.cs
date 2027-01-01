@@ -49,6 +49,10 @@ public partial class Game {
         var post = Hosted.Add(ThingKind.Signpost, world.Player + Vector2.Right * 1.4f);
         Hosted.Schematics.ReachTimberLimit();
         Settle();
+        await OpenRecipeMap();
+        Require(recipeMap.NodeOf(ThingKind.SteelSupport.Id()) is { State: MapState.NotMade },
+            "The timber limit should reveal the Steel support plan before the Metalworking book is read.");
+        await KeyStroke(Key.Escape);
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "Metalworking")!);
         var details = menu.GoalDetails;
