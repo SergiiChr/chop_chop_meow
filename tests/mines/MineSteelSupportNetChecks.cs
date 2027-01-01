@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Godot;
 using static Checks;
 using static SetupSteps;
 using static WorldSteps;
@@ -8,8 +9,10 @@ using static WorldSteps;
 namespace ChopChopMeow;
 
 public partial class Game {
+    private const int SteelCarrySaveSlot = 2;
     private NetScene MineSteelSupportNetScene => new("mine steel support", null, HostSeesTheGuestOrderDeliveryAndFitSteel, GuestOrdersAndFitsSteelForTheMine, Slow: true);
 
+    /// <summary>Keeps one delivery through a real host save and the guest's return, so both windows see the same unfinished and fitted beam.</summary>
     private async Task HostSeesTheGuestOrderDeliveryAndFitSteel(PlayerState guest) {
         await Signaled("steel-guest-ready");
         float clock = Hosted.Time;
@@ -22,9 +25,10 @@ public partial class Game {
         var mine = MineOreSteps.OpenIronMine(Hosted);
         var miner = MineCaveInSteps.AddMinerWithTimber(Hosted, mine, 3);
         var passage = new MinePassage(mine);
-        var chest = Hosted.ThingsOf(ThingKind.Chest).Single(t => t.Pos == passage.At(-3.5f, 2.5f));
+        int chest = Hosted.ThingsOf(ThingKind.Chest).Single(t => t.Pos == passage.At(-3.5f, 2.5f)).Id;
         Work(Hosted, 340, () => MinePassage.Length(mine) == 20);
         Require(MinePassage.Length(mine) == 20, "the host crew must reach the timber limit");
+        passage = new MinePassage(mine);
         Hosted.SetDuty(miner, mine, JobKind.Mine, false);
         SkipClock(Hosted, (.3f - Hosted.DayPhase) * Hosted.Data.DaySeconds);
         var approach = passage.At(-4.5f);
@@ -38,24 +42,55 @@ public partial class Game {
         Signal("steel-mine-ready", mineWarp.ToString(CultureInfo.InvariantCulture));
         await Until(() => beam.HeavyOrderBy == guest.Id, "the host accepting the guest's delivery order", 10);
         Work(Hosted, 25, () => Hosted.Mines.Steel.Supplied(mine) == 1 && beam.HeavyOrderBy == 0);
-        Require(Hosted.Mines.Steel.Supplied(mine) == 1, "the delivery must reach Supply before the guest assigns a miner");
+        Require(Hosted.Mines.Steel.Supplied(mine) == 1, "the delivery must reach Supply before the guest starts fitting");
         await Signaled("steel-mine-supplied");
         Warp(guest, passage.At(18.9f, .35f));
         Signal("steel-face-ready", guest.Warp.ToString(CultureInfo.InvariantCulture));
         await Until(() => guest.HeavyCarryId == beam.Id && mine.MineFittingBeam == beam.Id,
             "the host reserving the delivered beam for the guest’s Steel support plan", 10);
+        Work(Hosted, 55, () => beam.HeavyCarried && passage.Depth(beam.Pos) > 11);
+        Require(beam.HeavyCarried && passage.Depth(beam.Pos) is > 11 and < 14 && !Hosted.Reached(MineSteelSupports.FirstFitted),
+            "the host must save while the guest and helper are still carrying the beam inside");
+        float savedFrom = passage.Depth(beam.Pos);
+        await KeyStroke(Key.Escape);
+        await Click(menu.SaveButton);
+        await Click(FindButton(startMenu.Screen, Saves.SlotLabel(SteelCarrySaveSlot))!);
+        await Until(() => Saves.SlotUsed(SteelCarrySaveSlot), "the host saving during the manual carry", 5);
+        Signal("steel-carry-saved");
+        await Until(() => Hosted.Players.Count == 1, "the guest leaving before the host loads the carry", 10);
+        ShowStart();
+        await LoadAndHost(SteelCarrySaveSlot);
+        mine = Hosted.Find(mine.Id)!;
+        beam = Hosted.Find(beam.Id)!;
+        miner = Hosted.Workers.Single(w => w.Id == miner.Id);
+        helper = Hosted.Workers.Single(w => w.Id == helper.Id);
+        Require(Hosted.ThingsOf(ThingKind.SteelBeam).Count == 1 && !beam.HeavyCarried && beam.HeavyOrderBy == 0
+            && passage.Depth(beam.Pos) >= savedFrom - .1f && passage.Contains(beam.Pos) && mine.MineFittingBeam == 0
+            && Hosted.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active,
+            $"loading must keep the same beam in the passage and release the unfinished fitting. Beam depth {passage.Depth(beam.Pos):0.##} m, starting from {savedFrom:0.##} m. Fitting beam {mine.MineFittingBeam}, order {beam.HeavyOrderBy}, carried {beam.HeavyCarried}");
+        int firstFits = 0;
+        void FirstFit(Thing _, int depth) { Require(depth == 20, "the first fitted support must be at 20 m"); firstFits++; }
+        var supports = Hosted.Mines.Steel;
+        supports.FirstSupportFitted += FirstFit;
+        Signal("steel-host-loaded");
+        await Until(() => Hosted.Players.Count == 2, "the guest joining the loaded mine save", 55);
+        guest = ConnectedGuest;
+        await Until(() => guest.HeavyCarryId == beam.Id && mine.MineFittingBeam == beam.Id,
+            "the returning guest claiming the same beam again", 12);
         Work(Hosted, 75, () => Hosted.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed);
         RunUntilOnDutyFor(Hosted, 30);
         miner.Pos = passage.At(18.8f);
         Hosted.SetDuty(miner, mine, JobKind.Mine, true);
         Work(Hosted, 30, () => MinePassage.Length(mine) > 20);
-        Require(Hosted.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed && MinePassage.Length(mine) > 20,
-            "the shared mine must advance safely after the guest's delivery");
+        Require(Hosted.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed && MinePassage.Length(mine) > 20 && firstFits == 1,
+            "the shared mine must advance safely after the guest fits the original beam and signals the first fit once");
         await Signaled("steel-mine-fitted");
+        Require(firstFits == 1 && Hosted.Find(beam.Id) == null, "a second guest placement must neither refit the support nor recreate the beam");
+        supports.FirstSupportFitted -= FirstFit;
         miner.Tool = "";
         Hosted.Fire(miner);
         Hosted.Fire(helper);
-        RemoveThings(Hosted, t => t == mine || t == chest || t.MineDepositOf == mine.Id);
+        RemoveThings(Hosted, t => t == mine || t.Id == chest || t.MineDepositOf == mine.Id);
         if (barrels > 0) Give(guest, Barrel.Item, barrels);
         Warp(guest, home);
         Signal("steel-return", guest.Warp.ToString(CultureInfo.InvariantCulture));
@@ -77,8 +112,26 @@ public partial class Game {
         var passage = new MinePassage(mine!);
         await Until(() => world.Me.Warp == faceWarp && passage.Contains(world.Player), "the guest reaching the steel support point", 8);
         world.Construction.Build(ThingKind.SteelSupport, passage.At(19.8f, .4f));
+        int mineId = mine!.Id, beamId = beam!.Id;
+        await Signaled("steel-carry-saved");
+        if (world.Me.HeavyCarryId != 0) {
+            await KeyStroke(Key.Escape);
+            await Until(() => world.Me.HeavyCarryId == 0, "the guest lowering the beam in the game the host just saved", 5);
+        }
+        if (menu.Visible) await KeyStroke(Key.Escape);
+        await LeaveGame();
+        await Signaled("steel-host-loaded");
+        await JoinFromStart();
+        mine = world.Find(mineId);
+        beam = world.Find(beamId);
+        Require(mine is { MineFittingBeam: 0 } && beam is { HeavyCarried: false, HeavyOrderBy: 0 }
+            && passage.Contains(beam.Pos) && passage.Contains(world.Player) && world.Me.HeavyCarryId == 0
+            && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active,
+            "the returning guest must see the original beam on the floor and the steel goal still active");
+        world.Construction.Build(ThingKind.SteelSupport, passage.At(19.8f, .4f));
         await Until(() => mine!.MineSteelSupports == 8 && MinePassage.Length(mine) > 20 && world.Find(beam!.Id) == null
             && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed, "the guest seeing the fitted support and the completed goal", 10);
+        world.Construction.Build(ThingKind.SteelSupport, passage.At(19.8f, .4f));
         Signal("steel-mine-fitted");
         int returnWarp = int.Parse(await Signaled("steel-return"), CultureInfo.InvariantCulture);
         await Until(() => world.Find(mine!.Id) == null && world.Me.Warp == returnWarp, "the guest receiving the return from the mine", 8);
