@@ -12,7 +12,17 @@ public partial class Game {
 
     private async Task HostSeesTheGuestAssembleAnEngine(PlayerState guest) {
         var home = guest.Pos;
-        var workshop = Hosted.Add(ThingKind.Workshop, new Vector2(26, 26), rotation: Mathf.Pi / 2);
+        const float rotation = Mathf.Pi / 2;
+        var site = Enumerable.Range(0, 144).Select(cell => new Vector2(17 + 2 * (cell % 12), 17 + 2 * (cell / 12)))
+            .First(at => WorkshopSite.GroundFits(Hosted, at, rotation, WorkshopSite.Floor)
+                && WorkshopSite.GroundFits(Hosted, at, rotation, WorkshopSite.Apron)
+                && !Hosted.Things.Any(t => t.Kind != ThingKind.Tree && t.CaveFloor == null && t.TakesGround
+                    && !World.BuiltOver(t.Kind) && (!t.IsResource || t.Remaining > 0)
+                    && WorkshopSite.Overlaps(at, rotation, t)));
+        // This scene lasts through checkout. Keep the test site clear of trees that can grow into the bay.
+        RemoveThings(Hosted, t => t.Kind == ThingKind.Tree && WorkshopSite.Reserves(site, rotation, t.Pos, 1));
+        var workshop = Hosted.Add(ThingKind.Workshop, site, rotation: rotation);
+        Require(Hosted.Workshops.ExitClear(workshop), "The rotated Workshop should have a clear checkout route.");
         var exit = workshop.ToWorld(WorkshopSite.Checkout);
         Warp(guest, Hosted.SteamEngines.Stand(workshop));
         int sheets = guest.Backpack["steel_sheet"], engines = guest.Backpack[SteamEngines.Item];
