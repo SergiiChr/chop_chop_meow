@@ -37,7 +37,22 @@ internal static class CokeOvenReview {
         }
         var oven = world.Add(ThingKind.BeehiveCokeOven, at);
         world.Player = mode is "player" or "resume" ? BeehiveCokeOven.Stand(oven) : world.Player;
-        if (mode == "player") world.S.Backpack.Add(BeehiveCokeOven.Coal, BeehiveCokeOven.CoalPerBatch);
+        if (mode is "collect" or "pickup") {
+            oven.Inventory.Add(BeehiveCokeOven.Coke, BeehiveCokeOven.CokePerBatch);
+            if (mode == "collect") {
+                world.Player = BeehiveCokeOven.Stand(oven);
+                panel.Select(oven);
+                if (!Launch.Has("--panel")) view.GetTree().CreateTimer(.75).Timeout += () => panel.Player.RakeCoke(oven, BeehiveCokeOven.CokePerBatch);
+            } else {
+                world.Player = at - Vector2.One * 3;
+                var chest = world.Add(ThingKind.Chest, at + new Vector2(0, 4.4f));
+                world.SetFilter(chest, Inventory.Everything, false, true);
+                var hauler = new Worker { Id = world.S.NextId++, Name = "Marta", Pos = BeehiveCokeOven.Stand(oven) };
+                world.S.Workers.Add(hauler);
+                world.S.Milestones.Add("assigned");
+                view.GetTree().CreateTimer(.75).Timeout += () => world.SetDuty(hauler, oven, JobKind.Haul, true);
+            }
+        } else if (mode == "player") world.S.Backpack.Add(BeehiveCokeOven.Coal, BeehiveCokeOven.CoalPerBatch);
         else if (mode == "haul") StageHauling(world, view, oven);
         else if (mode == "resume") StageResume(world, view, panel, oven);
         else if (mode is "ordinary" or "skilled" or "fall") {

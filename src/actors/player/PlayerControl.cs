@@ -189,6 +189,14 @@ public sealed class PlayerControl {
         return false;
     }
 
+    /// <summary>Walks around the dome before opening the bottom window.</summary>
+    internal void RakeCoke(Thing oven, int count) {
+        if (kit.Paused || count == 0) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(oven, CokeOvenWindow.At(oven), world.CokeOven.Window.PlayerAtWindow(oven),
+            t => world.Collect(t, count), "No clear path to the oven’s bottom window.");
+    }
+
     /// <summary>Walks to the spot for working a recipe at a station, even from within reach; a recipe that needs nobody there leaves the player where they are.</summary>
     internal void WalkToWork(Thing station, string recipe) {
         if (kit.Paused || world.Occupied || world.Sheltered != 0 || world.WorkSpot(station, recipe) is not Vector2 spot) return;

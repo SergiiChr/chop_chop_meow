@@ -66,6 +66,8 @@ public sealed class MountainStairs(World world) : IWalkingSurface {
             }
             float radius = World.Footprint(t.Kind) * (Construction.IsZone(t.Kind) || t.Kind == ThingKind.Tent ? Mathf.Sqrt2 : 1);
             if (segment.EdgeDistance(t.Pos) < radius + .3f) return "Leave room around resources and buildings.";
+            if (t.Kind == ThingKind.BeehiveCokeOven && segment.EdgeDistance(CokeOvenWindow.At(t)) < CaveMap.BodyRadius)
+                return "Leave the oven’s bottom window clear.";
             if (t.Kind == ThingKind.BeehiveCokeOven && segment.EdgeDistance(BeehiveCokeOven.Stand(t)) < CaveMap.BodyRadius)
                 return "Leave the oven's loading steps clear.";
         }

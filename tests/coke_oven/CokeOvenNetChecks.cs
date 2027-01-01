@@ -11,6 +11,40 @@ namespace ChopChopMeow;
 public partial class Game {
     private NetScene CokeOvenNetScene => new("coke-oven", null, HostSharesMetalworkingAndRunsOvenLoads, GuestLearnsAndOperatesTheOven);
 
+    private NetScene CokeWindowNetScene => new("coke-window", null, HostRunsCokePickup, GuestRakesCoke);
+
+    private async Task HostRunsCokePickup(PlayerState guest) {
+        var guestStart = guest.Pos;
+        var oven = Hosted.Add(ThingKind.BeehiveCokeOven, guestStart + new Vector2(-2.5f, -2.5f));
+        oven.Inventory.Add("coal", 4);
+        Hosted.StartStationBatch(oven, Hosted.Data.Recipes["coke"], wasBurning: false);
+        // Leave stock from an earlier batch in the output while this batch runs.
+        oven.Inventory.Add("coke", 3);
+        await Until(() => oven.CokeOvenRaking is { Worker: false, Progress: > 0 } rake && rake.OperatorId == guest.Id,
+            "the guest opening the bottom window", 8);
+        Require(guest.Pos.DistanceTo(CokeOvenWindow.At(oven)) <= .2f && oven.Inventory["coke"] == 3,
+            "The server must see the guest at the bottom window before releasing the stock.");
+        await Signaled("coke-oven-guest-raked");
+        Require(guest.Backpack["coke"] == 3 && oven.Inventory["coke"] == 0 && oven.Processing,
+            "Only the previous batch should have left the oven.");
+        Warp(guest, guestStart);
+        guest.Backpack.Remove("coke", 3);
+        RemoveThings(Hosted, t => t == oven);
+    }
+
+    private async Task GuestRakesCoke() {
+        var oven = await Until(() => world.ThingsOf(ThingKind.BeehiveCokeOven).FirstOrDefault(t => t.Inventory["coke"] > 0),
+            t => t != null, "the guest seeing finished Coke");
+        await ClickOn(oven!);
+        await Click("output_coke");
+        await Until(() => world.Find(oven!.Id)?.CokeOvenRaking is { Progress: > 0 }, "the guest seeing the rake stroke", 8);
+        await Until(() => world.Backpack["coke"] == 3, "the finished Coke reaching the guest's backpack", 6);
+        await CloseWithEsc();
+        int windowWarp = world.Me.Warp;
+        Signal("coke-oven-guest-raked");
+        await Until(() => world.Me.Warp != windowWarp && world.Find(oven!.Id) == null, "the guest returning from the bottom window");
+    }
+
     private async Task HostSharesMetalworkingAndRunsOvenLoads(PlayerState guest) {
         await Signaled("coke-oven-guest-ready");
         const string book = Schematics.MetalworkingBook;

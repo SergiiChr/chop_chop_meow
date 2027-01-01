@@ -11,6 +11,7 @@ internal static class CokeOvenChecks {
         Test(CheckOvenModelStaysWithinTheBuildingTriangleCeiling);
         Test(CheckTheMasonryAndStepsLeaveTheHatchAndApproachClear);
         Test(CheckTheLoaderHoldsThePanAndClearsTheSteps);
+        Test(CheckTheDoorAndRakeStayInTheOperatorsHands);
         Test(CheckFourPiecesDropThroughTheHatchInSuccession);
         Test(CheckTheWorkerBracesOnTheRimBeforeFallingThrough);
         Test(CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksBothPlans, data);
@@ -24,6 +25,9 @@ internal static class CokeOvenChecks {
         Test(CheckAPlayerCanLoadTheHatchAndTheBatchFinishesDuringAbsence, data);
         Test(CheckAGuestCanLoadOnArrivalAndCancelByMovingAgain, data);
         Test(CheckAWorkerHaulsCoalAndCokeAtEveryOvenRotation, data);
+        Test(CheckAnInterruptedHaulLeavesCokeAtTheWindow, data);
+        Test(CheckTheBottomWindowCannotBeReachedThroughAChest, data);
+        Test(CheckOnlyOnePlayerCanRakeAndResumeAtTheBottomWindow, data);
         Test(CheckASavedLoadResumesForTheSamePlayerOnANewPeer, data);
         Test(CheckAResumedPourSpendsCoalOnlyOnce, data);
         Test(CheckTheFirstOvenSavesStillResumeAnIdentifiableLoader, data);
@@ -70,6 +74,42 @@ internal static class CokeOvenChecks {
                     }
                 }
             } finally { rig.Root.Free(); }
+        }
+    }
+
+    private static void CheckTheDoorAndRakeStayInTheOperatorsHands() {
+        foreach (var skin in new[] { ActorSkin.Player, ActorSkin.Worker }) {
+            var rig = new ActorRig(skin);
+            try {
+                Vector3? lastElbow = null;
+                for (int frame = 0; frame <= 60 * CokeOvenWindow.Seconds; frame++) {
+                    float progress = frame / (60 * CokeOvenWindow.Seconds);
+                    var (root, pose, door, rake) = CokeRakingMotion.Stroke(progress, 0);
+                    rig.Show(pose, null, false);
+                    var left = root * rig.Fist(true);
+                    var right = root * rig.Fist(false);
+                    var elbow = root * rig.Elbow(false);
+                    Require(lastElbow == null || elbow.DistanceTo(lastElbow.Value) < .07f,
+                        $"The {skin}’s elbow should follow the handle without a jump at frame {frame}.");
+                    lastElbow = elbow;
+                    Require(left.DistanceTo(rake * (Vector3.Up * .579f)) < .01f, $"The {skin} should hold the rake at frame {frame}.");
+                    if (progress is <= .24f or >= .78f)
+                        Require(right.DistanceTo(CokeRakingMotion.Hinge + door * CokeRakingMotion.Handle) < .01f,
+                            $"The {skin} should turn the door by its handle at frame {frame}.");
+                    if (progress is >= .37f and <= .66f)
+                        Require(right.DistanceTo(rake * (Vector3.Up * .803f)) < .01f,
+                            $"The {skin} should pull the rake with both hands at frame {frame}.");
+                    var knee = door.Inverse() * (root * rig.KneeJoint(false) - CokeRakingMotion.Hinge);
+                    var edge = new Vector2(knee.X + .07f, Mathf.Max(knee.Z - .752f, 0));
+                    Require(edge.Length() > .1f, $"The door must clear the {skin}’s knee at frame {frame}.");
+                }
+            } finally { rig.Root.Free(); }
+        }
+        for (int i = 0; i < BeehiveCokeOven.CokePerBatch; i++) {
+            var inside = CokeRakingMotion.Piece(i, .48f).Origin;
+            var outside = CokeRakingMotion.Piece(i, .8f).Origin;
+            Require(inside.X < 1.75f && inside.Y > .13f && outside.X > 1.91f && outside.Y < .13f,
+                "The rake should draw each piece from inside the oven, over the sill and onto the paving stone.");
         }
     }
 
@@ -170,10 +210,13 @@ internal static class CokeOvenChecks {
             Require(!world.CanStand(oven.Pos.Lerp(exit, .86f)) && world.CanStandDry(exit),
                 "The dome and its steps should block walking and leave the loading stand clear.");
             Give(world, data.Buildings[ThingKind.Chest].Cost);
-            Vector2 blocking = exit + (exit - oven.Pos).Normalized() * .76f;
-            world.Player = blocking + Vector2.Right * 2;
-            Require(world.Construction.PlacementBlock(ThingKind.Chest, blocking) != null,
-                "A new solid building should not block the oven’s loading approach.");
+            foreach (var stand in new[] { exit, CokeOvenWindow.At(oven) }) {
+                Require(world.CanStandDry(stand), "The loading steps and bottom window must both be accessible.");
+                Vector2 blocking = stand + (stand - oven.Pos).Normalized() * .76f;
+                world.Player = blocking + Vector2.Right * 2;
+                Require(world.Construction.PlacementBlock(ThingKind.Chest, blocking) != null,
+                    "A new solid building should not block either oven approach.");
+            }
         }
     }
 
@@ -288,7 +331,13 @@ internal static class CokeOvenChecks {
         WaitForCoke(world, oven);
         world.Player = BeehiveCokeOven.Stand(oven);
         world.Collect(oven);
-        Require(world.Backpack["coke"] == 3 && oven.Inventory["coke"] == 0, "The player should be able to collect the finished Coke.");
+        Require(oven.CokeOvenRaking == null && oven.Inventory["coke"] == 3, "Coke cannot come out through the loading steps.");
+        world.Player = CokeOvenWindow.At(oven);
+        world.Collect(oven);
+        SafeTick(world, 2.8f);
+        Require(oven.CokeOvenRaking is { Progress: > .9f } && oven.Inventory["coke"] == 3, "The Coke should wait until the door closes.");
+        SafeTick(world, .3f);
+        Require(world.Backpack["coke"] == 3 && oven.Inventory["coke"] == 0, "Three seconds at the bottom window should collect the finished Coke.");
     }
 
     private static void CheckAGuestCanLoadOnArrivalAndCancelByMovingAgain(GameData data) {
@@ -328,10 +377,96 @@ internal static class CokeOvenChecks {
                 $"A hauler should bring four Coal to the oven at rotation {turn}. Worker status: {hauler.Status}.");
             world.Player = stand;
             world.CokeOven.Load(oven);
-            SafeTick(world, 42, until: () => chest.Inventory["coke"] == 3);
+            SafeTick(world, 42, until: () => oven.CokeOvenRaking is { Progress: > .1f });
+            Require(oven.CokeOvenRaking is { Worker: true } && hauler.Pos.DistanceTo(CokeOvenWindow.At(oven)) < .2f,
+                $"A hauler should reach the bottom window at rotation {turn}. Worker status: {hauler.Status}.");
+            SafeTick(world, 2);
+            Require(oven.Inventory["coke"] == 3 && hauler.Bag["coke"] == 0, "The hauler must finish raking before taking the Coke.");
+            SafeTick(world, 12, until: () => chest.Inventory["coke"] == 3);
             Require(chest.Inventory["coke"] == 3 && oven.Inventory["coke"] == 0,
                 $"A hauler should carry all three Coke from the oven at rotation {turn}. Worker status: {hauler.Status}.");
         }
+    }
+
+    private static void CheckTheBottomWindowCannotBeReachedThroughAChest(GameData data) {
+        var world = EmptyWorld(data);
+        var oven = Oven(world);
+        oven.Inventory.Add("coke", 3);
+        var window = CokeOvenWindow.At(oven);
+        var beside = window + Vector2.Down * .09f;
+        // The path between two open spots grazes the chest, as can happen in an older yard.
+        var chest = world.Add(ThingKind.Chest, window + new Vector2(.449f, .045f));
+        Require(world.CanStand(window) && world.CanStand(beside) && !world.CanStand(window.Lerp(beside, .5f)),
+            "The chest rim should divide the two spots.");
+        world.Player = beside;
+        world.Collect(oven);
+        Require(oven.CokeOvenRaking == null, "A nearby player must still walk around the chest.");
+        var worker = AddWorker(world, beside);
+        TakeEverything(world, world.Add(ThingKind.Chest, window + Vector2.Down * 3));
+        world.SetDuty(worker, oven, JobKind.Haul, true);
+        world.Tick(1f / 60);
+        Require(oven.CokeOvenRaking == null, "A nearby worker must still walk around the chest.");
+        RemoveThings(world, t => t == chest);
+        SafeTick(world, 7, until: () => worker.Bag["coke"] == 3);
+        Require(worker.Bag["coke"] == 3, "The hauler should collect the same stock once the way is open.");
+    }
+
+    private static void CheckAnInterruptedHaulLeavesCokeAtTheWindow(GameData data) {
+        var world = EmptyWorld(data);
+        var oven = Oven(world);
+        oven.Inventory.Add("coke", 3);
+        var window = CokeOvenWindow.At(oven);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, window + Vector2.Right * 3));
+        var worker = AddWorker(world, window);
+        world.SetDuty(worker, oven, JobKind.Haul, true);
+        SafeTick(world, 2, until: () => oven.CokeOvenRaking is { Progress: > .3f });
+        Require(oven.CokeOvenRaking is { Worker: true }, "The hauler should have the door open.");
+        world.SetDuty(worker, oven, JobKind.Haul, false);
+        SafeTick(world, 3);
+        Require(oven.CokeOvenRaking == null && oven.Inventory["coke"] == 3 && worker.Bag["coke"] == 0 && chest.Inventory["coke"] == 0,
+            "Removing Haul before the door closes should release the window and leave all the Coke in the oven.");
+    }
+
+    private static void CheckOnlyOnePlayerCanRakeAndResumeAtTheBottomWindow(GameData data) {
+        var world = EmptyWorld(data);
+        world.Vacate();
+        world.Claim("owner");
+        var owner = world.Arrive("owner", 21);
+        var oven = Oven(world);
+        oven.Inventory.Add("coke", 3);
+        var window = CokeOvenWindow.At(oven);
+        world.Player = window + Vector2.Right;
+        world.MoveTo(window);
+        world.Run(owner, new Command(Verb.Collect, oven.Id, 0, "", 2, default));
+        SafeTick(world, .3f);
+        Require(oven.CokeOvenRaking is { OperatorId: 21, Progress: > 0 }, "A guest can start raking on arrival.");
+        world.MoveTo(window + Vector2.Right * .1f);
+        SafeTick(world, .2f);
+        Require(oven.CokeOvenRaking == null && oven.Inventory["coke"] == 3, "Moving again cancels the stroke without taking Coke.");
+        world.Player = window;
+        world.Collect(oven, 2);
+        SafeTick(world, 1.5f);
+        world.Deserialize(world.Serialize());
+        world.Vacate();
+        world.Claim("owner");
+        oven = world.Find(oven.Id)!;
+        var neighbor = world.Arrive("neighbor", 21);
+        world.Player = window;
+        SafeTick(world, 2);
+        Require(oven.CokeOvenRaking is { OperatorId: 0 } && oven.Inventory["coke"] == 3, "A reused peer ID cannot finish the owner's stroke.");
+        owner = world.Arrive("owner", 42);
+        world.As(neighbor, () => {
+            world.Collect(oven);
+            int at = oven.Inventory.Layout.FindIndex(slot => slot.Item == "coke");
+            world.Hold(oven.Inventory, at, 3);
+            world.Transfer(oven.Inventory, world.Backpack, "coke", 3);
+            world.TransferSlot(oven.Inventory, neighbor.Backpack, at, 0, "coke", 3);
+        });
+        Require(oven.CokeOvenRaking is { OperatorId: 42 } && oven.Inventory.Free("coke") == 3,
+            "A second player cannot interrupt the operator or bypass the window with a stack move.");
+        SafeTick(world, 1.7f);
+        Require(owner.Backpack["coke"] == 2 && neighbor.Backpack["coke"] == 0 && oven.Inventory["coke"] == 1,
+            "Only the original operator gets the requested amount after the remaining stroke.");
     }
 
     private static void CheckASavedLoadResumesForTheSamePlayerOnANewPeer(GameData data) {

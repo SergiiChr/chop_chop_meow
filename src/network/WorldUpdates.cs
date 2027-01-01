@@ -173,20 +173,20 @@ public sealed class WorldUpdates {
         foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
         foreach (var f in s.Ferries) Write(snapshot, new EntryKey(EntryKey.Ferry, f.Id), f, UpdateJson.Default.FerryState);
         foreach (var p in s.Players) {
-            // Backpack and temperature have their own entries. Exposure clocks and the saved oven link stay on the server.
+            // Backpack and temperature have their own entries. Exposure clocks and saved oven links stay on the server.
             var backpack = p.Backpack;
             var temperature = p.TemperatureReading;
             var exposureClocks = (p.UninterruptedTemperatureExposure, p.TemperatureExposureAfterCollapse);
-            int loadingCokeOvenId = p.LoadingCokeOvenId;
+            var ovens = (p.LoadingCokeOvenId, p.RakingCokeOvenId);
             p.Backpack = null!;
             p.TemperatureReading = default;
             p.UninterruptedTemperatureExposure = p.TemperatureExposureAfterCollapse = 0;
-            p.LoadingCokeOvenId = 0;
+            p.LoadingCokeOvenId = p.RakingCokeOvenId = 0;
             try { Write(snapshot, new EntryKey(EntryKey.Player, p.Id), p, UpdateJson.Default.PlayerState); } finally {
                 p.Backpack = backpack;
                 p.TemperatureReading = temperature;
                 (p.UninterruptedTemperatureExposure, p.TemperatureExposureAfterCollapse) = exposureClocks;
-                p.LoadingCokeOvenId = loadingCokeOvenId;
+                (p.LoadingCokeOvenId, p.RakingCokeOvenId) = ovens;
             }
             Write(snapshot, new EntryKey(EntryKey.Backpack, p.Id), backpack, UpdateJson.Default.Inventory);
             Write(snapshot, new EntryKey(EntryKey.Temperature, p.Id), temperature, UpdateJson.Default.PlayerTemperature);
