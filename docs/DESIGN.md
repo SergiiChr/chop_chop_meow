@@ -3043,7 +3043,8 @@ The Workshop's normal inventory is its five-slot receiving shelf. Players transf
 Haulers deliver at `WorkshopSite.IntakeStand` and only bring what the current step still needs before it starts.
 `WorkshopWork` travels in the building's save and network update. It names the project and step, the fraction worked, the shelf cell used for the visible component and the builder.
 As at the Pier, the builder is a positive player id or a negative worker id. Zero means nobody is working.
-Loading a save or stopping work releases the builder. Only one person at a time can advance the assembly.
+Loading a save, stopping work or a player collapse releases the builder. Only one person at a time can advance the assembly.
+Collapse leaves the player and the assembly in place. The host refuses further work by that player while they are down.
 The host spends the full step's materials on the first work tick, so paused work resumes from its saved fraction without spending them again.
 Each completed step makes the next one available. After the last, the builder walks behind the assembly and pushes it along the center lane while the route is clear.
 The Workshop stays in place while an assembly is in the bay.

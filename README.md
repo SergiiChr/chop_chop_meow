@@ -1996,7 +1996,7 @@ The assembly bay uses the same layout as the Pier dry dock. The recipe card list
 One progress bar covers every stage, including moving the assembly outside. The line underneath shows the current stage or a blocked exit.
 A hauler assigned to a Workshop brings the components the current assembly step still needs.
 Every project needs a builder in the bay. You can see the player or worker take parts from the shelf, fit them to the frame and push the finished assembly outside.
-If the builder stops, the project waits at the same stage with the materials already spent.
+If the builder stops or collapses, the project waits in place with its progress and fitted materials. An eligible builder can resume it.
 
 ### Steam engine
 

@@ -3852,6 +3852,7 @@ public sealed partial class World {
         p.FishNetHandling = null;
         if (p.HeavyCarryId != 0) HeavyCarry.Release(p);
         Piers.Release(p);
+        Workshops.Stop(p);
         p.Pos = at;
         Boats.StopRowing(p);
         Release();

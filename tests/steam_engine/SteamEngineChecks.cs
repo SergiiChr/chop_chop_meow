@@ -4,6 +4,7 @@ using Godot;
 using static Checks;
 using static IndustrialCokeFurnaceSteps;
 using static PlayerSteps;
+using static PlayerTemperatureSteps;
 using static SetupSteps;
 using static SteamEngineSteps;
 using static WorldSteps;
@@ -11,11 +12,51 @@ using static WorldSteps;
 internal static class SteamEngineChecks {
     internal static void Run(GameData data) {
         Test(CheckTheWorkshopRequiresTheSteamTechnologyReadMilestone, data);
+        Test(CheckHeatCollapsePausesCheckoutUntilThePlayerResumes, data);
         Test(CheckTheFirstEngineUsesGatheredMaterialsAndManualTools, data);
         Test(CheckOnlyASkilledWorkerCanFinishAPausedEngine, data);
         Test(CheckTheInstalledEngineRunsForOnlyAsLongAsBothSuppliesLast);
         Test(CheckTheEngineModelsFitTheirTriangleCeiling);
         Test(CheckFittingTheBaseAllocatesNothingPerTick, data);
+    }
+
+    private static void CheckHeatCollapsePausesCheckoutUntilThePlayerResumes(GameData data) {
+        var world = EmptyWorld(data);
+        var workshop = world.Add(ThingKind.Workshop, CabinShadow - Vector2.Down * 5.5f);
+        SummerSunArc(world, .46f);
+        LearnSteamTechnology(world);
+        StartAssembly(world, workshop);
+        WorkshopSteps.Deliver(world, workshop, "steel_sheet", 2);
+        WorkshopSteps.Deliver(world, workshop, SteamEngines.Cylinder, 1);
+        WorkshopSteps.Deliver(world, workshop, SteamEngines.Flywheel, 1);
+        WorkshopSteps.Deliver(world, workshop, "steel_parts", 2);
+        world.SteamEngines.Toggle(workshop);
+        int checkout = SteamEngines.Project.Steps.Length;
+        SafeTick(world, 24, step: .1f, until: () => workshop.WorkshopWork is { Progress: > .9f } work && work.Step == checkout);
+        var pushing = workshop.WorkshopWork;
+        Require(pushing is { Builder: > 0, Progress: > .9f } && pushing.Step == checkout && workshop.Inventory.Count == 0,
+            $"the player should reach the apron during checkout with all parts fitted, got step {pushing?.Step} at {pushing?.Progress} with {workshop.Inventory.Count} parts left");
+
+        SetHeatExposureBeforeCollapse(world);
+        var at = world.Player;
+        float progress = pushing!.Progress;
+        world.Tick(.25f);
+        Require(world.Downed && !world.Dead && world.Temperature.Collapse == TemperatureCollapseCause.Heat,
+            "the player should collapse from heat while pushing the finished engine");
+        Require(workshop.WorkshopWork is { Builder: 0 } paused && paused.Progress == progress && world.Player == at,
+            "collapse should free the builder immediately and stop the engine and player where they are");
+        Require(!world.Workshops.Work(workshop, world.Me, .25f), "an unconscious player cannot work directly at the bay");
+        SafeTick(world, 1);
+        Require(world.Player == at && workshop.WorkshopWork?.Progress == progress && workshop.Inventory.Count == 0,
+            "the unconscious player should stay in place and the fitted parts should stay in the assembly");
+
+        SkipClock(world, 30 * data.DaySeconds);
+        SafeTick(world, 3 * data.HourSeconds, until: () => !world.Downed);
+        Require(!world.Downed && workshop.WorkshopWork is { Builder: 0 } waiting && waiting.Progress == progress,
+            "recovery should leave the order paused until someone resumes it");
+        FinishAssembly(world, workshop);
+        Require(world.ThingsOf(ThingKind.SteamEngine).Count == 1 && workshop.Inventory.Count == 0,
+            "the recovered player should finish checkout without supplying more parts");
     }
 
     private static void CheckTheWorkshopRequiresTheSteamTechnologyReadMilestone(GameData data) {
