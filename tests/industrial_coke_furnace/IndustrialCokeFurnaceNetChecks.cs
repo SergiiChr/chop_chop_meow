@@ -14,12 +14,16 @@ public partial class Game {
         float health = guest.Health;
         var furnace = Furnace(Hosted, CastingOutcome.Spill);
         // The simulation check covers melting. Start with a charge ready so the network check covers the guest's pour and incident.
+        furnace.PotBars = 13;
+        furnace.CokeSeconds = 60;
+        furnace.Heat = World.SteelHeat;
+        furnace.MeltSeconds = 2;
         furnace.Casting = new(CastingPhase.Molten);
         Warp(guest, IndustrialCokeFurnace.Stand(furnace, CastingAction.Pour));
         await Until(() => furnace.Casting is { Phase: CastingPhase.Pouring, Worker: false } casting && casting.OperatorId == guest.Id,
             "the host starting the guest's pour");
         await Signaled("casting-guest-saw-spill");
-        Require(furnace.Inventory[IndustrialCokeFurnace.Waste] == 1 && guest.Health == health - 28,
+        Require(furnace.PotBars == 6 && furnace.Casting is { Phase: CastingPhase.Defective, Bars: 6 } && furnace.Inventory[IndustrialCokeFurnace.Waste] == 1 && guest.Health == health - 28,
             "The host should apply the spill and the guest's burn once.");
         SetNeeds(guest, health: health);
         Warp(guest, start);
@@ -43,7 +47,7 @@ public partial class Game {
             await Until(() => furnace.Casting is { Phase: CastingPhase.Pouring } && furnace.Progress > 0, "the window receiving the visible pouring progress");
             await Until(() => seen?.Cue == IndustrialCokeFurnace.SpillCue
                 && sounds.Heard(IndustrialCokeFurnace.IncidentSound, heard), "the window showing the spill and playing its sound");
-            await Until(() => furnace.Inventory[IndustrialCokeFurnace.Waste] == 1 && world.Health == health - 28,
+            await Until(() => furnace.PotBars == 6 && furnace.Casting is { Phase: CastingPhase.Defective, Bars: 6 } && furnace.Inventory[IndustrialCokeFurnace.Waste] == 1 && world.Health == health - 28,
                 "the window receiving the Steel waste and reduced health");
             // The next scene starts with a walk. Finish the burn reaction before the host puts the guest back.
             await Seconds(World.HitStopSeconds + PlayerControl.StaggerSeconds);

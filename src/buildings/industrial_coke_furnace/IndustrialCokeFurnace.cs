@@ -5,7 +5,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Melts a charge of Steel bars with Coke, then lets an operator pour it into a mold.</summary>
+/// <summary>Keeps a pot of steel hot between casts and measures the share poured into each mold.</summary>
 internal sealed class IndustrialCokeFurnace(World world) {
     internal const string SteelBar = "steel_bar", Waste = "steel_waste", Beam = "steel_beam";
     internal const string RefillBurnCue = "coke_furnace_refill_burn", SpillCue = "coke_furnace_spill";
@@ -14,15 +14,18 @@ internal sealed class IndustrialCokeFurnace(World world) {
     private const float MoldGap = .37f;
     internal static readonly Vector2 RefillStand = new(-1.25f, .22f), PourStand = new(1.23f, -.32f);
     internal static readonly Vector2 BodyCenter = new(0, -.62f), MoldCenter = new(0, 1.05f), SpillCenter = new(.90f, .56f);
-    internal const float PourSeconds = 2.15f;
+    internal const int Capacity = 18, PanSize = 6;
+    internal const float HeatTime = 14, MeltTime = 2, CokeTime = 60, PourSeconds = 4.8f;
+    internal const float OpenTap = .13f, GreenStart = .47f, GreenEnd = .59f;
     private const float RefillSeconds = 2.6f, RemeltSeconds = 2.8f;
-    private static readonly Vector2 BodyHalfSize = new(.85f, .64f);
+    // Leave the lifting path along the mold clear, including the beam's rear flange.
+    private static readonly Vector2 SolidCenter = new(0, -.214f), BodyHalfSize = new(1.015f, 1.046f);
     private const float BurnRadius = 1.18f, RefillDamage = 18, SpillDamage = 28;
     private readonly List<WorkerSafetyInjury> burnInjuries = new();
     private readonly List<PlayerState> burnedPlayers = new();
 
     internal void RegisterWarning() => world.WorkerSafety.RegisterWarning(ThingKind.IndustrialCokeFurnace, new(
-        "An ordinary operator can be burned while refilling, leave a defective casting, or spill hot steel and burn anyone nearby.",
+        "An ordinary operator can be burned while refilling, underfill the mold, or overfill it and burn anyone nearby.",
         "A Skilled worker prevents these incidents."));
 
     internal CastingPattern Pattern(Thing furnace) => world.Data.Castings[PatternId(furnace)];
@@ -51,7 +54,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
     internal static bool Blocks(Thing furnace, Vector2 at, bool working = false) {
         var local = (at - furnace.Pos).Rotated(-furnace.Rotation);
         return working ? Inside(local - FrameCenter, FrameHalfSize) || Inside(local - MoldCenter, MoldHalfSize)
-            : Inside(local - BodyCenter, BodyHalfSize);
+            : Inside(local - SolidCenter, BodyHalfSize);
     }
 
     private static bool Inside(Vector2 offset, Vector2 half) => Math.Abs(offset.X) < half.X && Math.Abs(offset.Y) < half.Y;
@@ -60,7 +63,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
         var start = (from - furnace.Pos).Rotated(-furnace.Rotation);
         var step = (to - from).Rotated(-furnace.Rotation);
         return working ? Crosses(start - FrameCenter, step, FrameHalfSize) || Crosses(start - MoldCenter, step, MoldHalfSize)
-            : Crosses(start - BodyCenter, step, BodyHalfSize);
+            : Crosses(start - SolidCenter, step, BodyHalfSize);
     }
 
     private static bool Crosses(Vector2 start, Vector2 step, Vector2 half) {
@@ -76,7 +79,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
         return enter < leave;
     }
 
-    /// <summary>Releases a departing operator's claim and leaves the charge at the stage before their work.</summary>
+    /// <summary>Releases a departing operator and closes any open tap.</summary>
     internal void ReleasePlayer(int id) {
         foreach (var furnace in world.ThingsOf(ThingKind.IndustrialCokeFurnace))
             if (furnace.Casting is { Worker: false, OperatorId: > 0 } run && run.OperatorId == id)
@@ -87,33 +90,46 @@ internal sealed class IndustrialCokeFurnace(World world) {
     internal void RestoreLocalOperator(int previousLocalId) {
         foreach (var furnace in world.ThingsOf(ThingKind.IndustrialCokeFurnace)) {
             if (furnace.Casting is not { Worker: false, OperatorId: > 0 } run) continue;
-            if (run.OperatorId == previousLocalId) furnace.Casting = run with { OperatorId = 1 };
-            else Interrupt(furnace, WorkingAction(run.Phase));
+            if (run.OperatorId == previousLocalId) {
+                furnace.Casting = run with { OperatorId = 1 };
+                // A held key does not survive loading a save.
+                if (run.Phase == CastingPhase.Pouring && run.StopAt == 0) CloseTap(furnace, furnace.Casting.Value);
+            } else Interrupt(furnace, WorkingAction(run.Phase));
         }
     }
 
-    /// <summary>Which hands-on step is available at the current mold.</summary>
-    internal static CastingAction NextAction(Thing furnace) => furnace.Casting?.Phase switch {
-        null => CastingAction.Refill,
-        CastingPhase.Molten => CastingAction.Pour,
+    internal static bool MoldFree(Thing furnace) => furnace.Casting?.Phase is not
+        (CastingPhase.Pouring or CastingPhase.Defective or CastingPhase.Remelting);
+
+    internal CastingAction NextAction(Thing furnace) => furnace.Casting?.Phase switch {
         CastingPhase.Defective => CastingAction.Remelt,
-        _ => CastingAction.None
+        CastingPhase.Refilling or CastingPhase.Pouring or CastingPhase.Remelting => CastingAction.None,
+        CastingPhase.Molten when furnace.PotBars >= Pattern(furnace).SteelBars => CastingAction.Pour,
+        _ => CastingAction.Refill
     };
 
     internal void SelectMold(Thing furnace, string mold) {
-        if (furnace.Kind != ThingKind.IndustrialCokeFurnace || furnace.Casting != null || !world.Data.Castings.ContainsKey(mold)
+        if (furnace.Kind != ThingKind.IndustrialCokeFurnace || !MoldFree(furnace) || !world.Data.Castings.ContainsKey(mold)
             || !world.Reaches(furnace) || world.Busy() || world.Forwarded(Verb.SelectCastingMold, furnace.Id, item: mold)) return;
         furnace.CastingMold = mold == Beam ? null : mold;
     }
 
     /// <summary>Starts the requested step after the player reaches its stand.</summary>
     internal void Operate(Thing furnace, CastingAction action) {
+        if (action == CastingAction.Stop) {
+            if (furnace.Kind == ThingKind.IndustrialCokeFurnace && !world.Forwarded(Verb.OperateCokeFurnace, furnace.Id, count: (int)action)
+                && furnace.Casting is { Phase: CastingPhase.Pouring, Worker: false, StopAt: 0 } tap && tap.OperatorId == world.ActorId)
+                CloseTap(furnace, tap);
+            return;
+        }
         if (furnace.Kind != ThingKind.IndustrialCokeFurnace || action is not (CastingAction.Refill or CastingAction.Pour or CastingAction.Remelt)
             || !AtStand(furnace, action) || world.Busy() || world.Forwarded(Verb.OperateCokeFurnace, furnace.Id, count: (int)action)) return;
-        if (action != NextAction(furnace) || Blocked(furnace, action) is string) { world.Say(Status(furnace)); return; }
+        var next = NextAction(furnace);
+        bool toppingUp = action == CastingAction.Refill && next == CastingAction.Pour;
+        if (action != next && !toppingUp || Blocked(furnace, action) != null) { world.Say(Status(furnace)); return; }
         foreach (var other in world.ThingsOf(ThingKind.IndustrialCokeFurnace))
             if (other.Casting is { Worker: false, OperatorId: > 0 } run && run.OperatorId == world.ActorId) return;
-        Start(furnace, action, world.ActorId, false);
+        Start(furnace, action, world.ActorId, null);
     }
 
     internal bool Work(Worker worker, Thing furnace, float dt) {
@@ -130,28 +146,49 @@ internal sealed class IndustrialCokeFurnace(World world) {
         if (!world.Walk(worker, Stand(furnace, action), dt, StandReach / 2, exact: true)) return true;
         worker.WorkState = WorkerWorkState.OperatingCokeFurnace;
         worker.Status = WorkingStatus(action);
-        if (furnace.Casting is not { OperatorId: > 0 }) Start(furnace, action, worker.Id, true);
+        if (furnace.Casting is not { OperatorId: > 0 }) Start(furnace, action, worker.Id, worker.Tier);
         return true;
     }
 
-    private static void Start(Thing furnace, CastingAction action, int id, bool worker) {
+    private void Start(Thing furnace, CastingAction action, int id, WorkerTier? tier) {
         furnace.Progress = 0;
-        furnace.Casting = new(action switch {
-            CastingAction.Refill => CastingPhase.Refilling,
-            CastingAction.Pour => CastingPhase.Pouring,
-            _ => CastingPhase.Remelting
-        }, OperatorId: id, Worker: worker);
+        bool worker = tier != null;
+        if (action == CastingAction.Refill) {
+            int bars = Math.Min(Capacity - furnace.PotBars, furnace.Inventory.Free(SteelBar));
+            furnace.Casting = new(CastingPhase.Refilling, id, worker, bars);
+        } else if (action == CastingAction.Remelt) {
+            furnace.Casting = new(CastingPhase.Remelting, id, worker, furnace.Casting!.Value.Bars);
+        } else {
+            float stop = 0;
+            if (worker) {
+                var draw = PourOutcome(furnace.Id, furnace.BatchNumber, tier);
+                stop = draw switch {
+                    CastingOutcome.Defective => .36f,
+                    CastingOutcome.Spill when furnace.PotBars > Pattern(furnace).SteelBars => 1,
+                    _ => GreenStart
+                };
+            }
+            furnace.Casting = new(CastingPhase.Pouring, id, worker, StopAt: stop);
+        }
     }
 
     internal string Status(Thing furnace) => furnace.Casting?.Phase switch {
         CastingPhase.Refilling => WorkingStatus(CastingAction.Refill),
+        CastingPhase.Heating => "Heating the pot",
+        CastingPhase.Cooling => furnace.Heat > 0 ? "Cooling · Needs Coke" : "Cold steel · Needs Coke",
         CastingPhase.Melting => "Melting steel",
-        CastingPhase.Defective => furnace.Inventory.Free(BeehiveCokeOven.Coke) < Pattern(furnace).Coke
-            ? "Defective casting in the mold · Needs Coke" : "Defective casting in the mold",
+        CastingPhase.Defective => "Defective casting in the mold",
+        CastingPhase.Pouring when furnace.Casting is { StopAt: > 0 } run
+            && furnace.Progress * PourSeconds >= SteelFlow.Settled(Pattern(furnace).SteelBars, run.StopAt) =>
+            Outcome(run.StopAt) switch {
+                CastingOutcome.Defective => "Underfilled · Defective casting",
+                CastingOutcome.Spill => "Overfilled · Steel spilling",
+                _ => "Mold full · Cooling"
+            },
         CastingPhase.Pouring => WorkingStatus(CastingAction.Pour),
         CastingPhase.Remelting => WorkingStatus(CastingAction.Remelt),
         _ => Blocked(furnace, NextAction(furnace)) ?? (furnace.Casting?.Phase switch {
-            CastingPhase.Molten => "Molten steel ready to pour",
+            CastingPhase.Molten when furnace.PotBars >= Pattern(furnace).SteelBars => "Molten steel ready to pour",
             _ => "Ready to refill"
         })
     };
@@ -165,11 +202,17 @@ internal sealed class IndustrialCokeFurnace(World world) {
     internal string? Blocked(Thing furnace, CastingAction action) {
         if (action == CastingAction.None) return null;
         var pattern = Pattern(furnace);
-        bool refilling = action is CastingAction.Refill or CastingAction.Remelt;
         if (action != CastingAction.Remelt && MoldOccupied(furnace, pattern)) return "Clear the mold before casting";
-        if (refilling && furnace.Inventory.Free(BeehiveCokeOven.Coke) < pattern.Coke) return "Needs Coke";
-        if (action == CastingAction.Refill && furnace.Inventory.Free(SteelBar) < pattern.SteelBars) return "Needs Steel bars";
-        if (action == CastingAction.Pour && furnace.Inventory.SlotRoom(Waste) < 1) return "Clear the Steel waste slot";
+        if (action == CastingAction.Refill) {
+            if (furnace.PotBars >= Capacity) return "The pot is full";
+            if (furnace.Inventory.Free(SteelBar) < (furnace.Casting is { Phase: CastingPhase.Refilling } run ? Math.Min(run.Bars, PanSize) : 1))
+                return furnace.PotBars > 0 ? "Needs more Steel bars" : "Needs Steel bars";
+        }
+        if (action == CastingAction.Pour) {
+            if (furnace.Casting?.Phase is not (CastingPhase.Molten or CastingPhase.Pouring)) return "Steel is not molten";
+            if (furnace.PotBars < pattern.SteelBars) return "Needs more Steel bars";
+            if (furnace.PotBars > pattern.SteelBars && furnace.Inventory.SlotRoom(Waste) < 1) return "Clear the Steel waste slot";
+        }
         if (action == CastingAction.Pour && pattern.HeavyPart == null && furnace.Inventory.SlotRoom(PatternId(furnace)) < 1)
             return "Clear the casting output";
         return null;
@@ -198,15 +241,43 @@ internal sealed class IndustrialCokeFurnace(World world) {
 
     internal void Tick(float dt) {
         foreach (var furnace in world.ThingsOf(ThingKind.IndustrialCokeFurnace)) {
-            if (furnace.Casting is not { } run) continue;
-            if (run.Phase == CastingPhase.Melting) {
-                furnace.Progress += dt / Pattern(furnace).MeltSeconds;
-                if (furnace.Progress >= 1) {
-                    furnace.Progress = 0;
-                    furnace.Casting = new(CastingPhase.Molten);
-                }
-            } else if (run.OperatorId > 0) TickOperator(furnace, run, dt);
+            if (furnace.Casting == null && furnace.CokeSeconds <= 0 && furnace.Heat <= 0) continue;
+            HeatPot(furnace, dt);
+            if (furnace.Casting is { } run) {
+                if (run.OperatorId > 0 || run.Phase == CastingPhase.Pouring) TickOperator(furnace, run, dt);
+                else if (run.Phase != CastingPhase.Defective) Rest(furnace);
+            }
         }
+    }
+
+    private void HeatPot(Thing furnace, float dt) {
+        // Finish each Coke. Only steel in the pot or a casting waiting to return can light another.
+        bool needed = furnace.PotBars > 0 || furnace.Casting?.Phase is CastingPhase.Defective or CastingPhase.Remelting;
+        if (furnace.Casting is { Phase: CastingPhase.Pouring } run && Remaining(furnace, Pattern(furnace).SteelBars) <= 0)
+            needed = Outcome(run.StopAt) != CastingOutcome.Sound;
+        float burning = Math.Min(dt, furnace.CokeSeconds);
+        furnace.CokeSeconds -= burning;
+        while (furnace.CokeSeconds <= 0 && needed && furnace.Inventory.Free(BeehiveCokeOven.Coke) > 0) {
+            furnace.Inventory.Remove(BeehiveCokeOven.Coke, 1);
+            float used = Math.Min(CokeTime, dt - burning);
+            furnace.CokeSeconds = CokeTime - used;
+            burning += used;
+        }
+        float warmup = Math.Min(burning, (World.SteelHeat - furnace.Heat) * HeatTime / World.SteelHeat);
+        furnace.Heat = Mathf.MoveToward(furnace.Heat, World.SteelHeat, burning * World.SteelHeat / HeatTime);
+        if (furnace.Heat >= World.SteelHeat && furnace.PotBars > 0)
+            furnace.MeltSeconds = Math.Min(MeltTime, furnace.MeltSeconds + burning - warmup);
+        if (furnace.MeltSeconds >= MeltTime) furnace.UnmeltedBars = 0;
+        if (burning >= dt) return;
+        furnace.Heat = Math.Max(0, furnace.Heat - (dt - burning) * World.SteelHeat / HeatTime);
+        furnace.MeltSeconds = 0;
+    }
+
+    private static void Rest(Thing furnace) {
+        furnace.Progress = 0;
+        furnace.Casting = furnace.PotBars == 0 ? null
+            : new(furnace.CokeSeconds <= 0 ? CastingPhase.Cooling : furnace.Heat < World.SteelHeat ? CastingPhase.Heating
+                : furnace.MeltSeconds < MeltTime ? CastingPhase.Melting : CastingPhase.Molten);
     }
 
     private void TickOperator(Thing furnace, CastingRun run, float dt) {
@@ -217,26 +288,47 @@ internal sealed class IndustrialCokeFurnace(World world) {
             foreach (var candidate in world.Workers)
                 if (candidate.Id == run.OperatorId) { worker = candidate; break; }
         } else player = world.PlayerById(run.OperatorId);
-        bool working = run.Worker ? worker is { WorkState: WorkerWorkState.OperatingCokeFurnace, HeavyCarryId: 0 } && worker.Assignment == furnace.Id
+        bool working = run.OperatorId == 0 || (run.Worker ? worker is { WorkState: WorkerWorkState.OperatingCokeFurnace, HeavyCarryId: 0 } && worker.Assignment == furnace.Id
             && worker.Pos.DistanceSquaredTo(Stand(furnace, action)) <= StandReach * StandReach
-            : player != null && PlayerStillWorking(player, furnace, action);
-        if (!working || Blocked(furnace, action) != null) { Interrupt(furnace, action); return; }
+            : player != null && PlayerStillWorking(player, furnace, action));
+        if (!working || action != CastingAction.Pour && Blocked(furnace, action) != null) { Interrupt(furnace, action); return; }
         float seconds = action == CastingAction.Refill ? RefillSeconds : action == CastingAction.Pour ? PourSeconds : RemeltSeconds;
-        furnace.Progress += dt * (worker?.WorkRate ?? 1) / seconds;
+        float previous = furnace.Progress;
+        // An operator can lift faster, but steel falls at the same rate for everyone.
+        furnace.Progress += dt * (action == CastingAction.Pour ? 1 : worker?.WorkRate ?? 1) / seconds;
+        if (action == CastingAction.Pour) {
+            if (run.StopAt == 0 && furnace.Progress > GreenEnd) CloseTap(furnace, run);
+            if (previous * seconds < SteelFlow.Ground && furnace.Progress * seconds >= SteelFlow.Ground && furnace.Casting?.StopAt > GreenEnd)
+                Burn(furnace, furnace.ToWorld(SpillCenter), worker, player, spilling: true);
+        }
         if (furnace.Progress < 1) return;
         furnace.Progress = 0;
-        if (action == CastingAction.Pour) Pour(furnace, worker, player);
+        if (action == CastingAction.Pour) Pour(furnace);
         else Refill(furnace, action, worker, player);
     }
 
-    private static void Interrupt(Thing furnace, CastingAction action) {
-        furnace.Progress = 0;
-        furnace.Casting = action switch {
-            CastingAction.Pour => new(CastingPhase.Molten),
-            CastingAction.Remelt => new(CastingPhase.Defective),
-            _ => null
-        };
+    private void Interrupt(Thing furnace, CastingAction action) {
+        var run = furnace.Casting!.Value;
+        if (action == CastingAction.Pour) {
+            if (furnace.Progress <= OpenTap) { Rest(furnace); return; }
+            // A departing operator cannot put falling steel back. Finish the pour without holding the operator.
+            if (run.StopAt == 0 || run.Worker && furnace.Progress < run.StopAt) CloseTap(furnace, run);
+            furnace.Casting = furnace.Casting!.Value with { OperatorId = 0, Worker = false };
+        } else if (action == CastingAction.Remelt) {
+            furnace.Casting = new(CastingPhase.Defective, Bars: run.Bars);
+            furnace.Progress = 0;
+        } else Rest(furnace);
     }
+
+    private void CloseTap(Thing furnace, CastingRun run) {
+        float at = furnace.Progress;
+        if (at <= OpenTap) { Rest(furnace); return; }
+        if (at > GreenEnd) at = furnace.PotBars > Pattern(furnace).SteelBars ? 1 : GreenEnd;
+        furnace.Casting = run with { StopAt = at };
+    }
+
+    internal static CastingOutcome Outcome(float stop) => stop > GreenEnd ? CastingOutcome.Spill
+        : stop is > 0 and < GreenStart ? CastingOutcome.Defective : CastingOutcome.Sound;
 
     private bool PlayerStillWorking(PlayerState player, Thing furnace, CastingAction action) {
         using var acting = world.ActAs(player);
@@ -245,35 +337,58 @@ internal sealed class IndustrialCokeFurnace(World world) {
     }
 
     private void Refill(Thing furnace, CastingAction action, Worker? worker, PlayerState? player) {
-        var pattern = Pattern(furnace);
-        furnace.Inventory.Remove(BeehiveCokeOven.Coke, pattern.Coke);
-        if (action == CastingAction.Refill) furnace.Inventory.Remove(SteelBar, pattern.SteelBars);
-        furnace.Casting = new(CastingPhase.Melting);
-        bool burnt = worker?.Tier != WorkerTier.Skilled && RefillBurn(furnace.Id, furnace.BatchNumber);
+        var run = furnace.Casting!.Value;
+        int bars = action == CastingAction.Refill ? Math.Min(run.Bars, PanSize) : run.Bars;
+        if (action == CastingAction.Refill) {
+            furnace.Inventory.Remove(SteelBar, bars);
+            furnace.UnmeltedBars += bars;
+        }
+        furnace.PotBars += bars;
+        furnace.MeltSeconds = 0;
+        HeatPot(furnace, 0);
+        int left = Math.Min(run.Bars - bars, furnace.Inventory.Free(SteelBar));
+        if (left > 0) furnace.Casting = run with { Bars = left };
+        else Rest(furnace);
+        bool burnt = left == 0 && worker?.Tier != WorkerTier.Skilled && RefillBurn(furnace.Id, furnace.BatchNumber);
         if (burnt) Burn(furnace, Stand(furnace, action), worker, player, spilling: false);
         else world.Play(RefillSound, furnace.Pos);
     }
 
-    private void Pour(Thing furnace, Worker? worker, PlayerState? player) {
-        var outcome = PourOutcome(furnace.Id, furnace.BatchNumber, worker?.Tier);
+    /// <summary>Count the bars that have left the tap. The last bar is committed on reaching the green zone.</summary>
+    internal static int Poured(int full, float stop) => Outcome(stop) == CastingOutcome.Defective
+        ? Math.Clamp(Mathf.CeilToInt((full - 1) * Mathf.InverseLerp(OpenTap, GreenStart, stop)), 1, full)
+        : full;
+
+    /// <summary>The surface and the pot readout both follow steel leaving the tap, including the extra bar in a spill.</summary>
+    internal static float Remaining(Thing furnace, int full) {
+        if (furnace.Casting is not { Phase: CastingPhase.Pouring } run) return furnace.PotBars;
+        return furnace.PotBars - SteelFlow.Drawn(full, run.StopAt, furnace.Progress);
+    }
+
+    private void Pour(Thing furnace) {
+        float stop = furnace.Casting!.Value.StopAt;
+        var outcome = Outcome(stop);
+        int bars = Poured(Pattern(furnace).SteelBars, stop);
+        furnace.PotBars -= bars + (outcome == CastingOutcome.Spill ? 1 : 0);
+        if (furnace.PotBars == 0) furnace.MeltSeconds = 0;
         furnace.BatchNumber++;
-        furnace.Casting = outcome == CastingOutcome.Defective ? new(CastingPhase.Defective) : null;
+        if (outcome == CastingOutcome.Sound) Rest(furnace);
+        else furnace.Casting = new(CastingPhase.Defective, Bars: bars);
         if (outcome == CastingOutcome.Spill) {
             furnace.Inventory.Add(Waste, 1);
             world.Got(Waste);
-            Burn(furnace, furnace.ToWorld(SpillCenter), worker, player, spilling: true);
-        } else {
-            world.Play(PourSound, MoldAt(furnace));
-            if (outcome == CastingOutcome.Defective) {
-                world.SayToAll("The mold left a defective casting. It can be remelted.");
-                return;
-            }
-            string id = PatternId(furnace);
-            if (Pattern(furnace).HeavyPart is ThingKind part) world.Add(part, MoldAt(furnace), 1, furnace.Rotation);
-            else furnace.Inventory.Add(id, 1);
-            world.Got(id);
-            furnace.Rounds++;
+            return;
         }
+        world.Play(PourSound, MoldAt(furnace));
+        if (outcome == CastingOutcome.Defective) {
+            world.SayToAll("The mold was underfilled. Remelt the defective casting.");
+            return;
+        }
+        string id = PatternId(furnace);
+        if (Pattern(furnace).HeavyPart is ThingKind part) world.Add(part, MoldAt(furnace), 1, furnace.Rotation);
+        else furnace.Inventory.Add(id, 1);
+        world.Got(id);
+        furnace.Rounds++;
     }
 
     private void Burn(Thing furnace, Vector2 at, Worker? worker, PlayerState? player, bool spilling) {
@@ -294,7 +409,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
         }
         float damage = spilling ? SpillDamage : RefillDamage;
         foreach (var victim in burnedPlayers) world.BurnByStation(victim, at, damage);
-        string cause = spilling ? "Hot steel spilled from the mold and left Steel waste." : "The operator was burned while refilling.";
+        string cause = spilling ? "The mold overflowed. The casting needs remelting. The spill left Steel waste." : "The operator was burned while refilling.";
         if (burnedPlayers.Count > 0 && spilling) cause += " A player nearby was burned.";
         world.WorkerSafety.Report(furnace, at, worker, cause, spilling ? SpillCue : RefillBurnCue,
             IncidentSound, CollectionsMarshal.AsSpan(burnInjuries));
@@ -309,14 +424,29 @@ internal sealed class IndustrialCokeFurnace(World world) {
     }
 
     internal bool Valid(Thing furnace) {
-        if (furnace.Kind != ThingKind.IndustrialCokeFurnace) return furnace.Casting == null && furnace.CastingMold == null;
+        if (furnace.Kind != ThingKind.IndustrialCokeFurnace)
+            return furnace.Casting == null && furnace.CastingMold == null && furnace.PotBars == 0 && furnace.UnmeltedBars == 0 && furnace.CokeSeconds == 0 && furnace.MeltSeconds == 0;
         if (!world.Data.Castings.ContainsKey(PatternId(furnace)) || furnace.BatchNumber < 0 || furnace.Recipe != ""
-            || furnace.Batches != 0 || furnace.Processing || !(furnace.Progress is >= 0 and < 1)) return false;
-        if (furnace.Casting is not { } run) return furnace.Progress == 0;
+            || furnace.Batches != 0 || furnace.Processing || !(furnace.Progress is >= 0 and < 1)
+            || furnace.UnmeltedBars < 0 || furnace.UnmeltedBars > furnace.PotBars || furnace.UnmeltedBars != 0 && furnace.MeltSeconds == MeltTime
+            || furnace.PotBars is < 0 or > Capacity || !(furnace.Heat is >= 0 and <= World.SteelHeat)
+            || !(furnace.CokeSeconds is >= 0 and <= CokeTime) || !(furnace.MeltSeconds is >= 0 and <= MeltTime)) return false;
+        if (furnace.Casting is not { } run) return furnace.Progress == 0 && furnace.PotBars == 0;
+        if (run.Bars < 0 || run.Bars > Capacity - furnace.PotBars || (run.Phase != CastingPhase.Pouring && run.StopAt != 0)) return false;
+        if (run.Phase is (CastingPhase.Remelting or CastingPhase.Defective) && (run.Bars == 0 || run.Bars > Pattern(furnace).SteelBars)) return false;
+        if (run.Phase is CastingPhase.Refilling or CastingPhase.Remelting) return run.OperatorId > 0 && run.Bars > 0;
+        if (run.Phase == CastingPhase.Pouring)
+            return run.Bars == 0 && furnace.UnmeltedBars == 0 && run.OperatorId >= 0 && (run.OperatorId > 0 || !run.Worker && run.StopAt > 0)
+                && (run.StopAt == 0 && !run.Worker && furnace.Progress <= GreenEnd || run.StopAt is > OpenTap and <= GreenEnd or 1)
+                && furnace.PotBars >= Pattern(furnace).SteelBars + (run.StopAt > GreenEnd ? 1 : 0);
+        if (run.OperatorId != 0 || run.Worker || furnace.Progress != 0) return false;
+        if (run.Phase == CastingPhase.Defective) return true;
+        if (run.Bars != 0 || furnace.PotBars == 0) return false;
         return run.Phase switch {
-            CastingPhase.Refilling or CastingPhase.Pouring or CastingPhase.Remelting => run.OperatorId > 0,
-            CastingPhase.Melting => run is { OperatorId: 0, Worker: false },
-            CastingPhase.Defective or CastingPhase.Molten => run is { OperatorId: 0, Worker: false } && furnace.Progress == 0,
+            CastingPhase.Heating => furnace.CokeSeconds > 0 && furnace.Heat < World.SteelHeat,
+            CastingPhase.Cooling => furnace.CokeSeconds == 0,
+            CastingPhase.Melting => furnace.Heat == World.SteelHeat && furnace.MeltSeconds < MeltTime,
+            CastingPhase.Molten => furnace.Heat == World.SteelHeat && furnace.MeltSeconds == MeltTime,
             _ => false
         };
     }

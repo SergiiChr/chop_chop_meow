@@ -247,6 +247,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
+| Hold Space with the Industrial coke furnace selected | Pour molten steel and release in the green zone |
 | Space otherwise | Swing an axe or fist along the held movement keys, the way your character faces with none held, or where you look in first person |
 | Shotgun selected | You face the pointer, which becomes a red dot, with the barrels on the spot under it, and walk any way with the movement keys. Right mouse button anywhere in the world shoots at that spot, R reloads, Space hits with the butt toward the pointer, and sprinting lowers the gun |
 | Fishing rod selected | Right mouse button casts the loaded lure or reels in. R restrings a rod with a snapped line. |
@@ -274,7 +275,7 @@ The hotbar starts with an axe, pickaxe, chest, campfire, furnace, anvil, craftin
 Open **Options** from the start or pause menu and switch on **First-person preview**. Each launch starts overhead.
 Move with WASD or the arrow keys relative to where you look. Move the mouse to look around.
 Left and right click act on nearby things under the centre dot.
-Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
+Space swings where you look, or walks into position and pumps once if a reinforced furnace or water pump is selected. With an Industrial coke furnace selected, hold Space to pour and release in green.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
 On a worker's page, **Gather…** opens the resource list with the pointer free. Its **Pick manually** closes the page so you can aim at a resource with the centre dot.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
@@ -1048,18 +1049,24 @@ A schematic building’s name and build cost appear in the Recipe map after the 
 
 ### Industrial coke furnace
 
-The Industrial coke furnace melts Steel bars with Coke and pours the molten steel into molds for large parts.
-For a Steel beam, stock six Steel bars and one Coke. Each Steel bar appears on the pan as a whole ingot. Use **Refill furnace** to walk to the chute and tip in the charge.
-After it melts, use **Pour mold** to walk to the ladle and pour. Two ordinary carriers can then lift the finished Steel beam from the mold. Leave dry, open ground at both ends so they can carry it out.
+The Industrial coke furnace holds up to 18 Steel bars in one melting pot.
+Stock Steel bars and Coke, then choose **Refill furnace**. The operator tips in up to six whole ingots at a time until the pot is full or the supplied bars run out.
+A cold pot takes 14 seconds to heat. At working temperature a load takes 2 seconds to melt.
 
-Give a worker **Work** to refill and pour, or **Haul** to stock the slots and take away Steel waste.
-The player and ordinary workers can be burned during refilling, leave a visibly defective casting, or spill molten steel.
-During a spill, steel surges over the mold beside the crank. It can burn the operator and anyone passing close by.
-The pool cools into Steel waste, which you can collect from the furnace.
-A Skilled worker prevents these incidents.
+Each Coke burns for 60 seconds. The fire takes another Coke while there is steel in the pot or a defective casting to remelt.
+Once empty, the furnace finishes the burning Coke and cools. Without fuel the pot cools over 14 seconds. Add Coke to heat the steel again.
 
-Use **Remelt casting** to return a defective casting to the furnace with fresh Coke. A worker assigned **Work** can do this too.
-The next pour reuses the same steel.
+The Steel beam mold holds six bars. Select the furnace and hold **Space** to walk to the tap and pour. **Go to tap** lets you walk there first.
+Release **Space** when the bar reaches the green zone. Releasing before steel flows cancels the pour.
+Two ordinary carriers can lift the finished Steel beam. Leave both ends clear and move it out of the mold before the next pour.
+
+- Release early and a short casting remains. The unused steel stays in the pot.
+- Hold too long with spare steel and the full mold overflows. The spill ruins the casting, turns one extra bar into Steel waste and can burn the operator and bystanders. With just enough steel for a beam there is no surplus to spill.
+- Use **Remelt casting** after either mistake. Only the steel in the mold goes back into the pot. Steel waste stays separate.
+
+Assign **Work** to refill, pour and remelt, or **Haul** to stock the furnace and collect Steel waste.
+Players and ordinary workers risk burns while refilling. Ordinary workers can also close the tap too early or too late.
+A Skilled worker times the pour correctly and avoids these incidents.
 
 ### Other furnaces
 

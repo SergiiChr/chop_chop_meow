@@ -3,9 +3,8 @@ namespace ChopChopMeow;
 /// <summary>Brings stock and Coke to the furnace and takes small castings and Steel waste to storage.</summary>
 internal sealed class CokeFurnaceHaul(World world) : PlaceHaul(world) {
     public override void Carries(Worker worker, Thing furnace, ref Carry best) {
-        var pattern = world.CokeFurnace.Pattern(furnace);
-        Stock(worker, furnace, IndustrialCokeFurnace.SteelBar, pattern.SteelBars, ref best);
-        Stock(worker, furnace, BeehiveCokeOven.Coke, pattern.Coke, ref best);
+        Stock(worker, furnace, IndustrialCokeFurnace.SteelBar, IndustrialCokeFurnace.Capacity, ref best);
+        Stock(worker, furnace, BeehiveCokeOven.Coke, 1, ref best);
         foreach (var (item, _) in furnace.Inventory.Items) {
             if (IndustrialCokeFurnace.Takes(item)) continue;
             int free = furnace.Inventory.Free(item);

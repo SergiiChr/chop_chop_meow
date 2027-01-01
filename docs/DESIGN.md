@@ -2186,14 +2186,22 @@ A fall loses the worker and that load. The worker drops the pan, catches the rim
 A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
-The Industrial coke furnace takes Steel bars and Coke through its input slots. Players approach the refill chute and ladle handle separately.
-When walking to either work spot, operators go around the ladle and mold. Both ends stay accessible to carriers lifting the Steel beam.
-The server advances the saved `CastingRun` through refill, melt and pour. The completed refill consumes one charge.
-An interrupted pour leaves the charge molten, and an interrupted remelt leaves the defective casting in the mold.
-A defective casting reuses its Steel bars and consumes fresh Coke. A spill yields Steel waste and reports burns through `WorkerSafety.Report`.
-The furnace and its operator keep their own state on the server, and the existing thing updates send the current phase and progress to every window.
+The Industrial coke furnace takes any number of Steel bars up to the pot's capacity of 18.
+The operator loads six whole ingots at most per lift. Stock beyond the pot's capacity waits in the slot.
+The pot heats over 14 seconds to the steel line, then takes 2 seconds to melt a load. Each Coke supplies 60 seconds of fire.
+The fire takes another Coke only while the pot holds steel or a casting needs remelting. If the fire dies, the pot cools over 14 seconds and the steel needs reheating.
 
-A `CastingPattern` in `GameData.Castings` describes the Steel bars, Coke and melt time for one mold.
+Players and workers approach the loading pan and tap separately. Both ends of the mold stay accessible to carriers.
+The server keeps the pot's contents, heat, remaining fire and melt time between pours. It sends those values and the current `CastingRun` with the furnace.
+Holding Space opens the tap. The server measures when the player lets go. A release before the flow starts cancels the pour.
+An operator who leaves closes the tap. Steel already released finishes falling. The green zone in `PourGauge` marks a complete fill.
+A short pour traps only the bars that left the pot. An overpour fills the mold first, spoils the full casting and spends one surplus bar on Steel waste.
+`SteelFlow` times the gate, the channel, the fall into the mold and the overflow. The gate finishes the current bar as it slides shut.
+A spill reports nearby burns through `WorkerSafety.Report` when it hits the ground. A pot with just enough steel cannot overflow.
+Ordinary workers can stop early or late. Skilled workers stop in the green zone and avoid refill burns.
+Remelting returns the bars in the defective casting. Unpoured steel remains available for further casts.
+
+A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
 A mold with a heavy part emits one world object at the mold, using `HeavyLoad.Of` for its load and dimensions.
 A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
 The Steel beam mold must be clear before another charge is poured.

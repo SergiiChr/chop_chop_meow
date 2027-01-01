@@ -307,9 +307,10 @@ public static class WorldModels {
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
                 if (prop is IndustrialCokeFurnaceProp casting) {
-                    casting.PanBars.Show(); casting.PanCoke.Show(); casting.Defective.Show(); casting.Glow.Show(); casting.Stream.Show();
-                    casting.FilledMold.Show(); casting.Pool.Surface.Show(); casting.TapFlow.Show(); casting.LipFlow.Show(); casting.WasteOnGround.Show();
-                    casting.Spill.Flow.Show();
+                    casting.PanBars.Show(); casting.PanCoke.Show(); casting.Defective.Show(); casting.Glow.Show();
+                    casting.FilledMold.Show(); casting.Pool.Show(); casting.TapFlow.Show(); casting.WasteOnGround.Show();
+                    casting.Flow.Steel.Show();
+                    foreach (var bar in casting.PotIngots) bar.Show();
                 }
                 if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Root.Show(); }
                 if (prop is FarmProp farm) {

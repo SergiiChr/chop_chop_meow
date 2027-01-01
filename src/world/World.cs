@@ -68,6 +68,12 @@ public sealed class Thing {
     /// <summary>The number of the last batch begun here, so a late cancellation cannot discard the next batch.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BatchNumber { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CokeOvenLoading? CokeOvenLoading { get; set; }
+    /// <summary>Steel in the melting pot, measured in whole bars, including any waiting to melt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PotBars { get; set; }
+    /// <summary>New ingots within PotBars. Cooling steel already melted does not turn it back into ingots.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int UnmeltedBars { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float CokeSeconds { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float MeltSeconds { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CastingRun? Casting { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CastingMold { get; set; }
     /// <summary>The recipe a player selected between batches, cleared when the station starts or is given work.</summary>
@@ -456,7 +462,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 68;
+    public int Version { get; set; } = 69;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();

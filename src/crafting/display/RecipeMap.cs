@@ -306,7 +306,7 @@ public partial class RecipeMap : Control {
         }
         var costs = building?.Materials ?? recipe?.Inputs;
         var needs = data.Castings.TryGetValue(item, out var mold)
-            ? new[] { (IndustrialCokeFurnace.SteelBar, $"{mold.SteelBars} "), (BeehiveCokeOven.Coke, $"{mold.Coke} ") }
+            ? new[] { (IndustrialCokeFurnace.SteelBar, $"{mold.SteelBars} "), (BeehiveCokeOven.Coke, "") }
             : costs != null
             ? costs.Select(p => (p.Key, $"{p.Value} "))
             : data.Sources[item].From.Concat(data.Sources[item].Also).Select(input => (input, ""));

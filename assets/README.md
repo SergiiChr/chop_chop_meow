@@ -53,7 +53,7 @@ Measurements are in metres. Work spots are measured from the station's center to
 | Station | Model at work height | Parts and working space |
 | --- | --- | --- |
 | Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
-| Industrial coke furnace | The brick chamber measures 1.50 m across. A folded steel hood leads to a flue 2.68 m above the ground. The ladle tips on a shaft at 0.785 m. | Refilling and pouring have separate work spots on opposite sides. The 3.2 m Steel beam mold rides low on the bed, with clearance to lift from both ends and carry straight out. |
+| Industrial coke furnace | The melting pot has a 1.31 m rim at 1.52 m above the ground. A folded steel hood leads to a flue 2.68 m high. The tap shaft sits at 1.06 m. | Refilling and pouring have separate work spots on opposite sides. The 3.2 m Steel beam mold rides low on the bed, with clearance to lift from both ends and carry straight out. |
 | Beehive coke oven | The stone footing is 3.5 m across. The brick dome rises 1.62 m to a hatch 0.94 m across. | Six stone steps rise to a landing at 1.44 m. The loader stands 2.47 m from the center. The steps and arched raking door fit inside the 2.24 m placement radius. |
 | Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
 | Sawing station | The rollers hold a 2.8 m Log at 0.91 m. | Operators stand 1.98 m from center at opposite ends. The delivery area is 2.05 m to the roller side, with the Wood planks set down on the other side. |
@@ -266,13 +266,14 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
-- `src/buildings/industrial_coke_furnace/display/` — the Industrial coke furnace has a steel frame around staggered brickwork, a folded hood, a banded flue and a braced ladle on a shared bed with the mold.
+- `src/buildings/industrial_coke_furnace/display/` — the Industrial coke furnace has a steel frame around staggered brickwork, a folded hood, a banded flue and a lined melting pot on a shared bed with the mold.
   The refill pan hinges at the opening. It holds up to six Steel bars in two layers of three, each the same 0.50 m ingot as in a stockpile. Coke feeds from the bin under the front edge.
-  The operator takes the side grip with both hands and tips the pan. The pairs of bars slide through the opening in succession, then the Coke follows. The pan rests on the bin again before the operator lets go.
-  `CastingMotion` draws the steel traveling from the tap to the ladle and over its lip. `LadlePool` keeps the surface level.
-  The casting spreads from the landing point and cools into the same beam the carriers lift. A defective casting returns to the chamber in two pieces on the sliding mold.
-  During a spill, `MoldSpill` follows steel from the moving ladle lip into the mold. The surge crosses the rear rim and falls beside the crank.
+  The operator takes the side grip with both hands and tips the pan. The pairs of bars slide through the opening in succession. On a cold start the Coke follows. The pan rests on the bin again before the operator lets go.
+  Fresh bars rise from the magazine under the empty pan. The side opening feeds the upper layer of ingots into the pot, where they heat up and sink as the steel melts.
+  `CastingMotion` lowers the surface in the pot as the operator lifts the gate with a crank. Steel travels along the channel and falls from its lip.
+  `MoldFlow` follows the stream into the mold. The beam fills from the center to both ends. Excess steel runs across the full top flange and over the rim beside the crank.
   Droplets scatter at each impact. The pool spreads and cools into Steel waste at the burn site.
+  The casting cools into the same beam the carriers lift. A defective casting returns to the chamber in two pieces on the sliding mold.
 - `src/buildings/coke_oven/display/` — short staggered courses of firebrick on a stone footing. The blackened throat widens into the chamber, where embers glow through a broken crust during a batch. A stone arch frames the strapped iron raking door, with an air gap at the sill. Both hands grip a folded iron pan 32 cm wide. Four pieces of Coal share the same mesh and turn independently as they fall through the hatch. Coke uses a small cluster of faceted pieces in the icon and in piles.
 - `src/buildings/display/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
 - `src/buildings/display/ForgeShape.cs` — the reinforced forge's continuous rounded tank shell, fitted steel bands, recessed refractory chamber and continuous teardrop bellows boards. Its shared meshes keep separate animated bellows pivots and heat glow.

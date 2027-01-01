@@ -315,7 +315,7 @@ public sealed partial class GameData {
             if (!HireOffers.TryGetValue(tier, out var offer) || offer.Upfront < 0 || offer.Wage < 0)
                 throw new InvalidOperationException($"Invalid hiring terms for {tier} workers.");
         foreach (var (id, casting) in Castings)
-            if (casting.SteelBars <= 0 || casting.Coke <= 0 || !(casting.MeltSeconds > 0 && float.IsFinite(casting.MeltSeconds))
+            if (casting.SteelBars is <= 0 or > IndustrialCokeFurnace.Capacity
                 || (casting.HeavyPart is ThingKind part ? HeavyLoad.Of(part) == null || part.Id() != id : !Items.ContainsKey(id)))
                 throw new InvalidOperationException($"Invalid casting mold: {id}.");
         foreach (var building in Buildings) {

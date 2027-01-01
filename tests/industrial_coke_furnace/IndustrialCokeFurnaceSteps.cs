@@ -52,7 +52,11 @@ internal static class IndustrialCokeFurnaceSteps {
         Require(furnace.Casting is { Phase: CastingPhase.Molten }, "The charge should become ready to pour.");
     }
 
-    internal static void FinishPour(World world, Thing furnace) {
+    internal static void FinishPour(World world, Thing furnace, float hold = 2.45f) {
+        if (furnace.Casting is { Phase: CastingPhase.Pouring, StopAt: 0 }) {
+            SafeTick(world, hold, 1f / 60);
+            world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+        }
         SafeTick(world, 6, until: () => furnace.Casting is not { Phase: CastingPhase.Pouring });
         Require(furnace.Casting is not { Phase: CastingPhase.Pouring }, "The pour should finish.");
     }

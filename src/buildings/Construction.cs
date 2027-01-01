@@ -27,7 +27,7 @@ public sealed class Construction(World world) {
         [ThingKind.Reinforced] = [(World.BellowsStand, "Leave dry, open ground at the furnace's bellows."), (GlassBlowing.BlowStand, "Leave dry, open ground in front of the furnace for the glass blower.")],
         [ThingKind.Packer] = [(World.PackStand, "Leave dry, open ground where the packer stands.")],
         [ThingKind.IndustrialCokeFurnace] = [(IndustrialCokeFurnace.RefillStand, "Leave dry, open ground at the refill chute."),
-            (IndustrialCokeFurnace.PourStand, "Leave dry, open ground at the ladle handle.")],
+            (IndustrialCokeFurnace.PourStand, "Leave dry, open ground at the tap.")],
         [ThingKind.BeehiveCokeOven] = [(BeehiveCokeOven.LoadingStand, "Leave dry, open ground at the oven’s loading steps.")],
     };
 

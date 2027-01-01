@@ -2,15 +2,14 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Staggered masonry, a folded sheet hood with an offset flue and the ladle's cast shell and lining.</summary>
+/// <summary>The brick hearth, exhaust hood and lined melting pot on the furnace bed.</summary>
 internal static class IndustrialCokeFurnaceShape {
-    internal const float Height = 2.68f, FloorY = -.118f;
-    internal const int Sides = 12;
-    private const float FloorRadius = .128f, LipRadius = .274f, OuterRadius = .31f;
-    internal static readonly Vector3 Vent = new(.436f, Height, -.59f);
-    internal static readonly Vector3 Spout = new(0, .16f, .39f);
-    internal static Vector3 Floor(int i) => Point(FloorRadius, FloorY, i);
-    internal static Vector3 Lip(int i) => Point(LipRadius, Spout.Y, i, true);
+    internal const float Height = 2.68f, FloorY = .91f, FullY = 1.415f;
+    internal const int Sides = 16;
+    internal const float InsideRadius = .512f;
+    internal static readonly Vector3 Vent = new(.436f, Height, -1.02f);
+    internal static readonly Vector3 PotCenter = new(.035f, 0, -.241f);
+    internal static readonly Vector3 Tap = new(0, .902f, .394f), Spout = new(0, SteelFlow.SpoutHeight, .837f);
     private static readonly NoiseTexture2D Wear = new() {
         Width = 256,
         Height = 256,
@@ -23,11 +22,56 @@ internal static class IndustrialCokeFurnaceShape {
     };
     internal static readonly StandardMaterial3D Steel = Worn("ffffff");
     internal static readonly StandardMaterial3D Brick = ModelKit.Vertex(Surface.Stone, .96f);
-    private static ArrayMesh? masonry, hood, ladle;
+    private static ArrayMesh? masonry, hood, pot;
     internal static Mesh Masonry => masonry ??= BuildMasonry();
     internal static Mesh Hood => hood ??= BuildHood();
-    internal static Mesh Ladle => ladle ??= BuildLadle();
+    internal static Mesh Pot => pot ??= BuildPot();
     internal static readonly Mesh Puddle = BuildPuddle();
+
+    internal static readonly Mesh SurfaceOfSteel = BuildSurface(), IngotTop = BuildIngotTop();
+
+    // Only the upper layer protrudes from the charge. Its tapered faces match the visible pan ingots.
+    private static Mesh BuildIngotTop() {
+        var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3[] top = [new(-.049f, 0, -.21f), new(.049f, 0, -.21f), new(.049f, 0, .21f), new(-.049f, 0, .21f)];
+        Quad(s, top[0], top[1], top[2], top[3], Vector3.Up, "ffffff");
+        for (int i = 0; i < 4; i++) {
+            var a = top[i];
+            var b = top[(i + 1) % 4];
+            Quad(s, a, b, Foot(b), Foot(a), a + b, i % 2 == 0 ? "bec5c9" : "878e96");
+        }
+        return s.Commit();
+
+        static Vector3 Foot(Vector3 at) => new(Mathf.Sign(at.X) * .071f, -IngotShape.Length * .2f / .72f, Mathf.Sign(at.Z) * .25f);
+    }
+
+    private static Mesh BuildSurface() {
+        var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        // The metal loses its glow first where it meets the lining.
+        for (int i = 0; i < Sides; i++) {
+            var a = Edge(i);
+            var b = Edge(i + 1);
+            var c = a * (.82f + .08f * Mathf.Sin(i * 2.3f));
+            var d = b * (.82f + .08f * Mathf.Sin((i + 1) % Sides * 2.3f));
+            var center = new Color("fff6d7");
+            var inner = new Color("ffe5af");
+            var outer = new Color("d4401d");
+            Point(Vector3.Zero, center); Point(d, inner); Point(c, inner);
+            Point(a, outer); Point(d, inner); Point(b, outer);
+            Point(a, outer); Point(c, inner); Point(d, inner);
+        }
+        return s.Commit();
+
+        void Point(Vector3 position, Color color) {
+            s.SetNormal(Vector3.Up);
+            s.SetColor(color);
+            s.AddVertex(position);
+        }
+
+        static Vector3 Edge(int i) => Vector3.Back.Rotated(Vector3.Up, i * Mathf.Tau / Sides) * InsideRadius;
+    }
 
     private static Mesh BuildPuddle() {
         var s = new SurfaceTool();
@@ -64,7 +108,7 @@ internal static class IndustrialCokeFurnaceShape {
             float half = side % 2 == 0 ? .712f : .54f;
             var wall = new Vector3(0, 0, -.62f) + normal * (side % 2 == 0 ? .585f : .75f);
             Vector3 At(float x, float y) => wall + across * x + Vector3.Up * y;
-            for (int row = 0; row < 11; row++) {
+            for (int row = 0; row < 5; row++) {
                 float y = .181f + row * .123f;
                 float width = half * 2 / columns;
                 for (int i = 0; i <= columns; i++) {
@@ -84,8 +128,8 @@ internal static class IndustrialCokeFurnaceShape {
     private static ArrayMesh BuildHood() {
         var s = new SurfaceTool();
         s.Begin(Mesh.PrimitiveType.Triangles);
-        Vector3[] eaves = [new(-.795f, 1.565f, -1.24f), new(.795f, 1.565f, -1.24f), new(.795f, 1.565f, 0), new(-.795f, 1.565f, 0)];
-        Vector3[] throat = [new(.245f, 1.88f, -.78f), new(.625f, 1.88f, -.78f), new(.625f, 1.88f, -.40f), new(.245f, 1.88f, -.40f)];
+        Vector3[] eaves = [new(-.794f, 1.27f, -1.27f), new(.794f, 1.27f, -1.27f), new(.794f, 1.27f, -.811f), new(-.794f, 1.27f, -.811f)];
+        Vector3[] throat = [new(.245f, 1.68f, -1.21f), new(.625f, 1.68f, -1.21f), new(.625f, 1.68f, -.83f), new(.245f, 1.68f, -.83f)];
         for (int i = 0; i < 4; i++) {
             int j = (i + 1) % 4;
             var a = eaves[i];
@@ -102,7 +146,7 @@ internal static class IndustrialCokeFurnaceShape {
         Quad(s, throat[0], throat[1], throat[2], throat[3], Vector3.Up, "4e4d4b");
         // Two straps clamp the joints in the salvaged pipe. The last fold turns into the soot-lined bore.
         Turn(s, new Vector3(Vent.X, 0, Vent.Z), [
-            (.157f, 1.871f, ""), (.157f, 1.974f, "68615b"), (.176f, 1.98f, "958272"),
+            (.157f, 1.671f, ""), (.157f, 1.974f, "68615b"), (.176f, 1.98f, "958272"),
             (.176f, 2.032f, "65564c"), (.152f, 2.037f, "b49c84"), (.152f, 2.40f, "585858"),
             (.17f, 2.404f, "866e59"), (.17f, 2.452f, "65564c"), (.15f, 2.46f, "b29e89"),
             (.15f, Height - .032f, "555458"), (.165f, Height, "826c59"), (.125f, Height, "b5a692"),
@@ -111,28 +155,27 @@ internal static class IndustrialCokeFurnaceShape {
         return s.Commit();
     }
 
-    private static ArrayMesh BuildLadle() {
+    private static ArrayMesh BuildPot() {
         var s = new SurfaceTool();
         s.Begin(Mesh.PrimitiveType.Triangles);
-        Turn(s, Vector3.Zero, [
-            (0, -.206f, ""), (.112f, -.206f, "393535"), (.211f, -.15f, "574f4b"),
-            (.271f, -.058f, "665f58"), (.302f, .121f, "7c746b"), (OuterRadius, Spout.Y, "514d4b"),
-            (LipRadius, Spout.Y, "b19e88"), (FloorRadius, FloorY, "937359"), (0, FloorY, "4f4039")
-        ], Sides, spout: true);
+        // The rolled shell sits in a wide foot ring. Two darker hoops clamp it around the lining.
+        Turn(s, PotCenter, [
+            (.59f, .79f, ""), (.64f, .86f, "61544e"),
+            (.64f, .922f, "866e5c"), (.617f, .93f, "b69c79"), (.617f, 1.25f, "5f6265"),
+            (.636f, 1.26f, "433936"), (.636f, 1.32f, "856d5e"), (.62f, 1.328f, "c29f7e"),
+            (.62f, 1.466f, "535458"), (.655f, 1.466f, "443e38"), (.655f, 1.516f, "817971"),
+            (.575f, 1.516f, "b9ac99"), (InsideRadius, 1.492f, "bd926d"),
+            (InsideRadius, FloorY, "8d634c"), (0, FloorY, "382b28")
+        ], Sides);
         return s.Commit();
     }
 
-    private static Vector3 Point(float radius, float y, int i, bool spout = false, int sides = Sides) {
-        if (spout && i % sides == 0) {
-            if (y == Spout.Y) return Spout - Vector3.Back * (OuterRadius - radius);
-            if (y > 0) return new(0, y, Spout.Z - .021f);
+    private static void Turn(SurfaceTool s, Vector3 origin, (float Radius, float Y, string Tint)[] profile, int sides) {
+        Vector3 At(int ring, int i) {
+            var (radius, y, _) = profile[ring];
+            float angle = i * Mathf.Tau / sides;
+            return origin + new Vector3(radius * Mathf.Sin(angle), y, radius * Mathf.Cos(angle));
         }
-        float angle = i * Mathf.Tau / sides;
-        return new Vector3(radius * Mathf.Sin(angle), y, radius * Mathf.Cos(angle));
-    }
-
-    private static void Turn(SurfaceTool s, Vector3 origin, (float Radius, float Y, string Tint)[] profile, int sides, bool spout = false) {
-        Vector3 At(int ring, int i) => origin + Point(profile[ring].Radius, profile[ring].Y, i, spout, sides);
         for (int row = 1; row < profile.Length; row++) {
             var (r0, y0, _) = profile[row - 1];
             var (r1, y1, tint) = profile[row];

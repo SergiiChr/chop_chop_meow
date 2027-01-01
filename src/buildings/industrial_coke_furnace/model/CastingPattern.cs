@@ -1,4 +1,4 @@
 namespace ChopChopMeow;
 
-/// <summary>One mold, with the full charge it melts and the part it releases once poured.</summary>
-internal sealed record CastingPattern(int SteelBars, int Coke, float MeltSeconds, ThingKind? HeavyPart = null);
+/// <summary>The steel needed to fill one mold and the part it releases.</summary>
+internal sealed record CastingPattern(int SteelBars, ThingKind? HeavyPart = null);

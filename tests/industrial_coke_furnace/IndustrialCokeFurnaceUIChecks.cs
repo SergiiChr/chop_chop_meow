@@ -9,6 +9,7 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunCokeFurnaceUIChecks() {
+        await TestClean(CheckHoldingSpaceFillsTheGaugeAndReleasingInGreenPoursOneBeam);
         await TestClean(CheckTheFurnaceShowsTheWarningBeforeAJobAndLetsThePlayerRefill);
     }
 
@@ -29,10 +30,32 @@ public partial class Game {
         await Click("operate_coke_furnace");
         await Until(() => world.Find(furnace.Id) is { Casting: { Phase: CastingPhase.Refilling, Worker: false }, Progress: > 0 },
             "the window receiving the player's refill progress", 4);
-        await Until(() => world.Find(furnace.Id)?.Casting is { Phase: CastingPhase.Melting },
-            "the window showing the charge has started melting", 5);
+        await Until(() => world.Find(furnace.Id)?.Casting is { Phase: CastingPhase.Heating },
+            "the window showing the pot has started heating", 5);
         await CloseWithEsc();
         RemoveThings(Hosted, t => t == furnace);
+        await WarpAndWait(home);
+    }
+
+    private async Task CheckHoldingSpaceFillsTheGaugeAndReleasingInGreenPoursOneBeam() {
+        var home = world.Player;
+        var furnace = Furnace(Hosted, CastingOutcome.Spill);
+        furnace.PotBars = 12;
+        furnace.Heat = World.SteelHeat;
+        furnace.MeltSeconds = 2;
+        furnace.CokeSeconds = 60;
+        furnace.Casting = new(CastingPhase.Molten);
+        await WarpAndWait(IndustrialCokeFurnace.Stand(furnace, CastingAction.Pour));
+        await ClickOn(furnace);
+        await Until(() => OnPage("pour_gauge") is Godot.Range { Visible: true }, "the pour gauge", 3);
+        await Holding(Key.Space, () => Until(() => OnPage("pour_gauge") is Godot.Range { Value: >= IndustrialCokeFurnace.GreenStart and <= IndustrialCokeFurnace.GreenEnd },
+            "the fill reaching the green zone", 5));
+        await Until(() => world.ThingsOf(ThingKind.SteelBeam).Count == 1 && world.Find(furnace.Id)?.PotBars == 6,
+            "one Steel beam and six bars left in the pot", 4);
+        Require(furnace.PotBars == 6 && furnace.Inventory["steel_waste"] == 0,
+            "The host should use the player's release time and keep the rest of the pot.");
+        await CloseWithEsc();
+        RemoveThings(Hosted, t => t == furnace || t.Kind == ThingKind.SteelBeam && t.Pos == IndustrialCokeFurnace.MoldAt(furnace));
         await WarpAndWait(home);
     }
 }

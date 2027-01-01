@@ -13,7 +13,7 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
 
     public override void _Ready() {
         // The waiting worker is already beside the mold when a spill reaches the ground.
-        var at = mode is "spill" or "skilled" ? Terrain.Spawn - SpillCenter - new Vector2(.7f, .06f) : Terrain.Spawn + new Vector2(0, -3);
+        var at = mode is "spill" or "skilled" ? Terrain.Spawn - SpillCenter - new Vector2(.78f, -.35f) : Terrain.Spawn + new Vector2(0, -3);
         world.S.Time = world.Data.DaySeconds * .14f;
         world.S.Things.RemoveAll(t => t.Kind != ThingKind.Water && !t.IsPage && t.Pos.DistanceSquaredTo(at) < 64);
         world.S.Workers.Clear();
@@ -26,13 +26,13 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
         world.Player = mode switch {
             "player" or "remelt" => Stand(furnace, CastingAction.Refill),
             "carry-player" => MoldAt(furnace) + new Vector2(-1.8f, .9f),
-            "spill" or "skilled" => furnace.ToWorld(SpillCenter) + Vector2.Down * .87f,
+            "spill" or "skilled" => furnace.ToWorld(SpillCenter + new Vector2(.99f, .38f)),
             _ => at + new Vector2(-2.4f, 2.4f)
         };
         var pattern = world.CokeFurnace.Pattern(furnace);
-        furnace.Inventory.Add(SteelBar, pattern.SteelBars);
+        furnace.Inventory.Add(SteelBar, mode is "spill" or "skilled" or "player" ? 13 : pattern.SteelBars);
         if (mode == "production") StageCokeProduction();
-        else furnace.Inventory.Add(BeehiveCokeOven.Coke, pattern.Coke * (mode == "remelt" ? 2 : 1));
+        else furnace.Inventory.Add(BeehiveCokeOven.Coke, 1);
         if (mode is not ("player" or "remelt")) {
             operatorWorker = AddWorker("Rowan", Stand(furnace, CastingAction.Refill), mode == "skilled" ? WorkerTier.Skilled : WorkerTier.Base);
             world.S.Milestones.Add("assigned");
@@ -64,7 +64,11 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
     public override void _Process(double delta) {
         if (mode == "remelt" && furnace.Casting is { Phase: CastingPhase.Molten } && lastPour != furnace.BatchNumber) {
             lastPour = furnace.BatchNumber;
-            panel.Player.OperateCokeFurnace(furnace, CastingAction.Pour);
+            panel.Player.HoldTap(true);
+        }
+        if (mode == "remelt" && furnace.Casting is { Phase: CastingPhase.Pouring, StopAt: 0 }
+            && furnace.Progress >= (startedRemelt ? (GreenStart + GreenEnd) / 2 : .34f)) {
+            panel.Player.HoldTap(false);
         }
         if (mode == "remelt" && !startedRemelt && furnace.Casting is { Phase: CastingPhase.Defective }) {
             startedRemelt = true;
