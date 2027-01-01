@@ -195,9 +195,11 @@ internal sealed class CastingMotion {
         // The lower flange leaves the bed first. The casting levels out on the lowered wall.
         float slide = Mathf.SmoothStep(SlideOut, .68f, tip);
         float flat = Mathf.SmoothStep(.42f, .57f, tip);
-        float at = Mathf.Lerp(prop.Mold.Position.Z - MoldSurface.Y * tilt.Y.Z, OutputCenter.Y, slide);
-        float height = Mathf.Lerp(prop.Mold.Position.Y - (MoldSurface.Y - MoldHinge.Y * Mathf.SmoothStep(.23f, .38f, tip)) * tilt.Y.Y, MoldHinge.Y, flat)
-            - .052f * Mathf.SmoothStep(.54f, .68f, tip);
+        var foot = prop.Mold.Transform * (Vector3.Down * MoldSurface.Y);
+        float lift = MoldHinge.Y * Mathf.SmoothStep(.23f, .38f, tip);
+        float at = Mathf.Lerp(foot.Z, OutputCenter.Y, slide);
+        float height = Mathf.Lerp(foot.Y + lift * tilt.Y.Y, MoldHinge.Y, flat)
+            - MoldHinge.Y * Mathf.SmoothStep(.54f, .68f, tip);
         return new Transform3D(new Basis(Vector3.Right, angle * (1 - flat)), new Vector3(0, height, at));
     }
 
@@ -214,15 +216,17 @@ internal sealed class CastingMotion {
         }
         if (prop.Defective.Visible) {
             prop.Defective.Transform = tip == 1 ? prop.ReturnTray.Transform : support;
+            // The fracture opens at the height the pour reached. A short casting cannot grow while cooling.
+            float fill = Mathf.SmoothStep(0, 1, fraction);
+            float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, fill);
+            float scale = Mathf.Lerp(.028f, 1, fill) * 1.46f;
+            float y = Mathf.Lerp(top - .193f * scale, .018f, split);
             for (int i = 0; i < 2; i++) {
                 float feed = remelt - .15f * i;
                 float center = Mathf.SmoothStep(.44f, .55f, feed);
                 float enter = .36f * Mathf.SmoothStep(.43f, .51f, feed) + 1.04f * Mathf.SmoothStep(.51f, .63f, feed);
                 int side = 2 * i - 1;
                 var piece = prop.Halves[i];
-                float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, Mathf.SmoothStep(0, 1, fraction));
-                float scale = Mathf.Lerp(Mathf.Max(.05f, (top - SteelFlow.Bed) / .19f), 1.46f, split);
-                float y = Mathf.Lerp(top - .181f * scale, .018f, split);
                 piece.Scale = new Vector3(fraction * Mathf.Lerp(1.14f, 1, split), scale, 1);
                 piece.Position = new Vector3(Mathf.Lerp(side * .80f * fraction, 0, center), y, -enter);
                 piece.Rotation = new(0, side * .022f * split * (1 - center), side * .023f * split * (1 - center));

@@ -486,6 +486,7 @@ internal static class IndustrialCokeFurnaceChecks {
                     prop.Motion.Show(prop, furnace, 6, 1f / 60, true);
                     Require(!prop.Flow.Steel.Visible && prop.CastingSteel.EmissionEnergyMultiplier == 0 && casting.Visible,
                         "The entire casting must be cold before it moves.");
+                    if (hold < 2) Require(prop.Halves[0].Scale.Y < 1, "The short casting should keep its shallow section after cooling.");
                     var pin = prop.MoldLever.Transform * IndustrialCokeFurnaceProp.LinkPin;
                     Require(pin.IsEqualApprox(prop.MoldLink.Position) && prop.MoldLever.Basis.IsEqualApprox(prop.Mold.Basis),
                         "The operator's lever and mold must turn together without detaching from the link.");
