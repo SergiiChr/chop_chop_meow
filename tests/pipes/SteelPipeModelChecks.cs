@@ -9,6 +9,7 @@ public static class SteelPipeModelChecks {
         Test(CheckStraightAndTeeMeetWithAnOpenBore);
         Test(CheckClosedTeeSideHasNoPort);
         Test(CheckElbowHasOnlyTwoOpenArms);
+        Test(CheckInsulationThickensThePipeAndLeavesTheEndsOpen);
     }
 
     private static void CheckStraightAndTeeMeetWithAnOpenBore() {
@@ -29,6 +30,28 @@ public static class SteelPipeModelChecks {
             Require(!teeFaces.Chunk(3).Any(face => face.All(p => Mathf.IsEqualApprox(p.X, .5f)))
                 && !straightFaces.Chunk(3).Any(face => face.All(p => Mathf.IsEqualApprox(p.X, -.5f))),
                 "No face may close a joined end.");
+        } finally { parent.Free(); }
+    }
+
+    private static void CheckInsulationThickensThePipeAndLeavesTheEndsOpen() {
+        const int east = 1, south = 4, west = 16, north = 64;
+        var parent = new Node3D();
+        try {
+            foreach (int ports in new[] { east | west, east | south, east | south | west, east | south | west | north }) {
+                var bare = SteelPipeShape.Build(parent, ports, east);
+                var wrapped = SteelPipeShape.Build(parent, ports, east, insulated: true);
+                var bounds = wrapped.Mesh.GetAabb();
+                Require(bounds.Size.Y > 2 * bare.Mesh.GetAabb().Size.Y, "Insulation must visibly thicken each pipe shape.");
+                var pick = SteelPipeShape.ArmBounds(Vector2I.Right, east, east, insulated: true);
+                Require(Mathf.IsEqualApprox(pick.End.Y, bounds.End.Y), "The top of the wrapped pipe must be selectable.");
+                var rim = bare.Mesh.GetFaces().Where(p => p.X == SteelPipeShape.JoinedEnd);
+                var ends = wrapped.Mesh.GetFaces().Where(p => p.X == SteelPipeShape.JoinedEnd);
+                Require(rim.Distinct().Count() == 16 && rim.ToHashSet().SetEquals(ends),
+                    "The wrapping must stop before the joint and leave the steel wall and bore unchanged.");
+                var loose = SteelPipeShape.Build(parent, ports, insulated: true);
+                int count = ModelSteps.Triangles(loose);
+                Require(count <= (ports == (east | west) ? 1000 : 2500), $"Wrapped pipe with ports {ports} uses {count} triangles.");
+            }
         } finally { parent.Free(); }
     }
 

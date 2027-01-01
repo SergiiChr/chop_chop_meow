@@ -959,11 +959,23 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.Backpack.Add(Inventory.Coins, 100);
         world.S.Backpack.Add("nettle_rope", 1);
         world.S.Backpack.Add("steel_pipe", 4);
-        for (int i = 0; i < 2; i++) world.Construction.Build(ThingKind.SteelPiping, at + Vector2I.Down * 2 + Vector2I.Right * i);
+        var line = at + Vector2I.Down * 2;
+        for (int i = 0; i < 2; i++) world.Construction.Build(ThingKind.SteelPiping, line + Vector2I.Right * i);
+        bool underground = Launch.Has("--cave-map");
+        if (underground) {
+            world.S.Backpack.Add("steel_pipe", 2);
+            world.S.Backpack.Add("pipe_insulation", 5);
+            world.Construction.Build(ThingKind.InsulatedPipe, line);
+            world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left, pipeShape: PipeShape.Tee);
+            world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left * 2, pipeShape: PipeShape.Elbow);
+            world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left + Vector2I.Down, Mathf.Pi / 2);
+            world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left * 2 + Vector2I.Down, Mathf.Pi / 2);
+        }
         world.Tick(.02f);
-        view.Zoom = Launch.Number("--zoom", 1.35f);
+        view.Zoom = Launch.Number("--zoom", underground ? 3 : 1.35f);
         view.CameraPitch = Launch.Number("--camera-pitch", 43);
-        view.CameraOn = at;
+        view.CameraTurn = Launch.Number("--camera-turn", 0);
+        view.CameraOn = underground ? (Vector2)line + new Vector2(-.25f, 1.15f) : view.Zoom > 1.5f ? farm.Pos : at;
         if (Launch.Has("--panel")) panel.Select(farm);
         else if (Launch.Has("--bench")) panel.Select(bench);
         else if (Launch.Has("--trade")) panel.Select(post);

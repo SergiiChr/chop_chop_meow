@@ -11,6 +11,7 @@ internal static class SteelPipeShape {
     private const int EastWest = East | West, NorthSouth = North | South;
     internal const float CenterHeight = .065f, OuterRadius = .047f;
     private const float InnerRadius = .033f;
+    private const float Padding = .119f, Rope = .131f;
     private const float LooseEnd = .45f;
     internal const float JoinedEnd = .5f;
     internal const float LooseLength = LooseEnd * 2;
@@ -18,9 +19,10 @@ internal static class SteelPipeShape {
     private static readonly Color Steel = new("8e9fa8"), Inside = new("566872");
     private static readonly Vector3 Center = Vector3.Up * CenterHeight;
     private static readonly Vector3[] Directions = [Vector3.Right, Vector3.Back, Vector3.Left, Vector3.Forward];
-    private static readonly Vector2[] Circle = Ring(Sides);
+    private static readonly Vector2[] Circle = Ring(Sides), ClothRing = Ring(10);
     private static readonly Dictionary<(int Ports, int Links, bool Insulated), ArrayMesh> Tiles = new();
     public static readonly StandardMaterial3D Finish = Vertex(Surface.Metal, .52f, .47f);
+    public static readonly StandardMaterial3D Insulation = Vertex(Surface.Cloth, .9f);
     private static ArrayMesh? loose, heap, continuation;
     public static Mesh Loose => loose ??= Straight(LooseEnd, LooseEnd, Circle, interior: true);
     public static Mesh Heap => heap ??= Straight(LooseEnd, LooseEnd, Ring(6), interior: false);
@@ -29,7 +31,7 @@ internal static class SteelPipeShape {
     private readonly record struct VertexAt(Vector3 Position, Vector3 Normal);
 
     public static MeshInstance3D Build(Node3D parent, int ports = EastWest, int links = 0, bool insulated = false) {
-        var pipe = Add(parent, Loose, Finish, Vector3.Zero);
+        var pipe = Add(parent, Loose, insulated ? Insulation : Finish, Vector3.Zero);
         SetConnections(pipe, ports, links, insulated);
         return pipe;
     }
@@ -57,9 +59,10 @@ internal static class SteelPipeShape {
     }
 
     /// <summary>Bounds for one tube from the middle of its tile to the open end.</summary>
-    internal static Aabb ArmBounds(Vector2I offset, int port, int links) {
+    internal static Aabb ArmBounds(Vector2I offset, int port, int links, bool insulated) {
         var end = new Vector3(offset.X, 0, offset.Y) * End(links, port);
-        var radius = new Vector3(offset.X == 0 ? OuterRadius : 0, OuterRadius, offset.Y == 0 ? OuterRadius : 0);
+        float reach = insulated ? Rope : OuterRadius;
+        var radius = new Vector3(offset.X == 0 ? reach : 0, reach, offset.Y == 0 ? reach : 0);
         var start = end.Min(Vector3.Zero) - radius;
         return new Aabb(Center + start, end.Max(Vector3.Zero) + radius - start);
     }
@@ -73,7 +76,7 @@ internal static class SteelPipeShape {
         if (interior) Wall(InnerRadius, Inside, -1);
         if (from == LooseEnd) Lip(s, Vector3.Left, from, ring);
         if (to == LooseEnd) Lip(s, Vector3.Right, to, ring);
-        if (insulated) Wrap(s, EastWest);
+        if (insulated) Wrap(s, Vector3.Right, -.403f, .403f, 4);
         return s.Commit();
 
         void Wall(float radius, Color color, int facing) {
@@ -92,10 +95,12 @@ internal static class SteelPipeShape {
         var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
         Wall(OuterRadius, Steel, 1);
         Wall(InnerRadius, Inside, -1);
-        if (insulated) Wrap(s, ports);
+
         for (int i = 0; i < Directions.Length; i++) {
             int bit = 1 << (2 * i);
-            if ((ports & bit) != 0 && (links & bit) == 0) Lip(s, Directions[i], LooseEnd, Circle);
+            if ((ports & bit) == 0) continue;
+            if (insulated) Wrap(s, Directions[i], .11f, .403f, 1);
+            if ((links & bit) == 0) Lip(s, Directions[i], LooseEnd, Circle);
         }
         return s.Commit();
 
@@ -128,27 +133,57 @@ internal static class SteelPipeShape {
         }
     }
 
-    /// <summary>Two Nettle rope ties hold a padded sleeve clear of each joint and open end.</summary>
-    private static void Wrap(SurfaceTool s, int ports) {
-        for (int i = 0; i < Directions.Length; i++) {
-            if ((ports & 1 << (2 * i)) == 0) continue;
-            var along = Directions[i];
-            var across = along.Cross(Vector3.Up);
-            Band(.078f, .102f, OuterRadius, .07f, "dfc194");
-            Band(.102f, .133f, .07f, .074f, "71834d");
-            Band(.133f, .334f, .074f, .074f, "ffe3ac");
-            Band(.334f, .365f, .074f, .07f, "71834d");
-            Band(.365f, .396f, .07f, OuterRadius, "dfc194");
+    /// <summary>A continuous spiral of padded cloth secured with two Nettle rope ties at each end.</summary>
+    private static void Wrap(SurfaceTool s, Vector3 along, float start, float end, int turns) {
+        var across = along.Cross(Vector3.Up);
+        float cuff = turns > 1 ? .104f : .068f;
+        float pitch = (end - start - 2 * cuff) / turns;
+        Cuff(start, 1);
+        Cuff(end, -1);
 
-            void Band(float start, float end, float near, float far, string tint) {
-                s.SetColor(new Color(tint));
-                for (int j = 0; j < Circle.Length; j++) {
-                    var a = Around(across, Circle[j]);
-                    var b = Around(across, Circle[(j + 1) % Circle.Length]);
-                    VertexAt Point(float length, float radius, Vector3 normal) =>
-                        new(Center + along * length + normal * radius, normal);
-                    Quad(s, Point(start, near, a), Point(end, far, a), Point(end, far, b), Point(start, near, b));
-                }
+        // Start underneath the pipe. Each turn ends one pitch further along, where the next turn starts.
+        for (int i = 0; i < turns; i++) {
+            float at = start + cuff + i * pitch;
+            float width = i == 0 ? 0 : pitch;
+            float fold = at - width * .26f, foldRise = i == 0 ? pitch * .74f : pitch;
+            float seam = at - width * .12f, seamRise = i == 0 ? pitch * .88f : pitch;
+            Band(at - width, Padding, width, fold, Padding, foldRise, "ffe2b4");
+            Band(fold, Padding, foldRise, seam, .103f, seamRise, "c3874b");
+            Band(seam, .103f, seamRise, at, Padding, pitch, "85512c");
+        }
+        float last = end - cuff;
+        Band(last - pitch, Padding, pitch, last, Padding, 0, "ffe2b4");
+
+        void Cuff(float at, float sign) {
+            float d = cuff * sign;
+            Band(at, OuterRadius, 0, at, .099f, 0, "e1af72");
+            Band(at, .099f, 0, at + d * .19f, Padding, 0, "fff4cd");
+            Band(at + d * .19f, Padding, 0, at + d * .41f, .111f, 0, "ddad74");
+            for (int i = 0; i < 2; i++) {
+                float tie = at + d * (.41f + i * .24f);
+                Band(tie, .111f, 0, tie + d * .08f, Rope, 0, "344623");
+                Band(tie + d * .08f, Rope, 0, tie + d * .18f, Rope, 0, "819448");
+                Band(tie + d * .18f, Rope, 0, tie + d * .24f, .111f, 0, "485c2d");
+            }
+            Band(at + d * .89f, .111f, 0, at + d, Padding, 0, "e0ba7e");
+        }
+
+        void Band(float x, float r, float tilt, float next, float nextR, float nextTilt, string tint) {
+            s.SetColor(new Color(tint));
+            float slope = (r - nextR) * MathF.Sign(next - x + .5f * (nextTilt - tilt));
+            for (int j = 0; j < ClothRing.Length; j++) {
+                var a = -Around(across, ClothRing[j]);
+                var b = -Around(across, ClothRing[(j + 1) % ClothRing.Length]);
+                Quad(s, Point(a, j, false), Point(a, j, true), Point(b, j + 1, true), Point(b, j + 1, false));
+            }
+
+            VertexAt Point(Vector3 radial, int j, bool far) {
+                float fraction = (float)j / ClothRing.Length;
+                float from = x + tilt * fraction, to = next + nextTilt * fraction;
+                var point = Center + along * (far ? to : from) + radial * (far ? nextR : r);
+                var normal = r == nextR ? radial : next == x && tilt == nextTilt ? along * (x == start ? -1 : 1)
+                    : (radial * MathF.Abs(to - from) + along * slope).Normalized();
+                return new(point, normal);
             }
         }
     }

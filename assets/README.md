@@ -176,6 +176,7 @@ Models are assembled from code-built or baked Godot meshes.
     six-sided collar, none with a handle), steel and tin sheets (three in a loose stack, the top one with its near
     corner bent up), the open tin can with its ribs and bent-up lid, the two sealed cans with their paper labels, the tied sheaves of grass and wheat, the flour sack tied with a
     ribbon, the open sacks of fertilizer, wheat seeds and cotton seeds, cotton bolls, folded cloth, rolled pipe insulation, dough on a floured board, and coins.
+    The cotton boll has four tufts in a split dry husk. The icon adds a clipped stem, ribs on the husk and smaller tufts.
   - The open glass jar shares its translucent material across the icon, heap and glassblowing pose.
     The heap uses a lighter mesh with the same proportions and open rim.
     The mesh comes from NVIDIA SimReady via Patch. See [glass jar credits](models/glass_jar/README.md)
@@ -292,17 +293,20 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).
-- `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants, ripe wheat and cotton with white bolls. Leaves are tapered and two-sided, stems are triangular and grain heads are shaped. A plot uses one crop mesh for its current stage.
+- `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants, ripe wheat and cotton with white bolls. Wheat has tapered leaves, triangular stems and shaped grain heads. A plot uses one crop mesh for its current stage.
   Dead crops have short, wilted leaves. Spoiled wheat droops with dark heads.
   Uprooted crops lie sideways on churned soil. A separate trail of split hoofprints follows the boar's approach and remains through the next morning.
   `FarmSoil` darkens irregular patches on the pad or rows as the plot fills with water, retaining the soil scan.
+- `CottonShape` builds sixteen branched plants on the soil ridges. On ripe plants, each branch and the crown carry an open boll.
+  The four quarters of [cotton.svg](models/cotton.svg) supply a veined leaf, a leafy twig, a white tuft and a pointed husk.
+  The leaves fold along their midribs and four cupped tufts form each boll.
 - `MineShape` builds a portal frame, a tapered entrance, the recessed rock walls and floor, and the fractured rock face.
   The mine uses the cave rock scan and an uneven rim. `MinePassageView` reveals rock in place as the face advances.
   Crossing the mouth switches to the underground view and lights the opening with `CaveMouthLight`, shared with the utility tunnel.
 - `MineRockShape` — a continuous single-mesh outcrop at the cave mouth. Its rear is embedded beneath the mountain triangles sampled by `MountainShape`. The middle cliff columns are removed, and the mountain triangles are clipped around the tunnel to leave its interior clear.
 - `CrateShape` — shared hollow shipping-crate body and lid meshes: chamfered slats with real gaps, end handholds, fitted corner battens, nail heads, floor planks and two low runners. Each crate has its own rear lid hinge and lifting body transform.
 - `SignpostShape` — the market post's shared fitted signboard, mounted blackboard, pallet, rounded sheet-metal mailbox and separate order flag. Two decorative storage crates reuse `CrateShape`. The chalkboard uses a static generic price label, without live market values. The mailbox flag animates with the order state. The picking volume covers the board and storage.
-- `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost. Insulated sections show padding and ties along the arms of each shape.
+- `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost. Insulated sections have thick overlapping turns of cloth with two raised Nettle rope ties at each end. The wrapping stops short of the exposed steel joints.
   Straight, tee, cross and elbow pieces meet side to side at the tile edge, with matching walls and bore.
   Storage piles show lighter tubes in stacked rows. [Plumbing design reference](../docs/art/plumbing-reference.webp).
 - `PipeExcavations` — the uneven cut through the turf above a burst pipe. The banks and loose clods beside the opening use the farm's soil scan.

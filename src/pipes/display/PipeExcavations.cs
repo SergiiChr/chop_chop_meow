@@ -80,7 +80,8 @@ internal sealed class PipeExcavations(Node3D surfaceLayer, SubViewport undergrou
             float width = 1 - (1 - open) * (1 - open) * (1 - open);
             site.Opening.Scale = site.Ground.Scale = new Vector3(width, open, width);
             site.Pipes.Visible = open >= PipeShowsAt;
-            site.Pipe.MaterialOverride = world.SteelPipes.StageOf(index) == SteelPipes.RepairStage.Backfilling ? SteelPipeShape.Finish : Burst;
+            var finish = insulated ? SteelPipeShape.Insulation : SteelPipeShape.Finish;
+            site.Pipe.MaterialOverride = world.SteelPipes.StageOf(index) == SteelPipes.RepairStage.Backfilling ? finish : Burst;
             if (site.Pipes.Visible) for (int i = 0; i < site.Adjacent.Length; i++) {
                 var (offset, port, _) = SteelPipes.Sides[i];
                 var (join, tube) = site.Adjacent[i];

@@ -562,7 +562,8 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/StairSteps.cs` | A pose's boots fitted onto the cabin's steps |
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
-| `src/farms/display/FarmShape.cs` | Tilled soil, wheat, cotton, damaged crop remains, churned soil and hoofprints |
+| `src/farms/display/FarmShape.cs` | Tilled soil, wheat, crop mesh cache, damaged crop remains, churned soil and hoofprints |
+| `src/farms/display/CottonShape.cs` | Cotton shoots, leafy plants and ripe plants with open bolls |
 | `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine portal and outcrop |
 | `src/mines/display/MinePassageView.cs` | The walkable mine, its moving rock face and the overhead cutaway |

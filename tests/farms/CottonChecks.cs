@@ -67,9 +67,14 @@ internal static class CottonChecks {
             prop.ShowCrop(world.Farms.CropLook(farm));
             prop.Plumbing!.Show(true);
             prop.Plumbing.Water(true, .5f);
-            Require(prop.Crop.Mesh != FarmShape.Field(Farms.RipeLook, farm.Id % 3), "ripe cotton should have its own plants");
+            Require(prop.Crop.Mesh != FarmShape.Field(Farms.RipeLook, farm.Id % 3) && prop.Crop.MaterialOverride == CottonShape.Foliage,
+                "ripe cotton should show its own leaves and open bolls");
             int triangles = ModelSteps.Triangles(prop.Root);
             Require(triangles <= 2500, $"a fitted cotton plot with its sprinklers running should fit in 2,500 triangles, got {triangles}");
+            prop.ShowCrop(Farms.RipeLook);
+            Require(prop.Crop.MaterialOverride == FarmShape.Foliage, "wheat planted after cotton must get its own leaves back");
+            using var boll = ItemShape.Build("cotton");
+            Require(boll.GetFaces().Length / 3 <= 1000, "the harvested cotton boll should fit the item model ceiling");
         } finally { prop.Root.Free(); }
     }
 

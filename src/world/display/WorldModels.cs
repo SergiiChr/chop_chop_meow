@@ -241,6 +241,7 @@ public sealed class FarmProp(int variant) : Prop {
             Rows.Mesh = look == Farms.UprootedLook ? FarmShape.ChurnedSoil : FarmShape.Soil;
         cropLook = look;
         Rows.Visible = look > 0;
+        Crop.MaterialOverride = FarmShape.FieldMaterial(look);
         Crop.Mesh = look > 1 ? FarmShape.Field(look, variant) : null;
     }
 
@@ -309,7 +310,7 @@ public static class WorldModels {
                 if (prop is FarmProp farm) {
                     farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
                     var fieldLooks = new Node3D();
-                    for (int look = 2; look <= Farms.RipeCotton; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    for (int look = 2; look <= Farms.RipeCotton; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.FieldMaterial(look), Vector3.Zero);
                     if (id == 0) {
                         Add(fieldLooks, FarmShape.ChurnedSoil, FarmShape.Earth, Vector3.Zero);
                         Add(fieldLooks, FarmShape.Hoofprints, FarmShape.Foliage, Vector3.Zero);

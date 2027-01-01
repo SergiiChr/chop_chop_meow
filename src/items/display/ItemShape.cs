@@ -63,7 +63,7 @@ internal static class ItemShape {
         [Farms.OrganicWaste] = new(f => Sheaf(f, 17, .24f, .35f, false, "a98758", "73533d", "be975d"), Plain, .35f, Lay.Loose, .6f),
         ["wheat"] = new(f => Sheaf(f, 7, .62f, .19f, true, "f0d060", "e2c25b", "f5dc7a"), Plain, .6f, Lay.Rows, .7f),
         ["cotton_seeds"] = new(f => Sack(f, "92afb5", "4a747a", null, ("4e362b", "896347"), .8f), Sacking, .36f, Rise: .8f),
-        ["cotton"] = new(Cotton, Plain, .4f, Lay.Loose, .74f),
+        ["cotton"] = new(f => Cotton(f, true), Plain, .4f, Lay.Loose, .74f, Piece: f => Cotton(f, false)),
         ["cloth"] = new(Cloth, Sacking, .52f, Lay.Rows),
         ["pipe_insulation"] = new(PipeInsulation, Sacking, .56f, Lay.Rows, .86f),
         ["wheat_seeds"] = new(Seeds, Sacking, .36f, Rise: .8f),
@@ -637,19 +637,49 @@ internal static class ItemShape {
         ], 10);
     }
 
-    private static void Cotton(List<Face> faces) {
-        for (int i = 0; i < 4; i++) {
+    /// <summary>Four tufts of cotton spilling out of the open, dried husk.</summary>
+    private static void Cotton(List<Face> cotton, bool detailed) {
+        var faces = new List<Face>();
+        Ring[] tuft = detailed ? [
+            (0, -.16f, "ac805a"), (.087f, -.124f, "b59679"), (.136f, -.06f, "ddc4a3"),
+            (.15f, .01f, "f6ecd8"), (.138f, .078f, "fcf4e4"), (.108f, .128f, "fff9ed"),
+            (.064f, .151f, "fffff5"), (0, .16f, "ffffff")
+        ] : [(0, -.16f, "ad815b"), (.145f, -.035f, "e3cba9"), (.125f, .096f, "fff8e6"), (0, .158f, "fffffa")];
+        Lathe(faces, new Transform3D(new Basis(Vector3.Right, .22f), Vector3.Up * .273f), tuft, detailed ? 11 : 6);
+        for (int i = 0; i < 3; i++) {
             float angle = Mathf.Tau / 3 * i + .4f;
             var side = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle));
-            var at = i == 3 ? Vector3.Up * .265f : side * .14f + Vector3.Up * .142f;
-            Lathe(faces, new Transform3D(Basis.Identity, at), [(0, -.125f, "c2aa8b"), (.115f, -.06f, "dfcfb6"),
-                (.135f, .02f, "f6edd9"), (.081f, .103f, "fffae7"), (0, .126f, "fffff2")], 7);
             var across = Vector3.Up.Cross(side);
-            if (i == 3) continue;
-            var tip = side * .294f + Vector3.Up * .166f;
-            foreach (int sign in new[] { -1, 1 })
-                Tri(faces, side * .05f, side * .21f + across * sign * .078f, tip, side, new Color("986331"));
+            var at = side * .128f + Vector3.Up * (.163f + .01f * i);
+            var tilt = new Basis(across, .65f + .09f * i);
+            Lathe(faces, new Transform3D(tilt, at), tuft, detailed ? 11 : 6);
+            if (detailed) {
+                var wisp = new Transform3D(tilt.ScaledLocal(Vector3.One * .53f), at + (side + across) * .073f + Vector3.Up * .069f);
+                Lathe(faces, wisp, tuft, 7);
+            }
+
+            // A curled tip and raised rib along each half of the husk.
+            var middle = side * .193f + Vector3.Up * .04f;
+            var ridge = side * .302f + Vector3.Up * .142f;
+            var tip = side * .359f + Vector3.Up * (.271f + i * .028f);
+            for (int sign = -1; sign <= 1; sign += 2) {
+                var baseEdge = middle + across * (.136f * sign) + Vector3.Up * .034f;
+                var edge = ridge + across * (.096f * sign) - side * .03f + Vector3.Up * .04f;
+                var outward = side + across * (.6f * sign) - Vector3.Up;
+                Tri(faces, Vector3.Zero, middle, baseEdge, outward, new Color("78431f"));
+                Quad(faces, middle, baseEdge, edge, ridge, outward, new Color(sign < 0 ? "9f5226" : "bf7739"));
+                Tri(faces, ridge, edge, tip, outward, new Color("df9f50"));
+                if (detailed) Tri(faces, ridge, edge, tip, -outward, new Color("8e461f"));
+            }
+            if (detailed) Bar(faces, ridge, tip, .012f, 0, 4, new Color("78411e"));
         }
+        if (detailed) {
+            var stem = new Vector3(-.06f, -.107f, .041f);
+            Bar(faces, stem, Vector3.Up * .06f, .021f, .046f, 7, new Color("895325"));
+            Bar(faces, stem, stem + Vector3.Down * .008f, .021f, 0, 7, new Color("dba462"));
+        }
+        var lean = new Basis(new Vector3(-.9f, 0, .38f).Normalized(), .69f);
+        Place(cotton, faces, new Transform3D(lean, Vector3.Zero));
     }
 
     private static void Cloth(List<Face> faces) {

@@ -106,7 +106,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
-| `--showcase --cotton --panel` | Finish an autumn cotton harvest beside a crafting bench, a trading post and two bare pipes. The backpack contains Nettle rope and spare Steel pipes. |
+| `--showcase --cotton --panel` | Finish an autumn cotton harvest beside a crafting bench, a trading post and two bare pipes. The backpack contains Nettle rope and spare Steel pipes. Add `--cave-map` for a comparison of insulated and bare pipe sections or use `--zoom 3` to inspect the cotton plants. |
 | `--showcase --winter-pipes-review winter --cave-map` | Inspect a lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run, or `valve` to inspect a farm with a closed irrigation valve at the end of the burst run. The fixture fits insulation on one run. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
