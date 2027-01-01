@@ -55,8 +55,13 @@ public partial class Game {
             "The timber limit should reveal the Steel support plan before the Metalworking book is read.");
         await KeyStroke(Key.Escape);
         await KeyStroke(Key.Escape);
-        await Click(FindButton(menu, "Metalworking")!);
         var details = menu.GoalDetails;
+        await Click(FindButton(menu, "Steel supports")!);
+        Require(details.FindChild("goal_item_industrial_coke_furnace", true, false) is Button { Disabled: true }
+            && details.FindChild("goal_requirement_industrial_coke_furnace", true, false) is Label { Visible: true, Text: "Read the Metalworking book to unlock the Industrial coke furnace." },
+            "The Steel supports goal should explain the locked furnace plan before the book is read.");
+        await KeyStroke(Key.Escape);
+        await Click(FindButton(menu, "Metalworking")!);
         Require(HasLabel(details, "○  Buy the book") && details.FindChild("schematic_read", true, false) is Label { Visible: false }
             && details.FindChild("schematic_first_step", true, false) is Label { Visible: false },
             "The new Metalworking goal should start with Buy the book.");
@@ -95,6 +100,15 @@ public partial class Game {
         Require(HasLabel(details, "✓  Read the book")
             && details.FindChild("schematic_first_step", true, false) is Label { Visible: true, Text: "○  Build a Beehive coke oven" },
             "The Goal Log should keep the checked reading step and show the first build.");
+        await KeyStroke(Key.Escape);
+        await Click(FindButton(menu, "Steel supports")!);
+        var furnace = details.FindChild("goal_item_industrial_coke_furnace", true, false) as Button;
+        Require(furnace is { Disabled: false } && details.FindChild("goal_requirement_industrial_coke_furnace", true, false) is Label { Visible: false },
+            "The Steel supports goal should enable the furnace badge and hide its requirement after reading.");
+        await Click(furnace!);
+        await Until(() => recipeMap.Visible && recipeMap.Chosen == ThingKind.IndustrialCokeFurnace.Id(),
+            "the furnace badge opening its Recipe map entry", 3);
+        await KeyStroke(Key.Escape);
         await KeyStroke(Key.Escape);
         await KeyStroke(Key.Escape);
         await CheckMetalworkingPlansInRecipeMap(known: true);

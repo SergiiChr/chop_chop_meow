@@ -87,12 +87,9 @@ public partial class GoalLog : VBoxContainer {
     public void ShowDetails(Goal goal) {
         detailTitle.Text = goal.Title;
         Clear(detailItems);
-        foreach (string item in goal.Items) {
-            var icon = Badge(Icons.Of(item), world.Data.Name(item), () => map.OpenAt(item, leaveMenu));
-            icon.Name = $"goal_item_{item}";
-            if (world.Data.HasItem(item)) ItemTooltip.SetPreview(icon, world.Data, item);
-            detailItems.AddChild(icon);
-        }
+        Clear(detailBody);
+        progress.Clear();
+        foreach (string item in goal.Items) AddItemBadge(item);
         // The diary's goal shows the diary, which opens as its badge in the bottom bar does.
         if (goal.Id == GoalId.Diary) {
             var diary = Badge(DiaryPanel.Glyph, "Diary", () => { CloseDetails(); leaveMenu(); openDiary(); });
@@ -105,6 +102,25 @@ public partial class GoalLog : VBoxContainer {
         SetDescription(goal);
         progress.Run();
         Details.Show();
+    }
+
+    private void AddItemBadge(string item) {
+        string name = world.Data.Name(item);
+        var icon = Badge(Icons.Of(item), name, () => map.OpenAt(item, leaveMenu));
+        icon.Name = $"goal_item_{item}";
+        if (world.Data.HasItem(item)) ItemTooltip.SetPreview(icon, world.Data, item);
+        detailItems.AddChild(icon);
+        if (!world.Data.TryBuilding(item, out var kind) || world.Data.Buildings[kind].Schematic is not string book) return;
+
+        var requirement = Style.Text($"Read the {world.Data.Name(book)} to unlock the {name}.", 15, Style.Ink, wrap: true);
+        requirement.Name = $"goal_requirement_{item}";
+        detailBody.AddChild(requirement);
+        icon.AddThemeColorOverride("icon_disabled_color", Style.Unready);
+        progress.Watch(() => world.Construction.PlanKnown(kind), known => {
+            icon.Disabled = !known;
+            icon.MouseDefaultCursorShape = known ? CursorShape.PointingHand : CursorShape.Arrow;
+            requirement.Visible = !known;
+        });
     }
 
     /// <summary>A slot-like button with a picture, which names it when hovered.</summary>
@@ -122,8 +138,6 @@ public partial class GoalLog : VBoxContainer {
     }
 
     private void SetDescription(Goal goal) {
-        Clear(detailBody);
-        progress.Clear();
         if (goal.Schematic is { } schematic) { ShowSchematic(schematic); return; }
         if (goal.Id == GoalId.Mines) {
             foreach (var ore in Cliff.Ores) {
