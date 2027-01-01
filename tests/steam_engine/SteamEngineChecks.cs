@@ -40,11 +40,13 @@ internal static class SteamEngineChecks {
         CastEnginePart(world, furnace, SteamEngines.Flywheel);
         StartAssembly(world, workshop);
         DeliverEngineParts(world, workshop);
+        Require(!world.Reached(SteamEngines.Item), "An engine order should not complete the schematic’s first-build step.");
         FinishAssembly(world, workshop);
         var engines = world.ThingsOf(ThingKind.SteamEngine);
         Require(engines.Count == 1 && engines[0].Pos == workshop.ToWorld(WorkshopSite.Checkout) && workshop.Inventory.Count == 0,
             "The four steps and checkout should spend the real components and leave one finished engine outside.");
         world.Deserialize(world.Serialize());
+        Require(world.Reached(SteamEngines.Item), "The completed first engine should reach the schematic’s first-build step across a save.");
         PickUp(world, world.ThingsOf(ThingKind.SteamEngine)[0]);
         var stock = world.Add(ThingKind.Chest, world.Player + Vector2.Right);
         Require(world.Transfer(world.Backpack, stock.Inventory, SteamEngines.Item, 1) == 1,

@@ -65,8 +65,8 @@ public partial class Game {
         world.SteamEngines.Toggle(workshop);
         var exit = workshop.ToWorld(WorkshopSite.Checkout);
         var engine = await Until(() => world.ThingsOf(ThingKind.SteamEngine).FirstOrDefault(t => t.Pos.DistanceSquaredTo(exit) < .01f),
-            t => t != null && workshop.WorkshopWork == null && world.Near(t),
-            "the guest seeing the engine outside the Workshop and coming within reach", 30);
+            t => t != null && workshop.WorkshopWork == null && world.Reached(SteamEngines.Item) && world.Near(t),
+            "the guest seeing the completed engine and its first-build milestone", 30);
         world.Gather(engine!, 0);
         var home = GD.StrToVar(await Signaled("steam-workshop-return")).AsVector2();
         await Until(() => world.Find(id) == null && world.Player.DistanceTo(home) < .05f && world.Backpack[SteamEngines.Item] == engines + 1,

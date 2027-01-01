@@ -98,7 +98,7 @@ internal sealed class SteamEngines(World world) {
     private void Release(Thing workshop) {
         world.Workshops.Release(workshop, at => {
             world.Add(ThingKind.SteamEngine, at, 1, workshop.Rotation);
-            world.Got(Item);
+            world.S.Milestones.Add(Item);
             world.SayToAll("A Steam engine is ready outside the Workshop.");
             return true;
         });

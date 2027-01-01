@@ -3065,7 +3065,7 @@ For rails, parking, service and other output rules, the product checks its desti
 A refused handoff leaves the assembly available to retry.
 
 The Steam engine project fits the base, cylinder, flywheel and fittings before checkout. The manual Anvil makes the Steel parts and Steel sheets, and the Industrial coke furnace casts the Steam cylinder and Steam flywheel. Both small castings use the current refill, pour, cooling and mold lever cycle and enter the furnace inventory after tipping.
-The player or a Skilled worker assembles the engine after the settlement reads the Steam technology book. The shared assembly page shows the whole build and the receiving shelf. The progression task connects the book's reveal.
+The player or a Skilled worker assembles the engine after the settlement reads the Steam technology book. The shared assembly page shows the whole build and the receiving shelf. Checkout records the first build for the schematic goal. The progression task connects the book's reveal.
 The final engine is a pickup at the end of the apron. A machine with a `SteamEngineSlot` installs or removes the engine from an inventory. It supplies Coal and water when it calls `SteamEngineSlot.Run` on the host. The returned powered time ends when either supply runs out. The slot retains fractional Coal and water charges across ticks and saves.
 The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
 
