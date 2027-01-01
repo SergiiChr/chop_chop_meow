@@ -1,4 +1,6 @@
+using System.Linq;
 using System.Threading.Tasks;
+using Godot;
 using static Checks;
 using static IndustrialCokeFurnaceSteps;
 using static SetupSteps;
@@ -12,7 +14,12 @@ public partial class Game {
         await Signaled("casting-guest-ready");
         var start = guest.Pos;
         float health = guest.Health;
-        var furnace = Furnace(Hosted, CastingOutcome.Spill);
+        // Other scenes leave buildings in the clearing. Allow a full walk around the mold and both sides of the pot.
+        var ground = from radius in Enumerable.Range(4, 50) from turn in Enumerable.Range(0, 16)
+                     select (Terrain.Spawn + Vector2.FromAngle(turn * Mathf.Tau / 16) * radius).Round();
+        var site = ground.First(at => Hosted.Things.All(thing => thing.Pos.DistanceTo(at) > 4.5f)
+            && Enumerable.Range(-3, 7).All(x => Enumerable.Range(-3, 7).All(y => Hosted.CanStand(at + new Vector2(x, y)))));
+        var furnace = Furnace(Hosted, CastingOutcome.Spill, site: site);
         // Start with two pieces on the tray and a hot pot so both walks happen in the connected game.
         furnace.PotBars = 9;
         furnace.CokeSeconds = 60;
@@ -52,7 +59,7 @@ public partial class Game {
                 "the guest picking up the first piece", 5);
             await Until(() => furnace.PotBars == 13 && furnace.Casting?.Phase == CastingPhase.Molten, "the guest remelting the casting", 30);
             await Until(() => OnPage("pour_gauge") is Godot.Range { Visible: true }, "the pour gauge after remelting", 3);
-            await Holding(Godot.Key.Space, async () => {
+            await Holding(Key.Space, async () => {
                 await Until(() => furnace.Casting is { Phase: CastingPhase.Pouring } && furnace.Progress > 0, "the guest walking to the tap and pouring");
                 await Until(() => sounds.Holding(IndustrialCokeFurnace.PourSound), "the guest hearing steel flow");
                 await Until(() => sounds.Heard(IndustrialCokeFurnace.OverflowSound, heard), "the guest hearing steel run over the rim");
