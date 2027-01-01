@@ -2462,10 +2462,9 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-Back up a version 67 save and change only the copy's top-level `Version` to `74`. Existing plots keep their wheat, supplies and progress.
-Test the copy before replacing a slot.
-
-For versions 45 through 58, back up the save and set the copy's top-level `Version` to `74` as well.
+To bring a save from versions 45 through 58, 67, 74 or 75 forward, back it up and set the copy's top-level `Version` to `76`. Existing plots keep their wheat, supplies and progress.
+If `Obtained` lists `steam_engine` and `Milestones` does not, add `steam_engine` to `Milestones` to carry over the first completed engine.
+Keep the oven and mine fields in the copy, and test the copy before replacing the slot.
 Keep exposed mine deposits and their remaining ore as saved.
 On the first two days of winter, check where everyone stands before resuming play. Ice over deep water may still be forming or too thin to stand on.
 In a save from before version 58, the lake starts with all ice holes closed. Keep any ice holes saved by version 58.
