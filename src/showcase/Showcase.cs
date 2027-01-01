@@ -107,6 +107,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         if (Launch.Value("--rain-review") is string rain) { RainReview(rain); return; }
         if (Launch.Value("--tent-review") is string tent) { new TentReview(world, view, panel, ui).Show(tent); return; }
+        if (Launch.Has("--cotton")) { CottonReview(); return; }
         if (Launch.Value("--winter-pipes-review") is string pipes) { new WinterPipeReview(world, view, panel).Show(pipes); return; }
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
@@ -940,6 +941,33 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
 
         static void KeyPress(Key key, bool down) => Input.ParseInputEvent(
             new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = down });
+    }
+
+    /// <summary>Autumn at a cotton plot with a harvest to finish, a bench and two unprotected pipe tiles.</summary>
+    private void CottonReview() {
+        var at = Terrain.TileAt(Terrain.Spawn) + Vector2I.Down * 9;
+        world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Pos.DistanceTo(at) < 20);
+        world.S.Remembered.Clear();
+        world.S.Time = (SeasonCalendar.FirstDayOf(Season.Autumn) - 1 + .22f) * world.Data.DaySeconds;
+        world.Player = at;
+        var farm = world.Add(ThingKind.Farm, at + Vector2I.Left * 4);
+        world.Farms.SetCrop(farm, FarmCrop.Cotton);
+        farm.FarmStage = FarmStage.Ripe;
+        farm.Progress = world.Farms.HarvestSeconds - 2;
+        var bench = world.Add(ThingKind.Bench, at + Vector2I.Right * 2);
+        var post = world.Add(ThingKind.Signpost, at + Vector2I.Up * 3);
+        world.S.Backpack.Add(Inventory.Coins, 100);
+        world.S.Backpack.Add("nettle_rope", 1);
+        world.S.Backpack.Add("steel_pipe", 4);
+        for (int i = 0; i < 2; i++) world.Construction.Build(ThingKind.SteelPiping, at + Vector2I.Down * 2 + Vector2I.Right * i);
+        world.Tick(.02f);
+        view.Zoom = Launch.Number("--zoom", 1.35f);
+        view.CameraPitch = Launch.Number("--camera-pitch", 43);
+        view.CameraOn = at;
+        if (Launch.Has("--panel")) panel.Select(farm);
+        else if (Launch.Has("--bench")) panel.Select(bench);
+        else if (Launch.Has("--trade")) panel.Select(post);
+        else panel.Close();
     }
 
     private void Place() {

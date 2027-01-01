@@ -12,12 +12,15 @@ internal static class FarmShape {
     private static float RowZ(int row) => (row - (Rows - 1) / 2f) * .54f;
 
     private static ArrayMesh? soil, churnedSoil, hoofprints;
-    private static readonly ArrayMesh?[,] fields = new ArrayMesh?[Farms.UprootedLook - 1, 3];
+    private static readonly ArrayMesh?[,] fields = new ArrayMesh?[Farms.RipeCotton - 1, 3];
     public static Mesh Soil => soil ??= BuildSoil();
     public static Mesh ChurnedSoil => churnedSoil ??= BuildChurnedSoil();
     public static Mesh Hoofprints => hoofprints ??= BuildHoofprints();
-    public static Mesh Field(int look, int variant) => fields[look - 2, variant] ??= look < Farms.FirstRemainsLook
-        ? BuildField(look - 2, variant) : BuildRemains((FarmStage)((int)FarmStage.Dead + look - Farms.FirstRemainsLook), variant);
+    public static Mesh Field(int look, int variant) => fields[look - 2, variant] ??= look switch {
+        >= Farms.CottonShoot => CottonField(look, variant),
+        >= Farms.FirstRemainsLook => BuildRemains((FarmStage)((int)FarmStage.Dead + look - Farms.FirstRemainsLook), variant),
+        _ => BuildField(look - 2, variant)
+    };
     public static readonly StandardMaterial3D Earth = ModelKit.Scanned(Scan.Soil, 1);
     // Thin plant leaves are deliberately two-sided; solid stems and grain heads share the same cached material.
     public static readonly StandardMaterial3D Foliage = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
@@ -73,6 +76,47 @@ internal static class FarmShape {
                 }
             }
         return s.Commit();
+    }
+
+    /// <summary>Broad leaves on branching stems, with pale cotton bolls above the leaves at harvest.</summary>
+    private static ArrayMesh CottonField(int look, int variant) {
+        var s = Begin();
+        bool young = look == Farms.CottonShoot, ripe = look == Farms.RipeCotton;
+        for (int row = 0; row < Rows; row += 2)
+            for (int i = 0; i < 6; i++) {
+                int n = row * 6 + i;
+                float turn = variant + n * 2.4f, height = young ? .13f : (ripe ? .68f : .43f) + .07f * Thing.Variation(variant, n);
+                var root = new Vector3((i - 2.5f) * .9f, .078f, RowZ(row + i % 2));
+                var tip = root + Vector3.Up * height + Direction(turn) * (height * .1f);
+                Stem(s, root, tip, ripe ? "956237" : "799747");
+                for (int k = 0; k < (young ? 3 : 7); k++) {
+                    var at = root.Lerp(tip, .26f + k * .1f);
+                    Leaf(s, at, Direction(turn + k * 2.4f), young ? .055f : .12f, young ? .14f : .34f,
+                        young ? .065f : .155f, k % 2 == 0 ? "639342" : "397748");
+                }
+                if (!ripe) continue;
+                CottonBoll(s, tip, turn);
+                for (int side = 0; side < 2; side++) {
+                    var branch = Direction(turn + side * 2.8f);
+                    var end = root.Lerp(tip, .64f + side * .15f) + branch * .235f;
+                    Stem(s, root.Lerp(tip, .4f + side * .15f), end, "956237");
+                    CottonBoll(s, end, turn + side);
+                }
+            }
+        return s.Commit();
+    }
+
+    private static void CottonBoll(SurfaceTool s, Vector3 at, float turn) {
+        var center = at + Vector3.Up * .074f;
+        const int sides = 6;
+        for (int i = 0; i < sides; i++) {
+            var a = Direction(turn + i * Mathf.Tau / sides);
+            var b = Direction(turn + (i + 1) * Mathf.Tau / sides);
+            var first = center + a * .115f;
+            var next = center + b * .115f;
+            Triangle(s, at, first, next, a + b + Vector3.Down, "d4bf9e");
+            Triangle(s, first, next, center + Vector3.Up * .095f, a + b + Vector3.Up, i % 2 == 0 ? "fff9e5" : "ecebe0");
+        }
     }
 
     private static ArrayMesh BuildChurnedSoil() {

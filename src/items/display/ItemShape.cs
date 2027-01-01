@@ -62,6 +62,10 @@ internal static class ItemShape {
         ["grass"] = new(f => Sheaf(f, 20, .5f, .24f, false, "8fae55", "7c9c46", "a3bf63"), Plain, .32f, Rise: .7f),
         [Farms.OrganicWaste] = new(f => Sheaf(f, 17, .24f, .35f, false, "a98758", "73533d", "be975d"), Plain, .35f, Lay.Loose, .6f),
         ["wheat"] = new(f => Sheaf(f, 7, .62f, .19f, true, "f0d060", "e2c25b", "f5dc7a"), Plain, .6f, Lay.Rows, .7f),
+        ["cotton_seeds"] = new(f => Sack(f, "92afb5", "4a747a", null, ("4e362b", "896347"), .8f), Sacking, .36f, Rise: .8f),
+        ["cotton"] = new(Cotton, Plain, .4f, Lay.Loose, .74f),
+        ["cloth"] = new(Cloth, Sacking, .52f, Lay.Rows),
+        ["pipe_insulation"] = new(PipeInsulation, Sacking, .56f, Lay.Rows, .86f),
         ["wheat_seeds"] = new(Seeds, Sacking, .36f, Rise: .8f),
         ["acorn"] = new(Acorn, Plain, .25f, Lay.Loose),
         ["nettle"] = new(f => NettleSprig(f, "tall_a"), Plain, .5f, Lay.Rows, .5f, Piece: f => NettleSprig(f, "small_b", new Basis(Vector3.Right, Mathf.DegToRad(-60))),
@@ -631,6 +635,41 @@ internal static class ItemShape {
             (.105f, .205f, "a26c36"), (.125f, .19f, "725032"), (.12f, .23f, "87603d"), (.093f, .257f, "765233"),
             (.026f, .274f, "67462b"), (.022f, .307f, "66462e"), (0, .318f, "855e3a")
         ], 10);
+    }
+
+    private static void Cotton(List<Face> faces) {
+        for (int i = 0; i < 4; i++) {
+            float angle = Mathf.Tau / 3 * i + .4f;
+            var side = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle));
+            var at = i == 3 ? Vector3.Up * .265f : side * .14f + Vector3.Up * .142f;
+            Lathe(faces, new Transform3D(Basis.Identity, at), [(0, -.125f, "c2aa8b"), (.115f, -.06f, "dfcfb6"),
+                (.135f, .02f, "f6edd9"), (.081f, .103f, "fffae7"), (0, .126f, "fffff2")], 7);
+            var across = Vector3.Up.Cross(side);
+            if (i == 3) continue;
+            var tip = side * .294f + Vector3.Up * .166f;
+            foreach (int sign in new[] { -1, 1 })
+                Tri(faces, side * .05f, side * .21f + across * sign * .078f, tip, side, new Color("986331"));
+        }
+    }
+
+    private static void Cloth(List<Face> faces) {
+        for (int fold = 0; fold < 3; fold++) {
+            var layer = new Transform3D(new Basis(Vector3.Up, .045f * (fold - 1)), new Vector3(0, .034f + .068f * fold, 0));
+            Box(faces, layer, new(.5f, .067f, .38f), new Color(fold == 1 ? "c9bca6" : "f6e9d4"));
+            foreach (int side in new[] { -1, 1 })
+                Box(faces, layer.TranslatedLocal(new Vector3(side * .19f, 0, 0)), new(.028f, .069f, .384f), new Color("478287"));
+        }
+    }
+
+    /// <summary>A padded cloth roll tied at both ends with Nettle rope.</summary>
+    private static void PipeInsulation(List<Face> faces) {
+        var roll = new Transform3D(new Basis(Vector3.Back, Mathf.Pi / 2), Vector3.Up * .14f);
+        Lathe(faces, roll, [(.055f, -.29f, "816747"), (.136f, -.29f, "fff0cc"), (.145f, -.24f, "d5af7e"),
+            (.145f, .24f, "e4c68d"), (.136f, .29f, "d5af7e"), (.055f, .29f, "fff0cc"), (.055f, -.29f, "816747")], 12);
+        foreach (int side in new[] { -1, 1 }) {
+            var tie = roll.TranslatedLocal(Vector3.Up * (side * .173f));
+            Lathe(faces, tie, [(.143f, -.032f, RopeShade), (.157f, -.022f, RopeShade), (.157f, .022f, RopeGreen), (.143f, .032f, RopeShade)], 12);
+        }
     }
 
     /// <summary>A small open bag of wheat seeds with a few spilt in front of it.</summary>

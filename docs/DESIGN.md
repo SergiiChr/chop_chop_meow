@@ -224,6 +224,7 @@ Simulation and data:
 | `src/actors/wildlife/owls/display/OwlView.cs`, `src/actors/wildlife/owls/display/OwlModel.cs` | How the owl flies, reaches with its feet and climbs away |
 | `src/actors/wildlife/owls/display/OwlReview.cs` | Exported-game comparison of rat and food counts in a forest and a clearing with the same starting food |
 | `src/farms/Farms.cs` | Sowing, soil water, irrigation valves, growth, harvest and cleanup on farm plots |
+| `src/farms/model/FarmCrop.cs` | The crop selected for a plot |
 | `src/farms/model/FarmStage.cs` | Whether a plot is fallow, growing, ripe or damaged |
 | `src/world/environments/terrain/plants/berries/BerryPlanting.cs` | Berry planting, first fruit and mature harvests |
 | `src/mines/Mines.cs` | Mines: where one is marked and stands at its cliff, supplying and fitting the frame, advancing the face and hauling stone |
@@ -561,7 +562,7 @@ Rendering and sound:
 | `src/buildings/sleep/cabins/display/StairSteps.cs` | A pose's boots fitted onto the cabin's steps |
 | `src/buildings/sleep/cabins/display/DoorKeyView.cs` | The round lock of a cabin's door with its key in it, drawn into a picture for the cabin's page |
 | `src/buildings/sleep/cabins/display/InsideDoorPOV.cs` | What a player inside sees of a wolf forcing the door: a dark cabin with copies of the wolves and the player taken out, in a window that shows it as an old tape ([assets/environment/vhs](../assets/environment/vhs/README.md)) |
-| `src/farms/display/FarmShape.cs` | Tilled soil, wheat, damaged crop remains, churned soil and hoofprints |
+| `src/farms/display/FarmShape.cs` | Tilled soil, wheat, cotton, damaged crop remains, churned soil and hoofprints |
 | `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine portal and outcrop |
 | `src/mines/display/MinePassageView.cs` | The walkable mine, its moving rock face and the overhead cutaway |
@@ -1151,7 +1152,10 @@ Finding loose ore on the ground leaves that goal hidden.
 In the Stairway to heaven review fixture, the Goal Log points out the western rock face and describes building Mountain stairs to the crater.
 The fixture reveals the goal through its own milestone. The settlement's first obtained Sulfur completes it, whether gathered by hand or produced at the quarry.
 
-The first autumn dawn reveals Winter is coming. The goal reads the saved day and the local player's backpack, including contents of carried crates.
+The first autumn dawn reveals Insulate pipes. Its count of protected sections is shared across players.
+The goal is complete while there is at least one pipe tile and every tile is insulated. Laying another bare tile reopens it.
+
+The first autumn dawn also reveals Winter is coming. The goal reads the saved day and the local player's backpack, including contents of carried crates.
 Every item marked canned in the item table contributes what eating it from empty would restore, including the extra hunger from Well fed.
 Dividing by one day of normal hunger drain gives the displayed days covered. The goal is complete while that supply covers at least 30 days.
 Each window calculates the goal from the synchronized clock and its own player's backpack.
@@ -2343,14 +2347,18 @@ Taking out a pipe spills the liquid it held, while the two sides keep theirs.
 Building a link between lines that contain different liquids is refused.
 `SteelPipes.BurstWetPipes` checks for uninsulated pipes holding water during winter before plumbing runs and after it moves liquids.
 A burst spills the section's water, removes its connections and highlights the pipe orange in the underground view. A broken-pipe marker points out the tile underground and at the surface within sight.
-Empty, insulated and jam-filled sections stay intact. The showcase can fit insulation to verify the protected run.
+Empty, insulated and jam-filled sections stay intact.
+The crafting bench weaves two Cotton into one Cloth and combines it with two more Cotton and one Nettle rope for four Pipe insulation.
+The Insulated pipe plan costs one Pipe insulation and one Steel pipe for a new section. An upgrade spends only the insulation.
+An upgrade changes the existing tile in place. It keeps the rotation, connections, liquid, burst and Repair progress.
+A worker must still finish repairing a burst section before it can refill. Taking up a section returns its Steel pipe.
 The bank-side pump supplies the same network when the lake is frozen. Shutting a farm's irrigation valve stops its sprinkler demand, so the line below it can still fill and burst.
 Repair duty uses the damaged pipe's map index as its target. A worker fetches a hammer and digs beside the tile, crouches to fix the exposed section, then backfills the hole.
 A cabin blocks the ground above its pipes, so workers open the ground next to its ladder. The same repair progress drives the excavation and poses on the host, for guests and after loading.
 The excavation follows the ends that match on neighboring tiles. It shows adjoining pipes entering the soil even where a burst has stopped flow between them.
 Backfilling completes the repair and restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
-Save version 67 protects insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
-To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `67` on a disposable copy.
+The save includes insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
+To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `68` on a disposable copy.
 Leave `SteelPipes`, `PipeWater`, `PipeJam`, `LakeIceHoles` and worker jobs as saved. The new fields default to intact, uninsulated pipes and no pipe Repair duties.
 Verify the copy on a headless server before replacing the slot and keep the original backup.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.
@@ -2964,7 +2972,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `67` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `68` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3046,7 +3054,11 @@ stripped sand under gravel.
 
 A farm plot (`farm`, `src/farms/Farms.cs`) is a walkable 6×6 zone that snaps beside piles and other plots.
 The ground dressing clears meadow plants across the square.
-`Farm` in `GameTables` sets what sows it, how many days the wheat grows, how many working days the harvest takes and what it yields.
+`Farm` in `GameTables` defines the seeds and yield for each crop and the growth and harvest times they share.
+`Thing.FarmCrop` selects Wheat or Cotton. The server accepts a change from a nearby player on a fallow plot after the old crop and its seeds have been removed.
+Fertilizer, water, Grass and Organic waste can stay. Farm workers stock the selected seed, including seeds from the plot's own harvest.
+The crop travels with the plot in saves, remembered views and network updates. Save version 68 prevents an older build from turning cotton back into wheat.
+To upgrade a version 67 save, back it up and change only the top-level `Version` to `68` on a copy. Existing plots default to Wheat. Verify the copy before replacing a slot.
 
 `Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
 A fallow plot sows itself from its own inventory outside winter. A plot cleared during winter can hold the next sowing until spring.
@@ -3054,17 +3066,17 @@ The soil water reserve keeps whole liters in the plot's input inventory and any 
 It supplies one day of growth for every 10 L. Hand watering tops up to 10 L, and the Farm panel marks the healthy range of 5–10 L.
 `Weather.RainAt` supplies 1 L per in-game hour of light rain or 10 L per hour of heavy rain to an exposed plot. Rain and sprinklers can raise the reserve to 25 L.
 Above 10 L, the panel says Soaked. Shallow puddles collect in low spots and spread as the reserve rises. Crops keep growing at the usual rate while soaked.
-Growing wheat consumes water from the entire reserve. When nothing grows, excess above 10 L drains at the same rate and ordinary water stays available for the next crop.
+A growing crop consumes water from the entire reserve. When nothing grows, excess above 10 L drains at the same rate and ordinary water stays available for the next crop.
 `Thing.FarmSoakedSeconds` measures one uninterrupted soaking of a living crop. It continues through ripening and resets when the soil is no longer soaked or the crop is gone.
-After a full in-game day, `Farms.Damage` leaves dead growing wheat or spoiled ripe wheat.
+After a full in-game day, `Farms.Damage` kills growing plants or spoils ripe crops.
 `Thing.FarmValveClosed` sets whether the connected sprinklers spray. The player turns the handle in the Farm panel, and a worker on Farm walks to close the valve at 10 L or to open it below 5 L.
 `Thing.Progress` counts growing time, harvest work, or cleanup work. Growing time keeps its subsecond part in `Thing.FarmGrowthFraction`.
-`Farms.CropLook` chooses bare soil, tilled soil, straws, green plants, wheat or damaged remains. Outside direct sight, a plot shows the crop last seen by any player.
+`Farms.CropLook` chooses bare soil, tilled soil, straws, green plants, ripe wheat or cotton, or damaged remains. Outside direct sight, a plot shows the crop last seen by any player.
 
 The player harvests through `World.Gather` and assigned workers through `World.WorkFarm`, both adding to the one progress.
 The yield goes into the plot's `Thing.Output`; nothing moves seed back into the plot's input slots on its own.
 
-- A worker on Farm harvests ripe wheat and clears the remains of damaged crops.
+- A worker on Farm harvests ripe crops and clears the remains of damaged crops.
 - The crew spreads across crop spots in a shuffled order for each plot. They use the same spots while their assignments hold and add work to the plot's shared progress.
 - `Farms.Damage` replaces a living crop with dead, spoiled or uprooted remains and resets the work on the crop. The stage and cleanup progress travel with the plot in saves and network updates.
 - Damaged plots wait for cleanup before sowing again. Cleanup shares the harvest work time and the farm's output, which must have room for all four Organic waste before the remains clear.

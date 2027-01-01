@@ -10,6 +10,7 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunSteelPipeUIChecks() {
+        await TestClean(CheckInsulatedPipePlanUpgradesAndBuilds);
         await TestClean(CheckHeldPipePlanTurnsAndCyclesShapes);
         await TestClean(CheckHotbarPipePlanRemovesAndReusesALaidPipe);
         await TestClean(CheckRemoveSelectorKeepsTheOtherLayer);
@@ -68,6 +69,30 @@ public partial class Game {
         Settle();
     }
 
+    private async Task CheckInsulatedPipePlanUpgradesAndBuilds() {
+        var tiles = SpotsNearby().Select(Terrain.TileAt).Distinct().Where(t => world.Reaches(t) && Uncovered(view.Screen(t, PipeGround.FloorY)))
+            .Take(2).ToArray();
+        LayPipe(Hosted, tiles[0], Mathf.Pi / 2, PipeShape.Elbow);
+        Give(Hosted, "pipe_insulation", 2);
+        Give(Hosted, "steel_pipe");
+        Settle();
+        await KeyStroke(Key.B);
+        await PickUp(Named("build_insulated_pipe")!);
+        await Hover(view.Screen(tiles[1], PipeGround.FloorY));
+        await KeyStroke(Key.T);
+        await Click(view.Screen(tiles[1], PipeGround.FloorY));
+        await Until(() => world.SteelPipes.Insulated(tiles[1]) && world.SteelPipes.ShapeAt(tiles[1]) == PipeShape.Tee
+            && world.Backpack["steel_pipe"] == 0, "laying a new insulated tee", 3);
+        await Click(view.Screen(tiles[0], PipeGround.FloorY));
+        await Until(() => world.SteelPipes.Insulated(tiles[0]) && world.SteelPipes.ShapeAt(tiles[0]) == PipeShape.Elbow
+            && world.Backpack["pipe_insulation"] == 0, "upgrading the elbow with the last Pipe insulation and no spare steel", 3);
+        await Until(() => HasLabel(panel, "Upgrade · Pipe insulation 0/1"), "the open plan showing no pipe insulation left", 2);
+        foreach (var tile in tiles) await RightClick(tile, PipeGround.FloorY);
+        await Until(() => world.Backpack["steel_pipe"] == 2, "both steel pipes coming back", 3);
+        Drop(Hosted, "steel_pipe", 2);
+        await CloseWithEsc();
+    }
+
     private async Task CheckHeldPipePlanTurnsAndCyclesShapes() {
         Give(Hosted, "steel_pipe", 3);
         await KeyStroke(Key.B);
@@ -88,8 +113,10 @@ public partial class Game {
         Require(!cursor.Visible, "Only the buried preview should show while aiming the held pipe plan.");
         await Until(() => HasLabel(modeLabel, "Place steel piping"), "the pipe placement prompts appearing", 2);
         var prompts = modeLabel.FindChildren("*", "Label", true, false).Cast<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text);
-        Require(prompts.SequenceEqual(new[] { "Place steel piping", "LMB", "- build", "RMB", "- remove", "R", "- rotate", "T", "- change type" }),
-            "Pipe placement should show its four inputs in order under the title.");
+        var buttons = modeLabel.FindChildren("*", "TextureRect", true, false).Cast<TextureRect>().Where(icon => icon.IsVisibleInTree()).ToArray();
+        Require(buttons.Length == 2 && buttons[0].FlipH && !buttons[1].FlipH
+            && prompts.SequenceEqual(new[] { "Place steel piping", "- build", "- remove", "R", "- rotate", "T", "- change type" }),
+            "Pipe placement should show left and right mouse icons, rotation and type in order under the title.");
         await KeyStroke(Key.R);
         Require(ghost!.Visible && Mathf.Abs(ghost.Basis.X.Z) > .999f, "R should turn the straight pipe preview a quarter turn.");
         await Hover(hotbar.Buttons[0]);

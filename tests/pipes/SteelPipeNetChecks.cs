@@ -22,6 +22,7 @@ public partial class Game {
 
     private async Task HostSeesTheGuestMoveAPipe(PlayerState guest) {
         var stood = Hosted.Player;
+        Give(guest, "pipe_insulation");
         PumpFully(Hosted, netPipePump!);
         Hosted.Player = stood;
         await Until(() => !Hosted.SteelPipes.Laid(NetPipeSouth) && Hosted.SteelPipes.RotationAt(NetPipeEast) == Mathf.Pi
@@ -29,6 +30,8 @@ public partial class Game {
             "the guest taking up the south pipe and laying it east of the host's pipe", 90);
         Require(world.Backpack["steel_pipe"] == 0 && guest.Backpack["steel_pipe"] == 0,
             "The lifted pipe must go back into the ground without reaching the host's backpack.");
+        await Until(() => Hosted.SteelPipes.Insulated(NetPipeEast) && guest.Backpack["pipe_insulation"] == 0,
+            "the server applying the guest's insulation to the elbow", 8);
         await HostShowsAGuestJamInAPipe();
     }
 
@@ -70,6 +73,9 @@ public partial class Game {
             "the server laying the guest's elbow with a west opening");
         Require(world.SteelPipes.ConnectionMask(NetPipe) == 0b0000_0001,
             "Moving the pipe must move its connection from the south side to the east side.");
+        world.Construction.Build(ThingKind.InsulatedPipe, NetPipeEast);
+        await Until(() => world.SteelPipes.Insulated(NetPipeEast) && world.Backpack["pipe_insulation"] == 0
+            && world.SteelPipes.ShapeAt(NetPipeEast) == PipeShape.Elbow, "the insulated elbow returning to the guest", 6);
         await Until(() => world.PipeReading(NetJam).Liters == 1 && world.PipeLiquid(NetJam) == BerryJam.Liquid,
             "the guest seeing both the level and kind of liquid in the jam pipe", 20);
         Signal("guest-saw-pipe-jam");

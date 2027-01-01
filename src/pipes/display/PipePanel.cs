@@ -30,6 +30,8 @@ public partial class PipePanel(PageTools tools, Vector2I tile) : PagePanel(tools
             WorkerAssignment(job, window => window.Content.AddChild(new JobRow(world, live, window, null, job, Redraw, tile)));
         RedrawOnChange(() => world.SteelPipes.Broken(tile) || HasRepairDuty());
         live.Watch(() => (broken: world.SteelPipes.Broken(tile), insulated: world.SteelPipes.Insulated(tile)), value => {
+            headingTitle.Text = value.insulated ? "Insulated pipe" : "Steel pipe";
+            headingIcon.Texture = Icons.Of(value.insulated ? "insulated_pipe" : "steel_pipe");
             condition.Text = value.broken ? "Burst · Repair needed" : value.insulated ? "Insulated" : "Uninsulated";
             condition.AddThemeColorOverride("font_color", value.broken ? new Color("ffb263") : Style.Rim);
         });

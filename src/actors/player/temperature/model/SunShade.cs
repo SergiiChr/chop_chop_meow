@@ -132,7 +132,7 @@ internal sealed class SunShade(World world) {
     }
 
     private bool CastsBuildingShade(ThingKind kind) => world.Data.Buildings.ContainsKey(kind) && !Construction.IsZone(kind)
-        && kind is not (ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tunnel or ThingKind.Boat);
+        && kind is not (ThingKind.SteelPiping or ThingKind.InsulatedPipe or ThingKind.GravelPath or ThingKind.Tunnel or ThingKind.Boat);
 
     private static bool ShadeStructureReady(Thing thing) => thing.Kind switch {
         ThingKind.Mine => thing.MineStage == MineStage.Open,

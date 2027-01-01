@@ -56,7 +56,7 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
         ThingKind.Mine => "stone",
         ThingKind.SulfurQuarry => SulfurDeposit.Item,
         ThingKind.Packer => at.Packs == "" ? null : at.Packs,
-        ThingKind.Farm => world.Farms.Crop,
+        ThingKind.Farm => world.Farms.Crop(at).Item,
         _ => world.Data.Recipes.TryGetValue(at.Recipe, out var recipe) ? recipe.Output : null
     };
     public override void _Ready() {

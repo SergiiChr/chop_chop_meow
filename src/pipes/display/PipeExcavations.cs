@@ -26,6 +26,7 @@ internal sealed class PipeExcavations(Node3D surfaceLayer, SubViewport undergrou
         public readonly MeshInstance3D Pipe;
         public readonly (Node3D Join, MeshInstance3D Tube)[] Adjacent = new (Node3D, MeshInstance3D)[SteelPipes.Sides.Length];
         public int Ports = -1, Links = -1;
+        public bool Insulated;
 
         public Site(Material cutaway) {
             Opening.MaterialOverride = cutaway;
@@ -64,11 +65,13 @@ internal sealed class PipeExcavations(Node3D surfaceLayer, SubViewport undergrou
                 surfaceLayer.AddChild(site.Opening);
                 sites.Add(index, site);
             }
-            if (site.Ports != ports || site.Links != links) {
+            bool insulated = world.SteelPipes.Insulated(tile);
+            if (site.Ports != ports || site.Links != links || site.Insulated != insulated) {
                 var key = (ports, links);
                 if (!shapes.TryGetValue(key, out var shape)) shapes.Add(key, shape = Dig(ports, links));
                 (site.Opening.Mesh, site.Ground.Mesh, site.Clods.Mesh) = shape;
-                SteelPipeShape.SetConnections(site.Pipe, ports, links);
+                SteelPipeShape.SetConnections(site.Pipe, ports, links, insulated);
+                site.Insulated = insulated;
                 (site.Ports, site.Links) = (ports, links);
             }
             float height = world.WalkingHeight(at);

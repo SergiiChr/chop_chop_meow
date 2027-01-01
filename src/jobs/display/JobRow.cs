@@ -73,7 +73,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
 
     /// <summary>What a job does here: the table's words, with a haul's goods and a mine's crew named for the place.</summary>
     private string Hint(JobKind job) => t == null ? "Brings a hammer and repairs this steel pipe when it has burst." : job switch {
-        JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters wheat with a steel bucket and carries out the harvest and Organic waste.",
+        JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters crops with a steel bucket and carries out the harvest and Organic waste.",
         JobKind.Build when BuildsBoats(job, t) => "Finishes boats in the shed. Starts new boats when the Pier is producing Boat and a berth is free.",
         JobKind.Build when t.Kind == ThingKind.Pier => "Builds the supplied Pier with a hammer, then works on boats in the shed.",
         JobKind.Build when t.Kind == ThingKind.Mine => "Fits the mine frame with a hammer.",

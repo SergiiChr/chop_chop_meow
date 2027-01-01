@@ -19,7 +19,7 @@ internal static class SteelPipeShape {
     private static readonly Vector3 Center = Vector3.Up * CenterHeight;
     private static readonly Vector3[] Directions = [Vector3.Right, Vector3.Back, Vector3.Left, Vector3.Forward];
     private static readonly Vector2[] Circle = Ring(Sides);
-    private static readonly Dictionary<(int Ports, int Links), ArrayMesh> Tiles = new();
+    private static readonly Dictionary<(int Ports, int Links, bool Insulated), ArrayMesh> Tiles = new();
     public static readonly StandardMaterial3D Finish = Vertex(Surface.Metal, .52f, .47f);
     private static ArrayMesh? loose, heap, continuation;
     public static Mesh Loose => loose ??= Straight(LooseEnd, LooseEnd, Circle, interior: true);
@@ -28,9 +28,9 @@ internal static class SteelPipeShape {
 
     private readonly record struct VertexAt(Vector3 Position, Vector3 Normal);
 
-    public static MeshInstance3D Build(Node3D parent, int ports = EastWest, int links = 0) {
+    public static MeshInstance3D Build(Node3D parent, int ports = EastWest, int links = 0, bool insulated = false) {
         var pipe = Add(parent, Loose, Finish, Vector3.Zero);
-        SetConnections(pipe, ports, links);
+        SetConnections(pipe, ports, links, insulated);
         return pipe;
     }
 
@@ -38,18 +38,18 @@ internal static class SteelPipeShape {
     /// Cardinal bits run clockwise from +X toward +Z.
     /// Joined walls meet at the tile boundary, and free ends stop short with their cut edges visible.
     /// </summary>
-    public static void SetConnections(MeshInstance3D pipe, int ports, int links) {
+    public static void SetConnections(MeshInstance3D pipe, int ports, int links, bool insulated = false) {
         ports &= EastWest | NorthSouth;
         links &= ports;
         bool straight = ports is EastWest or NorthSouth;
-        if (straight && links == 0) pipe.Mesh = Loose;
+        if (straight && links == 0 && !insulated) pipe.Mesh = Loose;
         else {
-            if (!Tiles.TryGetValue((ports, links), out var tile)) {
+            if (!Tiles.TryGetValue((ports, links, insulated), out var tile)) {
                 tile = straight
                     ? Straight(End(links, ports == EastWest ? West : South), End(links, ports == EastWest ? East : North),
-                        Circle, interior: true)
-                    : Junction(ports, links);
-                Tiles[(ports, links)] = tile;
+                        Circle, interior: true, insulated)
+                    : Junction(ports, links, insulated);
+                Tiles[(ports, links, insulated)] = tile;
             }
             pipe.Mesh = tile;
         }
@@ -66,13 +66,14 @@ internal static class SteelPipeShape {
 
     private static float End(int links, int port) => (links & port) == 0 ? LooseEnd : JoinedEnd;
 
-    private static ArrayMesh Straight(float from, float to, Vector2[] ring, bool interior) {
+    private static ArrayMesh Straight(float from, float to, Vector2[] ring, bool interior, bool insulated = false) {
         var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
         Wall(OuterRadius, Steel, 1);
         // Piles show the open cut edges with six sides, with the bore wall left out.
         if (interior) Wall(InnerRadius, Inside, -1);
         if (from == LooseEnd) Lip(s, Vector3.Left, from, ring);
         if (to == LooseEnd) Lip(s, Vector3.Right, to, ring);
+        if (insulated) Wrap(s, EastWest);
         return s.Commit();
 
         void Wall(float radius, Color color, int facing) {
@@ -87,10 +88,11 @@ internal static class SteelPipeShape {
     }
 
     /// <summary>Both walls follow the perimeter of each horizontal slice through the intersecting tubes.</summary>
-    private static ArrayMesh Junction(int ports, int links) {
+    private static ArrayMesh Junction(int ports, int links, bool insulated) {
         var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
         Wall(OuterRadius, Steel, 1);
         Wall(InnerRadius, Inside, -1);
+        if (insulated) Wrap(s, ports);
         for (int i = 0; i < Directions.Length; i++) {
             int bit = 1 << (2 * i);
             if ((ports & bit) != 0 && (links & bit) == 0) Lip(s, Directions[i], LooseEnd, Circle);
@@ -121,6 +123,31 @@ internal static class SteelPipeShape {
                         Quad(s, At(top, top.X * radius), At(top, length),
                             At(bottom, length), At(bottom, bottom.X * radius));
                     }
+                }
+            }
+        }
+    }
+
+    /// <summary>Two Nettle rope ties hold a padded sleeve clear of each joint and open end.</summary>
+    private static void Wrap(SurfaceTool s, int ports) {
+        for (int i = 0; i < Directions.Length; i++) {
+            if ((ports & 1 << (2 * i)) == 0) continue;
+            var along = Directions[i];
+            var across = along.Cross(Vector3.Up);
+            Band(.078f, .102f, OuterRadius, .07f, "dfc194");
+            Band(.102f, .133f, .07f, .074f, "71834d");
+            Band(.133f, .334f, .074f, .074f, "ffe3ac");
+            Band(.334f, .365f, .074f, .07f, "71834d");
+            Band(.365f, .396f, .07f, OuterRadius, "dfc194");
+
+            void Band(float start, float end, float near, float far, string tint) {
+                s.SetColor(new Color(tint));
+                for (int j = 0; j < Circle.Length; j++) {
+                    var a = Around(across, Circle[j]);
+                    var b = Around(across, Circle[(j + 1) % Circle.Length]);
+                    VertexAt Point(float length, float radius, Vector3 normal) =>
+                        new(Center + along * length + normal * radius, normal);
+                    Quad(s, Point(start, near, a), Point(end, far, a), Point(end, far, b), Point(start, near, b));
                 }
             }
         }

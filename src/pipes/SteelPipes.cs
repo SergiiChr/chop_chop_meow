@@ -6,6 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>Steel pipe tiles in their own layer under the ground, buildings and paths.</summary>
 public sealed class SteelPipes(World world) {
+    internal static bool IsPlan(ThingKind? kind) => kind is ThingKind.SteelPiping or ThingKind.InsulatedPipe;
     public const double Capacity = 1;
     private const float RepairSeconds = 6;
     internal const float DigSeconds = 1.5f, BackfillSeconds = 1.5f;
@@ -47,6 +48,19 @@ public sealed class SteelPipes(World world) {
 
     /// <summary>The map indices of all tiles with steel pipes.</summary>
     public Dictionary<int, PipeTile>.KeyCollection Tiles => world.S.SteelPipes.Keys;
+
+    private int countedRevision = -1, insulatedCount;
+
+    /// <summary>The Goal Log counts protected sections again only when the network changes.</summary>
+    public int InsulatedCount {
+        get {
+            if (countedRevision == Revision) return insulatedCount;
+            countedRevision = Revision;
+            insulatedCount = 0;
+            foreach (var pipe in world.S.SteelPipes.Values) if (pipe.Insulated) insulatedCount++;
+            return insulatedCount;
+        }
+    }
 
     /// <summary>Whether a pipe is already laid on this tile.</summary>
     public bool Laid(Vector2I tile) => Terrain.OnMap(tile) && world.S.SteelPipes.ContainsKey(Terrain.TileIndex(tile));
@@ -124,8 +138,8 @@ public sealed class SteelPipes(World world) {
     }
 
     /// <summary>Lays a pipe under a tile that construction has accepted.</summary>
-    internal void Lay(Vector2I tile, float rotation, PipeShape shape) {
-        world.S.SteelPipes.Add(Terrain.TileIndex(tile), new(rotation, shape));
+    internal void Lay(Vector2I tile, float rotation, PipeShape shape, bool insulated = false) {
+        world.S.SteelPipes.Add(Terrain.TileIndex(tile), new(rotation, shape) { Insulated = insulated });
         revision++;
     }
 

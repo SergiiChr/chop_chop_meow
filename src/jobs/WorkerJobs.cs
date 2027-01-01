@@ -259,7 +259,7 @@ public sealed partial class World {
         }
         bool cleanup = Farms.Damaged(farm.FarmStage);
         if (farm.FarmStage != FarmStage.Ripe && !cleanup) {
-            w.Status = farm.FarmStage == FarmStage.Growing && Farms.Dry(farm) ? "Waiting for water" : "Waiting for the wheat to grow";
+            w.Status = farm.FarmStage == FarmStage.Growing && Farms.Dry(farm) ? "Waiting for water" : Phrase("Waiting for the ", Farms.Crop(farm).Item, " to grow");
             return false;
         }
         if (farm.Progress >= Farms.HarvestSeconds && !(cleanup ? Farms.WasteFits(farm) : Farms.YieldFits(farm))) {
@@ -267,7 +267,7 @@ public sealed partial class World {
             return false;
         }
         if (!HandsFree(w, dt)) return true;
-        w.Status = Phrase(cleanup ? "Clearing damaged crops · " : "Harvesting wheat · ", Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
+        w.Status = Phrase(cleanup ? "Clearing damaged crops · " : Phrase("Harvesting ", Farms.Crop(farm).Item, " · "), Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
         if (Farms.WorkerCropSpot(farm, w) is not Vector2 spot) {
             w.Status = BlockedPath; w.WorkState = WorkerWorkState.Blocked;
             return true;

@@ -100,6 +100,9 @@ public partial class Game {
         var food = recipeMap.FindChild("lane_Food", true, false);
         Require(new[] { "wheat_seeds", "wheat", "flour", "dough", "bread" }.All(item => food.IsAncestorOf(recipeMap.NodeOf(item))),
             "The entire wheat chain must be in Food.");
+        var farm = recipeMap.FindChild("lane_Farm", true, false);
+        Require(new[] { "cotton_seeds", "cotton", "cloth", "pipe_insulation", "insulated_pipe" }.All(item => farm.IsAncestorOf(recipeMap.NodeOf(item))),
+            "The Farm row should lead from Cotton seeds to the Insulated pipe plan.");
         await KeyStroke(Key.Escape);
     }
 
@@ -242,16 +245,16 @@ public partial class Game {
 
     /// <summary>A tree with one result connects the root, branch caption and card on one horizontal line.</summary>
     private async Task CheckSingleResultItemTreeUsesAStraightLine() {
-        Achieve(Hosted, "fertilizer"); Settle();
+        Achieve(Hosted, "cotton_seeds"); Settle();
         await OpenRecipeMap();
-        await Click(RecipeMapCard("fertilizer"), alt: true);
-        await ItemTreeShows("fertilizer");
-        var root = (Control)recipeMap.FindChild("item_tree_root_fertilizer", true, false);
+        await Click(RecipeMapCard("cotton_seeds"), alt: true);
+        await ItemTreeShows("cotton_seeds");
+        var root = (Control)recipeMap.FindChild("item_tree_root_cotton_seeds", true, false);
         var branch = recipeMap.FindChild("item_tree_role_Actions", true, false);
         var labels = branch.FindChildren("*", "Label", true, false).OfType<Label>().ToDictionary(label => label.Text);
         float y = root.GetGlobalRect().GetCenter().Y;
         float caption = labels["Actions"].GetGlobalRect().GetCenter().Y;
-        float result = ((Control)labels["Sow wheat"].GetParent()).GetGlobalRect().GetCenter().Y;
+        float result = ((Control)labels["Sow cotton"].GetParent()).GetGlobalRect().GetCenter().Y;
         Require(Mathf.Abs(y - caption) < 1 && Mathf.Abs(y - result) < 1,
             $"A single result must line up with the root and caption. Got {y}, {caption}, {result}.");
         await KeyStroke(Key.Escape);

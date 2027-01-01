@@ -74,9 +74,12 @@ public static class ProgressionChecks {
             foreach (var (id, b) in data.Buildings) if (b.Cost.Keys.All(have.Contains)) grew |= built.Add(id);
             if (built.Contains(ThingKind.Pile) && have.Any(data.IsFood)) grew |= have.Add("fertilizer");
             // Seeds are bought with berry money to start the first plot.
-            if (built.Contains(ThingKind.Farm) && data.Farm.Sow.Keys.All(id => have.Contains(id) || data.Market.Buys.ContainsKey(id))) {
-                foreach (var item in data.Farm.Yield.Keys) grew |= have.Add(item);
-                // Rain can soak the first crop, and a hired worker on Farm clears the dead wheat.
+            if (built.Contains(ThingKind.Farm)) {
+                foreach (var crop in data.Farm.Crops.Values) {
+                    if (!crop.Sow.Keys.All(have.Contains)) continue;
+                    foreach (var item in crop.Yield.Keys) grew |= have.Add(item);
+                }
+                // Rain can soak the first crop, and a hired worker on Farm clears the remains.
                 if (built.Contains(ThingKind.Signpost) && have.Contains("crate") && have.Contains("berries")) grew |= have.Add(Farms.OrganicWaste);
             }
             foreach (var r in data.Recipes.Values) {
@@ -127,6 +130,8 @@ public static class ProgressionChecks {
             "the cave lantern goal should stay hidden in surface progression");
         Require(world.Goals.Status(GoalId.PrivateProperty) == GoalStatus.Hidden,
             "settlement building within the starting claim should leave Private property hidden");
+        Require(world.Goals.Status(GoalId.InsulatePipes) == GoalStatus.Hidden,
+            "the insulation goal should stay hidden before autumn");
         Require(world.Goals.Status(GoalId.WinterFood) == GoalStatus.Hidden,
             "reaching first automation before autumn should leave the winter food goal hidden");
         Require(world.Goals.Status(GoalId.StairwayToHeaven) == GoalStatus.Hidden,
@@ -135,7 +140,7 @@ public static class ProgressionChecks {
             "the geologist's goal should stay hidden until the settlement pays for an optional survey");
         // Diary finds, cave burns, Badlands exploration, build attempts on unclaimed land, autumn, and optional surveys are outside the route to first automation.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty or GoalId.WinterFood or GoalId.StairwayToHeaven or GoalId.AccommodateGeologist))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty or GoalId.WinterFood or GoalId.InsulatePipes or GoalId.StairwayToHeaven or GoalId.AccommodateGeologist))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }

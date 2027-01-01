@@ -177,6 +177,8 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BoatBerth { get; set; }
     /// <summary>Where a farm plot is in its growing cycle.</summary>
     public FarmStage FarmStage { get; set; }
+    /// <summary>The crop this plot grows and its haulers stock, including between harvests.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public FarmCrop FarmCrop { get; set; }
     /// <summary>World time when the last boar raid's hoofprints fade.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float BoarHoofprintsUntil { get; set; }
     /// <summary>The boar's heading in radians when it uprooted the crop.</summary>
@@ -185,7 +187,7 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int? BoarHoofprintsSpot { get; set; }
     /// <summary>The fractional part of the soil water reserve. The plot's water slot holds the whole liters.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmWaterFraction { get; set; }
-    /// <summary>The part of one second of wheat growth not yet stored in progress.</summary>
+    /// <summary>The part of one second of crop growth not yet stored in progress.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmGrowthFraction { get; set; }
     /// <summary>How long the current crop has been continuously soaked.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public double FarmSoakedSeconds { get; set; }
@@ -446,7 +448,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 67;
+    public int Version { get; set; } = 68;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -971,7 +973,7 @@ public sealed partial class World {
         if (kind == ThingKind.Pile) t.Inventory.Slots = PileStacks;
         if (kind == ThingKind.Chest) t.Inventory.Slots = ChestStacks;
         if (kind == ThingKind.Hole) t.Inventory = new Inventory { Slots = 1, StackSize = 1, Capacity = 1 };
-        if (kind == ThingKind.Farm) { t.Inventory.Slots = Data.Farm.Sow.Count + 1; t.Output = new() { Slots = Data.Farm.Yield.Count }; }
+        if (kind == ThingKind.Farm) { t.Inventory.Slots = Farms.Crop(t).Sow.Count + 1; t.Output = new() { Slots = Farms.Crop(t).Yield.Count }; }
         // Storage takes nothing from workers until its filter names something; a chest, crate or tool station lets everything out.
         if (kind is ThingKind.Chest or ThingKind.Toolstation) t.Inventory.GateNew();
         if (kind is ThingKind.Pile or ThingKind.Barrel or ThingKind.Signpost) t.Inventory.Gated = true;
@@ -1260,10 +1262,10 @@ public sealed partial class World {
         if (t.Kind == ThingKind.Pier) return Piers.ConstructionBlock(t);
         if (t.Kind == ThingKind.Farm) return t.FarmStage switch {
             FarmStage.Ripe => null,
-            FarmStage.Growing => "The wheat is not ripe yet.",
+            FarmStage.Growing => "The crop is not ripe yet.",
             _ when Farms.Damaged(t.FarmStage) => "Assign a worker to Farm to clear the damaged crops.",
             _ when Season == Season.Winter => Farms.WinterSowing,
-            _ => "Nothing grows here yet. Sow the plot with wheat seeds and fertilizer."
+            _ => "Nothing grows here yet. Sow the plot with seeds and fertilizer."
         };
         if (worker && TreePlanting.IsYoung(t)) return "Woodcutters wait for adult trees.";
         if (t.Kind == ThingKind.Tree && t.TreeStage == 1)
@@ -1341,7 +1343,7 @@ public sealed partial class World {
             return;
         }
         if (t.Kind == ThingKind.Pier) { Piers.Construct(t, dt); return; }
-        if (t.Kind == ThingKind.Farm) { Farms.Harvest(t, dt); if (t.FarmStage == FarmStage.Fallow) Say("Harvested. Take the wheat, seeds and grass from the plot, and put seeds back in to sow again."); return; }
+        if (t.Kind == ThingKind.Farm) { Farms.Harvest(t, dt); if (t.FarmStage == FarmStage.Fallow) Say("Harvested. Take the crop, seeds and grass from the plot, and put seeds back in to sow again."); return; }
         gatherClock += dt;
         var rule = GatherRules.Of(t.Kind);
         string? tool = (rule?.Needs ?? rule?.Helps) is string kind ? BestTool(kind) : null;
@@ -2849,7 +2851,7 @@ public sealed partial class World {
         _ when IsStation(t.Kind) && !SlotsTake(t, item) => HoldRefusal.NotUsed,
         ThingKind.Pile when t.Compost && !Compostable(item, unit) && item != "fertilizer" => HoldRefusal.CompostOnly,
         ThingKind.Pile when !t.Compost && !PileTakes(t.Inventory, item, unit) => HoldRefusal.OtherResource,
-        ThingKind.Farm when !Data.Farm.Sow.ContainsKey(item) && !Barrels.CanPourWater(Data, item, unit) => HoldRefusal.FarmOnly,
+        ThingKind.Farm when !Farms.Crop(t).Sow.ContainsKey(item) && !Barrels.CanPourWater(Data, item, unit) => HoldRefusal.FarmOnly,
         ThingKind.Packer when item != "crate" && !Item.IsKind(item, t.Packs) => HoldRefusal.PackerOnly,
         ThingKind.Signpost when !CanSell(item) => HoldRefusal.SellOnly,
         ThingKind.Campfire when item != "wood" => HoldRefusal.WoodOnly,
@@ -2877,7 +2879,7 @@ public sealed partial class World {
         HoldRefusal.PackerOnly => t.Packs == "" ? "Choose what to pack first." : $"The packing station takes {Data.Name(t.Packs).ToLowerInvariant()} and empty crates.",
         HoldRefusal.SellOnly => "Town only takes packed crates.",
         HoldRefusal.WoodOnly => "The campfire burns only wood.",
-        HoldRefusal.FarmOnly => $"A farm plot takes {string.Join(" and ", Data.Farm.Sow.Keys.Select(Data.Name)).ToLowerInvariant()}, and water.",
+        HoldRefusal.FarmOnly => $"A farm plot takes {string.Join(" and ", Farms.Crop(t).Sow.Keys.Select(Data.Name)).ToLowerInvariant()}, and water.",
         _ => null
     };
     /// <summary>Whether a pile takes an item: what its filter names, or with no filter yet, what it holds or anything while empty.</summary>
@@ -3793,7 +3795,7 @@ public sealed partial class World {
             memory.BoarHoofprintsFacing = t.BoarHoofprintsFacing;
             memory.BoarHoofprintsSpot = t.BoarHoofprintsSpot;
             if (HeavyLoad.Of(t.Kind) != null) memory.Rotation = t.Rotation;
-            memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
+            memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.FarmCrop = t.FarmCrop; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
             memory.MineDepositOf = t.MineDepositOf;
         }
     }
