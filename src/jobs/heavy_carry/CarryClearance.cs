@@ -6,7 +6,8 @@ namespace ChopChopMeow;
 
 /// <summary>Room for a load and both carriers to stand or pass, including trunks the load cannot pass through.</summary>
 internal readonly struct CarryClearance {
-    private const float Step = .2f, BodyRadius = .29f, CellSize = 4;
+    internal const float BodyRadius = .29f;
+    private const float Step = .2f, CellSize = 4;
     private readonly World world;
     internal readonly HeavyLoad Load;
     private readonly Dictionary<Vector2I, List<Thing>>? trees;

@@ -122,6 +122,7 @@ public sealed class Construction(World world) {
         if (!below && !world.SulfurQuarry.ClearsWork(kind, p)) return "Leave the quarry crew room to work.";
         if (kind == ThingKind.SulfurQuarry && world.SulfurQuarry.PlacementBlock(p, rotation) is string quarryBlock) return quarryBlock;
         if (!below && !world.Mines.ClearsEntrance(kind, p)) return "Leave the mine entrance clear.";
+        if (!below && !portable && !world.Mines.Steel.ClearsSupply(kind, p, rotation)) return "Leave the mine’s Supply approach clear.";
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
         if (!digging)
             foreach (var pier in world.ThingsOf(ThingKind.Pier))

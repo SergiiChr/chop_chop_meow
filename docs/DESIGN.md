@@ -2875,6 +2875,8 @@ and stops at 20 m for steel. Missing earlier timber must be fitted when returnin
 When work advances the face to 20 m, `Mines.AdvanceFace` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
 The player orders shared heavy transport from a cast Steel beam by choosing the mine as its destination.
 The two carriers set the beam down in Supply aligned to the passage.
+Building placement keeps the carry approach clear as soon as the mine is marked.
+If something already blocks the usual drop or its approach, a delivery can use another spot that the carriers can reach with the beam and leave from toward the passage. The physical beam's saved position also identifies it in Supply.
 A miner and a second available worker lift the beam, carry it through the portal and spend three seconds fitting it at the next steel support point.
 The Steel support plan snaps to that point and lets the player take the miner’s end of the beam. The same heavy carry handles lifting, movement and fitting.
 A save during a carry leaves the beam at the saved position. A miner can resume the carry or the player can choose the plan again.

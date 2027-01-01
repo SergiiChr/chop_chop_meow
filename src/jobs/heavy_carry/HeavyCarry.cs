@@ -66,13 +66,11 @@ public sealed class HeavyCarry(World world) {
         if (!world.Reaches(thing)) { world.Say("Walk closer to the load first."); return false; }
         if (supplyMine != null) {
             if (thing.Kind != ThingKind.SteelBeam || !world.Schematics.MetalworkingRevealed || !MineSteelSupports.CanSupply(supplyMine)) return false;
-            var supply = MineSteelSupports.SupplyPose(supplyMine, thing);
-            (destination, alignedAngle) = (supply.At, supply.Angle);
             if (world.Mines.Steel.Supplied(supplyMine) > 0 || active.Exists(c => c.SupplyMine == supplyMine)) {
                 world.Say("Mine Supply already has a Steel beam or a delivery on the way."); return false;
             }
         }
-        if (!world.CanStandDry(destination) || world.WaterDepth(destination) > .04f || station == null && destination.DistanceSquaredTo(thing.Pos) < .09f) {
+        if (supplyMine == null && (!world.CanStandDry(destination) || world.WaterDepth(destination) > .04f || station == null && destination.DistanceSquaredTo(thing.Pos) < .09f)) {
             world.Say("Choose a different spot on open, dry ground."); return false;
         }
         if (thing.HeavyOrderBy != 0) { world.Say("This load is already spoken for."); return false; }
@@ -84,9 +82,11 @@ public sealed class HeavyCarry(World world) {
             world.Say("Leave room for both carriers at the Sawing station."); return false;
         }
         if (!clearance.Fits(new(thing.Pos, thing.Rotation))) { world.Say("There is not enough room at both ends to lift this load."); return false; }
-        if (supplyMine != null && !clearance.Fits(new(destination, alignedAngle!.Value))) {
-            world.Say("Clear the approach in front of the mine before delivering the beam.");
-            return false;
+        if (supplyMine != null) {
+            if (MineSteelSupports.SupplyPose(supplyMine, thing, clearance) is not CarryPose supply) {
+                world.Say("Clear a route for the Steel beam and both carriers at mine Supply."); return false;
+            }
+            (destination, alignedAngle) = (supply.At, supply.Angle);
         }
         var player = withPlayer ? world.S.Actor : null;
         var near = load.End(thing.Pos, thing.Rotation, false);

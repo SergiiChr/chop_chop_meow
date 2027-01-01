@@ -119,6 +119,10 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.S.Time = world.Data.DaySeconds * .11f;
         crew[0].Pos = passage.At(-5.3f, -.4f);
         crew[1].Pos = passage.At(-5.3f, .4f);
+        if (stage is "supply-placement" or "legacy-supply") {
+            MineSupplyReview(mine, passage, crew, stage);
+            return;
+        }
         var beam = world.Add(ThingKind.SteelBeam, passage.At(-6.35f), 1, passage.Inward.Angle());
         world.Player = passage.At(-5.5f, -2.4f);
         if (stage == "delivery") {
@@ -184,6 +188,28 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             }
         }
         throw new InvalidOperationException($"The steel support review did not reach {stage}.");
+    }
+
+    /// <summary>Shows the clear approach or a delivery past a building already occupying the usual Supply spot.</summary>
+    private void MineSupplyReview(Thing mine, MinePassage passage, Worker[] crew, string stage) {
+        foreach (var worker in world.Workers) world.SetDuty(worker, mine, JobKind.Mine, false);
+        view.CameraOn = passage.At(-3.7f, .5f);
+        world.Player = passage.At(-5.7f, 1.8f);
+        if (stage == "supply-placement") {
+            foreach (var (item, count) in world.Data.Buildings[ThingKind.Furnace].Cost) world.S.Backpack.Add(item, count);
+            panel.Open(Page.Build);
+            return;
+        }
+
+        world.Add(ThingKind.Furnace, passage.At(-3.7f).Round());
+        var beam = world.Add(ThingKind.SteelBeam, passage.At(-6.6f, 1), 1, passage.Inward.Angle());
+        crew[0].Pos = passage.At(-6f, -.4f);
+        crew[1].Pos = passage.At(-6f, .4f);
+        panel.Select(mine);
+        view.GetTree().CreateTimer(1).Timeout += () => {
+            if (!world.HeavyCarry.Start(beam, default, false, mine))
+                throw new InvalidOperationException("The review crew could not deliver the beam past the existing building.");
+        };
     }
 
     private void Press(string button) => panel.FindChild(button, true, false).EmitSignal(BaseButton.SignalName.Pressed);

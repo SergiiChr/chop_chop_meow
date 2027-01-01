@@ -15,6 +15,8 @@ internal static class MineSupportChecks {
         Test(CheckTheTimberSupportFittingCanResumeAfterReload, data);
         Test(CheckARealSteelBeamDeliveredToSupplyLetsMinersWorkSafelyPastTheLimit, data);
         Test(CheckThePlayerFitsASteelSupportFromBuildingPlansWithOneHelper, data);
+        Test(CheckBuildingPlansKeepMineSupplyClearBeforeTheTimberLimit, data);
+        Test(CheckSteelBeamCanReachSupplyBesideAnExistingBuilding, data);
         Test(CheckACaveInCanDestroyASteelSupportAndTheCrewCanFitAReplacement, data);
         Test(CheckAnAvailableMinerCanFitASupportWhenItsCarrierStrikes, data);
         Test(CheckTimberAndUnsupportedSectionsReportTheirOwnRisk, data);
@@ -225,6 +227,62 @@ internal static class MineSupportChecks {
             "the player and helper must seat the beam and finish the goal");
         ExcavateLayer(world, mine);
         Require(MinePassage.Length(mine) == 20.25f, "the player can dig safely past the new steel support");
+    }
+
+    private static void CheckBuildingPlansKeepMineSupplyClearBeforeTheTimberLimit(GameData data) {
+        var world = FundedWorld(data);
+        var mine = MarkMine(world);
+        var passage = new MinePassage(mine);
+        var blocked = passage.At(-3.7f).Round();
+        var open = passage.At(-3.7f, 2.3f).Round();
+        world.Player = passage.At(-6f, 1f);
+        Give(world, data.Buildings[ThingKind.Furnace].Cost);
+        Require(world.Construction.PlacementBlock(ThingKind.Furnace, blocked) == "Leave the mine’s Supply approach clear."
+            && world.Construction.Build(ThingKind.Furnace, blocked) == null,
+            "preview and placement must keep the marked mine's future carrying space clear");
+        Require(world.Construction.PlacementBlock(ThingKind.Furnace, open) == null
+            && world.Construction.Build(ThingKind.Furnace, open) != null,
+            "a building alongside the approach must still be legal");
+    }
+
+    private static void CheckSteelBeamCanReachSupplyBesideAnExistingBuilding(GameData data) {
+        var world = FundedWorld(data);
+        var passage = new MinePassage(Cliff.Of(ThingKind.Iron), MinePassage.StarterLength);
+        var blocked = passage.At(-3.7f).Round();
+        world.Player = passage.At(-5.5f, .7f);
+        Give(world, data.Buildings[ThingKind.Furnace].Cost);
+        var building = world.Construction.Build(ThingKind.Furnace, blocked);
+        Require(building != null, $"The fixture must place a legal Stone furnace. {world.Construction.PlacementBlock(ThingKind.Furnace, blocked)}");
+        var mine = OpenIronMine(world);
+        var miner = MineCaveInSteps.AddMinerWithTimber(world, mine, 3);
+        Work(world, 340, () => MinePassage.Length(mine) == 20);
+        Require(MinePassage.Length(mine) == 20 && world.CanStand(passage.Door),
+            "the existing building must leave the mine walkable and let the crew reach 20 m");
+        int buildingId = building!.Id;
+        world.Deserialize(world.Serialize());
+        mine = world.Find(mine.Id)!;
+        miner = world.Workers.Single();
+        Require(world.Find(buildingId) is { Kind: ThingKind.Furnace } restored && restored.Pos == blocked,
+            "loading a layout with an occupied Supply spot must retain the Stone furnace");
+        world.SetDuty(miner, mine, JobKind.Mine, false);
+        miner.Pos = passage.At(-6f, -.4f);
+        AddWorker(world, passage.At(-6f, .4f));
+        var beam = world.Add(ThingKind.SteelBeam, passage.At(-6.6f, 1f), 1, passage.Inward.Angle());
+        DeliverSteelBeam(world, mine, beam);
+        Require(world.Find(buildingId)?.Pos == blocked, "delivering the beam must leave the Stone furnace in place");
+        var drop = beam.Pos;
+        world.Deserialize(world.Serialize());
+        mine = world.Find(mine.Id)!;
+        beam = world.Find(beam.Id)!;
+        Require(beam.Pos == drop && world.Mines.Steel.Supplied(mine) == 1,
+            "loading must recognize the beam at the same alternate Supply spot");
+        world.Player = passage.At(18.8f);
+        world.Construction.Build(ThingKind.SteelSupport, passage.At(19.8f));
+        Require(world.Me.HeavyCarryId == beam.Id && world.Workers.Count(w => w.HeavyCarryId == beam.Id) == 1,
+            "the player and one helper must pick up the staged beam");
+        Work(world, 90, () => world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed);
+        Require(world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed && world.Find(beam.Id) == null,
+            "the staged beam must reach and support the face");
     }
 
     private static void CheckACaveInCanDestroyASteelSupportAndTheCrewCanFitAReplacement(GameData data) {
