@@ -35,7 +35,7 @@ internal sealed class MineSteelSupports(World world) {
         if (site.Depth < MineSupports.TimberLimit) return "Fit timber in this part of the mine.";
         if (!CanFit(site.Mine, site.Depth)) return "Choose the next steel support point in Work safely.";
         if (site.Mine.MineFittingBeam != 0) return "The Steel beam is already being fitted.";
-        if (world.Me.TimberFitting != null || Barrel.In(world.S.Backpack) != null) return "You need both hands free to fit the Steel beam.";
+        if (world.S.Actor.TimberFitting != null || Barrel.In(world.S.Backpack) != null) return "You need both hands free to fit the Steel beam.";
         return Available(site.Passage) == null ? "Bring a Steel beam to Supply first." : null;
     }
 

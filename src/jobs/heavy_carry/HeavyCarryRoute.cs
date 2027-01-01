@@ -50,15 +50,18 @@ internal sealed class HeavyCarryRoute(CarryClearance clearance, CarryPose start,
 
     private bool Finish(CarryPose from, List<CarryPose> route) {
         var end = End(from);
-        if (Travel(clearance.Load, from, end) < .001f) return true;
+        if (destinationAngle == null && from.At.DistanceSquaredTo(destination) < .001f ||
+            destinationAngle != null && Travel(clearance.Load, from, end) < .001f) return true;
+        if (clearance.Between(from, end)) { route.Add(end); return true; }
+        if (destinationAngle == null) return false;
         var across = new CarryPose(destination, from.Angle);
-        if (clearance.Between(from, across) && (destinationAngle == null || clearance.Between(across, end))) {
-            if (destinationAngle != null && Mathf.Abs(Mathf.AngleDifference(across.Angle, end.Angle)) > .001f) route.Add(end);
+        if (clearance.Between(from, across) && clearance.Between(across, end)) {
+            if (Mathf.Abs(Mathf.AngleDifference(across.Angle, end.Angle)) > .001f) route.Add(end);
             if (from.At.DistanceSquaredTo(across.At) >= .000001f) route.Add(across);
             return true;
         }
         var turned = new CarryPose(from.At, end.Angle);
-        if (destinationAngle == null || !clearance.Between(from, turned) || !clearance.Between(turned, end)) return false;
+        if (!clearance.Between(from, turned) || !clearance.Between(turned, end)) return false;
         route.Add(end);
         route.Add(turned);
         return true;

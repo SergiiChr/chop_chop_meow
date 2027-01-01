@@ -75,7 +75,7 @@ public partial class ModeLabel : VBoxContainer {
     private readonly PlayerControl player;
     private readonly Label title = Style.Outlined(new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
     private readonly GridContainer pipeKeys = new() { Columns = 2, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-    private readonly HBoxContainer timberShortcut = TooltipTemplate.ShortcutRow(new("", "Fit at the snapped support point"), fontSize: 15);
+    private readonly HBoxContainer supportShortcut = TooltipTemplate.ShortcutRow(new("", "Fit at the snapped support point"), fontSize: 15);
     private ClickMode shown = new ClickMode.Normal();
     private (bool Hover, bool Carrying) rescueShown;
     private readonly HBoxContainer rescueShortcut = new() {
@@ -97,9 +97,9 @@ public partial class ModeLabel : VBoxContainer {
             pipeKeys.AddChild(Style.Outlined(Style.Text(action, 15, Style.Rim)));
         }
         AddChild(pipeKeys);
-        timberShortcut.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        timberShortcut.Visible = false;
-        AddChild(timberShortcut);
+        supportShortcut.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        supportShortcut.Visible = false;
+        AddChild(supportShortcut);
         var mouse = Style.Glyph("line_mouse", 24, Style.Rim);
         mouse.FlipH = true;
         rescueShortcut.AddChild(mouse);
@@ -115,7 +115,7 @@ public partial class ModeLabel : VBoxContainer {
         rescueShortcut.Visible = rescue.Hover || rescue.Carrying;
         rescueAction.Text = rescue.Carrying ? "Bring them inside an unlocked cabin" : "Carry the collapsed player";
         pipeKeys.Visible = shown.Placing == ThingKind.SteelPiping;
-        timberShortcut.Visible = shown.Placing is ThingKind support && MineSupports.IsPlan(support);
+        supportShortcut.Visible = shown.Placing is ThingKind support && MineSupports.IsPlan(support);
         title.Text = rescue.Carrying ? "Carrying the collapsed player · Esc to set down" : shown switch {
             { Placing: ThingKind.SteelPiping } => "Place steel piping",
             ClickMode.Assign => "Click on a resource for a worker to gather. Or choose one from the list.",

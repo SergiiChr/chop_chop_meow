@@ -50,14 +50,13 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         const float width = 390;
         var plan = world.Data.Buildings[kind];
         TooltipTemplate.Set(slot, plan.Name, "Building plan", plan.Description, details: PlanNeeds(world, kind),
-            detailBody: kind is ThingKind.Tunnel or ThingKind.SulfurQuarry ? null : () => PlanMaterials(world, kind, width),
+            detailBody: kind is ThingKind.Tunnel or ThingKind.SulfurQuarry or ThingKind.SteelSupport ? null : () => PlanMaterials(world, kind, width),
             descriptionWidth: width, shortcuts: shortcuts);
         slot.CurrentTooltip = () => TooltipTemplate.PlainText(plan.Name, "Building plan", plan.Description, PlanNeeds(world, kind), shortcuts: shortcuts);
 
     }
 
     private static Control PlanMaterials(World world, ThingKind kind, float width) {
-        if (kind == ThingKind.SteelSupport) return Style.Wrapped(PlanNeeds(world, kind), 14, Style.Rim);
         if (kind == ThingKind.Pier) return TooltipTemplate.Requirements(world, world.Data.PierMaterials, "Build with");
         if (kind is not (ThingKind.Mine or ThingKind.MountainStairs)) return TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost);
         var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
