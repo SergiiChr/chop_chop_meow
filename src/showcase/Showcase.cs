@@ -140,7 +140,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         if (stage is "goal" or "metalworking" or "schematics") {
             var post = world.Add(ThingKind.Signpost, passage.At(-7.8f, -3.5f));
             world.Player = post.Pos + passage.Inward;
-            if (stage == "schematics") panel.ShowSchematics();
+            if (stage == "schematics") panel.ShowSchematics(Schematics.MetalworkingBook);
             else {
                 var wanted = stage == "goal" ? GoalId.SteelSupports : GoalId.Metalworking;
                 foreach (var goal in Goals.Entries) if (goal.Id == wanted) menu.OpenGoal(goal);
