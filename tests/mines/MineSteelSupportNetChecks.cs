@@ -15,6 +15,8 @@ public partial class Game {
         float clock = Hosted.Time;
         var home = guest.Pos;
         var hostHome = HostedMe.Pos;
+        // The earlier barrel scene leaves empty barrels in the guest's hands.
+        int barrels = Drop(guest, Barrel.Item);
         SkipClock(Hosted, (.06f - Hosted.DayPhase) * Hosted.Data.DaySeconds);
         NourishEveryone(Hosted);
         var mine = MineOreSteps.OpenIronMine(Hosted);
@@ -54,6 +56,7 @@ public partial class Game {
         Hosted.Fire(miner);
         Hosted.Fire(helper);
         RemoveThings(Hosted, t => t == mine || t == chest || t.MineDepositOf == mine.Id);
+        if (barrels > 0) Give(guest, Barrel.Item, barrels);
         Warp(guest, home);
         Signal("steel-return", guest.Warp.ToString(CultureInfo.InvariantCulture));
         Warp(HostedMe, hostHome);
