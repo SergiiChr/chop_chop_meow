@@ -123,7 +123,14 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         world.Player = passage.At(-5.5f, -2.4f);
         if (stage == "delivery") {
             world.Add(ThingKind.Signpost, passage.At(-7.8f, -3.5f));
+            foreach (var w in world.Workers) world.SetDuty(w, mine, JobKind.Mine, false);
+            view.CameraOn = passage.At(-4.5f);
             panel.Select(beam);
+            view.GetTree().CreateTimer(1.3).Timeout += () => world.HeavyCarry.Start(beam, default, false, mine);
+            return;
+        }
+        if (stage == "recipe-map") {
+            panel.Map.OpenAt(ThingKind.SteelSupport.Id());
             return;
         }
         if (stage is "goal" or "metalworking" or "schematics") {

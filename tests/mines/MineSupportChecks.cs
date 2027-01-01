@@ -198,6 +198,8 @@ internal static class MineSupportChecks {
         mine = world.Find(mine.Id)!;
         Require(mine.MineSteelSupports == 8 && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed && firstFitted == 1,
             "loading must restore the fitted beam and its milestone without emitting another event");
+        Require(world.MapDiscovery.Of(ThingKind.SteelSupport.Id()) == MapState.Made,
+            "the Recipe map should remember that the settlement has fitted a Steel support");
     }
 
     private static void CheckThePlayerFitsASteelSupportFromBuildingPlansWithOneHelper(GameData data) {

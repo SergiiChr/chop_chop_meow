@@ -11,6 +11,7 @@ public partial class Game {
     private NetScene MineSteelSupportNetScene => new("mine steel support", null, HostSeesTheGuestOrderDeliveryAndFitSteel, GuestOrdersAndFitsSteelForTheMine, Slow: true);
 
     private async Task HostSeesTheGuestOrderDeliveryAndFitSteel(PlayerState guest) {
+        await Signaled("steel-guest-ready");
         float clock = Hosted.Time;
         var home = guest.Pos;
         var hostHome = HostedMe.Pos;
@@ -60,6 +61,7 @@ public partial class Game {
     }
 
     private async Task GuestOrdersAndFitsSteelForTheMine() {
+        Signal("steel-guest-ready");
         int mineWarp = int.Parse(await Signaled("steel-mine-ready"), CultureInfo.InvariantCulture);
         var beam = await Until(() => world.ThingsOf(ThingKind.SteelBeam).SingleOrDefault(),
             t => t != null && world.Me.Warp == mineWarp && world.Reaches(t), "the guest seeing the beam within reach", 10);
