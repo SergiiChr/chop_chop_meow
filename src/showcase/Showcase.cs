@@ -77,8 +77,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
                 world.SetDuty(w, mine, JobKind.Mine, true);
             } else world.Assign(w, mine);
         }
-        world.S.Time = world.Data.DaySeconds * (caveIn ? .12f : Launch.Has("--night") ? .55f : .2f);
-        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", caveIn || steel != null ? 180 : 20), 0, 180));
+        world.S.Time = world.Data.DaySeconds * (steel != null ? .06f : caveIn ? .12f : Launch.Has("--night") ? .55f : .2f);
+        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", steel != null ? 340 : caveIn ? 180 : 20), 0, steel != null ? 340 : 180));
         float stop = steel != null ? MineSupports.TimberLimit : caveIn ? 15 : float.PositiveInfinity;
         for (int i = 0; i < steps && MinePassage.Length(mine) < stop; i++) world.Tick(.25f, steel != null);
         if (scene is "waiting" or "resupply" or "repeat") {
@@ -110,7 +110,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
     private void MineSteelReview(Thing mine, string stage) {
         if (MinePassage.Length(mine) != MineSupports.TimberLimit)
-            throw new InvalidOperationException("The steel support review needs an open mine at its timber limit.");
+            throw new InvalidOperationException($"The steel support review stopped at {MinePassage.Length(mine):0.##} m. {world.Mines.SupportBlock(mine)} {string.Join(" / ", world.Workers.Select(worker => worker.Status))}");
         var passage = new MinePassage(mine);
         var crew = world.Workers.Take(2).ToArray();
         var apron = passage.At(-4.5f);
