@@ -184,8 +184,12 @@ public sealed partial class GameData {
         [IndustrialCokeFurnace.Waste] = new() { How = "Collect cooled Steel waste after a spill at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
         [SteamEngines.Cylinder] = new() { How = "Cast at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
         [SteamEngines.Flywheel] = new() { How = "Cast at the Industrial coke furnace.", From = new() { IndustrialCokeFurnace.SteelBar }, Also = new() { BeehiveCokeOven.Coke } },
-        [SteamEngines.Item] = new() { CardHow = "Workshop", How = "Read the Steam technology book and assemble at a Workshop.",
-            From = new() { SteamEngines.Cylinder, SteamEngines.Flywheel }, Also = new() { "steel_parts", "steel_sheet" } },
+        [SteamEngines.Item] = new() {
+            CardHow = "Workshop",
+            How = "Read the Steam technology book and assemble at a Workshop.",
+            From = new() { SteamEngines.Cylinder, SteamEngines.Flywheel },
+            Also = new() { "steel_parts", "steel_sheet" }
+        },
         [Schematics.MetalworkingBook] = new() { How = "Order it under Schematics at the Trading post" },
         ["wood"] = new() { CardHow = "Split Logs", How = "Cut a fallen trunk into Logs and split a grounded Log with an axe. You can also pick up sticks or dig up stumps" },
         ["planks"] = new() { CardHow = "Saw a Log", How = "Saw a grounded Log with a handheld saw", Also = new() { HandheldSaw.Item } },
