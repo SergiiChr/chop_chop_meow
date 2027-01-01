@@ -5,7 +5,7 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>A lined melting pot, gated tap and sliding beam mold on a common steel bed.</summary>
+/// <summary>A lined melting pot, gated tap and tipping beam mold on a common steel bed.</summary>
 internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal static readonly StandardMaterial3D Molten = Flat(new Color("ffb336"));
     internal static readonly StandardMaterial3D Ash = Stone("4b4541", .91f);
@@ -17,24 +17,28 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     private static readonly CylinderMesh Axle = new() { TopRadius = .032f, BottomRadius = .032f, Height = 1, RadialSegments = 7, Rings = 0, CapTop = false, CapBottom = false };
     private static readonly HeavyLoad BeamSize = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
 
-    internal readonly Node3D Pan, PanCoke, PanBars, Crank, FilledMold, Defective, ReturnLever, ReturnTray, WasteOnGround;
-    internal const int Lanes = 3;
-    internal readonly MeshInstance3D[] Bars = new MeshInstance3D[PanSize], PotIngots = new MeshInstance3D[PanSize];
-    internal static readonly Vector3 PanHinge = new(-.715f, .855f, .05f), PanGrip = new(-.285f, .042f, -.092f);
+    internal readonly Node3D Pan, PanCoke, PanBars, Crank, FilledMold, Defective, WasteOnGround;
+    internal readonly Node3D Mold, MoldLever, MoldLink, FrontWall;
+    internal static readonly Vector3 MoldHinge = new(0, .052f, 1.205f), MoldPivot = new(1.21f, .57f, .37f);
+    internal static readonly Vector3 MoldGrip = new(0, .499f, -.418f), LinkPin = new(0, .15f, -.38f);
+    internal const float MoldAngle = .54f;
+    internal const float PanHalfLength = .46f, BarPitch = .148f;
+    internal readonly MeshInstance3D[] Bars = new MeshInstance3D[PanSize], PotIngots = new MeshInstance3D[Capacity];
+    internal static readonly Vector3 PanHinge = new(-.30f, 1.565f, -.241f), PanGrip = new(-.13f, -.53f, .46f);
     internal static readonly float BarScale = IngotShape.Length / IngotShape.Mesh.GetAabb().Size.X;
     internal static readonly float BarHeight = IngotShape.Mesh.GetAabb().Size.Y * BarScale;
     internal readonly Node3D[] Halves = new Node3D[2];
     internal readonly StandardMaterial3D CastingSteel = CoolingMetal(HeavyCarryProp.BeamSteel), SpillSteel = CoolingMetal(Ash);
     internal readonly CastingMotion Motion = new();
     internal readonly MeshInstance3D Glow, Pool, TapFlow, Gate;
-    internal readonly StandardMaterial3D PotSteel = HeatedSteel(), IngotSteel = HeatedSteel();
+    internal readonly StandardMaterial3D PotSteel = HeatedSteel();
+    internal readonly StandardMaterial3D[] IngotSteel = new StandardMaterial3D[Capacity];
     internal readonly MoldFlow Flow;
     internal static readonly Vector3 CrankPivot = new(0, 1.057f, .557f);
     internal const float CrankLift = .42f;
     internal static readonly Vector3 MoldSurface = WorldView.To3(MoldCenter, .10f);
-    internal static readonly Vector3 ReturnTravel = new(0, .135f, -.36f);
-    internal static readonly Vector3 PourGrip = new(.93f, 0, -.67f), ReturnGrip = new(-.31f, 0, 0);
-    private static readonly Vector3 LeverPivot = new(-.63f, .665f, .22f);
+    internal static readonly Vector3 Output = WorldView.To3(OutputCenter);
+    internal static readonly Vector3 PourGrip = new(.93f, 0, -.67f);
     private static readonly Vector3 Across = new(0, 0, 90);
 
     internal float Heat(Thing furnace, bool live, float dt) {
@@ -58,7 +62,8 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         Pool = Add(Body, SurfaceOfSteel, PotSteel, PotCenter + Vector3.Up * FloorY);
         Pool.Hide();
         for (int i = 0; i < PotIngots.Length; i++) {
-            PotIngots[i] = Add(Body, IngotTop, IngotSteel, Vector3.Zero);
+            IngotSteel[i] = HeatedSteel();
+            PotIngots[i] = Add(Body, IngotTop, IngotSteel[i], Vector3.Zero);
             PotIngots[i].Hide();
         }
         Vent = IndustrialCokeFurnaceShape.Vent;
@@ -72,17 +77,13 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         Box(Body, new(1.51f, .34f, .14f), new(0, .462f, .019f), Iron);
         Box(Body, new(1.45f, .233f, .04f), new(0, .469f, .084f), BeehiveCokeOvenShape.Soot);
 
-        // A reinforced opening takes three pairs of full-length bars. The pan tips about its sill.
-        Box(Body, new(.602f, .969f, .7f), new(-.695f, .9745f, -.306f), Iron);
-        Box(Body, new(.486f, .38f, .012f), new(-.715f, 1.02f, .046f), BeehiveCokeOvenShape.Soot);
-        Box(Body, new(.54f, .056f, .063f), PanHinge + Vector3.Down * .037f, Rim);
-        Box(Body, new(.5f, .348f, .50f), new(-.715f, .646f, .303f), Iron);
-        Box(Body, new(.50f, .123f, .159f), new(-.715f, .76f, .62f), Plate);
+        // The pan tips over the rim. Below it a separate feed takes Coke into the firebox.
+        Box(Body, new(.50f, .32f, .56f), new(-.715f, .535f, .271f), Iron);
+        Box(Body, new(.48f, .054f, .52f), new(-.715f, .72f, .286f), Plate, new(-12, 0, 0));
+        Box(Body, new(.465f, .277f, .42f), new(-.715f, .776f, -.139f), Iron);
+        Box(Body, new(.674f, .704f, .55f), new(-.897f, 1.196f, -.241f), Iron);
         for (int side = -1; side <= 1; side += 2)
-            Box(Body, new(.053f, .76f, .053f), new(-.715f + side * .216f, .402f, .61f), Strap);
-        ReturnLever = Pivot(Body, LeverPivot);
-        Box(ReturnLever, new(.31f, .049f, .05f), ReturnGrip * .5f, Rim);
-        Box(ReturnLever, new(.038f, .038f, .355f), ReturnGrip, Strap);
+            Box(Body, new(.225f, .096f, .05f), PanHinge + new Vector3(-.092f, -.032f, side * .281f), Strap);
 
         // The lever turns a short arm on the same shaft. Its pin lifts the sliding gate at the tap.
         Crank = Pivot(Body, CrankPivot);
@@ -96,36 +97,59 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         TapFlow.Hide();
         Flow = new MoldFlow(Body);
 
-        ReturnTray = Pivot(Body, MoldSurface);
-        Box(ReturnTray, new(BeamSize.Length + .14f, .036f, .56f), Vector3.Down * .045f, Firebrick);
+        // Two equal cranks keep the link parallel to the line between the pivots.
+        MoldLever = Pivot(Body, MoldPivot);
+        Box(Body, new(.077f, .566f, .095f), new(MoldPivot.X, .292f, MoldPivot.Z), Iron);
+        Box(Body, new(.585f, .064f, .099f), new(.952f, .054f, MoldPivot.Z), Strap);
+        Box(MoldLever, new(.062f, MoldGrip.Length(), .055f), MoldGrip / 2, Plate, new(Mathf.RadToDeg(Mathf.Atan2(MoldGrip.Z, MoldGrip.Y)), 0, 0));
+        Box(MoldLever, new(.381f, .062f, .062f), MoldGrip, Wood("b86c37"));
+        Box(MoldLever, new(.053f, .054f, LinkPin.Length()), LinkPin / 2, Rim, new(Mathf.RadToDeg(Mathf.Atan2(LinkPin.Y, -LinkPin.Z)), 0, 0));
+        var span = MoldHinge - new Vector3(0, MoldPivot.Y, MoldPivot.Z);
+        MoldLink = Pivot(Body, MoldPivot + LinkPin);
+        Box(MoldLink, new(.043f, .057f, span.Length()), span / 2, Strap, new(Mathf.RadToDeg(Mathf.Atan2(-span.Y, span.Z)), 0, 0));
+        for (int i = 0; i < 2; i++) Box(MoldLink, new(.095f, .077f, .077f), span * i, Rim);
+
+        Mold = Pivot(Body, MoldSurface);
+        FrontWall = Pivot(Body, MoldHinge);
+        Box(Mold, new(BeamSize.Length + .14f, .036f, .427f), new(0, -.063f, -.055f), Firebrick);
         for (int side = -1; side <= 1; side += 2) {
-            Box(ReturnTray, new(.052f, .246f, .318f), new(side * (BeamSize.HalfLength + .027f), .081f, 0), Iron);
-            Box(ReturnTray, new(.129f, .078f, .155f), new(side * .587f, .02f, -.299f), Strap);
-            Box(ReturnTray, new(BeamSize.Length + .12f, .238f, .107f), new(0, .081f, side * .21f), Plate);
-            Box(ReturnTray, new(BeamSize.Length + .12f, .013f, .112f), new(0, .201f, side * .21f), Rim);
-            for (int i = -2; i <= 2; i++)
-                Box(ReturnTray, new(.052f, .269f, .144f), new(i * .745f, .086f, side * .216f), Strap);
+            Box(Mold, new(.052f, .259f, .318f), new(side * (BeamSize.HalfLength + .027f), .075f, 0), Iron);
+            var wall = side < 0 ? Mold : FrontWall;
+            var offset = side < 0 ? Vector3.Zero : MoldSurface - MoldHinge;
+            Box(wall, new(BeamSize.Length + .12f, .251f, .107f), offset + new Vector3(0, .075f, side * .21f), Plate);
+            Box(wall, new(BeamSize.Length + .12f, .013f, .112f), offset + new Vector3(0, .201f, side * .21f), Rim);
+            for (int i = -1; i <= 1; i++)
+                Box(wall, new(.052f, .269f, .144f), offset + new Vector3(i * 1.49f, .086f, side * .216f), Strap);
         }
-        Box(ReturnTray, new(BeamSize.Length, .035f, BeamSize.Width), new(0, -.031f, 0), Ash);
+        Box(Mold, new(BeamSize.Length, .035f, BeamSize.Width), new(0, -.031f, 0), Ash);
+        var tray = Pivot(Body, Output);
+        Box(tray, new(BeamSize.Length + .09f, .045f, .32f), Vector3.Down * .009f, Plate);
+        for (int side = -1; side <= 1; side += 2) {
+            Box(Body, new(.10f, .070f, .565f), new(side * 1.635f, .015f, 1.48f), Iron);
+            Box(tray, new(.047f, .39f, .093f), new(side * 1.616f, -.164f, 0), Rim);
+        }
         FilledMold = Pivot(Body, WorldView.To3(MoldCenter, BeamSize.Height / 2));
         HeavyCarryProp.BuildBeam(FilledMold, BeamSize, CastingSteel);
         FilledMold.Hide();
 
         Pan = Pivot(Body, Vector3.Zero);
         Pan.Transform = CastingMotion.PanAt(0);
-        Box(Pan, new(.49f, .033f, .65f), new(0, -.0165f, 0), Plate);
         for (int side = -1; side <= 1; side += 2)
-            Box(Pan, new(.018f, .086f, .65f), new(side * .245f, .026f, 0), Iron);
-        Box(Pan, new(.50f, .066f, .022f), new(0, .025f, .314f), Rim);
-        Box(Pan, new(.074f, .046f, .385f), PanGrip, Strap);
-        PanCoke = Add(Pan, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, Vector3.Zero, scale: new(.75f, .72f, .42f));
+            Box(Pan, new(PanHalfLength * 2, .033f, .093f), new(0, -.0165f, side * .219f), Plate);
+        for (int side = -1; side <= 1; side += 2)
+            Box(Pan, new(PanHalfLength * 2, .084f, .02f), new(0, .025f, side * .269f), Rim);
+        Box(Pan, new(PanHalfLength * 2, .033f, .092f), new(0, -.0165f, 0), Plate);
+        Box(Pan, new(.023f, .077f, .54f), new(-PanHalfLength, -.04f, 0), Iron);
+        Box(Pan, new(.059f, -PanGrip.Y, .042f), new(PanGrip.X, PanGrip.Y / 2, .285f), Strap);
+        Box(Pan, new(.053f, .053f, .395f), PanGrip, Wood("865433"));
+        PanCoke = Add(Body, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, Vector3.Zero, scale: new(.75f, .72f, .42f));
         PanBars = Pivot(Pan, Vector3.Zero);
         var steel = ModelKit.Metal(GameData.SteelBarColor, .45f, .35f);
         for (int i = 0; i < Bars.Length; i++)
             Bars[i] = Add(PanBars, IngotShape.Mesh, steel, Vector3.Zero, new(0, 90, 0), Vector3.One * BarScale);
         PanCoke.Hide();
         PanBars.Hide();
-        Defective = Pivot(ReturnTray, Vector3.Zero);
+        Defective = Pivot(Body, MoldSurface);
         // A cold shut leaves a dark break through both short, misshapen halves of the casting.
         for (int end = -1; end <= 1; end += 2) {
             var half = Halves[(end + 1) / 2] = Pivot(Defective, new Vector3(end * .80f, .04f, 0));
@@ -175,11 +199,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         Add(Body, Bearing, Strap, pin, Across, Vector3.One * .62f);
         Add(Body, Collar, Rim, pin + Vector3.Right * (side * .04f), Across, Vector3.One * .76f);
 
-        // The shoes at the back of the mold slide up these inclined tracks to the return opening.
-        float angle = Mathf.RadToDeg(Mathf.Atan2(ReturnTravel.Y, -ReturnTravel.Z));
-        var rail = new Vector3(side * .587f, .2055f, .425f);
-        Box(Body, new(.106f, .135f, .79f), rail - Vector3.Up * .094f, Iron, new(angle, 0, 0));
-        Box(Body, new(.075f, .026f, .79f), rail - Vector3.Up * .009f, Rim, new(angle, 0, 0));
+        Box(Body, new(.088f, .105f, .115f), MoldHinge + Vector3.Right * (side * 1.68f), Strap);
     }
 
     private static readonly Aabb[] PickVolumes = [
@@ -187,10 +207,11 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         new(new(-.57f, .84f, -.81f), new(1.23f, .68f, 1.18f)),
         new(new(-.79f, .84f, -1.25f), new(1.58f, .57f, .44f)),
         new(new(.26f, 1.41f, -1.19f), new(.35f, Height - 1.41f, .35f)),
-        new(new(-.99f, .49f, -.66f), new(.6f, .97f, .71f)),
+        new(new(-1.26f, .84f, -.55f), new(.74f, .87f, .60f)),
         new(new(-1.03f, .77f, .05f), new(.57f, .15f, .65f)),
         new(new(-.25f, .56f, .01f), new(.5f, .59f, .83f)),
         new(new(-1.69f, 0, .73f), new(3.38f, .32f, .64f)),
+        new(new(1.11f, .07f, -.09f), new(.19f, 1.052f, .52f)),
         new(new(-.81f, 0, 0), new(1.62f, .09f, .73f)),
     ];
 

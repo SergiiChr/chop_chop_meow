@@ -56,7 +56,7 @@ internal sealed class HeavyCarryProp : Prop {
         lift = placed && live ? Mathf.MoveToward(lift, wanted, dt * (beam ? 1.7f : 2.6f)) : wanted;
         var center = smooth ? Net.Glide(Center, thing.Pos, dt) : thing.Pos;
         float angle = smooth ? Mathf.LerpAngle(Angle, thing.Rotation, 1 - MathF.Exp(-dt * Net.GlideRate)) : thing.Rotation;
-        // A carrier can already be steering. Let the bottom flange clear the mold before taking that first step.
+        // A carrier can already be steering. Let the bottom flange clear the tray before taking that first step.
         if (beam && placed && live && (wanted > 0 || lift > 0) && Center.DistanceSquaredTo(thing.Pos) < 4) {
             float step = dt * (wanted > 0 ? Mathf.SmoothStep(.12f, .65f, Lift) : 1);
             center = Center.MoveToward(center, 2.5f * step);
@@ -135,7 +135,7 @@ internal sealed class HeavyCarryProp : Prop {
 
     internal Vector3 Grip(bool far, bool left) {
         float side = far ? 1 : -1;
-        // The upper flange leaves room for the palms even while the lower one still rests in the mold.
+        // The upper flange leaves room for the palms even while the lower one still rests on the tray.
         float height = Kind == ThingKind.Log ? load.Height * -.28f : load.Height * .5f - Flange;
         return Body.ToGlobal(new Vector3(side * (load.HalfLength - .035f), height, side * (left ? 1 : -1) * load.Width * .36f));
     }

@@ -65,6 +65,7 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
             Blocked: world.CokeFurnace.Blocked(thing, world.CokeFurnace.NextAction(thing)) != null), state => {
                 status.Text = state.Status;
                 button.Text = state.Action switch {
+                    CastingAction.Tip => "Resume tipping",
                     CastingAction.Remelt => "Remelt casting",
                     CastingAction.Pour => "Go to tap",
                     CastingAction.Refill => "Refill furnace",

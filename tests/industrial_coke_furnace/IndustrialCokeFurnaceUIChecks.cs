@@ -28,7 +28,7 @@ public partial class Game {
             && warning.GetGlobalRect().End.Y <= Named("job_haul")!.GetGlobalRect().Position.Y, "The warning should be above Work and Haul.");
         await Click("workers");
         await Click("operate_coke_furnace");
-        await Until(() => world.Find(furnace.Id) is { Casting: { Phase: CastingPhase.Refilling, Worker: false }, Progress: > 0 },
+        await Until(() => world.Find(furnace.Id) is { Casting: { Phase: CastingPhase.Refilling or CastingPhase.Dropping, Worker: false }, Progress: > 0 },
             "the window receiving the player's refill progress", 4);
         await Until(() => world.Find(furnace.Id)?.Casting is { Phase: CastingPhase.Heating },
             "the window showing the pot has started heating", 5);
@@ -51,11 +51,11 @@ public partial class Game {
         await Holding(Key.Space, () => Until(() => OnPage("pour_gauge") is Godot.Range { Value: >= IndustrialCokeFurnace.GreenStart and <= IndustrialCokeFurnace.GreenEnd },
             "the fill reaching the green zone", 5));
         await Until(() => world.ThingsOf(ThingKind.SteelBeam).Count == 1 && world.Find(furnace.Id)?.PotBars == 6,
-            "one Steel beam and six bars left in the pot", 4);
+            "one Steel beam and six bars left in the pot", 6);
         Require(furnace.PotBars == 6 && furnace.Inventory["steel_waste"] == 0,
             "The host should use the player's release time and keep the rest of the pot.");
         await CloseWithEsc();
-        RemoveThings(Hosted, t => t == furnace || t.Kind == ThingKind.SteelBeam && t.Pos == IndustrialCokeFurnace.MoldAt(furnace));
+        RemoveThings(Hosted, t => t == furnace || t.Kind == ThingKind.SteelBeam && t.Pos == IndustrialCokeFurnace.OutputAt(furnace));
         await WarpAndWait(home);
     }
 }

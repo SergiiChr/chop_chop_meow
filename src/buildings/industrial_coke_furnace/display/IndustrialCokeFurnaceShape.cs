@@ -5,7 +5,7 @@ namespace ChopChopMeow;
 /// <summary>The brick hearth, exhaust hood and lined melting pot on the furnace bed.</summary>
 internal static class IndustrialCokeFurnaceShape {
     internal const float Height = 2.68f, FloorY = .91f, FullY = 1.415f;
-    internal const int Sides = 16;
+    internal const int Sides = 12;
     internal const float InsideRadius = .512f;
     internal static readonly Vector3 Vent = new(.436f, Height, -1.02f);
     internal static readonly Vector3 PotCenter = new(.035f, 0, -.241f);
@@ -30,7 +30,7 @@ internal static class IndustrialCokeFurnaceShape {
 
     internal static readonly Mesh SurfaceOfSteel = BuildSurface(), IngotTop = BuildIngotTop();
 
-    // Only the upper layer protrudes from the charge. Its tapered faces match the visible pan ingots.
+    // The foot rests on another ingot or the pot floor. The exposed faces taper towards the top.
     private static Mesh BuildIngotTop() {
         var s = new SurfaceTool();
         s.Begin(Mesh.PrimitiveType.Triangles);
@@ -151,7 +151,7 @@ internal static class IndustrialCokeFurnaceShape {
             (.17f, 2.404f, "866e59"), (.17f, 2.452f, "65564c"), (.15f, 2.46f, "b29e89"),
             (.15f, Height - .032f, "555458"), (.165f, Height, "826c59"), (.125f, Height, "b5a692"),
             (.125f, 2.49f, "211d1b"), (0, 2.49f, "110f10")
-        ], 8);
+        ], 7);
         return s.Commit();
     }
 
@@ -160,9 +160,9 @@ internal static class IndustrialCokeFurnaceShape {
         s.Begin(Mesh.PrimitiveType.Triangles);
         // The rolled shell sits in a wide foot ring. Two darker hoops clamp it around the lining.
         Turn(s, PotCenter, [
-            (.59f, .79f, ""), (.64f, .86f, "61544e"),
+            (.64f, .79f, ""),
             (.64f, .922f, "866e5c"), (.617f, .93f, "b69c79"), (.617f, 1.25f, "5f6265"),
-            (.636f, 1.26f, "433936"), (.636f, 1.32f, "856d5e"), (.62f, 1.328f, "c29f7e"),
+            (.636f, 1.32f, "856d5e"), (.62f, 1.328f, "c29f7e"),
             (.62f, 1.466f, "535458"), (.655f, 1.466f, "443e38"), (.655f, 1.516f, "817971"),
             (.575f, 1.516f, "b9ac99"), (InsideRadius, 1.492f, "bd926d"),
             (InsideRadius, FloorY, "8d634c"), (0, FloorY, "382b28")

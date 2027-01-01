@@ -152,7 +152,7 @@ internal static class HeavyCarryChecks {
                 if (model.Lift > 0) Require(model.Grasp == 1, "Both carriers should stay in contact while the Steel beam is off the ground.");
                 if (beam.HeavyCarried && model.Grasp is > 0 and < 1) {
                     reaching = true;
-                    Require(model.Center.IsEqualApprox(start), "The Steel beam must stay in the mold until the carriers take hold.");
+                    Require(model.Center.IsEqualApprox(start), "The Steel beam must stay put until the carriers take hold.");
                 }
                 lifting |= model.Lift is > 0 and < 1;
                 carried |= model.Lift == 1;

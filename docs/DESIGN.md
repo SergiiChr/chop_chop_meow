@@ -2189,24 +2189,31 @@ A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
 The Industrial coke furnace takes any number of Steel bars up to the pot's capacity of 18.
-The operator loads six whole ingots at most per lift. Stock beyond the pot's capacity waits in the slot.
+The operator loads up to six whole ingots per lift. Each drops directly from the loading pan into the open pot.
+The first ingot over the rim commits that lift. The bars leave stock and finish falling even if the operator leaves. Extra stock waits in the slot.
 The pot heats over 14 seconds to the steel line, then takes 2 seconds to melt a load. Each Coke supplies 60 seconds of fire.
 The fire takes another Coke only while the pot holds steel or a casting needs remelting. If the fire dies, the pot cools over 14 seconds and the steel needs reheating.
 
-Players and workers approach the loading pan and tap separately. Both ends of the mold stay accessible to carriers.
+Players and workers approach the loading pan and tap separately. Both ends of the tray stay accessible to carriers.
 The server keeps the pot's contents, heat, remaining fire and melt time between pours. It sends those values and the current `CastingRun` with the furnace.
 Holding Space opens the tap. The server measures when the player lets go. A release before the flow starts cancels the pour.
 An operator who leaves closes the tap. Steel already released finishes falling. The green zone in `PourGauge` marks a complete fill.
-A short pour traps only the bars that left the pot. An overpour fills the mold first, spoils the full casting and spends one surplus bar on Steel waste.
+A short pour traps only the bars that left the pot. An overpour leaves the full casting intact and spends one surplus bar on Steel waste.
 `SteelFlow` times the gate, the channel, the fall into the mold and the overflow. The gate finishes the current bar as it slides shut.
-A spill reports nearby burns through `WorkerSafety.Report` when it hits the ground. A pot with just enough steel cannot overflow.
+A spill reports nearby burns through `WorkerSafety.Report` when it hits the ground. The operator flinches but stays braced at the tap. A pot with just enough steel cannot overflow.
 Ordinary workers can stop early or late. Skilled workers stop in the green zone and avoid refill burns.
-Remelting returns the bars in the defective casting. Unpoured steel remains available for further casts.
+After the pour cools, the same operator takes the mold lever and tips the casting onto the tray.
+If interrupted before the casting slides free, the lever waits for an operator. Once the casting starts sliding it finishes the trip.
+The saved stroke and casting travel together in `CastingRun` and the furnace progress. Only a short pour needs remelting.
+`CastingReturn` pauses progress while the player or worker walks around the mold. Each trip takes one broken piece to the loading pan.
+The first piece stays on the pan while the operator goes back for the second. An interrupted carry saves the pickup spot in `CastingRun`.
+The operator tips both pieces back into the pot with the same pan used for whole ingots.
+The pour sounds while steel flows. The overflow sounds at the rim. A splash and sizzle accompany the burn at ground level.
 
 A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
-A mold with a heavy part emits one world object at the mold, using `HeavyLoad.Of` for its load and dimensions.
+A mold with a heavy part emits one world object on the tray in front of the mold, using `HeavyLoad.Of` for its load and dimensions.
 A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
-The Steel beam mold must be clear before another charge is poured.
+The Steel beam mold and tray must be clear before another charge is poured.
 
 Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
 The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.

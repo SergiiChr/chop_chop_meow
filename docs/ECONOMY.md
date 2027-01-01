@@ -110,7 +110,7 @@ The Beehive coke oven spends four Coal per load and finishes three Coke in 24 se
 The Industrial coke furnace holds up to 18 Steel bars. A Steel beam uses six.
 One Coke heats a cold pot in 14 seconds and burns for 60 seconds in total. Melting a load takes 2 seconds at working temperature.
 The fire takes another Coke while there is steel in the pot or a defective casting to remelt. Without fuel, the pot cools in 14 seconds.
-Remelting recovers the steel in the mold. An overflow also spends one bar on Steel waste. Steel beams and Steel waste have no Town price.
+Remelting recovers the steel in the defective casting. An overflow also spends one bar on Steel waste. Steel beams and Steel waste have no Town price.
 
 ## 3. Demand
 

@@ -271,13 +271,14 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
 - `src/buildings/industrial_coke_furnace/display/` — the Industrial coke furnace has a steel frame around staggered brickwork, a folded hood, a banded flue and a lined melting pot on a shared bed with the mold.
-  The refill pan hinges at the opening. It holds up to six Steel bars in two layers of three, each the same 0.50 m ingot as in a stockpile. Coke feeds from the bin under the front edge.
-  The operator takes the side grip with both hands and tips the pan. The pairs of bars slide through the opening in succession. On a cold start the Coke follows. The pan rests on the bin again before the operator lets go.
-  Fresh bars rise from the magazine under the empty pan. The side opening feeds the upper layer of ingots into the pot, where they heat up and sink as the steel melts.
+  The loading pan holds six 0.50 m ingots side by side on three rails above the bin. A separate chute feeds Coke to the firebox below.
+  The operator raises the grip with both hands. Each whole ingot slides off the pan, clears the lining and falls onto the layer below.
+  The pan returns to the bin before the next lift. Up to three layers glow, soften and sink at different rates as liquid rises between them.
   `CastingMotion` lowers the surface in the pot as the operator lifts the gate with a crank. Steel travels along the channel and falls from its lip.
   `MoldFlow` follows the stream into the mold. The beam fills from the center to both ends. Excess steel runs across the full top flange and over the rim beside the crank.
   Droplets scatter at each impact. The pool spreads and cools into Steel waste at the burn site.
-  The casting cools into the same beam the carriers lift. A defective casting returns to the chamber in two pieces on the sliding mold.
+  After cooling, the operator takes the mold lever. A rigid link raises the back of the mold while the front wall folds down.
+  The casting slides onto the tray. Carriers lift the beam from there. For a short casting, the operator lifts each piece from the tray with both hands, walks it around the mold and sets it on the loading pan. The two pieces slide down the rails together as the operator tips the pan.
 - `src/buildings/coke_oven/display/` — short staggered courses of firebrick on a stone footing. The blackened throat widens into the chamber, where embers glow through a broken crust during a batch. A stone arch frames the strapped iron raking door, with an air gap at the sill. Both hands grip a folded iron pan 32 cm wide. Four pieces of Coal share the same mesh and turn independently as they fall through the hatch. Coke uses a small cluster of faceted pieces in the icon and in piles.
 - `src/buildings/display/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
 - `src/buildings/display/ForgeShape.cs` — the reinforced forge's continuous rounded tank shell, fitted steel bands, recessed refractory chamber and continuous teardrop bellows boards. Its shared meshes keep separate animated bellows pivots and heat glow.
@@ -500,9 +501,16 @@ Both are normalised to -18 LUFS integrated loudness.
 
 ### Sound effects
 
-`sounds/` holds the sound effects as 320 kbps MP3, apart from the WAV of `sting_groan`, converted from the supplied files
+`sounds/` holds the sound effects as 320 kbps MP3, apart from the loops `sting_groan` and `steel_pour` in WAV, converted from the supplied files
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
+
+The Industrial coke furnace uses three effects mixed from CC0 1.0 Freesound recordings.
+All three layer different parts of bottles' [Sizzle / Acid Burn](https://freesound.org/people/bottles/sounds/382313/), recorded on a hot frying pan.
+The `steel_pour` loop slows and crossfades Erbsland-Music's [Pour Water in Metal Pot](https://freesound.org/people/Erbsland-Music/sounds/634134/).
+The first surge of qubodup's [Water Splash 2](https://freesound.org/people/qubodup/sounds/210427/) sounds as `steel_overflow` at the rim.
+The lower-pitched pavement impact in `steel_splash` comes from DinoKid's [Throwing water](https://freesound.org/people/DinoKid/sounds/683621/).
+The splash fades before the sizzle.
 
 The anvil and weapon station play three `anvil_work` variants.
 The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).

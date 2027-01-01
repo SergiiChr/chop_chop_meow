@@ -25,7 +25,7 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
         firstAttempt = furnace.BatchNumber;
         world.Player = mode switch {
             "player" or "remelt" => Stand(furnace, CastingAction.Refill),
-            "carry-player" => MoldAt(furnace) + new Vector2(-1.8f, .9f),
+            "carry-player" => OutputAt(furnace) + new Vector2(-1.8f, .9f),
             "spill" or "skilled" => furnace.ToWorld(SpillCenter + new Vector2(.99f, .38f)),
             _ => at + new Vector2(-2.4f, 2.4f)
         };
@@ -76,7 +76,7 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
         }
         if (mode == "carry" && !startedCarry && furnace.BatchNumber > firstAttempt && world.ThingsOf(ThingKind.SteelBeam) is { Count: > 0 } beams) {
             startedCarry = true;
-            world.HeavyCarry.Start(beams[0], MoldAt(furnace) + Vector2.Down * 3, withPlayer: false);
+            world.HeavyCarry.Start(beams[0], OutputAt(furnace) + Vector2.Down * 3, withPlayer: false);
         }
         if (mode == "carry-player" && !startedCarry && world.ThingsOf(ThingKind.SteelBeam) is { Count: > 0 } cast) {
             startedCarry = true;
