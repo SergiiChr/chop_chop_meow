@@ -15,7 +15,8 @@ public partial class Game {
         var start = guest.Pos;
         float health = guest.Health;
         // Other scenes leave buildings in the clearing. Allow a full walk around the mold and both sides of the pot.
-        var ground = from radius in Enumerable.Range(4, 50) from turn in Enumerable.Range(0, 16)
+        var ground = from radius in Enumerable.Range(4, 50)
+                     from turn in Enumerable.Range(0, 16)
                      select (Terrain.Spawn + Vector2.FromAngle(turn * Mathf.Tau / 16) * radius).Round();
         var site = ground.First(at => Hosted.Things.All(thing => thing.Pos.DistanceTo(at) > 4.5f)
             && Enumerable.Range(-3, 7).All(x => Enumerable.Range(-3, 7).All(y => Hosted.CanStand(at + new Vector2(x, y)))));
