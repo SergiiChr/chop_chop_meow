@@ -27,12 +27,7 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal readonly StandardMaterial3D CastingSteel = CoolingMetal(HeavyCarryProp.BeamSteel), SpillSteel = CoolingMetal(Ash);
     internal readonly CastingMotion Motion = new();
     internal readonly MeshInstance3D Glow, Pool, TapFlow, Gate;
-    internal readonly StandardMaterial3D PotSteel = new() {
-        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-    };
-    internal readonly StandardMaterial3D IngotSteel = new() {
-        VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
-    };
+    internal readonly StandardMaterial3D PotSteel = HeatedSteel(), IngotSteel = HeatedSteel();
     internal readonly MoldFlow Flow;
     internal static readonly Vector3 CrankPivot = new(0, 1.057f, .557f);
     internal const float CrankLift = .42f;
@@ -144,6 +139,12 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         Add(WasteOnGround, Puddle, SpillSteel, Vector3.Zero);
         WasteOnGround.Hide();
     }
+
+    private static StandardMaterial3D HeatedSteel() => new() {
+        VertexColorUseAsAlbedo = true,
+        VertexColorIsSrgb = true,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+    };
 
     private static StandardMaterial3D CoolingMetal(StandardMaterial3D cold) {
         var metal = (StandardMaterial3D)cold.Duplicate();
