@@ -981,7 +981,7 @@ public partial class WorldView : Node3D {
     private bool RayFarm(Vector3 origin, Vector3 direction, Thing farm, out float distance) {
         origin -= To3(farm.Pos);
         RayBox(origin, direction, Farms.HalfSize, .16f, out distance);
-        float height = World.Farms.CropLook(farm) switch { 2 => .23f, 3 => .62f, Farms.RipeLook => .95f, >= Farms.FirstRemainsLook => .4f, _ => 0 };
+        float height = World.Farms.CropLook(farm) switch { 2 or Farms.CottonShoot => .23f, 3 or Farms.CottonPlant => .62f, Farms.RipeLook or Farms.RipeCotton => .95f, >= Farms.FirstRemainsLook => .4f, _ => 0 };
         if (height > 0 && RayBox(origin, direction, 2.6f, height, out float crop)) distance = Math.Min(distance, crop);
         return distance < float.MaxValue;
     }
@@ -1417,7 +1417,7 @@ public partial class WorldView : Node3D {
             foreach (var other in others.Values) AddFooting(other.Rig);
         }
         pipeLayer.Update(World, known, surfacePeople, camera, Layer == Layer.Underground, !CoveredView && !EnvironmentReview, PipePreviewTile,
-            PlacingRotation, PlacingPipeShape, removalMark.Shown.Pipe);
+            PlacingRotation, PlacingPipeShape, Placing == ThingKind.InsulatedPipe, removalMark.Shown.Pipe);
         // The sun and the light follow the game's own time.
         UpdateLighting(LitAt ?? World.Time);
         lakeFish.Sync(World.FishSchools, World.Time);

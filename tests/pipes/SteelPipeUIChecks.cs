@@ -10,6 +10,8 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunSteelPipeUIChecks() {
+        await TestClean(CheckThreeInsulatedPipesShareOneWrap);
+        await TestClean(CheckInsulatedPipePlanUpgradesAndBuilds);
         await TestClean(CheckHeldPipePlanTurnsAndCyclesShapes);
         await TestClean(CheckHotbarPipePlanRemovesAndReusesALaidPipe);
         await TestClean(CheckRemoveSelectorKeepsTheOtherLayer);
@@ -22,6 +24,39 @@ public partial class Game {
         await TestClean(CheckPuttingPipesInThePlumbingSlotInstallsAndRefundsThem);
         await TestClean(CheckSprinklersFollowWaterDelivery);
         await TestClean(CheckRepairKeepsThePipeInTheOpeningInBothViews);
+    }
+
+    private async Task CheckThreeInsulatedPipesShareOneWrap() {
+        var middle = Terrain.TileAt(Hosted.Player) + Vector2I.Down;
+        var left = middle + Vector2I.Left;
+        var right = middle + Vector2I.Right;
+        Give(Hosted, "steel_pipe", 3);
+        Give(Hosted, "pipe_insulation", 3);
+        Hosted.Construction.Build(ThingKind.InsulatedPipe, left);
+        Hosted.Construction.Build(ThingKind.SteelPiping, middle);
+        Hosted.Construction.Build(ThingKind.InsulatedPipe, right);
+        Settle();
+        var layerButton = (Button)ui.FindChild("layer", true, false);
+        await Click(layerButton);
+        var layer = view.FindChild("Underground", true, false);
+        MeshInstance3D Pipe(Vector2I tile) => layer.FindChildren("*", "MeshInstance3D", true, false)
+            .Cast<MeshInstance3D>().Single(m => m.GlobalPosition.IsEqualApprox(WorldView.To3(tile, PipeGround.FloorY)));
+        static bool Wrapped(MeshInstance3D pipe, float end) => pipe.Mesh.GetFaces().Any(p =>
+            Mathf.IsEqualApprox(p.X, end) && p.Y > SteelPipeShape.CenterHeight + .1f);
+        var first = Pipe(left);
+        var last = Pipe(right);
+        Require(!Wrapped(first, .5f) && !Wrapped(last, -.5f), "The wrap should stop short of a bare middle pipe.");
+        Hosted.Construction.Build(ThingKind.InsulatedPipe, middle);
+        await Until(() => world.SteelPipes.Insulated(middle) && Wrapped(first, .5f) && Wrapped(last, -.5f),
+            "the wrap on both neighbors extending to the upgraded pipe", 2);
+        var center = Pipe(middle);
+        Require(Wrapped(center, -.5f) && Wrapped(center, .5f) && center.GetAabb().Size.Y < first.GetAabb().Size.Y,
+            "The middle pipe should join both wraps without rope ties between sections.");
+        Require(Hosted.Construction.TakeUpPipe(middle), "The middle pipe should come up on its own.");
+        await Until(() => !Wrapped(first, .5f) && !Wrapped(last, -.5f), "the wrap ending at both open ends", 2);
+        Require(Hosted.Construction.TakeUpPipe(left) && Hosted.Construction.TakeUpPipe(right), "Both ends should come up.");
+        Drop(Hosted, "steel_pipe", 3);
+        await Click(layerButton);
     }
 
     private async Task CheckRepairKeepsThePipeInTheOpeningInBothViews() {
@@ -48,6 +83,15 @@ public partial class Game {
         await Until(() => World.HasPipeRepairDuty(worker, tile), "assigning Repair to this pipe", 2);
         await CloseWithEsc();
         await Click(layerButton);
+        await KeyStroke(Key.H);
+        await Click($"crew_{worker.Id}");
+        await Until(() => OnPage("job_0") is Control row && HasLabel(row, "Steel pipe ("), "the worker's bare pipe assignment", 2);
+        Give(Hosted, "pipe_insulation");
+        Hosted.Construction.Build(ThingKind.InsulatedPipe, tile);
+        await Until(() => OnPage("job_0") is Control row && HasLabel(row, "Insulated pipe (")
+            && row.GetChildren().OfType<TextureRect>().Any(icon => icon.Texture == Icons.Of("insulated_pipe")),
+            "the open assignment updating its pipe name and icon after insulation", 2);
+        await CloseWithEsc();
         worker.Tool = "steel_hammer";
         await Until(() => view.WorkerAnimation(worker.Id) == ActorAction.RepairPipe, "the worker crouching over the exposed pipe", 6);
         // Pause the repair so the opening stays the same while changing cameras through the menus.
@@ -66,6 +110,30 @@ public partial class Game {
         Require(Hosted.Construction.TakeUpPipe(tile), "Taking up the unfinished pipe should close its opening.");
         Drop(Hosted, "steel_pipe");
         Settle();
+    }
+
+    private async Task CheckInsulatedPipePlanUpgradesAndBuilds() {
+        var tiles = SpotsNearby().Select(Terrain.TileAt).Distinct().Where(t => world.Reaches(t) && Uncovered(view.Screen(t, PipeGround.FloorY)))
+            .Take(2).ToArray();
+        LayPipe(Hosted, tiles[0], Mathf.Pi / 2, PipeShape.Elbow);
+        Give(Hosted, "pipe_insulation", 2);
+        Give(Hosted, "steel_pipe");
+        Settle();
+        await KeyStroke(Key.B);
+        await PickUp(Named("build_insulated_pipe")!);
+        await Hover(view.Screen(tiles[1], PipeGround.FloorY));
+        await KeyStroke(Key.T);
+        await Click(view.Screen(tiles[1], PipeGround.FloorY));
+        await Until(() => world.SteelPipes.Insulated(tiles[1]) && world.SteelPipes.ShapeAt(tiles[1]) == PipeShape.Tee
+            && world.Backpack["steel_pipe"] == 0, "laying a new insulated tee", 3);
+        await Click(view.Screen(tiles[0], PipeGround.FloorY));
+        await Until(() => world.SteelPipes.Insulated(tiles[0]) && world.SteelPipes.ShapeAt(tiles[0]) == PipeShape.Elbow
+            && world.Backpack["pipe_insulation"] == 0, "upgrading the elbow with the last Pipe insulation and no spare steel", 3);
+        await Until(() => HasLabel(panel, "Upgrade · Pipe insulation 0/1"), "the open plan showing no pipe insulation left", 2);
+        foreach (var tile in tiles) await RightClick(tile, PipeGround.FloorY);
+        await Until(() => world.Backpack["steel_pipe"] == 2, "both steel pipes coming back", 3);
+        Drop(Hosted, "steel_pipe", 2);
+        await CloseWithEsc();
     }
 
     private async Task CheckHeldPipePlanTurnsAndCyclesShapes() {
@@ -88,8 +156,10 @@ public partial class Game {
         Require(!cursor.Visible, "Only the buried preview should show while aiming the held pipe plan.");
         await Until(() => HasLabel(modeLabel, "Place steel piping"), "the pipe placement prompts appearing", 2);
         var prompts = modeLabel.FindChildren("*", "Label", true, false).Cast<Label>().Where(l => l.IsVisibleInTree()).Select(l => l.Text);
-        Require(prompts.SequenceEqual(new[] { "Place steel piping", "LMB", "- build", "RMB", "- remove", "R", "- rotate", "T", "- change type" }),
-            "Pipe placement should show its four inputs in order under the title.");
+        var buttons = modeLabel.FindChildren("*", "TextureRect", true, false).Cast<TextureRect>().Where(icon => icon.IsVisibleInTree()).ToArray();
+        Require(buttons.Length == 2 && buttons[0].FlipH && !buttons[1].FlipH
+            && prompts.SequenceEqual(new[] { "Place steel piping", "- build", "- remove", "R", "- rotate", "T", "- change type" }),
+            "Pipe placement should show left and right mouse icons, rotation and type in order under the title.");
         await KeyStroke(Key.R);
         Require(ghost!.Visible && Mathf.Abs(ghost.Basis.X.Z) > .999f, "R should turn the straight pipe preview a quarter turn.");
         await Hover(hotbar.Buttons[0]);

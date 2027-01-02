@@ -86,6 +86,7 @@ public enum ThingKind {
     BeehiveCokeOven,
     TimberSupport,
     IndustrialCokeFurnace,
+    InsulatedPipe,
     SteelSupport,
 }
 

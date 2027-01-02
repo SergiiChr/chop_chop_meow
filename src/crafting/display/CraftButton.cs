@@ -19,7 +19,8 @@ internal static class CraftButton {
     private static readonly Shortcut[] shortcuts = [new("", "Make 1"), .. RecipeBoard.BatchShortcuts];
     private static readonly Texture2D icon = GD.Load<Texture2D>("res://assets/ui/craft_button.png");
 
-    internal static ItemSlot Create(LiveUpdates live, Func<int> waiting) {
+    /// <summary>Only stations that queue batches show the count and the batch shortcuts.</summary>
+    internal static ItemSlot Create(LiveUpdates live, Func<int>? waiting = null) {
         var (button, count) = ItemSlot.Create("craft_button", Height);
         button.CustomMinimumSize = new Vector2(2 * Height, Height);
         button.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
@@ -33,10 +34,14 @@ internal static class CraftButton {
         button.AddThemeFontSizeOverride("font_size", 18);
         Style.Skin(button, Normal, Hover, Pressed);
         foreach (var color in ForegroundColors) button.AddThemeColorOverride(color, Ink);
-        count.Name = "queued";
-        Style.Corner(count, 1, 0);
-        live.Watch(waiting, batches => count.Text = batches > 0 ? batches.ToString() : "");
-        TooltipTemplate.Set(button, Title, shortcuts: shortcuts);
+        button.AddThemeColorOverride("font_disabled_color", new Color(Ink, .6f));
+        button.AddThemeColorOverride("icon_disabled_color", new Color(Ink, .6f));
+        if (waiting != null) {
+            count.Name = "queued";
+            Style.Corner(count, 1, 0);
+            live.Watch(waiting, batches => count.Text = batches > 0 ? batches.ToString() : "");
+            TooltipTemplate.Set(button, Title, shortcuts: shortcuts);
+        }
         return button;
     }
 }

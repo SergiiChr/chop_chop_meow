@@ -101,9 +101,9 @@ internal static class TooltipTemplate {
         return row;
     }
 
-    /// <summary>Shows each material with its icon, required quantity and, when short, the quantity carried.</summary>
+    /// <summary>Shows each material with its icon, required quantity and, when short, the quantity available.</summary>
     internal static HBoxContainer Requirements(World world, IReadOnlyDictionary<string, int> cost, string label = "Requires",
-        float zoom = 1) {
+        float zoom = 1, Func<string, int>? available = null) {
         int Px(float size) => (int)Math.Round(size * zoom);
         var items = new VBoxContainer { Name = "requires", SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
         items.AddThemeConstantOverride("separation", Px(2));
@@ -112,7 +112,8 @@ internal static class TooltipTemplate {
             need.AddThemeConstantOverride("separation", Px(6));
             need.AddChild(Style.Icon(Icons.Of(item), Px(26)));
             need.AddChild(Style.Text($"{amount} {world.Data.Name(item)}", Px(14), Style.Rim));
-            if (world.Carried(item) is var carried && carried < amount) need.AddChild(Style.Text($"you have {carried}", Px(14), Style.Warn));
+            int held = available?.Invoke(item) ?? world.Carried(item);
+            if (held < amount) need.AddChild(Style.Text($"you have {held}", Px(14), Style.Warn));
             items.AddChild(need);
         }
         return DetailRow(label, items, zoom);

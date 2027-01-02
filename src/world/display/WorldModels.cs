@@ -241,6 +241,7 @@ public sealed class FarmProp(int variant) : Prop {
             Rows.Mesh = look == Farms.UprootedLook ? FarmShape.ChurnedSoil : FarmShape.Soil;
         cropLook = look;
         Rows.Visible = look > 0;
+        Crop.MaterialOverride = FarmShape.FieldMaterial(look);
         Crop.Mesh = look > 1 ? FarmShape.Field(look, variant) : null;
     }
 
@@ -316,7 +317,7 @@ public static class WorldModels {
                 if (prop is FarmProp farm) {
                     farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
                     var fieldLooks = new Node3D();
-                    for (int look = 2; look <= Farms.UprootedLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    for (int look = 2; look <= Farms.RipeCotton; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.FieldMaterial(look), Vector3.Zero);
                     if (id == 0) {
                         Add(fieldLooks, FarmShape.ChurnedSoil, FarmShape.Earth, Vector3.Zero);
                         Add(fieldLooks, FarmShape.Hoofprints, FarmShape.Foliage, Vector3.Zero);
@@ -481,7 +482,7 @@ public static class WorldModels {
         ThingKind.Pile => new[] { new Hit(1.5f, 0, .5f) },
         ThingKind.Farm => new[] { new Hit(Farms.HalfSize, 0, .5f) },
         ThingKind.Pump => [new Hit(.52f, 0, 1.15f)],
-        ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tent or ThingKind.TimberSupport or ThingKind.SteelSupport => Array.Empty<Hit>(),
+        ThingKind.SteelPiping or ThingKind.InsulatedPipe or ThingKind.GravelPath or ThingKind.Tent or ThingKind.TimberSupport or ThingKind.SteelSupport => Array.Empty<Hit>(),
         ThingKind.LeafSpot => [LeafSpotHit(t.TreeStage)],
         ThingKind.Grave => new[] { new Hit(.65f, 0, 1.5f) },
         ThingKind.Anvil => new[] { new Hit(.45f, 0, .85f) },
@@ -544,6 +545,7 @@ public static class WorldModels {
             case ThingKind.BeehiveCokeOven: prop = new BeehiveCokeOvenProp(); break;
             case ThingKind.Reinforced: prop = DrumForge(); break;
             case ThingKind.Pump: prop = new WaterPumpProp(); break;
+            case ThingKind.InsulatedPipe: prop = new Prop(); SteelPipeShape.Build(prop.Body, insulated: true); break;
             case ThingKind.SteelPiping: prop = new Prop(); SteelPipeShape.Build(prop.Body); break;
             case ThingKind.Hut: prop = CabinModel.Build(); break;
             case ThingKind.Barrel: prop = new BarrelProp(); break;
