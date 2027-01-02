@@ -15,6 +15,7 @@ public partial class Game {
         var home = guest.Pos;
         var stood = Hosted.Player;
         LayPipe(Hosted, NetPump);
+        Hosted.SteelPipes.Insulate(NetPump);
         Hosted.Player = stood;
         var pump = Hosted.Add(ThingKind.Pump, NetPump);
         Warp(guest, pump.Pos + Vector2.Down);
@@ -24,8 +25,8 @@ public partial class Game {
         string refill = GiveVessel(Hosted, guest, Water.Empty, Water.Liquid, 1);
         Signal("water-pump-ready", $"{pump.Id}:{bottle}:{refill}");
 
+        await Until(() => pump.PumpEngine is { Installed: true }, "the guest fitting one engine on the host", 15);
         await Signaled("water-pump-flowing");
-        Require(pump.PumpEngine is { Installed: true }, "The guest's fitting should install an engine on the host.");
         Hosted.Tick(16);
         await Signaled("water-pump-stopped");
         await Signaled("water-pump-restarted");
@@ -44,28 +45,40 @@ public partial class Game {
     }
 
     private async Task GuestRunsTheSteamPump() {
+        const string waterSlot = "input_" + Water.Liquid;
         var start = (await Signaled("water-pump-ready")).Split(':');
         int id = int.Parse(start[0]);
         string bottle = start[1];
-        var pump = await Until(() => world.Find(id), t => t != null && world.Reaches(t) && world.Backpack[bottle] > 0,
-            "the host's Water pump and supplies arriving within reach", 20);
+        var pump = (await Until(() => world.Find(id), t => t != null && world.Reaches(t) && world.Backpack[bottle] > 0,
+            "the host's Water pump and supplies arriving within reach", 20))!;
         int engines = world.Backpack[SteamEngines.Item];
-        world.SlotTool(pump!, SteamEngines.Item);
-        world.Transfer(world.Backpack, pump!.Inventory, SteamEngineSlot.Coal, 1);
-        world.Transfer(world.Backpack, pump.Inventory, bottle, 1);
+        await ClickOn(pump);
+        await ShowBackpack();
+        await PickUpHalf(await ShownBagCellOf(SteamEngines.Item));
+        await Click("steam_engine_slot");
+        await Until(() => cursor.Empty && pump.PumpEngine is { Installed: true }, "the guest fitting an engine from the backpack", 15);
+        await PickUp(await ShownBagCellOf(SteamEngineSlot.Coal));
+        await Click("input_coal");
+        await Until(() => cursor.Empty && HasLabel(panel, "Steam engine needs water"), "the guest loading Coal and seeing the water shortage", 10);
+        await PickUp(await ShownBagCellOf(bottle));
+        await Click(waterSlot);
         await Until(() => pump.PumpEngine is { Installed: true, WaterLeft: > 0 and < 1 } && world.Backpack[SteamEngines.Item] == engines - 1
+            && HasLabel(panel, "Running under steam") && OnPage("pump_pressure") is Godot.Range { Value: > 0 }
             && world.PipeReading(NetPump) is { FlowRate: > 0, Liters: > 0 }, "the guest seeing steam fill and pressurize the pipe", 15);
         Signal("water-pump-flowing");
 
-        await Until(() => world.PipeReading(NetPump) is { FlowRate: 0, Liters: 1 },
+        await Until(() => HasLabel(panel, "Steam engine needs water") && world.PipeReading(NetPump) is { FlowRate: 0, Liters: 1 },
             "steam running out while standing water remains in the guest's pipe", 20);
         Signal("water-pump-stopped");
-        world.Transfer(world.Backpack, pump.Inventory, start[2], 1);
-        await Until(() => world.PipeReading(NetPump).FlowRate > 0, "the guest seeing pressure return after refilling", 15);
+        await PickUp(await ShownBagCellOf(start[2]));
+        await Click(waterSlot);
+        await Until(() => HasLabel(panel, "Running under steam") && world.PipeReading(NetPump).FlowRate > 0,
+            "the guest seeing pressure return after refilling", 15);
         Signal("water-pump-restarted");
-        world.UnslotTool(pump, SteamEngines.Item);
+        await Click("steam_engine_slot");
         await Until(() => world.Backpack[SteamEngines.Item] == engines, "the removed engine returning to the guest", 15);
         Signal("water-pump-engine-returned");
         await Until(() => world.Find(id) == null, "the host clearing the test pump before the next scene", 15);
+        await CloseWithEsc();
     }
 }

@@ -1422,6 +1422,7 @@ To pump under steam, put a Steam engine in the **Steam engine slot**, load Coal 
 The engine starts and builds pressure whenever it has both supplies. The panel shows when it is running or which supply has run out.
 When the engine runs out of Coal or water, pressure drains away as it does after a hand stroke. Refill the supply to start it again.
 Select the fitted engine in its slot to return it to the backpack. **Pump**, **Space** and the worker's **Pump** job still work by hand.
+The same intake supplies the pipes under steam or by hand, with solid ice or an open hole above it. Insulate the pipe run to keep it working in winter.
 
 At an anvil, use a steel hammer to form one steel bar into one stackable steel pipe in 10 base seconds.
 Put the hammer in the anvil’s hammer slot for a worker to use.

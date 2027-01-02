@@ -2,6 +2,7 @@ using ChopChopMeow;
 using Godot;
 using static Checks;
 using static SetupSteps;
+using static SteelPipeSteps;
 using static WorldSteps;
 
 public static class WaterPumpChecks {
@@ -11,7 +12,10 @@ public static class WaterPumpChecks {
         Test(CheckAWorkerPumpsFromTheBank, data);
         Test(CheckAPumpOperatorReturnsToHigherPriorityWork, data);
         Test(CheckASteamEnginePressurizesTheLine, data);
+        Test(CheckSteamPumpsThroughInsulationWithSolidIceOrAnOpenHole, data);
+        Test(CheckAWorkerCanUseTheHandLeverUnderSteam, data);
         Test(CheckASavedSteamPumpStopsAndResumesAsSupplied, data);
+        Test(CheckRefittingResumesWithTheRemainingCharges, data);
         Test(CheckAPumpReturnsItsEngine, data);
     }
 
@@ -29,6 +33,63 @@ public static class WaterPumpChecks {
         world.Tick(6);
         Require(pump.FlowRate > 0 && world.PipeReading(PlumbingSteps.EastTankTile).FlowRate > 0 && barrel.Inventory[Water.Liquid] > 0,
             "The engine should build pressure, fill the line and deliver water without a hand stroke.");
+    }
+
+    private static void CheckSteamPumpsThroughInsulationWithSolidIceOrAnOpenHole(GameData data) {
+        var world = EmptyWorld(data);
+        var shore = Terrain.WaterPoint(Terrain.Lake + Vector2.Up);
+        var intake = Terrain.TileAt(shore + Vector2.Down * 1.1f);
+        var fork = intake + Vector2I.Up * 2;
+        var bare = fork + Vector2I.Right;
+        var outlet = fork + Vector2I.Up;
+        world.Player = (Vector2)intake + World.BellowsStand;
+        Give(world, data.Buildings[ThingKind.Pump].Cost);
+        var pump = world.Construction.Build(ThingKind.Pump, intake);
+        Require(pump != null, "The Water pump should build in the open shallows before winter.");
+        var barrel = world.Add(ThingKind.Barrel, outlet);
+        PlumbingSteps.InstallPlumbing(world, barrel);
+        foreach (var tile in new[] { intake, intake + Vector2I.Up, fork, outlet }) {
+            LayPipe(world, tile, Mathf.Pi / 2, tile == fork ? PipeShape.Cross : PipeShape.Straight);
+            world.SteelPipes.Insulate(tile);
+        }
+        LayPipe(world, bare);
+
+        SkipClock(world, 93 * data.DaySeconds - world.Time);
+        Require(world.LakeIce.Covered(pump.Pos) && !world.LakeIce.IsOpenHole(pump.Pos), "The same intake should start under unbroken winter ice.");
+        world.Player = pump.ToWorld(World.BellowsStand);
+        Give(world, SteamEngines.Item, 1);
+        Require(world.SlotTool(pump, SteamEngines.Item), "The existing Water pump should take a Steam engine in winter.");
+        Give(world, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, GiveWater(world), 1);
+        SafeTick(world, 7);
+        int received = barrel.Inventory[Water.Liquid];
+        Require(received > 0 && world.SteelPipes.Insulated(intake) && world.PipeReading(outlet) is { Liters: 1, FlowRate: > 0 },
+            "Steam should draw water under solid ice and send it through the protected run to the barrel.");
+        Require(world.SteelPipes.Broken(bare) && world.PipeReading(bare) == (0, 0), "The bare branch should burst on receiving water.");
+
+        world.Player = (Vector2)intake + Vector2.Up;
+        FishingRodSteps.BreakIceOverSchool(world, pump.Pos);
+        SafeTick(world, 2);
+        Require(world.LakeIce.IsOpenHole(pump.Pos) && barrel.Inventory[Water.Liquid] > received && world.PipeReading(outlet).FlowRate > 0,
+            "Breaking the ice above the same intake should let the pump keep feeding the insulated line.");
+    }
+
+    private static void CheckAWorkerCanUseTheHandLeverUnderSteam(GameData data) {
+        var world = WorkDay(data);
+        var shore = Terrain.WaterPoint(Terrain.Lake + Vector2.Up);
+        var pump = world.Add(ThingKind.Pump, Terrain.TileAt(shore + Vector2.Down * 1.1f));
+        world.Player = pump.ToWorld(World.BellowsStand) + Vector2.Up;
+        Give(world, SteamEngines.Item, 1);
+        Require(world.SlotTool(pump, SteamEngines.Item), "The worker should get a Water pump with its Steam engine fitted.");
+        Give(world, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, GiveWater(world, 1), 1);
+        var worker = AddWorker(world, pump.ToWorld(World.BellowsStand));
+        world.Assign(worker, pump);
+        SafeTick(world, 3);
+        Require(worker.WorkState == WorkerWorkState.Pumping && pump.Rounds > 0 && pump.FlowRate > 1.5f,
+            "The worker should finish hand strokes and build pressure faster than steam alone.");
     }
 
     private static void CheckASavedSteamPumpStopsAndResumesAsSupplied(GameData data) {
@@ -64,6 +125,26 @@ public static class WaterPumpChecks {
         world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 1);
         world.Tick(2);
         Require(pump.FlowRate == 1, "Adding Coal should restart the pump using the water it still holds.");
+    }
+
+    private static void CheckRefittingResumesWithTheRemainingCharges(GameData data) {
+        var world = EmptyWorld(data);
+        var pump = world.Add(ThingKind.Pump, world.Player + Vector2.Right);
+        Give(world, SteamEngines.Item, 1);
+        Require(world.SlotTool(pump, SteamEngines.Item), "The engine should fit.");
+        Give(world, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 1);
+        world.Transfer(world.Backpack, pump.Inventory, GiveWater(world, 1), 1);
+        world.Tick(3);
+        world.UnslotTool(pump, SteamEngines.Item);
+        world.Tick(6);
+        Require(pump.FlowRate == 0, "Removing the engine should let pressure fall all the way to zero.");
+
+        Require(world.SlotTool(pump, SteamEngines.Item), "The engine should fit again with only the partial charges left.");
+        world.Tick(5);
+        Require(pump.FlowRate == 2.5f, "The partial water charge should still drive the engine for exactly five seconds.");
+        world.Tick(5);
+        Require(pump.FlowRate == 0, "The pressure should fall after the remainder runs out.");
     }
 
     private static void CheckAPumpReturnsItsEngine(GameData data) {
