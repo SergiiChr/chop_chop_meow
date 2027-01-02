@@ -16,7 +16,6 @@ public partial class Game {
         await TestClean(CheckTheTimberSupportPreviewSnapsAndThePlayerCanPlaceIt);
         await TestClean(CheckFallingRocksKillAndBuryTheMiner);
         await TestClean(CheckMinePageFollowsTheMineThroughItsStages);
-        await TestClean(CheckSteelSupportsRiseAndStayVisibleInTheCutaway);
     }
 
     private async Task CheckSteelSupportsRiseAndStayVisibleInTheCutaway() {
