@@ -9,11 +9,35 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunCokeFurnaceUIChecks() {
+        await TestClean(CheckChangingMoldsKeepsThePreviousCastingAvailable);
         await TestClean(CheckTheFurnaceKeepsTheMoldAboveSeparateRefillCraftAndFuelControls);
         await TestClean(CheckThePotMeltsIndependentlyOfTheFireAndThePour);
         await TestClean(CheckHoldingCraftCastsUntilReleasedOutsideTheButton);
         await TestClean(CheckHoldingSpaceFillsTheGaugeAndReleasingInGreenPoursOneBeam);
         await TestClean(CheckTheFurnaceShowsTheWarningBeforeAJobAndLetsThePlayerRefill);
+    }
+
+    private async Task CheckChangingMoldsKeepsThePreviousCastingAvailable() {
+        var home = world.Player;
+        var furnace = Furnace(Hosted, CastingOutcome.Sound);
+        furnace.Inventory.Add(SteamEngines.Cylinder, 1);
+        furnace.PotBars = 2;
+        furnace.Heat = World.SteelHeat;
+        furnace.MeltSeconds = 2;
+        furnace.CokeSeconds = 60;
+        furnace.Casting = new(CastingPhase.Molten);
+        await WarpAndWait(IndustrialCokeFurnace.Stand(furnace, CastingAction.Pour));
+        await ClickOn(furnace);
+        await Click("craft_steam_flywheel");
+        await Until(() => Shown(furnace).CastingMold == SteamEngines.Flywheel && OnPage("output_steam_flywheel") != null,
+            "the window showing the selected Steam flywheel mold and its output", 3);
+        await Click("recipe_details_close");
+        Require(OnPage("output_steam_cylinder")?.IsVisibleInTree() == true && HasLabel(panel, "×2")
+            && HasLabel(panel, "2/18") && OnPage("craft_button") is Button { Disabled: false },
+            "The earlier cylinder should stay accessible while two molten bars are ready to fill the flywheel mold.");
+        await CloseWithEsc();
+        RemoveThings(Hosted, t => t == furnace);
+        await WarpAndWait(home);
     }
 
     private async Task CheckThePotMeltsIndependentlyOfTheFireAndThePour() {

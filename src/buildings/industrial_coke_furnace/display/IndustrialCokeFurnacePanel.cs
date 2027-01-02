@@ -31,10 +31,16 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         craft.TreeExiting += () => panel.Player.HoldTap(false, craft);
         var output = pattern.HeavyPart != null ? BeamPreview(mold)
             : stationSlots.Slot(thing.Inventory, mold, false, 64, controls: StationSlots.SlotHint);
-        var waste = stationSlots.Slot(thing.Inventory, Waste, false, 44, controls: StationSlots.SlotHint);
+        var side = new List<Control> { stationSlots.Slot(thing.Inventory, Waste, false, 44, controls: StationSlots.SlotHint) };
+        foreach (var (item, casting) in world.Data.Castings) {
+            if (item == mold || casting.HeavyPart != null) continue;
+            var slot = stationSlots.Slot(thing.Inventory, item, false, 44, controls: StationSlots.SlotHint);
+            side.Add(slot);
+            live.Watch(() => thing.Inventory[item] > 0, stocked => slot.Visible = stocked);
+        }
         var fuel = new FuelRow("line_flame", Style.Ember, Input(BeehiveCokeOven.Coke, Style.SlotFuel), FuelRow.BurnTime(live, () => CokeTime, () => thing.CokeSeconds));
         work = new ProcessRow(live, [SteelInput(pattern.SteelBars)], $"Melt {MeltTime} s",
-            () => thing.MeltSeconds / MeltTime, fuel, StationSlots.Labelled(output, "×1"), [waste], craft: craft);
+            () => thing.MeltSeconds / MeltTime, fuel, StationSlots.Labelled(output, "×1"), side, craft: craft);
         AddChild(work);
         Pouring(craft);
         BagGridWithPlumbingSlot(id => world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id)),

@@ -16,6 +16,8 @@ internal sealed class CastingMotion {
     private const float SettleSeconds = .4f;
 
     internal void Show(IndustrialCokeFurnaceProp prop, Thing furnace, int full, float dt, bool watched) {
+        var mold = PatternId(furnace);
+        prop.ShowMold(mold);
         var phase = furnace.Casting?.Phase;
         bool interrupted = watched && (lastPhase == CastingPhase.Refilling && phase is not (CastingPhase.Refilling or CastingPhase.Dropping)
             || lastPhase == CastingPhase.Pouring && phase != lastPhase && progress <= OpenTap);
@@ -50,7 +52,7 @@ internal sealed class CastingMotion {
         float heat = tipping ? 0 : 1 - Mathf.SmoothStep(spill ? .91f : .75f, 1, pour);
         // The two halves separate as the steel cools. The entire top flange stays full through the overflow.
         float split = broken ? 1 : Outcome(stop) == CastingOutcome.Defective ? Mathf.SmoothStep(.7f, .997f, pour) : 0;
-        float height = Cast(prop, spread, fraction, heat, split, tip);
+        float height = Cast(prop, spread, fraction, heat, split, tip, mold);
         float bars = Remaining(furnace, full);
         if (returning) bars += CastingReturnView.RestingPieces(prop, furnace, Level(bars));
         Pot(prop, furnace, bars, Landed, dt, watched);
@@ -202,34 +204,31 @@ internal sealed class CastingMotion {
         return new Transform3D(new Basis(Vector3.Right, angle * (1 - flat)), new Vector3(0, height, at));
     }
 
-    private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip) {
+    private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip, string mold) {
         var support = Tip(prop, tip);
-        prop.FilledMold.Visible = split == 0 && spread > 0;
         prop.Defective.Visible = split > 0;
         float depth = Mathf.SmoothStep(0, 1, spread);
+        float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, depth);
         prop.CastingSteel.EmissionEnergyMultiplier = (split == 1 ? 0 : heat) * 1.45f;
-        if (prop.FilledMold.Visible) {
-            float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, depth);
-            var scale = new Vector3(Mathf.Max(.001f, spread), Mathf.Lerp(.028f, 1, depth), 1);
-            prop.FilledMold.Transform = support * new Transform3D(Basis.Identity.Scaled(scale), Vector3.Up * (top - .15f * scale.Y));
-        }
+        prop.ShowCasting(split == 0 && spread > 0, support, spread, depth, top, tip);
+        float width = mold == Beam ? 1 : .36f;
         if (prop.Defective.Visible) {
             prop.Defective.Transform = support;
             // The fracture opens at the height the pour reached. A short casting cannot grow while cooling.
             float fill = Mathf.SmoothStep(0, 1, fraction);
-            float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, fill);
+            float filledTop = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, fill);
             float scale = Mathf.Lerp(.028f, 1, fill) * 1.46f;
-            float y = Mathf.Lerp(top - .193f * scale, .018f, split);
+            float y = Mathf.Lerp(filledTop - .193f * scale, .018f, split);
             for (int i = 0; i < 2; i++) {
                 int side = 2 * i - 1;
                 var piece = prop.Halves[i];
                 piece.Visible = true;
-                piece.Scale = new Vector3(fraction * Mathf.Lerp(1.14f, 1, split), scale, 1);
-                piece.Position = new Vector3(side * .80f * fraction, y, 0);
+                piece.Scale = new Vector3(width * fraction * Mathf.Lerp(1.14f, 1, split), scale, 1);
+                piece.Position = new Vector3(side * .80f * width * fraction, y, 0);
                 piece.Rotation = new(0, side * .022f * split, side * .023f * split);
             }
         }
-        return Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, depth);
+        return mold == Beam ? top : SteamMold.Height(mold == SteamEngines.Flywheel, depth);
     }
 
     internal static float Stroke(float progress, float start, float lifted, float lower, float end) =>

@@ -5,7 +5,7 @@ using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>A lined melting pot, gated tap and tipping beam mold on a common steel bed.</summary>
+/// <summary>A lined melting pot, gated tap and interchangeable tipping mold on a common steel bed.</summary>
 internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal static readonly StandardMaterial3D Molten = Flat(new Color("ffb336"));
     internal static readonly StandardMaterial3D Ash = Stone("4b4541", .91f);
@@ -30,6 +30,9 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
     internal readonly Node3D[] Halves = new Node3D[2];
     internal readonly StandardMaterial3D CastingSteel = CoolingMetal(HeavyCarryProp.BeamSteel), SpillSteel = CoolingMetal(Ash);
     internal readonly CastingMotion Motion = new();
+    private readonly MeshInstance3D smallCasting, insert, wheelTray;
+    private readonly Node3D beamMold;
+    private string? shownMold;
     internal readonly MeshInstance3D Glow, Pool, TapFlow, Gate;
     internal readonly StandardMaterial3D PotSteel = HeatedSteel();
     internal readonly StandardMaterial3D[] IngotSteel = new StandardMaterial3D[Capacity];
@@ -111,17 +114,18 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
 
         Mold = Pivot(Body, MoldSurface);
         FrontWall = Pivot(Body, MoldHinge);
-        Box(Mold, new(BeamSize.Length + .14f, .036f, .427f), new(0, -.063f, -.055f), Firebrick);
+        beamMold = Pivot(Mold, Vector3.Zero);
+        Box(beamMold, new(BeamSize.Length + .14f, .036f, .427f), new(0, -.063f, -.055f), Firebrick);
         for (int side = -1; side <= 1; side += 2) {
-            Box(Mold, new(.052f, .259f, .318f), new(side * (BeamSize.HalfLength + .027f), .075f, 0), Iron);
-            var wall = side < 0 ? Mold : FrontWall;
+            Box(beamMold, new(.052f, .259f, .318f), new(side * (BeamSize.HalfLength + .027f), .075f, 0), Iron);
+            var wall = side < 0 ? beamMold : FrontWall;
             var offset = side < 0 ? Vector3.Zero : MoldSurface - MoldHinge;
             Box(wall, new(BeamSize.Length + .12f, .251f, .107f), offset + new Vector3(0, .075f, side * .21f), Plate);
             Box(wall, new(BeamSize.Length + .12f, .013f, .112f), offset + new Vector3(0, .201f, side * .21f), Rim);
             for (int i = -1; i <= 1; i++)
                 Box(wall, new(.052f, .269f, .144f), offset + new Vector3(i * 1.49f, .086f, side * .216f), Strap);
         }
-        Box(Mold, new(BeamSize.Length, .035f, BeamSize.Width), new(0, -.031f, 0), Ash);
+        Box(beamMold, new(BeamSize.Length, .035f, BeamSize.Width), new(0, -.031f, 0), Ash);
         var tray = Pivot(Body, Output);
         Box(tray, new(BeamSize.Length + .09f, .045f, .32f), Vector3.Down * .009f, Plate);
         for (int side = -1; side <= 1; side += 2) {
@@ -130,6 +134,15 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         }
         FilledMold = Pivot(Body, WorldView.To3(MoldCenter, BeamSize.Height / 2));
         HeavyCarryProp.BuildBeam(FilledMold, BeamSize, CastingSteel);
+        smallCasting = new MeshInstance3D { MaterialOverride = CastingSteel };
+        Body.AddChild(smallCasting);
+        smallCasting.Hide();
+        insert = new MeshInstance3D { MaterialOverride = Steel, Position = Vector3.Down * MoldSurface.Y };
+        Mold.AddChild(insert);
+        insert.Hide();
+        wheelTray = new MeshInstance3D { MaterialOverride = Plate, Position = new Vector3(0, -.01f, SteamMold.WheelExit) };
+        Body.AddChild(wheelTray);
+        wheelTray.Hide();
         FilledMold.Hide();
 
         Pan = Pivot(Body, Vector3.Zero);
@@ -162,6 +175,30 @@ internal sealed class IndustrialCokeFurnaceProp : HearthProp {
         WasteOnGround = Pivot(Body, WorldView.To3(SpillCenter));
         Add(WasteOnGround, Puddle, SpillSteel, Vector3.Zero);
         WasteOnGround.Hide();
+    }
+
+    internal void ShowMold(string id) {
+        if (shownMold == id) return;
+        shownMold = id;
+        (insert.Mesh, smallCasting.Mesh) = id switch {
+            SteamEngines.Cylinder => (SteamMold.Cylinder, SteamEngineShape.CylinderMesh),
+            SteamEngines.Flywheel => (SteamMold.Flywheel, SteamEngineShape.WheelMesh),
+            _ => ((Mesh?)null, (Mesh?)null)
+        };
+        beamMold.Visible = FrontWall.Visible = id == Beam;
+        insert.Visible = id != Beam;
+        wheelTray.Visible = id == SteamEngines.Flywheel;
+        wheelTray.Mesh = wheelTray.Visible ? SteamMold.Tray : null;
+    }
+
+    internal void ShowCasting(bool visible, Transform3D support, float spread, float depth, float top, float tip) {
+        FilledMold.Visible = visible && shownMold == Beam;
+        smallCasting.Visible = visible && shownMold != Beam;
+        if (FilledMold.Visible) {
+            var scale = new Vector3(Mathf.Max(.001f, spread), Mathf.Lerp(.028f, 1, depth), 1);
+            FilledMold.Transform = support * new Transform3D(Basis.FromScale(scale), Vector3.Up * (top - .15f * scale.Y));
+        }
+        if (smallCasting.Visible) smallCasting.Transform = SteamMold.Pose(shownMold == SteamEngines.Flywheel, Mold.Transform, depth, tip);
     }
 
     private static StandardMaterial3D HeatedSteel() => new() {

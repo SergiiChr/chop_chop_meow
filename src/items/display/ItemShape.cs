@@ -40,6 +40,9 @@ internal static class ItemShape {
     private static readonly Dictionary<string, Look> looks = new() {
         ["wood_parts"] = new(f => WoodParts(f, 8), Wooden, .55f, Lay.Loose, Piece: f => WoodParts(f, 5)),
         ["steel_parts"] = new(SteelParts, Steel, .5f, Lay.Loose),
+        [SteamEngines.Cylinder] = new(f => Lighter(f, SteamEngineShape.BuildCylinder(), Basis.Identity), Steel),
+        [SteamEngines.Flywheel] = new(f => Lighter(f, SteamEngineShape.BuildFlywheel(light: true), Basis.Identity), Steel),
+        [SteamEngines.Item] = new(f => Lighter(f, SteamEngineShape.Piled(), new Basis(Vector3.Up, Mathf.Pi)), Steel, .62f),
         ["stone_brick"] = new(StoneBricks, StoneBrickShape.Finish, Lay: Lay.Rows,
             Piece: f => Brick(f, Vector3.Zero, 0)),
         ["steel_sheet"] = new(f => Sheets(f, "a8d2ec", "6f9fc0"), Steel, .5f),

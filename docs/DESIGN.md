@@ -251,6 +251,7 @@ Simulation and data:
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
 | `src/buildings/workshop/model/WorkshopRoute.cs`, `src/buildings/workshop/display/WorkshopWorkView.cs` | Builder's path, grips, hammer blows and push through the exit |
 | `src/buildings/workshop/display/WorkshopShape.cs`, `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
+| `src/items/steam_engine/` | Steam engine assembly, part models and Coal and water supply to installed engines |
 | `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
@@ -2234,7 +2235,9 @@ Each ingot clinks when the falling bar reaches the steel inside the pot. The pou
 A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
 A mold with a heavy part emits one world object on the tray in front of the mold, using `HeavyLoad.Of` for its load and dimensions.
 A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
-The Steel beam mold and tray must be clear before another charge is poured.
+The furnace shows the selected mold on the bed, including while heating. The selected pattern stays fixed during pouring, tipping and remelting.
+Changing molds keeps any other finished inventory parts in the process row’s side slots.
+A Steel beam on the tray blocks every mold until the carriers take it away.
 
 Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
 `SchematicGoal` supplies the book, its reveal milestone and the first build or recipe to show after reading. That first step's milestone completes the goal.
@@ -3042,7 +3045,8 @@ The Workshop's normal inventory is its five-slot receiving shelf. Players transf
 Haulers deliver at `WorkshopSite.IntakeStand` and only bring what the current step still needs before it starts.
 `WorkshopWork` travels in the building's save and network update. It names the project and step, the fraction worked, the shelf cell used for the visible component and the builder.
 As at the Pier, the builder is a positive player id or a negative worker id. Zero means nobody is working.
-Loading a save or stopping work releases the builder. Only one person at a time can advance the assembly.
+Loading a save, stopping work or a player collapse releases the builder. Only one person at a time can advance the assembly.
+Collapse leaves the player and the assembly in place. The host refuses further work by that player while they are down.
 The host spends the full step's materials on the first work tick, so paused work resumes from its saved fraction without spending them again.
 Each completed step makes the next one available. After the last, the builder walks behind the assembly and pushes it along the center lane while the route is clear.
 The Workshop stays in place while an assembly is in the bay.
@@ -3063,7 +3067,9 @@ Keep parts with a persistent identity in the product's own slots. The receiving 
 For rails, parking, service and other output rules, the product checks its destination before starting checkout. It supplies the final handoff to `Workshops.Release` and accepts only once the output exists at the rotated checkout point.
 A refused handoff leaves the assembly available to retry.
 
-The mine cart, car, Steam engine and Automaton use their own project definitions and models. For the first Steam engine, the Industrial coke furnace casts the cylinders and flywheels, and existing manual metalworking supplies the Steel parts and Steel sheets. The Steam press comes after the first engine.
+The Steam engine project fits the base, cylinder, flywheel and fittings before checkout. The manual Anvil makes the Steel parts and Steel sheets, and the Industrial coke furnace casts the Steam cylinder and Steam flywheel. Both small castings use the current refill, pour, cooling and mold lever cycle and enter the furnace inventory after tipping.
+The player or a Skilled worker assembles the engine after the settlement reads the Steam technology book. The shared assembly page shows the whole build and the receiving shelf. Checkout records the first build for the schematic goal. The progression task connects the book's reveal.
+The final engine is a pickup at the end of the apron. A machine with a `SteamEngineSlot` installs or removes the engine from an inventory. It supplies Coal and water when it calls `SteamEngineSlot.Run` on the host. The returned powered time ends when either supply runs out. The slot retains fractional Coal and water charges across ticks and saves.
 The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
 
 ### Sea net fishing

@@ -297,7 +297,7 @@ public static class WorldModels {
         foreach (var kind in Kinds.All) {
             if (kind == ThingKind.Mine) continue;
             // Natural things and farm plots look different by id; buildings, crates and backpacks look the same.
-            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage ? 1
+            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage or ThingKind.SteamEngine ? 1
                 : kind == ThingKind.Tree ? TreeLooks : kind == ThingKind.FallenTrunk ? 2 : new Thing { Kind = kind }.IsResource || kind == ThingKind.Farm ? NatureShape.Variants : 1;
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind, Remaining = kind == ThingKind.FallenTrunk && id == 1 ? World.TreeWood : 0 });
@@ -311,6 +311,9 @@ public static class WorldModels {
                     casting.PanBars.Show(); casting.PanCoke.Show(); casting.Defective.Show(); casting.Glow.Show();
                     casting.FilledMold.Show(); casting.Pool.Show(); casting.TapFlow.Show(); casting.WasteOnGround.Show();
                     casting.Flow.Steel.Show();
+                    Add(casting.Body, SteamMold.Cylinder, IndustrialCokeFurnaceShape.Steel, Vector3.Zero);
+                    Add(casting.Body, SteamMold.Flywheel, IndustrialCokeFurnaceShape.Steel, Vector3.Zero);
+                    Add(casting.Body, SteamMold.Tray, casting.CastingSteel, Vector3.Zero);
                     foreach (var bar in casting.PotIngots) bar.Show();
                 }
                 if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Root.Show(); }
@@ -471,6 +474,7 @@ public static class WorldModels {
         ThingKind.Bench => new[] { new Hit(.6f, 0, .95f) },
         ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
         ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
+        ThingKind.SteamEngine => [new Hit(.68f, 0, 1.34f)],
         ThingKind.LooseSteelPipe => [new Hit(.45f, 0, .2f)],
         ThingKind.LoosePlanks => [new Hit(.68f, 0, .26f)],
         _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],
@@ -558,6 +562,7 @@ public static class WorldModels {
             case ThingKind.SawingStation: prop = new SawingStationProp(); break;
             case ThingKind.WeaponStation: prop = new WeaponStationProp(); break;
             case ThingKind.SpentCasing: { var casings = new CasingsProp(t.Id); casings.Show(Math.Max(1, t.Remaining)); prop = casings; break; }
+            case ThingKind.SteamEngine: prop = new Prop(); _ = new SteamEngineShape(prop.Body); break;
             case var kind when ShotgunParts.Is(kind):
                 prop = new LooseProp();
                 var part = PileShape.HeapOf(World.ResourceItem(kind), "");
@@ -589,7 +594,7 @@ public static class WorldModels {
         prop.Plumbing = InstalledPlumbingShape.Build(t.Kind, body);
         prop.Plumbing?.Show(t.ShowsPlumbing);
         int turnId = mangrove && t.Kind == ThingKind.Stump && t.OfTree != 0 ? t.OfTree : t.Id;
-        if (t.Kind is not (ThingKind.Water or ThingKind.SulfurDeposit) && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind is not (ThingKind.FallenTrunk or ThingKind.Log or ThingKind.LoosePlanks) ? Turn(turnId) : 0, 0);
+        if (t.Kind is not (ThingKind.Water or ThingKind.SulfurDeposit) && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind is not (ThingKind.FallenTrunk or ThingKind.Log or ThingKind.LoosePlanks or ThingKind.SteamEngine) ? Turn(turnId) : 0, 0);
         if (t.Kind == ThingKind.Mine) body.Rotation = MineModel.Yaw(Cliff.Nearest(t.Pos).Face);
         if (prop is DugProp dug) { dug.Yaw = body.RotationDegrees.Y; dug.Middle = Bounds(body).GetCenter(); }
         if (prop is LooseProp loose) (loose.Rest, loose.Middle) = (body.Basis, body.Basis * Bounds(body).GetCenter() with { Y = 0 });
@@ -653,6 +658,12 @@ public static class WorldModels {
             case "log": return Build(new Thing { Kind = ThingKind.Log }).Root;
             case "leaves": return Build(new Thing { Kind = ThingKind.LeafSpot }).Root;
             case PageShape.Icon: return PageShape.Build().Root;
+            case SteamEngines.Cylinder: return SteamEngineShape.BuildCylinder();
+            case SteamEngines.Flywheel: return SteamEngineShape.BuildFlywheel();
+            case SteamEngines.Item:
+                var engine = new SteamEngineShape().Root;
+                engine.Rotation = Vector3.Up * Mathf.Pi;
+                return engine;
             case Schematics.MetalworkingBook: return MetalworkingBookShape.Icon();
             case "crate": return Build(new Thing { Kind = ThingKind.Crate }).Root;
             case "boat": return Build(new Thing { Kind = ThingKind.Boat }).Root;

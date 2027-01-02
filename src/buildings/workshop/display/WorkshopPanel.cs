@@ -9,9 +9,10 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : Assembly
     public override bool OpensBackpack => true;
 
     protected override void Body() {
-        RedrawOnChange(() => (thing.WorkshopWork?.Project, thing.WorkshopWork?.Step, thing.WorkshopWork?.Builder));
+        RedrawOnChange(() => (thing.WorkshopWork?.Project, thing.WorkshopWork?.Step, thing.WorkshopWork?.Builder, world.SteamEngines.Known));
         AddLabel("Assembly bay", 16);
-        if (thing.WorkshopWork is { } work && world.Workshops.Project(thing) is { } project) ShowProject(work, project);
+        if (world.Workshops.Project(thing) is { } project) ShowProject(project);
+        else if (world.SteamEngines.Known) ShowProject(SteamEngines.Project);
         else AddLabel("The assembly bay is empty.", 14, Style.Beige);
         AddLabel("Receiving shelf", 16);
         Well(StorageGrid(Workshops.ShelfSlots));
@@ -19,26 +20,34 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : Assembly
         JobButtons();
     }
 
-    private void ShowProject(WorkshopWork work, WorkshopProject project) {
+    private void ShowProject(WorkshopProject project) {
+        var work = thing.WorkshopWork;
+        bool engine = project.Icon == SteamEngines.Item;
         var materials = new Dictionary<string, int>();
         foreach (var step in project.Steps)
             foreach (var (item, count) in step.Materials) materials[item] = materials.GetValueOrDefault(item) + count;
         var stages = project.Steps.Select(step => (step.Name, step.Seconds)).Append(("Move the assembly out", Workshops.CheckoutSeconds)).ToArray();
-        bool building = work.Builder == world.Me.Id;
+        bool building = work?.Builder == world.Me.Id;
         var current = world.Workshops.Step(thing);
         bool Waiting() => current != null && thing.WorkshopWork?.Progress == 0 && !thing.Inventory.Has(current.Materials);
-        bool ExitBlocked() => current == null && !world.Workshops.ExitClear(thing);
-        RedrawOnChange(ExitBlocked);
-        string? obstruction = ExitBlocked() ? "Clear the Workshop’s exit." : null;
+        string? ExitBlock() {
+            if (current != null || work == null) return null;
+            if (engine) return world.SteamEngines.Blocked(thing);
+            return world.Workshops.ExitClear(thing) ? null : "Clear the Workshop’s exit.";
+        }
+        RedrawOnChange(ExitBlock);
+        string? obstruction = ExitBlock();
         string? Block() {
             if (building) return null;
-            if (work.Builder != 0) return "Someone is already building.";
-            if (Waiting()) return "Waiting for materials.";
+            if (work is { Builder: not 0 }) return "Someone is already building.";
+            if (current != null && (engine ? world.SteamEngines.Blocked(thing) != null : Waiting())) return "Waiting for materials.";
             if (obstruction != null) return obstruction;
-            return world.Workshops.AtWorkStand(thing, world.Player) ? null : "Stand beside the assembly.";
+            return engine || world.Workshops.AtWorkStand(thing, world.Player) ? null : "Stand beside the assembly.";
         }
         void Use() {
             if (Block() is string reason) kit.Notify(reason);
+            else if (project.Use != null && engine && !building)
+                panel.Player.ApproachAssembly(thing, world.SteamEngines.Stand(thing), place => project.Use(world, place));
             else project.Use?.Invoke(world, thing);
         }
         Assembly(project.Icon, project.Name, $"{project.Name} · leaves through the Workshop exit", materials, stages,
@@ -51,6 +60,6 @@ internal partial class WorkshopPanel(PageTools tools, Thing workshop) : Assembly
         }
         if (project.Use == null) return;
         AssemblyButton(building ? "pause_building" : $"build_{project.Icon}",
-            building ? "Pause building" : $"Build {project.Name.ToLowerInvariant()}", Use, Block);
+            building ? "Pause building" : engine ? work == null ? "Build Steam engine" : "Resume building" : $"Build {project.Name.ToLowerInvariant()}", Use, Block);
     }
 }

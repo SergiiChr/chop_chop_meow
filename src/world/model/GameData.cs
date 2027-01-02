@@ -214,7 +214,9 @@ public sealed class GoalsDef {
     public int ProfitDays { get; set; }
 }
 public sealed partial class GameData {
-    internal Dictionary<string, WorkshopProject> WorkshopProjects { get; } = new(StringComparer.Ordinal);
+    internal Dictionary<string, WorkshopProject> WorkshopProjects { get; } = new(StringComparer.Ordinal) {
+        [SteamEngines.Item] = SteamEngines.Project
+    };
 
     public const int MinutesPerDay = 1440;
     private const float NormalDaySeconds = 840;

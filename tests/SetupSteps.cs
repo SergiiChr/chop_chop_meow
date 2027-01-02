@@ -316,6 +316,12 @@ internal static class SetupSteps {
         foreach (var player in world.Players) player.UninterruptedTemperatureExposure = 0;
     }
 
+    /// <summary>Sets earlier exposure so the short checkout on a sunny apron reaches the normal heat collapse.</summary>
+    public static void SetHeatExposureBeforeCollapse(World world) {
+        Require(world.Temperature.Exposure == TemperatureExposure.Hot, "the player must be in direct summer sun before testing collapse");
+        world.Me.UninterruptedTemperatureExposure = PlayerTemperature.PeakHeatHours * world.Data.HourSeconds - .1;
+    }
+
     /// <summary>Eats or drinks an item from one backpack cell, as a hotbar slot bound to that stack does.</summary>
     public static void EatFrom(World world, int cell, string item) {
         world.S.Backpack.PreferredSlot = cell;

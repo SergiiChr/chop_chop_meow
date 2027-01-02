@@ -20,6 +20,7 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
         var outcome = mode is "spill" or "skilled" ? CastingOutcome.Spill
             : mode is "defect" or "remelt" ? CastingOutcome.Defective : CastingOutcome.Sound;
         furnace = world.Add(ThingKind.IndustrialCokeFurnace, at);
+        if (Launch.Value("--mold") is string mold && world.Data.Castings.ContainsKey(mold)) furnace.CastingMold = mold;
         while (PourOutcome(furnace.Id, furnace.BatchNumber) != outcome || RefillBurn(furnace.Id, furnace.BatchNumber) != (mode is "refill-burn" or "skilled")
             || mode == "remelt" && (PourOutcome(furnace.Id, furnace.BatchNumber + 1) != CastingOutcome.Sound || RefillBurn(furnace.Id, furnace.BatchNumber + 1))) furnace.BatchNumber++;
         firstAttempt = furnace.BatchNumber;
@@ -30,7 +31,14 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
             _ => at + new Vector2(-2.4f, 2.4f)
         };
         var pattern = world.CokeFurnace.Pattern(furnace);
-        furnace.Inventory.Add(SteelBar, mode is "spill" or "skilled" or "player" ? 13 : pattern.SteelBars);
+        int bars = mode is "spill" or "skilled" or "player" ? 13 : pattern.SteelBars;
+        if (Launch.Has("--molten")) {
+            furnace.PotBars = bars;
+            furnace.Heat = World.SteelHeat;
+            furnace.MeltSeconds = MeltTime;
+            furnace.CokeSeconds = CokeTime;
+            furnace.Casting = new(CastingPhase.Molten);
+        } else furnace.Inventory.Add(SteelBar, bars);
         if (mode == "production") StageCokeProduction();
         else furnace.Inventory.Add(BeehiveCokeOven.Coke, 1);
         if (mode is not ("player" or "remelt")) {
@@ -42,7 +50,7 @@ internal sealed partial class IndustrialCokeFurnaceReview(World world, WorldView
         if (mode == "carry") AddWorker("Hazel", at + new Vector2(-2.12f, 1.1f), WorkerTier.Base);
         world.Look();
         view.Zoom = Launch.Number("--zoom", mode == "production" ? 1.95f : 2.57f);
-        view.CameraOn = at + (mode == "production" ? new Vector2(-2.5f, .25f) : new Vector2(0, .25f));
+        view.CameraOn = at + (mode == "production" ? new Vector2(-2.5f, .25f) : Launch.Has("--molten") ? MoldCenter : new Vector2(0, .25f));
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         view.CameraPitch = Launch.Number("--camera-pitch", 36);
         if (Launch.Has("--panel") || mode == "remelt") panel.Select(furnace); else panel.Close();

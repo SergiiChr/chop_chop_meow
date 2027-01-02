@@ -120,6 +120,9 @@ One Coke heats a cold pot in 14 seconds and burns for 60 seconds in total. Melti
 The fire takes another Coke while there is steel in the pot or a defective casting to remelt. Without fuel, the pot cools in 14 seconds.
 Remelting recovers the steel in the defective casting. An overflow also spends one bar on Steel waste. Steel beams and Steel waste have no Town price.
 
+A Steam cylinder or Steam flywheel takes two Steel bars from the Industrial coke furnace’s pot. The furnace burns Coke as it heats and melts steel.
+A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop uses 18 base seconds of fitting and 5.5 seconds of checkout.
+
 ## 3. Demand
 
 Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:

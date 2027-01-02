@@ -228,7 +228,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
     internal string? Blocked(Thing furnace, CastingAction action) {
         if (action == CastingAction.None) return null;
         var pattern = Pattern(furnace);
-        if (action != CastingAction.Remelt && MoldOccupied(furnace, pattern)) return "Clear the mold and tray before casting";
+        if (action != CastingAction.Remelt && MoldOccupied(furnace, pattern.HeavyPart == null ? world.Data.Castings[Beam] : pattern)) return "Clear the mold and tray before casting";
         if (action == CastingAction.Refill) {
             if (furnace.PotBars >= Capacity) return "The pot is full";
             if (furnace.Inventory.Free(SteelBar) < (furnace.Casting is { Phase: CastingPhase.Refilling } run ? Math.Min(run.Bars, PanSize) : 1))
