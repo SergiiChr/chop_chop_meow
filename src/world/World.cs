@@ -68,6 +68,7 @@ public sealed class Thing {
     /// <summary>The number of the last batch begun here, so a late cancellation cannot discard the next batch.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int BatchNumber { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CokeOvenLoading? CokeOvenLoading { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public CokeOvenRaking? CokeOvenRaking { get; set; }
     /// <summary>The recipe a player selected between batches, cleared when the station starts or is given work.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PickedRecipe { get; set; }
     private string? making, keep, asked;
@@ -272,7 +273,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
         writer.WriteEndArray();
     }
 }
-public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing, QuarryCollecting, Sawing, LoadingCokeOven }
+public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing, QuarryCollecting, Sawing, LoadingCokeOven, RakingCoke }
 
 public sealed class Worker : ITraveller {
     internal CrossingMotion SurfaceCrossing;
@@ -1874,7 +1875,8 @@ public sealed partial class World {
         if (moved == 0) Say(S.Backpack[item] == 0 ? $"No {Data.Name(item)} in your backpack." : "The fuel slot is full.");
         return moved;
     }
-    public void Collect(Thing t) {
+    public void Collect(Thing t, int count = int.MaxValue) {
+        if (t.Kind == ThingKind.BeehiveCokeOven) { CokeOven.Window.Collect(t, count); return; }
         if (!Reaches(t)) { Say("Walk closer to collect items."); return; }
         if (Busy() || Forwarded(Verb.Collect, t.Id)) return;
         foreach (var item in Leftovers(t).ToArray()) { Carry(t.Inventory, S.Backpack, null, item, 999); SayHeldBehind(t.Inventory, item); }

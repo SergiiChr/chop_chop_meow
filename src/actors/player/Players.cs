@@ -260,7 +260,7 @@ public sealed partial class World {
             case Verb.LoadBatch: LoadBatch(t, Math.Clamp(c.Count, 1, 5)); break;
             case Verb.LoadInput: LoadInput(t, c.Item, c.Count); break;
             case Verb.LoadFuel: LoadFuel(t, c.Item, c.Count); break;
-            case Verb.Collect: Collect(t); break;
+            case Verb.Collect: Collect(t, c.Count); break;
             case Verb.Enter: Doorways.Enter(t, c.Count == 1); break;
             case Verb.Sleep: Sleep.Start(t); break;
             case Verb.Sell: Sell(t); break;
@@ -333,10 +333,15 @@ public sealed partial class World {
 
     internal bool FitsWorkerToolSlot(string item) => ToolKind(item) != "";
 
+    // Finished Coke leaves through the bottom window, including when the request comes from a guest.
+    private bool NeedsRake(int code, string item) =>
+        item == BeehiveCokeOven.Coke && code > 0 && Find(code / BoxCodes)?.Kind == ThingKind.BeehiveCokeOven;
+
     /// <summary>A manual move between the backpack and a building, or two buildings, all within reach; automation filters do not apply.</summary>
     public int Transfer(Inventory from, Inventory to, string item, int quantity) {
         int a = Locate(from), b = Locate(to);
         if (a < 0 || b < 0 || Busy() || Forwarded(Verb.Transfer, a, b, item, quantity, new Vector2(from.PreferredSlot, -1))) return 0;
+        if (NeedsRake(a, item)) return 0;
         if (!InReach(a) || !InReach(b)) { Say("Walk closer first."); return 0; }
         if (BoxBlock(b, to, item) is string refused) { Say(refused); return 0; }
         var into = b > 0 ? Find(b / BoxCodes) : null;
@@ -378,6 +383,7 @@ public sealed partial class World {
         if (a < 0 || b < 0 || Downed) return 0;
         if ((uint)sourceSlot >= (uint)from.Slots || (uint)targetSlot >= (uint)to.Slots) return 0;
         if (Busy() || Forwarded(Verb.TransferSlot, a, b, item, quantity, new Vector2(sourceSlot, targetSlot))) return 0;
+        if (NeedsRake(a, item)) return 0;
         if (!InReach(a) || !InReach(b)) { Say("Walk closer first."); return 0; }
         // Reject a stale move rather than moving a different item.
         if ((uint)sourceSlot >= (uint)from.Layout.Count || from.Layout[sourceSlot].Item != item) return 0;

@@ -97,7 +97,8 @@ public static class WorkshopSite {
         float room = resource ? Construction.ResourceRoom : World.Footprint(kind);
         if (Reserves(at, rotation, other, room)) return true;
         if (kind == ThingKind.BeehiveCokeOven)
-            return Reserves(at, rotation, other + BeehiveCokeOven.LoadingStand.Rotated(otherRotation), CaveMap.BodyRadius);
+            return Reserves(at, rotation, other + BeehiveCokeOven.LoadingStand.Rotated(otherRotation), CaveMap.BodyRadius)
+                || Reserves(at, rotation, other + CokeOvenWindow.Stand.Rotated(otherRotation), CaveMap.BodyRadius);
         if (kind != ThingKind.Reinforced) return false;
         return Reserves(at, rotation, other + World.BellowsFootprintOffset.Rotated(otherRotation), World.BellowsFootprintRadius)
             || Reserves(at, rotation, other + World.BellowsStand.Rotated(otherRotation), CaveMap.BodyRadius)

@@ -17,6 +17,8 @@ internal sealed class BeehiveCokeOvenProp : HearthProp {
     private static readonly StandardMaterial3D DarkIron = Metal("393534", .77f, .55f);
     internal readonly MeshInstance3D Glow;
     internal readonly CokeOvenPan Pan;
+    internal readonly Node3D Door, Rake;
+    internal readonly MeshInstance3D[] Pieces = new MeshInstance3D[BeehiveCokeOven.CokePerBatch];
 
     internal BeehiveCokeOvenProp() {
         Add(Body, Masonry, Brick, Vector3.Zero);
@@ -28,9 +30,25 @@ internal sealed class BeehiveCokeOvenProp : HearthProp {
         Light = WorldModels.Light(Body, Vent - Vector3.Up * .14f, 2.1f);
 
         BuildSteps();
+        Door = Pivot(Body, CokeRakingMotion.Hinge);
         BuildRakingDoor();
+        Rake = Pivot(Body, Vector3.Zero);
+        Box(Rake, new Vector3(.036f, .855f, .036f), new Vector3(0, .4275f, 0), Wood("aa7747"));
+        Box(Rake, new Vector3(.112f, .032f, .46f), Vector3.Zero, Iron);
+        Rake.Transform = CokeRakingMotion.Rest;
+        for (int i = 0; i < Pieces.Length; i++) {
+            Pieces[i] = Add(Body, Piece, BeehiveCokeOvenShape.Coke, Vector3.Zero);
+            Pieces[i].Hide();
+        }
         Pan = new CokeOvenPan(Body);
         Pan.Root.Hide();
+    }
+
+    internal void CloseWindow() {
+        if (!Pieces[0].Visible) return;
+        Door.Basis = Basis.Identity;
+        Rake.Transform = CokeRakingMotion.Rest;
+        foreach (var piece in Pieces) piece.Hide();
     }
 
     private void BuildSteps() {
@@ -47,19 +65,24 @@ internal sealed class BeehiveCokeOvenProp : HearthProp {
     private void BuildRakingDoor() {
         void Fit(Vector3 size, Vector3 center, Material material) =>
             Box(Body, 1.5f * size, Vector3.Right * .13f + 1.5f * center, material);
+        void OnDoor(Vector3 size, Vector3 center, Material material) =>
+            Box(Door, 1.5f * size, Vector3.Right * .13f + 1.5f * center - CokeRakingMotion.Hinge, material);
+        // A lower paving stone catches the loose pieces that tumble over the sill.
+        Box(Body, new Vector3(.34f, .053f, .72f), new Vector3(2.03f, .0265f, .01f), Stone("bfaf97"));
         // The frame stands proud of the curved wall, with an air gap below the iron door.
         Fit(new Vector3(.275f, .083f, .85f), new Vector3(1.045f, .045f, 0), Tread);
-        Fit(new Vector3(.138f, .46f, .59f), new Vector3(1.028f, .301f, 0), Soot);
-        Fit(new Vector3(.025f, .385f, .531f), new Vector3(1.113f, .318f, 0), DarkIron);
+        Fit(new Vector3(.08f, .46f, .61f), new Vector3(.811f, .301f, 0), Soot);
+        Fit(new Vector3(.06f, .412f, .064f), new Vector3(1.05f, .318f, .249f), DarkIron);
+        OnDoor(new Vector3(.025f, .385f, .476f), new Vector3(1.113f, .318f, -.027f), DarkIron);
         for (int side = -1; side <= 1; side += 2)
             for (int i = 0; i < 2; i++)
                 Fit(new Vector3(.26f, .172f, .134f), new Vector3(1.02f, .17f + .176f * i, side * .338f), Tread);
         foreach (float height in (ReadOnlySpan<float>)[.194f, .393f]) {
-            Fit(new Vector3(.034f, .039f, .487f), new Vector3(1.138f, height, -.08f), Iron);
+            OnDoor(new Vector3(.034f, .039f, .475f), new Vector3(1.138f, height, -.056f), Iron);
             Fit(new Vector3(.044f, .087f, .041f), new Vector3(1.16f, height, -.29f), DarkIron);
         }
-        Fit(new Vector3(.036f, .132f, .036f), new Vector3(1.163f, .261f, .19f), Iron);
-        Fit(new Vector3(.042f, .033f, .203f), new Vector3(1.147f, .315f, .26f), Iron);
+        Box(Door, new Vector3(.056f, .195f, .056f), CokeRakingMotion.Handle, Iron);
+        OnDoor(new Vector3(.042f, .033f, .179f), new Vector3(1.147f, .315f, .201f), Iron);
     }
 
     internal static Node3D EmptyPan(Node3D parent) {

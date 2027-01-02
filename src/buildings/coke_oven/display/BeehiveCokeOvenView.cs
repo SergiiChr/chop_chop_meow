@@ -36,6 +36,23 @@ internal sealed class BeehiveCokeOvenView(WorldView view, Node3D scene) {
     internal void FinishPour(Thing oven, BeehiveCokeOvenProp prop) =>
         prop.Pan.Show(FacingHatch(oven.Pos, oven.Rotation), CokeOvenMotion.Tipped, oven.Progress, showPan: false);
 
+    internal void Rake(Thing oven, BeehiveCokeOvenProp prop, ActorRig rig, CokeOvenRaking action) {
+        var frame = new Transform3D(new Basis(Vector3.Up, -oven.Rotation), WorldView.To3(oven.Pos, view.World.WalkingHeight(oven.Pos)));
+        float ground = view.World.WalkingHeight(CokeOvenWindow.At(oven)) - frame.Origin.Y;
+        float p = action.Progress;
+        var (root, pose, door, rake) = CokeRakingMotion.Stroke(p, ground);
+        float bend = Mathf.SmoothStep(0, .12f, p) * (1 - Mathf.SmoothStep(.894f, 1, p));
+        rig.Root.Transform = rig.Root.Transform.InterpolateWith(frame * root, bend);
+        rig.Show(Pose.Lerp(rig.ShownPose, pose, bend), null, false);
+        prop.Door.Basis = door;
+        prop.Rake.Transform = rake;
+        for (int i = 0; i < prop.Pieces.Length; i++) {
+            var piece = prop.Pieces[i];
+            piece.Visible = i < action.Count;
+            if (piece.Visible) piece.Transform = CokeRakingMotion.Piece(i, p);
+        }
+    }
+
     internal bool Falling(int workerId) {
         foreach (var fall in falls) if (fall.WorkerId == workerId) return true;
         return false;
