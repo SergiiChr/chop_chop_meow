@@ -8,14 +8,12 @@ public partial class PipePanel(PageTools tools, Vector2I tile) : PagePanel(tools
     private readonly JobChoice job = new();
     public override bool Current => world.SteelPipes.Laid(tile);
 
-    internal static string PipeName(int index) {
+    internal static string PipeName(World world, int index) {
         var at = SteelPipes.Tile(index);
-        return $"Steel pipe ({at.X}, {at.Y})";
+        return $"{world.Data.Name(world.SteelPipes.SectionId(index))} ({at.X}, {at.Y})";
     }
 
     protected override void Build() {
-        headingTitle.Text = "Steel pipe";
-        headingIcon.Texture = Icons.Of("steel_pipe");
         headingIcon.Visible = true;
         var water = Style.Heading("", 20);
         water.Name = "pipe_water";
@@ -30,6 +28,9 @@ public partial class PipePanel(PageTools tools, Vector2I tile) : PagePanel(tools
             WorkerAssignment(job, window => window.Content.AddChild(new JobRow(world, live, window, null, job, Redraw, tile)));
         RedrawOnChange(() => world.SteelPipes.Broken(tile) || HasRepairDuty());
         live.Watch(() => (broken: world.SteelPipes.Broken(tile), insulated: world.SteelPipes.Insulated(tile)), value => {
+            string id = world.SteelPipes.SectionId(Terrain.TileIndex(tile));
+            headingTitle.Text = world.Data.Name(id);
+            headingIcon.Texture = Icons.Of(id);
             condition.Text = value.broken ? "Burst · Repair needed" : value.insulated ? "Insulated" : "Uninsulated";
             condition.AddThemeColorOverride("font_color", value.broken ? new Color("ffb263") : Style.Rim);
         });

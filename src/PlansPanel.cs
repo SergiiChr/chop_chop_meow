@@ -13,6 +13,21 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         RedrawOnChange(() => (world.Reached(TunnelProject.Discovery), world.Construction.PlanUnavailable(ThingKind.SawingStation), world.Construction.PlanUnavailable(ThingKind.BeehiveCokeOven)));
         var grid = NewGrid(); AddChild(grid);
         var details = Style.Wrapped("Hover a plan to see what it needs. Pick it up and click open ground nearby, or put it on a hotbar slot.", 14, Style.Beige);
+        ThingKind? selected = null;
+        void ShowDetails(ThingKind id) {
+            selected = id;
+            var def = world.Data.Buildings[id];
+            // Staged plans list what their work and supply stages take, separately from marking.
+            details.Text = id switch {
+                ThingKind.Tunnel or ThingKind.SulfurQuarry => $"{def.Name}\n{def.Description}",
+                ThingKind.MountainStairs => $"{def.Name}\n{PlanNeeds(world, id)}",
+                ThingKind.Mine => $"{def.Name}\n{PlanNeeds(world, id, explainMineMarking: true)}",
+                _ => $"{def.Name}\n{def.Description}\n\n{PlanNeeds(world, id)}"
+            };
+        }
+        live.Watch(() => (world.Carried("pipe_insulation"), world.Carried("steel_pipe")), _ => {
+            if (selected is ThingKind id && SteelPipes.IsPlan(id)) ShowDetails(id);
+        });
         foreach (var (id, def) in world.Data.Buildings) {
             if (world.Construction.PlanUnavailable(id) != null) continue;
             if (id == ThingKind.Tunnel && world.Goals.Status(GoalId.BuildTunnel) == GoalStatus.Hidden) continue;
@@ -24,14 +39,10 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
                 Takes = held => held.Plan != null,
                 Put = (held, _) => held.Release(),
             };
-            // Staged plans list what their work and supply stages take, separately from marking.
-            cell.MouseEntered += () => details.Text = id switch {
-                ThingKind.Tunnel or ThingKind.SulfurQuarry => $"{def.Name}\n{def.Description}",
-                ThingKind.MountainStairs => $"{def.Name}\n{PlanNeeds(world, id)}",
-                ThingKind.Mine => $"{def.Name}\n{PlanNeeds(world, id, explainMineMarking: true)}",
-                _ => $"{def.Name}\n{def.Description}\n\n{PlanNeeds(world, id)}"
-            };
-            live.Watch(() => world.Backpack.Has(def.Cost), ready => cell.Modulate = ready ? Colors.White : Style.Unready);
+            cell.MouseEntered += () => ShowDetails(id);
+            live.Watch(() => world.Backpack.Has(def.Cost) || id == ThingKind.InsulatedPipe
+                && world.SteelPipes.InsulatedCount < world.SteelPipes.Tiles.Count && world.Backpack.Has(world.Data.PipeUpgrade),
+                ready => cell.Modulate = ready ? Colors.White : Style.Unready);
             grid.AddChild(cell);
         }
         var (remove, _) = ItemSlot.Create("remove"); remove.Icon = Icons.Of("line_trash");
@@ -40,6 +51,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         void StartRemoving() { panel.Player.Mode = new ClickMode.Remove(); panel.Close(); kit.Refresh(); }
         // A click with a plan held on the cursor lets go of the plan first.
         remove.Controls = new SlotInput(cursor) { Click = StartRemoving, Takes = held => held.Plan != null, Put = (held, _) => { held.Release(); StartRemoving(); } };
+        remove.MouseEntered += () => selected = null;
         remove.MouseEntered += () => details.Text = "Remove\nLeft click to take down a building or tile within reach. Right click switches between the surface and underground. Esc puts the selector away.";
         grid.AddChild(remove);
         AddChild(details);
@@ -58,9 +70,14 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
 
     private static Control PlanMaterials(World world, ThingKind kind, float width) {
         if (kind == ThingKind.Pier) return TooltipTemplate.Requirements(world, world.Data.PierMaterials, "Build with");
-        if (kind is not (ThingKind.Mine or ThingKind.MountainStairs)) return TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost);
+        if (kind is not (ThingKind.Mine or ThingKind.MountainStairs or ThingKind.InsulatedPipe)) return TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost);
         var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         body.AddThemeConstantOverride("separation", 5);
+        if (kind == ThingKind.InsulatedPipe) {
+            body.AddChild(TooltipTemplate.Requirements(world, world.Data.Buildings[kind].Cost, "New pipe"));
+            body.AddChild(TooltipTemplate.Requirements(world, world.Data.PipeUpgrade, "Upgrade"));
+            return body;
+        }
         if (kind == ThingKind.MountainStairs) {
             body.AddChild(Note("Mark for free\nStage 1 · Trim with a pickaxe"));
             body.AddChild(TooltipTemplate.Requirements(world, world.Data.MountainStairMaterials, "Stage 2\nDeliver"));
@@ -82,6 +99,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
 
     private static string PlanNeeds(World world, ThingKind kind, bool explainMineMarking = false) => kind switch {
         ThingKind.Tunnel or ThingKind.SulfurQuarry => "",
+        ThingKind.InsulatedPipe => $"New pipe · {PageText.Needs(world, world.Data.Buildings[kind].Cost)}\nUpgrade · {PageText.Needs(world, world.Data.PipeUpgrade)}",
         ThingKind.MountainStairs => $"Mark for free\nStage 1 · Trim with a pickaxe\nStage 2 · Deliver {PageText.Cost(world, world.Data.MountainStairMaterials)}\nStage 3 · Fit the steps with a hammer",
         ThingKind.Mine => PageText.MinePlan(world, explainMineMarking),
         ThingKind.Pier => $"Build with: {PageText.Needs(world, world.Data.PierMaterials)}",

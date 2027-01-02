@@ -542,7 +542,7 @@ public partial class Game : Node, IGameFlow {
         view.PlacingRotation = player.Mode.Rotation;
         view.DiggingAt = player.DiggingAt;
         view.Layer = player.Layer;
-        if (player.Mode is ClickMode.Build { Kind: ThingKind.SteelPiping } pipe) view.PlacingPipeShape = pipe.Shape;
+        if (player.Mode is ClickMode.Build { Kind: ThingKind.SteelPiping or ThingKind.InsulatedPipe } pipe) view.PlacingPipeShape = pipe.Shape;
         view.Mouse = looking ? GetViewport().GetVisibleRect().GetCenter() : GetViewport().GetMousePosition();
         // A recording leaves the pointer out: wherever it sits on the desktop, nothing in the world shows as hovered.
         bool recording = Engine.GetWriteMoviePath() != "";
@@ -557,7 +557,7 @@ public partial class Game : Node, IGameFlow {
         modeLabel.HoveringPatient = pointing && !overInterface && !kit.Paused && view.Layer == Layer.Surface &&
             player.Mode is ClickMode.Normal && cursor.Empty && view.PickCollapsedPlayer(view.Mouse, thingDistance) != null;
         view.Removal = overInterface ? Removal.None : player.RemovalAt(hover, view.Mouse);
-        view.PipePreviewTile = view.Placing == ThingKind.SteelPiping && !overInterface
+        view.PipePreviewTile = SteelPipes.IsPlan(view.Placing) && !overInterface
             ? Terrain.TileAt(view.ToWorld(view.Mouse, PipeGround.FloorY)) : null;
         uiClock += dt;
         if (uiClock > .2f || net.AwaitingAnswer && net.ShownUpdate != refreshedUpdate) {

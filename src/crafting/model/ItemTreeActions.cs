@@ -18,7 +18,8 @@ internal static class ItemTreeActions {
         if (item == FishingRod.NettleFishLine) yield return "Restring a Fishing rod";
         if (item == FishingRod.Item) yield return "Fish in the lake or sea";
         if (item == FishNets.Item) yield return "Set in a sea fish school from a rowboat";
-        if (data.Farm.Sow.ContainsKey(item)) yield return "Sow wheat";
+        foreach (var crop in data.Farm.Crops.Values)
+            if (crop.Sow.ContainsKey(item)) yield return $"Sow {crop.Item}";
         if (world.Compostable(item)) yield return "Make compost";
         if (def.Hunger > 0) yield return "Eat";
         else if (def.Thirst > 0) yield return "Drink";

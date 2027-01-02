@@ -194,6 +194,7 @@ public sealed partial class World {
             case Verb.LeavePier: Piers.Leave(); break;
             case Verb.Leave: Doorways.Leave(); break;
             case Verb.TurnKey: Doorways.TurnKey(); break;
+            case Verb.SetFarmCrop: if (t != null) Farms.SetCrop(t, (FarmCrop)c.Count); break;
             case Verb.SetFarmValve: if (t != null && c.Count is 0 or 1) Farms.SetValve(t, c.Count == 1); break;
             case Verb.Craft: Craft(c.Item, c.Count); break;
             case Verb.CancelCraft: CancelCraft(c.Item, c.Count); break;

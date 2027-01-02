@@ -1067,8 +1067,10 @@ public static class CraftingChecks {
     /// </summary>
     private static void CheckEveryBuildingAndHandRecipeShowsOnTheRecipeMapFromTheStart(GameData data) {
         var world = EmptyWorld(data);
-        foreach (string building in new[] { "bench", "furnace", "reinforced", "anvil", "cooktable", "cannery", "pump", "steel_piping" })
+        foreach (string building in new[] { "bench", "furnace", "reinforced", "anvil", "cooktable", "cannery", "pump", "steel_piping", "insulated_pipe" })
             Require(world.MapDiscovery.Of(building) == MapState.NotMade, $"the {building} should show on the map before anyone builds it");
+        foreach (string material in new[] { "cotton_seeds", "cotton", "cloth", "nettle", "nettle_rope", "pipe_insulation" })
+            Require(world.MapDiscovery.Of(material) == MapState.NotMade, $"the Insulated pipe plan should reveal {material} before the first bench is built");
         Require(world.MapDiscovery.Of("steel_pipe") == MapState.NotMade, "the steel pipe that steel piping costs should show on the map");
         Require(world.MapDiscovery.Of("iron_ore") == MapState.NotMade, "the iron ore that steel bars are made from should show on the map");
         Require(world.MapDiscovery.Of("charcoal") == MapState.NotMade, "charcoal, a fuel for smelting iron, should show on the map");
@@ -1081,7 +1083,7 @@ public static class CraftingChecks {
     /// <summary>A built station shows on the map everything it makes, with what that is made of.</summary>
     private static void CheckABuiltStationShowsWhatItMakesOnTheRecipeMap(GameData data) {
         var world = EmptyWorld(data);
-        string[] benchWork = ["steel_shovel", "rake", "lantern", "bug_net", "nettle_rope"];
+        string[] benchWork = ["steel_shovel", "rake", "lantern", "bug_net", FishingRod.NettleFishLine];
         foreach (string item in benchWork)
             Require(world.MapDiscovery.Of(item) == MapState.Undiscovered, $"the {item} should stay undiscovered before a crafting bench is built");
         Achieve(world, "bench");
@@ -1100,15 +1102,15 @@ public static class CraftingChecks {
         Give(world, "canned_meat_stew", 1);
         Require(world.MapDiscovery.Of("canned_meat_stew") == MapState.NotMade, "canned stew in the player's backpack should show on the map");
 
-        string[] resources = ["nettle", Firebugs.Item, Beach.Sand];
+        string[] resources = ["acorn", Firebugs.Item, Beach.Sand];
         foreach (string item in resources)
             Require(world.MapDiscovery.Of(item) == MapState.Undiscovered, $"{item} nobody has seen should stay undiscovered");
-        world.Add(ThingKind.Nettle, world.Player + Vector2.Right * 2, 1);
+        world.Add(ThingKind.Acorn, world.Player + Vector2.Right * 2, 1);
         world.Add(ThingKind.Firebug, world.Player + Vector2.Left * 2, 1);
         world.Look();
-        Require(world.MapDiscovery.Of("nettle") == MapState.Undiscovered, "a nettle seen while the map is open should wait for the map to open again");
+        Require(world.MapDiscovery.Of("acorn") == MapState.Undiscovered, "an acorn seen while the map is open should wait for the map to open again");
         world.MapDiscovery.ReadSeen();
-        Require(world.MapDiscovery.Of("nettle") == MapState.NotMade, "a nettle the player has seen should show on the map");
+        Require(world.MapDiscovery.Of("acorn") == MapState.NotMade, "an acorn the player has seen should show on the map");
         Require(world.MapDiscovery.Of(Firebugs.Item) == MapState.NotMade, "a firebug in the player's sight should show on the map");
         world.Player = Enumerable.Range(0, Terrain.Size * Terrain.Size).Select(i => new Vector2(i % Terrain.Size, i / Terrain.Size)).First(Beach.IsSand);
         world.Look();

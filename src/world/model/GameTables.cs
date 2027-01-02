@@ -32,6 +32,7 @@ public sealed partial class GameData {
             [HandheldSaw.Item] = new() { Price = 39, Buys = 1 },
             [Water.Full] = new() { Price = 12.5f, Buys = 1 },
             ["wheat_seeds"] = new() { Price = 1, Buys = 4 },
+            ["cotton_seeds"] = new() { Price = 1, Buys = 4 },
             ["fertilizer"] = new() { Price = 1.5f, Buys = 4 },
             [Water.Empty] = new() { Price = 10.5f, Buys = 1 },
             [FishingRod.Item] = new() { Price = 20, Buys = 1 },
@@ -39,11 +40,16 @@ public sealed partial class GameData {
         },
         CratePrice = 2.85f,
     };
+    public Dictionary<string, int> PipeUpgrade { get; } = new() { ["pipe_insulation"] = 1 };
     public Dictionary<string, int> PierMaterials { get; } = new() { ["planks"] = 100, ["stone_brick"] = 100 };
     public Dictionary<string, int> MountainStairMaterials { get; } = new() { ["stone"] = 16 };
     public Dictionary<string, int> BoatMaterials { get; } = new() { ["planks"] = 30, ["wood_parts"] = 10, ["steel_parts"] = 5 };
     public MineDef Mine { get; } = new() { Materials = new() { ["wood"] = 50, ["iron_bar"] = 10, ["stone"] = 50 }, StageWorkdays = 1, Seconds = 1.6f, Workers = 3 };
-    public FarmDef Farm { get; } = new() { Sow = new() { ["wheat_seeds"] = 1, ["fertilizer"] = 1 }, GrowDays = 3, HarvestWorkdays = 1, Yield = new() { ["wheat"] = 4, ["wheat_seeds"] = 2, ["grass"] = 1 } };
+    public FarmDef Farm { get; } = new() {
+        GrowDays = 3,
+        HarvestWorkdays = 1,
+        Crops = new() { [FarmCrop.Wheat] = new("wheat", "wheat_seeds"), [FarmCrop.Cotton] = new("cotton", "cotton_seeds") }
+    };
     public GoalsDef Goals { get; } = new() { DailyProfit = 1300, ProfitDays = 7 };
     private static readonly FoodEffect[] StewFoodEffects = [FoodEffect.WellFed, FoodEffect.ProteinRecovery];
     private static readonly FoodEffect[] JamFoodEffects = [FoodEffect.Vitamins, FoodEffect.CarbLoad];
@@ -105,6 +111,10 @@ public sealed partial class GameData {
         ["grass"] = new() { Name = "Grass", Color = "8fae55" },
         [Farms.OrganicWaste] = new() { Name = "Organic waste", Color = "94714c", Description = "Dead, spoiled or uprooted crops cleared from a farm plot. A compost pile turns them into fertilizer." },
         ["fertilizer"] = new() { Name = "Fertilizer", Color = "6b5233" },
+        ["cloth"] = new() { Name = "Cloth", Color = "d2c4ac", Description = "Woven cotton fabric." },
+        ["pipe_insulation"] = new() { Name = "Pipe insulation", Color = "dfb983", Description = "Cotton padding in cloth, tied with Nettle rope. Protects one steel pipe from freezing." },
+        ["cotton"] = new() { Name = "Cotton", Color = "f7f2db" },
+        ["cotton_seeds"] = new() { Name = "Cotton seeds", Color = "ab8971" },
         ["wheat_seeds"] = new() { Name = "Wheat seeds", Color = "d9c27a" },
         ["wheat"] = new() { Name = "Wheat", Color = "e2c25b", Food = true },
         ["flour"] = new() { Name = "Flour", Color = "f2ece0", Food = true },
@@ -146,7 +156,7 @@ public sealed partial class GameData {
         [ThingKind.Mine] = new() { Name = "Mine", Description = "A walkable passage into an ore cliff. Excavating the rock face yields stone and exposes finite ore deposits." },
         [ThingKind.TimberSupport] = new() { Name = "Timber support", Cost = new() { [MineSupports.Timber] = 1 }, Description = "A wooden frame that braces an excavated mine passage." },
         [ThingKind.Pile] = new() { Name = "Pile", Cost = new() { ["planks"] = 12 }, Description = "A 3\u00d73 yard holding 14 stacks of one resource, named by its filter or by the first one in; it stays when emptied. Snaps edge to edge with other piles. Tick Compost on an empty pile with no filter to turn leaves, grass, Organic waste and food into fertilizer." },
-        [ThingKind.Farm] = new() { Name = "Farm plot", Cost = new() { ["wood"] = 8 }, Description = "A 6\u00d76 field that snaps edge to edge with piles and other plots. Wheat seeds and fertilizer sow it; the wheat grows for 3 days with 10L of water per day and is harvested by hand, by you or a worker, for wheat, more seeds and grass." },
+        [ThingKind.Farm] = new() { Name = "Farm plot", Cost = new() { ["wood"] = 8 }, Description = "A 6\u00d76 field that snaps edge to edge with piles and other plots. Wheat and cotton each take seeds, fertilizer and 3 days of growth with 10 L of water per day. Each harvest also yields seeds and grass." },
         [ThingKind.Toolstation] = new() {
             Name = "Tool station",
             Cost = new() { ["planks"] = 8, ["stone"] = 4 },
@@ -157,6 +167,7 @@ public sealed partial class GameData {
         [ThingKind.Cannery] = new() { Name = "Canning station", Cost = new() { ["steel_bar"] = 2, ["planks"] = 8 }, Description = "Seals meat stew or jam into tin cans over a wood, coal or charcoal fire. Canned goods keep and sell for the most." },
         [ThingKind.Packer] = new() { Name = "Packing station", Cost = new() { ["planks"] = 8, ["wood"] = 4 }, Description = "Packs one chosen good into crates, one item at a time while someone works it. A full crate waits to be carried out." },
         [ThingKind.SteelPiping] = new() { Name = "Steel piping", Cost = new() { ["steel_pipe"] = 1 }, Description = "Lay a steel pipe underground to carry water between a pump and buildings with plumbing." },
+        [ThingKind.InsulatedPipe] = new() { Name = "Insulated pipe", Cost = new() { ["pipe_insulation"] = 1, ["steel_pipe"] = 1 }, Description = "A steel pipe wrapped against winter frost. An existing pipe needs only the insulation." },
         [ThingKind.Pump] = new() { Name = "Water pump", Cost = new() { ["steel_bar"] = 4, ["stone"] = 10, ["wood_parts"] = 4 }, Description = "Place in shallow water. Work the handle or assign a worker to build pressure, up to 5 L/s." },
         [ThingKind.GravelPath] = new() { Name = "Gravel path", Cost = new() { ["gravel"] = 4 }, Description = FormattableString.Invariant($"One metre of path. Tiles join into paths and turns, and lie under buildings as well as beside them. You and your workers move {GravelSpeed} times faster on gravel.") },
         [ThingKind.Signpost] = new() { Name = "Trading post", Cost = new() { ["wood"] = 10, ["stone"] = 4 }, Description = "Trade by cart. Hire and manage neighboring townsfolk." },
@@ -186,11 +197,13 @@ public sealed partial class GameData {
         ["leaves"] = new() { How = "Under oaks or bushes" },
         ["grass"] = new() { How = "From harvest" },
         [Farms.OrganicWaste] = new() { How = "Farm cleanup" },
+        ["cotton_seeds"] = new() { How = "Buy at the Trading post or harvest cotton" },
         ["wheat_seeds"] = new() { How = "Buy, or from harvest" },
         [Water.Liquid] = new() { How = "Pour from a bottle", From = new() { Water.Empty } },
         ["fertilizer"] = new() { How = "Compost pile", From = new() { "leaves", "grass", Farms.OrganicWaste } },
         ["nettle"] = new() { How = "Pick; more come up each night" },
         ["firebug"] = new() { How = "Catch with a bug net after dark" },
+        ["cotton"] = new() { How = "Farm plot", From = new() { "cotton_seeds" }, Also = new() { "fertilizer", Water.Liquid } },
         ["wheat"] = new() { How = "Farm plot", From = new() { "wheat_seeds" }, Also = new() { "fertilizer", Water.Liquid } },
     };
     public List<VesselDef> Vessels { get; } = new() {
@@ -205,7 +218,7 @@ public sealed partial class GameData {
         new() { Title = "Blasting", Roots = new() { Saltpeter.Item } },
         new() { Title = "Metals", Roots = new() { "iron_ore", "coal", "tin_ore" } },
         new() { Title = "Food", Roots = new() { "berries", "raw_meat", "wheat_seeds" } },
-        new() { Title = "Farm", Roots = new() { "leaves", "grass", Farms.OrganicWaste } },
+        new() { Title = "Farm", Roots = new() { "leaves", "grass", Farms.OrganicWaste, "cotton_seeds" } },
         new() { Title = "Nettle and firebugs", Roots = new() { "nettle", "firebug" } },
         new() { Title = "Fishing", Roots = new() { FishingRod.Item, FishingRod.Worm } },
         new() { Title = "Trade", Roots = new() { Inventory.Coins, Schematics.MetalworkingBook } },
@@ -244,6 +257,8 @@ public sealed partial class GameData {
         ["rake"] = new() { Name = "Rake", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = false, Tool = "hammer", Inputs = new() { ["steel_parts"] = 1, ["wood_parts"] = 2 }, Output = "rake", Amount = 1, Seconds = 10 },
         ["mortar"] = new() { Name = "Mortar and pestle", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = true, Tool = "chisel", Tier = 2, Inputs = new() { ["stone"] = 3 }, Output = "mortar", Amount = 1, Seconds = 10 },
         ["nettle_rope"] = new() { Name = "Nettle rope", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Hand = false, Tool = "hammer", MaxTier = 0, TooHard = "Steel hammer will damage the fibers.", Twists = true, Inputs = new() { ["nettle"] = 1 }, Output = "nettle_rope", Amount = 1, Seconds = 10 },
+        ["cloth"] = new() { Name = "Cloth", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Inputs = new() { ["cotton"] = 2 }, Output = "cloth", Amount = 1, Seconds = 10 },
+        ["pipe_insulation"] = new() { Name = "Pipe insulation", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Inputs = new() { ["cloth"] = 1, ["cotton"] = 2, ["nettle_rope"] = 1 }, Output = "pipe_insulation", Amount = 4, Seconds = 10 },
         [FishingRod.NettleFishLine] = new() { Name = "Nettle fish line", Group = RecipeGroup.Materials, Station = ThingKind.Bench, Inputs = new() { ["nettle_rope"] = 1 }, Output = FishingRod.NettleFishLine, Amount = 5, Seconds = 5 },
         [FishNets.Item] = new() { Name = "Nettle fish net", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Hand = false, Inputs = new() { [FishingRod.NettleFishLine] = 20 }, Output = FishNets.Item, Amount = 1, Seconds = 10 },
         [Lanterns.Item] = new() { Name = "Lantern", Group = RecipeGroup.Tools, Station = ThingKind.Bench, Tool = "hammer", Tier = 2, Inputs = new() { [GlassBlowing.Item] = 1, ["steel_sheet"] = 1, ["wood_parts"] = 1 }, Output = Lanterns.Item, Amount = 1, Seconds = 10 },

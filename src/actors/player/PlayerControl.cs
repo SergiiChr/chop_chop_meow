@@ -81,7 +81,7 @@ public sealed class PlayerControl {
     /// <summary>The layer the player selected, unless a world action needs a particular layer.</summary>
     public Layer Layer => Mode switch {
         ClickMode.Remove remove => remove.Layer,
-        ClickMode.Build { Kind: ThingKind.SteelPiping } => Layer.Underground,
+        ClickMode.Build { Kind: ThingKind.SteelPiping or ThingKind.InsulatedPipe } => Layer.Underground,
         ClickMode.Normal => selectedLayer,
         _ => Layer.Surface
     };
@@ -378,11 +378,11 @@ public sealed class PlayerControl {
     }
 
     /// <summary>Whether the current placement or the plan held over a panel is steel piping.</summary>
-    internal bool PlacingPipe => cursor.Plan is string plan ? plan == ThingKind.SteelPiping.Id() : Mode.Placing == ThingKind.SteelPiping;
+    internal bool PlacingPipe => SteelPipes.IsPlan(cursor.Plan is string plan ? Kinds.Parse(plan) : Mode.Placing);
 
     public void CyclePipeShape(bool overPanel) {
         PlaceHeld(overPanel);
-        if ((heldPlacement ?? Mode) is not ClickMode.Build { Kind: ThingKind.SteelPiping } build) return;
+        if ((heldPlacement ?? Mode) is not ClickMode.Build { Kind: ThingKind.SteelPiping or ThingKind.InsulatedPipe } build) return;
         var next = build with {
             Shape = build.Shape switch {
                 PipeShape.Straight => PipeShape.Tee,
@@ -951,7 +951,7 @@ public sealed class PlayerControl {
     /// The backpack still holds what a placement just sent will cost, and the mine's panel opens when the server names it.
     /// </summary>
     private void Place(Vector2 screen) {
-        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
+        if (!view.TryGroundPoint(screen, out var ground, SteelPipes.IsPlan(Mode.Placing) ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
                 tunnelPlan: Mode.Placing == ThingKind.Tunnel, mountainStairPlan: Mode.Placing == ThingKind.MountainStairs)) return;
         var at = Mode.Placing is ThingKind.MountainStairs or ThingKind.TimberSupport ? ground : ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
@@ -967,7 +967,7 @@ public sealed class PlayerControl {
         } else if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!fits || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs or ThingKind.SulfurQuarry) && CanPlaceAgain()) return;
+        if (!fits || SteelPipes.IsPlan(Mode.Placing) || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs or ThingKind.SulfurQuarry) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();

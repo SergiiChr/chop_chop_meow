@@ -44,6 +44,16 @@ internal static class WinterPipeChecks {
             Require(world.SteelPipes.Broken(JunctionTile) && world.PipeReading(JunctionTile) == (0, 0)
                 && World.HasPipeRepairDuty(worker, JunctionTile), "the active barrel should refill and burst the repaired tile without another stroke or assignment");
         }
+
+        Give(world, "pipe_insulation");
+        world.Construction.Build(ThingKind.InsulatedPipe, JunctionTile);
+        Require(world.SteelPipes.Insulated(JunctionTile) && world.SteelPipes.Broken(JunctionTile) && World.HasPipeRepairDuty(worker, JunctionTile),
+            "insulation should preserve the burst and worker duty");
+        Work(world, 8, () => worker.Status == "Repairing insulated pipe");
+        Require(worker.Status == "Repairing insulated pipe", "the repair status should name the upgraded pipe");
+        Work(world, 15);
+        Require(!world.SteelPipes.Broken(JunctionTile) && world.PipeReading(JunctionTile).Liters == 1,
+            "the repaired insulated section should stay full through winter");
     }
 
     private static void CheckClosingTheFarmValveDoesNotProtectItsSupplyPipe(GameData data) {
@@ -101,11 +111,14 @@ internal static class WinterPipeChecks {
         var jamBarrel = world.Add(ThingKind.Barrel, jam);
         InstallPlumbing(world, jamBarrel);
         jamBarrel.Inventory.Add(BerryJam.Liquid, 4);
-        // The fixture fits insulation directly while its source and recipe are open.
-        world.SteelPipes.Insulate(PumpTile);
         SkipClock(world, 90 * data.DaySeconds - world.Time - 15);
         PumpFully(world, pump);
         world.Tick(12);
+        var reading = world.PipeReading(PumpTile);
+        Give(world, "pipe_insulation");
+        world.Construction.Build(ThingKind.InsulatedPipe, PumpTile);
+        Require(reading.Liters == 1 && world.PipeReading(PumpTile) == reading && world.SteelPipes.Insulated(PumpTile),
+            "upgrading the wet inlet in place should preserve its water and flow");
         Require(world.PipeReading(JunctionTile).Liters == 1 && world.PipeReading(EastTankTile).Liters == 1,
             "the hand pump should have left standing water in several bare pipes before the first winter dawn");
         RunUntilDawn(world);
