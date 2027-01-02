@@ -28,10 +28,13 @@ internal static class SteamPressChecks {
         world.Player = new Vector2(26, 29);
         Give(world, data.Buildings[ThingKind.SteamPress].Cost);
         LearnSteamTechnology(world);
-        Require(world.Construction.Build(ThingKind.SteamPress, new Vector2(26, 26)) == null,
+        Require(!MapBuilding.Available(world).Any(plan => plan.Kind == ThingKind.SteamPress)
+            && world.Construction.Build(ThingKind.SteamPress, new Vector2(26, 26)) == null,
             "The press should follow the settlement's first completed Steam engine.");
         Give(world, SteamEngines.Item);
         Achieve(world, SteamEngines.Item);
+        Require(MapBuilding.Available(world).Any(plan => plan.Kind == ThingKind.SteamPress),
+            "The first completed Steam engine should put the press plan on the Recipe map.");
         var press = BuildSteamPress(world);
         FitSteamEngine(world, press);
         SupplySteamPress(world, press, coal: 3, water: 3);
