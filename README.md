@@ -1032,12 +1032,14 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 
 ### Beehive coke oven
 
-The brick dome is 3.5 m across. Leave dry ground for its stone steps and room to stand at the foot of them.
+The brick dome is 3.5 m across. Leave dry, open ground at the foot of the steps and in front of the bottom window.
 Bring four Coal to the input slot and use **Load hatch**. The player walks to the steps if needed.
 Climbing the six steps, tipping the pan and coming back down takes about six seconds. Walking away before the pour leaves the Coal at the steps.
 Once the Coal is in the hatch, the oven makes three Coke on its own in 24 seconds.
 
-Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps and take finished Coke to storage.
+Select the Coke output slot to walk to the bottom window, open the iron door and rake the Coke into your backpack.
+The stroke takes about three seconds. Walking away before the door closes leaves the Coke in the oven.
+Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps, rake out finished Coke and take it to storage.
 If you leave the game before tipping the Coal, your progress waits for you at the hatch. Another player can choose **Start new load** to begin from the start.
 The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
 Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
