@@ -963,19 +963,20 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         for (int i = 0; i < 2; i++) world.Construction.Build(ThingKind.SteelPiping, line + Vector2I.Right * i);
         bool underground = Launch.Has("--cave-map");
         if (underground) {
-            world.S.Backpack.Add("steel_pipe", 2);
-            world.S.Backpack.Add("pipe_insulation", 5);
-            world.Construction.Build(ThingKind.InsulatedPipe, line);
+            world.S.Backpack.Add("steel_pipe", 6);
+            world.S.Backpack.Add("pipe_insulation", 9);
+            for (int i = 0; i < 3; i++) world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Right * i);
+            world.Construction.Build(ThingKind.SteelPiping, line + Vector2I.Right * 3);
             world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left, pipeShape: PipeShape.Tee);
             world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left * 2, pipeShape: PipeShape.Elbow);
-            world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left + Vector2I.Down, Mathf.Pi / 2);
+            for (int i = 1; i <= 3; i++) world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left + Vector2I.Down * i, Mathf.Pi / 2);
             world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left * 2 + Vector2I.Down, Mathf.Pi / 2);
         }
         world.Tick(.02f);
         view.Zoom = Launch.Number("--zoom", underground ? 3 : 1.35f);
         view.CameraPitch = Launch.Number("--camera-pitch", 43);
         view.CameraTurn = Launch.Number("--camera-turn", 0);
-        view.CameraOn = underground ? (Vector2)line + new Vector2(-.25f, 1.15f) : view.Zoom > 1.5f ? farm.Pos : at;
+        view.CameraOn = underground ? (Vector2)line + new Vector2(.35f, 1.65f) : view.Zoom > 1.5f ? farm.Pos : at;
         if (Launch.Has("--panel")) panel.Select(farm);
         else if (Launch.Has("--bench")) panel.Select(bench);
         else if (Launch.Has("--trade")) panel.Select(post);

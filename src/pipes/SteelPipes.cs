@@ -126,12 +126,16 @@ public sealed class SteelPipes(World world) {
     /// <summary>Where neighboring pipes meet this tile, even when a burst has stopped flow between them.</summary>
     internal int LaidConnectionMask(Vector2I tile, int ports) => MatchingPorts(tile, ports, intactOnly: false);
 
-    private int MatchingPorts(Vector2I tile, int ports, bool intactOnly) {
+    /// <summary>Matching ends where an insulated section shares its wrapping with the next one.</summary>
+    internal int InsulatedLinks(Vector2I tile, int ports) => MatchingPorts(tile, ports, intactOnly: false, insulatedOnly: true);
+
+    private int MatchingPorts(Vector2I tile, int ports, bool intactOnly, bool insulatedOnly = false) {
         if (!Terrain.OnMap(tile)) return 0;
         int links = 0;
         foreach (var (offset, port, opposite) in Sides) {
             var next = tile + offset;
             if ((ports & port) == 0 || PipeAt(next) is not PipeTile other || intactOnly && Broken(Terrain.TileIndex(next))) continue;
+            if (insulatedOnly && !other.Insulated) continue;
             if ((PortMask(other.Rotation, other.Shape) & opposite) != 0) links |= port;
         }
         return links;

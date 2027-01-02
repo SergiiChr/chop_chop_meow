@@ -1399,6 +1399,7 @@ The remove tool still switches layers with right-click and takes up a pipe or a 
 
 Choose **Insulated pipe** in **Building plans** (B) to lay a wrapped section for 1 Steel pipe and 1 Pipe insulation.
 Use the same plan on an existing section to spend just 1 Pipe insulation. Its shape, direction, contents and connections stay in place.
+Connected insulated sections share one continuous wrap through bends and branches. Green rope ties mark the ends of the wrap.
 Taking it up returns the Steel pipe. The insulation is used up.
 
 In winter, water in an uninsulated steel pipe freezes and bursts that section.

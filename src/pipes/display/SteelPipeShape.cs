@@ -12,6 +12,7 @@ internal static class SteelPipeShape {
     internal const float CenterHeight = .065f, OuterRadius = .047f;
     private const float InnerRadius = .033f;
     private const float Padding = .119f, Rope = .131f;
+    private const float WrapEnd = .403f, JunctionCenter = .14f;
     private const float LooseEnd = .45f;
     internal const float JoinedEnd = .5f;
     internal const float LooseLength = LooseEnd * 2;
@@ -20,19 +21,21 @@ internal static class SteelPipeShape {
     private static readonly Vector3 Center = Vector3.Up * CenterHeight;
     private static readonly Vector3[] Directions = [Vector3.Right, Vector3.Back, Vector3.Left, Vector3.Forward];
     private static readonly Vector2[] Circle = Ring(Sides), ClothRing = Ring(10);
-    private static readonly Dictionary<(int Ports, int Links, bool Insulated), ArrayMesh> Tiles = new();
+    private static readonly Dictionary<(int Ports, int Links, bool Insulated, int InsulatedLinks), ArrayMesh> Tiles = new();
     public static readonly StandardMaterial3D Finish = Vertex(Surface.Metal, .52f, .47f);
     public static readonly StandardMaterial3D Insulation = Vertex(Surface.Cloth, .9f);
-    private static ArrayMesh? loose, heap, continuation;
+    private static ArrayMesh? loose, heap, continuation, wrappedContinuation;
     public static Mesh Loose => loose ??= Straight(LooseEnd, LooseEnd, Circle, interior: true);
     public static Mesh Heap => heap ??= Straight(LooseEnd, LooseEnd, Ring(6), interior: false);
     internal static Mesh BuriedContinuation => continuation ??= Straight(0, .145f, Circle, interior: false);
+    internal static Mesh InsulatedContinuation => wrappedContinuation ??= Straight(0, .145f, Circle, interior: false,
+        insulated: true, joinStart: true, joinEnd: true);
 
     private readonly record struct VertexAt(Vector3 Position, Vector3 Normal);
 
-    public static MeshInstance3D Build(Node3D parent, int ports = EastWest, int links = 0, bool insulated = false) {
+    public static MeshInstance3D Build(Node3D parent, int ports = EastWest, int links = 0, bool insulated = false, int insulatedLinks = 0) {
         var pipe = Add(parent, Loose, insulated ? Insulation : Finish, Vector3.Zero);
-        SetConnections(pipe, ports, links, insulated);
+        SetConnections(pipe, ports, links, insulated, insulatedLinks);
         return pipe;
     }
 
@@ -40,18 +43,21 @@ internal static class SteelPipeShape {
     /// Cardinal bits run clockwise from +X toward +Z.
     /// Joined walls meet at the tile boundary, and free ends stop short with their cut edges visible.
     /// </summary>
-    public static void SetConnections(MeshInstance3D pipe, int ports, int links, bool insulated = false) {
+    public static void SetConnections(MeshInstance3D pipe, int ports, int links, bool insulated, int insulatedLinks) {
         ports &= EastWest | NorthSouth;
         links &= ports;
+        insulatedLinks = insulated ? insulatedLinks & links : 0;
         bool straight = ports is EastWest or NorthSouth;
         if (straight && links == 0 && !insulated) pipe.Mesh = Loose;
         else {
-            if (!Tiles.TryGetValue((ports, links, insulated), out var tile)) {
+            var key = (ports, links, insulated, insulatedLinks);
+            if (!Tiles.TryGetValue(key, out var tile)) {
+                int start = ports == EastWest ? West : South, end = ports == EastWest ? East : North;
                 tile = straight
-                    ? Straight(End(links, ports == EastWest ? West : South), End(links, ports == EastWest ? East : North),
-                        Circle, interior: true, insulated)
-                    : Junction(ports, links, insulated);
-                Tiles[(ports, links, insulated)] = tile;
+                    ? Straight(End(links, start), End(links, end), Circle, interior: true, insulated,
+                        (insulatedLinks & start) != 0, (insulatedLinks & end) != 0)
+                    : Junction(ports, links, insulated, insulatedLinks);
+                Tiles.Add(key, tile);
             }
             pipe.Mesh = tile;
         }
@@ -69,14 +75,16 @@ internal static class SteelPipeShape {
 
     private static float End(int links, int port) => (links & port) == 0 ? LooseEnd : JoinedEnd;
 
-    private static ArrayMesh Straight(float from, float to, Vector2[] ring, bool interior, bool insulated = false) {
+    private static ArrayMesh Straight(float from, float to, Vector2[] ring, bool interior, bool insulated = false,
+        bool joinStart = false, bool joinEnd = false) {
         var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
         Wall(OuterRadius, Steel, 1);
         // Piles show the open cut edges with six sides, with the bore wall left out.
         if (interior) Wall(InnerRadius, Inside, -1);
         if (from == LooseEnd) Lip(s, Vector3.Left, from, ring);
         if (to == LooseEnd) Lip(s, Vector3.Right, to, ring);
-        if (insulated) Wrap(s, Vector3.Right, -.403f, .403f, 4);
+        if (insulated) Wrap(s, Vector3.Right, joinStart ? -from : -WrapEnd, joinEnd ? to : WrapEnd,
+            tieStart: !joinStart, tieEnd: !joinEnd);
         return s.Commit();
 
         void Wall(float radius, Color color, int facing) {
@@ -91,28 +99,32 @@ internal static class SteelPipeShape {
     }
 
     /// <summary>Both walls follow the perimeter of each horizontal slice through the intersecting tubes.</summary>
-    private static ArrayMesh Junction(int ports, int links, bool insulated) {
+    private static ArrayMesh Junction(int ports, int links, bool insulated, int insulatedLinks) {
         var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
-        Wall(OuterRadius, Steel, 1);
-        Wall(InnerRadius, Inside, -1);
+        Wall(OuterRadius, Steel, 1, Circle);
+        Wall(InnerRadius, Inside, -1, Circle);
+        if (insulated) Wall(Padding, new Color("ffe2b4"), 1, ClothRing, JunctionCenter);
 
         for (int i = 0; i < Directions.Length; i++) {
             int bit = 1 << (2 * i);
             if ((ports & bit) == 0) continue;
-            if (insulated) Wrap(s, Directions[i], .11f, .403f, 1);
+            if (insulated) {
+                bool joined = (insulatedLinks & bit) != 0;
+                Wrap(s, Directions[i], JunctionCenter, joined ? JoinedEnd : WrapEnd, tieStart: false, tieEnd: !joined);
+            }
             if ((links & bit) == 0) Lip(s, Directions[i], LooseEnd, Circle);
         }
         return s.Commit();
 
-        void Wall(float radius, Color color, int facing) {
+        void Wall(float radius, Color color, int facing, Vector2[] ring, float? extent = null) {
             s.SetColor(color);
             for (int i = 0; i < Directions.Length; i++) {
                 var along = Directions[i];
                 var across = along.Cross(Vector3.Up);
                 int bit = 1 << (2 * i);
-                float length = End(links, bit);
-                for (int level = 0; level < Sides / 2; level++) {
-                    var top = Circle[level]; var bottom = Circle[level + 1];
+                float length = extent ?? End(links, bit);
+                for (int level = 0; level < ring.Length / 2; level++) {
+                    var top = ring[level]; var bottom = ring[level + 1];
                     if ((ports & bit) == 0) {
                         // A missing branch is a continuous side of the pipe running across its mouth.
                         VertexAt At(Vector2 arc, int side) =>
@@ -133,25 +145,27 @@ internal static class SteelPipeShape {
         }
     }
 
-    /// <summary>A continuous spiral of padded cloth secured with two Nettle rope ties at each end.</summary>
-    private static void Wrap(SurfaceTool s, Vector3 along, float start, float end, int turns) {
+    /// <summary>Carry the cloth to the next section. Only the ends of a run need rope ties.</summary>
+    private static void Wrap(SurfaceTool s, Vector3 along, float start, float end, bool tieStart, bool tieEnd) {
         var across = along.Cross(Vector3.Up);
-        float cuff = turns > 1 ? .104f : .068f;
-        float pitch = (end - start - 2 * cuff) / turns;
-        Cuff(start, 1);
-        Cuff(end, -1);
+        float cuff = end - start > .5f ? .104f : .068f;
+        float first = tieStart ? start + cuff : start;
+        float last = tieEnd ? end - cuff : end;
+        int turns = Math.Max(1, Mathf.RoundToInt((last - first) / .16f));
+        float pitch = (last - first) / turns;
+        if (tieStart) Cuff(start, 1);
+        if (tieEnd) Cuff(end, -1);
 
         // Start underneath the pipe. Each turn ends one pitch further along, where the next turn starts.
         for (int i = 0; i < turns; i++) {
-            float at = start + cuff + i * pitch;
+            float at = first + i * pitch;
             float width = i == 0 ? 0 : pitch;
             float fold = at - width * .26f, foldRise = i == 0 ? pitch * .74f : pitch;
             float seam = at - width * .12f, seamRise = i == 0 ? pitch * .88f : pitch;
             Band(at - width, Padding, width, fold, Padding, foldRise, "ffe2b4");
-            Band(fold, Padding, foldRise, seam, .103f, seamRise, "c3874b");
-            Band(seam, .103f, seamRise, at, Padding, pitch, "85512c");
+            Band(fold, Padding, foldRise, seam, .103f, seamRise, "c3874b", i);
+            Band(seam, .103f, seamRise, at, Padding, pitch, "85512c", i);
         }
-        float last = end - cuff;
         Band(last - pitch, Padding, pitch, last, Padding, 0, "ffe2b4");
 
         void Cuff(float at, float sign) {
@@ -168,7 +182,7 @@ internal static class SteelPipeShape {
             Band(at + d * .89f, .111f, 0, at + d, Padding, 0, "e0ba7e");
         }
 
-        void Band(float x, float r, float tilt, float next, float nextR, float nextTilt, string tint) {
+        void Band(float x, float r, float tilt, float next, float nextR, float nextTilt, string tint, int turn = -1) {
             s.SetColor(new Color(tint));
             float slope = (r - nextR) * MathF.Sign(next - x + .5f * (nextTilt - tilt));
             for (int j = 0; j < ClothRing.Length; j++) {
@@ -180,7 +194,9 @@ internal static class SteelPipeShape {
             VertexAt Point(Vector3 radial, int j, bool far) {
                 float fraction = (float)j / ClothRing.Length;
                 float from = x + tilt * fraction, to = next + nextTilt * fraction;
-                var point = Center + along * (far ? to : from) + radial * (far ? nextR : r);
+                // Taper the crease to the full cloth radius where the spiral meets another section.
+                bool join = !tieStart && turn == 0 && j == 0 || !tieEnd && turn == turns - 1 && j == ClothRing.Length;
+                var point = Center + along * (far ? to : from) + radial * (join ? Padding : far ? nextR : r);
                 var normal = r == nextR ? radial : next == x && tilt == nextTilt ? along * (x == start ? -1 : 1)
                     : (radial * MathF.Abs(to - from) + along * slope).Normalized();
                 return new(point, normal);

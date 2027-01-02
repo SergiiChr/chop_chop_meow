@@ -10,6 +10,7 @@ namespace ChopChopMeow;
 
 public partial class Game {
     private async Task RunSteelPipeUIChecks() {
+        await TestClean(CheckThreeInsulatedPipesShareOneWrap);
         await TestClean(CheckInsulatedPipePlanUpgradesAndBuilds);
         await TestClean(CheckHeldPipePlanTurnsAndCyclesShapes);
         await TestClean(CheckHotbarPipePlanRemovesAndReusesALaidPipe);
@@ -23,6 +24,39 @@ public partial class Game {
         await TestClean(CheckPuttingPipesInThePlumbingSlotInstallsAndRefundsThem);
         await TestClean(CheckSprinklersFollowWaterDelivery);
         await TestClean(CheckRepairKeepsThePipeInTheOpeningInBothViews);
+    }
+
+    private async Task CheckThreeInsulatedPipesShareOneWrap() {
+        var middle = Terrain.TileAt(Hosted.Player) + Vector2I.Down;
+        var left = middle + Vector2I.Left;
+        var right = middle + Vector2I.Right;
+        Give(Hosted, "steel_pipe", 3);
+        Give(Hosted, "pipe_insulation", 3);
+        Hosted.Construction.Build(ThingKind.InsulatedPipe, left);
+        Hosted.Construction.Build(ThingKind.SteelPiping, middle);
+        Hosted.Construction.Build(ThingKind.InsulatedPipe, right);
+        Settle();
+        var layerButton = (Button)ui.FindChild("layer", true, false);
+        await Click(layerButton);
+        var layer = view.FindChild("Underground", true, false);
+        MeshInstance3D Pipe(Vector2I tile) => layer.FindChildren("*", "MeshInstance3D", true, false)
+            .Cast<MeshInstance3D>().Single(m => m.GlobalPosition.IsEqualApprox(WorldView.To3(tile, PipeGround.FloorY)));
+        static bool Wrapped(MeshInstance3D pipe, float end) => pipe.Mesh.GetFaces().Any(p =>
+            Mathf.IsEqualApprox(p.X, end) && p.Y > SteelPipeShape.CenterHeight + .1f);
+        var first = Pipe(left);
+        var last = Pipe(right);
+        Require(!Wrapped(first, .5f) && !Wrapped(last, -.5f), "The wrap should stop short of a bare middle pipe.");
+        Hosted.Construction.Build(ThingKind.InsulatedPipe, middle);
+        await Until(() => world.SteelPipes.Insulated(middle) && Wrapped(first, .5f) && Wrapped(last, -.5f),
+            "the wrap on both neighbors extending to the upgraded pipe", 2);
+        var center = Pipe(middle);
+        Require(Wrapped(center, -.5f) && Wrapped(center, .5f) && center.GetAabb().Size.Y < first.GetAabb().Size.Y,
+            "The middle pipe should join both wraps without rope ties between sections.");
+        Require(Hosted.Construction.TakeUpPipe(middle), "The middle pipe should come up on its own.");
+        await Until(() => !Wrapped(first, .5f) && !Wrapped(last, -.5f), "the wrap ending at both open ends", 2);
+        Require(Hosted.Construction.TakeUpPipe(left) && Hosted.Construction.TakeUpPipe(right), "Both ends should come up.");
+        Drop(Hosted, "steel_pipe", 3);
+        await Click(layerButton);
     }
 
     private async Task CheckRepairKeepsThePipeInTheOpeningInBothViews() {

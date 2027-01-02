@@ -2352,6 +2352,7 @@ Empty, insulated and jam-filled sections stay intact.
 The crafting bench weaves two Cotton into one Cloth and combines it with two more Cotton and one Nettle rope for four Pipe insulation.
 The Insulated pipe plan costs one Pipe insulation and one Steel pipe for a new section. An upgrade spends only the insulation.
 An upgrade changes the existing tile in place. It keeps the rotation, connections, liquid, burst and Repair progress.
+Insulation meets across matching pipe ends, including elbows and branches. Upgrading or removing a section also updates the wrap on its neighbors.
 A worker must still finish repairing a burst section before it can refill. Taking up a section returns its Steel pipe.
 The bank-side pump supplies the same network when the lake is frozen. Shutting a farm's irrigation valve stops its sprinkler demand, so the line below it can still fill and burst.
 Repair duty uses the damaged pipe's map index as its target. A worker fetches a hammer and digs beside the tile, crouches to fix the exposed section, then backfills the hole.

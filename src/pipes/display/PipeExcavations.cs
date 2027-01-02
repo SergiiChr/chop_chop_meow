@@ -25,7 +25,7 @@ internal sealed class PipeExcavations(Node3D surfaceLayer, SubViewport undergrou
         public readonly Node3D Pipes = new() { Position = Vector3.Down * PipeBed };
         public readonly MeshInstance3D Pipe;
         public readonly (Node3D Join, MeshInstance3D Tube)[] Adjacent = new (Node3D, MeshInstance3D)[SteelPipes.Sides.Length];
-        public int Ports = -1, Links = -1;
+        public int Ports = -1, Links = -1, InsulatedLinks;
         public bool Insulated;
 
         public Site(Material cutaway) {
@@ -66,11 +66,17 @@ internal sealed class PipeExcavations(Node3D surfaceLayer, SubViewport undergrou
                 sites.Add(index, site);
             }
             bool insulated = world.SteelPipes.Insulated(tile);
-            if (site.Ports != ports || site.Links != links || site.Insulated != insulated) {
+            int insulatedLinks = insulated ? world.SteelPipes.InsulatedLinks(tile, ports) : 0;
+            if (site.Ports != ports || site.Links != links || site.Insulated != insulated || site.InsulatedLinks != insulatedLinks) {
                 var key = (ports, links);
                 if (!shapes.TryGetValue(key, out var shape)) shapes.Add(key, shape = Dig(ports, links));
                 (site.Opening.Mesh, site.Ground.Mesh, site.Clods.Mesh) = shape;
-                SteelPipeShape.SetConnections(site.Pipe, ports, links, insulated);
+                SteelPipeShape.SetConnections(site.Pipe, ports, links, insulated, insulatedLinks);
+                site.InsulatedLinks = insulatedLinks;
+                for (int i = 0; i < site.Adjacent.Length; i++) {
+                    bool wrapped = (insulatedLinks & SteelPipes.Sides[i].Port) != 0;
+                    site.Adjacent[i].Tube.Mesh = wrapped ? SteelPipeShape.InsulatedContinuation : SteelPipeShape.BuriedContinuation;
+                }
                 site.Insulated = insulated;
                 (site.Ports, site.Links) = (ports, links);
             }
@@ -92,7 +98,8 @@ internal sealed class PipeExcavations(Node3D surfaceLayer, SubViewport undergrou
                 // Another exposed tile already supplies this piece of tube when the two openings meet.
                 tube.Visible = world.SteelPipes.Excavation(next) < PipeShowsAt || world.SteelPipes.ExcavationAt(next) != at + offset
                     || !world.Sees(at + offset) || !Mathf.IsEqualApprox(height, world.WalkingHeight(at + offset));
-                tube.MaterialOverride = world.SteelPipes.Broken(next) ? Burst : SteelPipeShape.Finish;
+                tube.MaterialOverride = world.SteelPipes.Broken(next) ? Burst
+                    : (insulatedLinks & port) != 0 ? SteelPipeShape.Insulation : SteelPipeShape.Finish;
             }
             site.Opening.Visible = site.Root.Visible = true;
             drawn.Add(index);

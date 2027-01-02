@@ -10,6 +10,7 @@ public static class SteelPipeModelChecks {
         Test(CheckClosedTeeSideHasNoPort);
         Test(CheckElbowHasOnlyTwoOpenArms);
         Test(CheckInsulationThickensThePipeAndLeavesTheEndsOpen);
+        Test(CheckWrapMeetsAtStraightAndBranchJoints);
     }
 
     private static void CheckStraightAndTeeMeetWithAnOpenBore() {
@@ -47,12 +48,34 @@ public static class SteelPipeModelChecks {
                 var rim = bare.Mesh.GetFaces().Where(p => p.X == SteelPipeShape.JoinedEnd);
                 var ends = wrapped.Mesh.GetFaces().Where(p => p.X == SteelPipeShape.JoinedEnd);
                 Require(rim.Distinct().Count() == 16 && rim.ToHashSet().SetEquals(ends),
-                    "The wrapping must stop before the joint and leave the steel wall and bore unchanged.");
+                    "The wrap must stop before a bare neighbor and leave the steel wall and bore unchanged.");
                 var loose = SteelPipeShape.Build(parent, ports, insulated: true);
                 int count = ModelSteps.Triangles(loose);
                 Require(count <= (ports == (east | west) ? 1000 : 2500), $"Wrapped pipe with ports {ports} uses {count} triangles.");
             }
         } finally { parent.Free(); }
+    }
+
+    private static void CheckWrapMeetsAtStraightAndBranchJoints() {
+        const int east = 1, south = 4, west = 16, north = 64;
+        var parent = new Node3D();
+        try {
+            var straight = SteelPipeShape.Build(parent, east | west, west, insulated: true, insulatedLinks: west);
+            var rim = straight.Mesh.GetFaces().Where(p => Mathf.IsEqualApprox(p.X, -.5f) && IsCloth(p)).ToArray();
+            Require(rim.Length > 0, "The wrapping should reach the neighboring section.");
+            foreach (int ports in new[] { east | west, east | south, east | south | west, east | south | west | north }) {
+                var wrapped = SteelPipeShape.Build(parent, ports, ports, insulated: true, insulatedLinks: ports);
+                var faces = wrapped.Mesh.GetFaces();
+                var joint = faces.Where(p => Mathf.IsEqualApprox(p.X, .5f) && IsCloth(p)).ToArray();
+                Require(rim.All(p => joint.Any(q => q.IsEqualApprox(p + Vector3.Right)))
+                    && joint.All(q => rim.Any(p => q.IsEqualApprox(p + Vector3.Right))),
+                    "The padding on both sides of the joint should meet all the way around.");
+                if (ports != (east | west)) Require(faces.Any(p => Mathf.IsZeroApprox(p.X) && Mathf.IsZeroApprox(p.Z)
+                    && p.Y > SteelPipeShape.CenterHeight + .1f), "The wrap should cover the center of a junction.");
+            }
+        } finally { parent.Free(); }
+
+        static bool IsCloth(Vector3 p) => new Vector2(p.Y - SteelPipeShape.CenterHeight, p.Z).Length() > .1f;
     }
 
     private static void CheckElbowHasOnlyTwoOpenArms() {
