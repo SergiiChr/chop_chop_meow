@@ -133,7 +133,7 @@ public partial class Game {
         if (r.Burns) {
             GiveFuel(r);
             await Carry(await ShownBagCellOf(FuelFor(r)), Named("fuel")!);
-            await Until(() => station.Burner![FuelFor(r)] == 1 && cursor.Empty, $"{FuelFor(r)} put on the fuel slot of {id}", 2);
+            await Until(() => station.BurningFuel == FuelFor(r) && cursor.Empty, $"{FuelFor(r)} put on the fuel slot of {id}", 2);
         }
         foreach (var (item, amount) in r.Inputs) {
             GiveInput(item, amount); Settle();

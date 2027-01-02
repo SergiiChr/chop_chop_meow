@@ -109,6 +109,10 @@ The `Economy:` lines in `build/test.log` list each job's output per worker-day a
 A starter crew of one worker per job (ore, coal, wood, stone furnace, reinforced furnace, anvil and bench) is held back
 by the reinforced furnace, and still earns several times its pay.
 
+Wood burns for 5 seconds, Charcoal for 10 and Coal for 15 at crafting stations.
+Craft loads whole pieces for each full batch. A 12-second stew loads three Wood, two Charcoal or one Coal.
+Leftover fire time can carry into the next batch. A stocked station also burns fuel while idle.
+
 The Beehive coke oven spends four Coal per load and finishes three Coke in 24 seconds. Coke has no Town price. The Metalworking book has a base price of 60 coins and costs 75 from Town.
 
 The Industrial coke furnace holds up to 18 Steel bars. A Steel beam uses six.

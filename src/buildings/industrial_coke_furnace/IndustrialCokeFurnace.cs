@@ -9,6 +9,7 @@ namespace ChopChopMeow;
 internal sealed class IndustrialCokeFurnace(World world) {
     internal const string SteelBar = "steel_bar", Waste = "steel_waste", Beam = "steel_beam";
     internal const string RefillBurnCue = "coke_furnace_refill_burn", SpillCue = "coke_furnace_spill";
+    internal const string IngotClink = "ingot_clink";
     internal const string RefillSound = "start_fire", PourSound = "steel_pour", OverflowSound = "steel_overflow", SplashSound = "steel_splash";
     internal const float Footprint = 2.18f, StandReach = .24f, CarryOutDistance = .95f;
     private const float MoldGap = .37f;

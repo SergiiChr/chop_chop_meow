@@ -118,7 +118,9 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int PipeBalanceTarget { get; set; }
     /// <summary>The work remaining on a thing that offers Repair duty.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RepairWork? Repair { get; set; }
+    /// <summary>Seconds of fire left on a campfire or on the unit burning at a crafting station.</summary>
     public float Burn { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? BurningFuel { get; set; }
     /// <summary>World time when continuous exposed heavy rain puts this campfire out. Zero while no exposure is being timed.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float RainDousesAt { get; set; }
     /// <summary>World time when this straw bed was laid.</summary>
@@ -470,7 +472,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 74;
+    public int Version { get; set; } = 75;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -615,8 +617,6 @@ public sealed partial class World {
     internal static float FurnaceHeat(float celsius) => celsius * SteelHeat / 1450;
     private float gatherClock { get => S.Actor.GatherClock; set => S.Actor.GatherClock = value; }
     private float attackClock { get => S.Actor.AttackClock; set => S.Actor.AttackClock = value; }
-    // Furnaces whose batch finished on the previous tick: starting the next batch keeps the fire going rather than lighting it.
-    private readonly HashSet<int> stillBurning = new();
     // Set by walking, gathering or pumping and cleared at the end of each tick: a busy player is not hammering.
     private bool playerBusy { get => S.Actor.Busy; set => S.Actor.Busy = value; }
     private readonly GlassBlowing glassBlowing;
@@ -1574,6 +1574,7 @@ public sealed partial class World {
         // Only the server knows the recipe as it is now: a window's copy can still show the one from before its last pick.
         if (recipe == t.Keep) return;
         if (recipe != "" && TooHardBlock(t, Data.Recipes[recipe]) is string tooHard) { Say(tooHard); return; }
+        if (recipe != "" && !t.Processing && t.Batches == 0 && !PrepareFuel(t, Data.Recipes[recipe])) return;
         // A station set to produce Nothing with no batches waiting stays on the recipe it was producing.
         if (recipe == "" && t.Batches == 0) t.Asked = t.Keep;
         t.PickedRecipe = null;
@@ -1585,7 +1586,7 @@ public sealed partial class World {
     /// <summary>A guest's recipe pick while the server's answer is on its way.</summary>
     internal (int Station, string Recipe)? PendingRecipePick;
     /// <summary>Asks the open station page to shake its slots after a recipe pick was blocked on the server.</summary>
-    internal Action<int>? RecipePickRefused;
+    internal Action<int, bool>? RecipePickRefused;
     private string? PlayerRecipe(Thing t) => !t.Processing && PendingRecipePick is { } pick && pick.Station == t.Id ? pick.Recipe : t.PickedRecipe;
     /// <summary>
     /// The recipe a station's slots show: a player's pick, the recipe it makes now, the last one asked of it, or its default recipe.
@@ -1596,13 +1597,28 @@ public sealed partial class World {
     /// <summary>Whether changing recipes has to wait for the current batch or the station's slots to clear.</summary>
     internal bool PickRecipeBlocked(Thing t, string recipe) => Data.Recipes.TryGetValue(recipe, out var next)
         && next.Station == t.Kind && recipe != Selected(t)
-        && (t.Processing || t.Inventory.Count > 0 || t.Burner?.First() is string fuel && !next.Fuels.Contains(fuel));
+        && (t.Processing || t.Inventory.Count > 0 || FuelBlocksPick(t, next));
+
+    internal static bool FuelBlocksPick(Thing t, RecipeDef next) =>
+        t.BurningFuel is string lit && !next.Fuels.Contains(lit) || t.Burner?.First() is string spare && !next.Fuels.Contains(spare);
+
+    /// <summary>Return incompatible stock before the next unit can light. The current unit must burn out.</summary>
+    private bool PrepareFuel(Thing t, RecipeDef next) {
+        if (t.Burner?.First() is string spare && !next.Fuels.Contains(spare)) {
+            if (!Reaches(t)) { Say("Walk closer to take out the fuel."); return false; }
+            Carry(t.Burner, S.Backpack, null, spare, t.Burner[spare]);
+            if (t.Burner.Count > 0) { Say("Clear the fuel slot first."); return false; }
+        }
+        if (t.BurningFuel is not string lit || next.Fuels.Contains(lit)) return true;
+        Say($"Wait for the {Lower(Data.Name(lit))} to burn out.");
+        return false;
+    }
 
     /// <summary>Selects a recipe's slots between batches and leaves the recipe set for workers to produce.</summary>
     internal void PickRecipe(Thing t, string recipe) {
         if (!Makes(t, recipe)) return;
         if (Busy() || Forwarded(Verb.PickRecipe, t.Id, item: recipe)) return;
-        if (recipe == Selected(t) || PickRecipeBlocked(t, recipe)) return;
+        if (recipe == Selected(t) || t.Processing || t.Inventory.Count > 0 || !PrepareFuel(t, Data.Recipes[recipe])) return;
         t.Batches = 0;
         t.PickedRecipe = recipe;
     }
@@ -1628,7 +1644,6 @@ public sealed partial class World {
         if (!Reaches(t)) { Say("Walk closer to cancel this batch."); return; }
         if (Busy() || Forwarded(Verb.CancelBatch, t.Id, count: batchNumber)) return;
         EndStationBatch(t);
-        t.Burn = 0;
         if (t.Kind == ThingKind.Reinforced) GlassBlowing.ClearBatch(t);
     }
     /// <summary>Sets the recipe asked of a station and how many batches of it wait, between none and <see cref="MaxQueued"/>.</summary>
@@ -1697,11 +1712,11 @@ public sealed partial class World {
         return 0;
     }
     /// <summary>
-    /// Asks a station for batches of a recipe and loads their inputs and one fuel each from the backpack, on top of what the station holds.
+    /// Asks a station for batches of a recipe and loads their inputs and enough fuel for each batch from the backpack, on top of what the station holds.
     /// A station counts batches of one recipe at a time.
     /// What workers produce there stays as it is: once the batches are done, the station goes back to it.
     /// Turning from the recipe it is on to another drops the batches still waiting and keeps in its slots the inputs the new recipe uses and the fuel it burns;
-    /// the rest goes into the backpack, and only what the first batches still lack loads from it.
+    /// the rest goes into the backpack. Each new batch brings its own fuel.
     /// A recipe whose only tool there is too hard for it is refused in the recipe's own words (<see cref="TooHardBlock"/>).
     /// <see cref="SwitchBlock"/> says when it cannot.
     /// Orders from the Craft button apply only while the station still shows their recipe.
@@ -1710,9 +1725,13 @@ public sealed partial class World {
         if (t.Kind == ThingKind.BeehiveCokeOven || batches <= 0 || !Makes(t, recipe) || selectedOnly && recipe != Selected(t)) return;
         if (!Reaches(t)) { Say("Walk closer to load this building."); return; }
         if (Busy() || Forwarded(Verb.QueueBatch, t.Id, other: selectedOnly ? 1 : 0, item: recipe, count: batches)) return;
-        if (SwitchBlock(t, recipe) is string blocked) { Say(blocked); return; }
         var r = Data.Recipes[recipe];
         if (TooHardBlock(t, r) is string tooHard) { Say(tooHard); return; }
+        if (!t.Processing && recipe != Selected(t) && t.BurningFuel is string lit && !r.Fuels.Contains(lit)) {
+            PrepareFuel(t, r);
+            return;
+        }
+        if (SwitchBlock(t, recipe) is string blocked) { Say(blocked); return; }
         int waiting = Waiting(t, recipe);
         if (waiting >= MaxQueued) { Say($"{MaxQueued} batches are the most a station queues."); return; }
         string? missing = BatchShort(t, recipe);
@@ -1724,7 +1743,8 @@ public sealed partial class World {
         // What loads, loads; one message names all that is still missing for the first batch, or else why the fuel slot takes no fuel.
         // A turn tops up what stayed in the slots; more of the same recipe loads on top of what they hold.
         foreach (var (item, amount) in r.Inputs) if (amount * batches - (switching ? t.Inventory[item] : 0) is > 0 and int lack) Load(t, item, lack);
-        if (r.Burns && t.Burner != null && FuelFromBackpack(t, r, NoCost, say: missing == null) is string fuel && batches - (switching ? t.Burner[fuel] : 0) is > 0 and int fuelLack) LoadFuel(t, fuel, fuelLack);
+        if (r.Burns && t.Burner != null && FuelFromBackpack(t, r, NoCost, say: missing == null && !StationFuel.Usable(t, r)) is string fuel && S.Backpack[fuel] > 0)
+            LoadFuel(t, fuel, StationFuel.Units(r, fuel) * batches);
         if (missing != null) Say(missing);
     }
     /// <summary>
@@ -1746,7 +1766,7 @@ public sealed partial class World {
         // A turn loads only what the slots lack, so an input kept there takes none from the backpack.
         int Loads(string item) => Math.Max(0, r.Inputs.GetValueOrDefault(item) - (switching ? Kept(item) : 0));
         int Spare(string fuel) => Carried(fuel) + leaving.GetValueOrDefault(fuel) - Loads(fuel);
-        bool fuelled = !r.Burns || t.Burner?.First() is string held && r.Fuels.Contains(held) || r.Fuels.Exists(f => Spare(f) > 0);
+        bool fuelled = !r.Burns || StationFuel.Usable(t, r) || t.Burner?.First() is string held && r.Fuels.Contains(held) || r.Fuels.Exists(f => Spare(f) > 0);
         if (!fuelled) missing.Add($"fuel ({FuelWords(r.Fuels)})");
         return missing.Count == 0 ? null : $"Missing {Listed(missing, "and")}.";
     }
@@ -1757,6 +1777,7 @@ public sealed partial class World {
     public string? SwitchBlock(Thing t, string recipe) {
         if (recipe == Selected(t) || !Data.Recipes.TryGetValue(recipe, out var r)) return null;
         if (t.Processing) return Busy(t);
+        if (t.BurningFuel is string lit && !r.Fuels.Contains(lit)) return $"Wait for the {Lower(Data.Name(lit))} to burn out.";
         var leaving = Leaving(t, SelectedRecipe(t), r);
         if (NoVesselRoom(leaving) is string dry) return dry;
         foreach (string item in leaving.Keys) if (Data.VesselFor(item) != null) leaving.Remove(item);
@@ -1786,7 +1807,7 @@ public sealed partial class World {
     private static readonly Dictionary<string, int> NoCost = new();
     /// <summary>
     /// The fuel loading a recipe burns: what the fuel slot holds, or for an empty slot the first fuel the recipe burns
-    /// that the backpack has beyond what <paramref name="inputs"/> takes. Says why and gives null when there is none.
+    /// that covers the batch after reserving <paramref name="inputs"/>. A smaller supply can start a batch too.
     /// </summary>
     private string? FuelFromBackpack(Thing t, RecipeDef r, Dictionary<string, int> inputs, bool say = true) {
         if (t.Burner?.First() is string held) {
@@ -1794,18 +1815,25 @@ public sealed partial class World {
             if (say) Say($"The fuel slot holds {Lower(Data.Name(held))}, which the {r.Name} recipe cannot use as fuel. Take it out first.");
             return null;
         }
-        foreach (string fuel in r.Fuels) if (S.Backpack[fuel] > inputs.GetValueOrDefault(fuel)) return fuel;
+        // Prefer a full batch in recipe order. A partial supply can still start work while more is on its way.
+        string? partial = null;
+        foreach (string fuel in r.Fuels) {
+            int spare = S.Backpack.Free(fuel) - inputs.GetValueOrDefault(fuel);
+            if (spare >= StationFuel.Units(r, fuel)) return fuel;
+            if (spare > 0) partial ??= fuel;
+        }
+        if (partial != null) return partial;
         if (say) Say(Phrase("Needs ", FuelWords(r.Fuels), " in your backpack for the fire."));
         return null;
     }
     private static readonly List<string> NoFuels = new();
     /// <summary>The fuels the station's recipe burns, in the order workers look for them; empty when it burns none.</summary>
     public List<string> Fuels(Thing t) => Data.Recipes.TryGetValue(t.Recipe, out var r) ? r.Fuels : NoFuels;
-    /// <summary>The fuel the next batch burns: what the fuel slot holds while the recipe takes it, or null.</summary>
+    /// <summary>Compatible fuel waiting in the slot, excluding the burning unit.</summary>
     public string? FuelOf(Thing t) => t.Burner?.First() is string held && Fuels(t).Contains(held) ? held : null;
     /// <summary>The fuel a station shows: what its fuel slot holds, else the first its recipe burns, else the first any of its recipes burns.</summary>
     public static string ShownFuel(Thing t, GameData data) =>
-        t.Burner?.First() ?? (data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) && r.Burns ? r.Fuels[0] : FirstFuel(t.Kind, data));
+        t.Burner?.First() ?? t.BurningFuel ?? (data.Recipes.TryGetValue(t.PickedRecipe ?? t.Recipe, out var r) && r.Burns ? r.Fuels[0] : FirstFuel(t.Kind, data));
     // A plain loop, since the view asks every frame and a lambda would allocate its closure.
     private static string FirstFuel(ThingKind station, GameData data) {
         foreach (var r in data.Recipes.Values) if (r.Station == station && r.Burns) return r.Fuels[0];
@@ -1844,9 +1872,13 @@ public sealed partial class World {
     private bool SlotsTake(Thing t, string item) => LoadsInto(t, item) || SelectedRecipe(t)?.Makes(item) == true;
     /// <summary>Whether a station takes an item from the player: what its input slots take, or a fuel it burns.</summary>
     public bool Takes(Thing t, string item) => LoadsInto(t, item) || t.Burner != null && FuelFits(t, item);
-    /// <summary>Whether the station holds a batch's inputs and, if it burns fuel, one unit of it, with nothing left by another recipe in its slots.</summary>
-    internal bool Stocked(Thing t) => !HeldAt(t) && t.Inventory.Has(BatchCost(t)) && (Fuels(t).Count == 0 || FuelOf(t) != null) && !(Data.Recipes.TryGetValue(t.Recipe, out var r) && Blocked(t, r));
-    /// <summary>Loads batches of the station's current recipe's inputs and one fuel each from the backpack.</summary>
+    /// <summary>Whether a crew can start work with the current fire or the fuel waiting in the slot.</summary>
+    internal bool Stocked(Thing t) => Data.Recipes.TryGetValue(t.Recipe, out var recipe)
+        ? InputsReady(t, recipe) && (!recipe.Burns || StationFuel.Usable(t, recipe) || FuelOf(t) != null)
+        : !HeldAt(t) && t.Inventory.Has(BatchCost(t));
+
+    internal bool InputsReady(Thing t, RecipeDef recipe) => !HeldAt(t) && t.Inventory.Has(BatchCost(t)) && !Blocked(t, recipe);
+    /// <summary>Loads batches of the station's current recipe's inputs and enough fuel for each full batch from the backpack.</summary>
     public void LoadBatch(Thing t, int batches = 1) {
         if (!Reaches(t)) { Say("Walk closer to load this building."); return; }
         if (Busy() || Forwarded(Verb.LoadBatch, t.Id, count: batches)) return;
@@ -1857,11 +1889,12 @@ public sealed partial class World {
         if (TooHardBlock(t, r) is string tooHard) { Say(tooHard); return; }
         string? fuel = null;
         if (r.Burns && (fuel = FuelFromBackpack(t, r, cost)) == null) return;
+        int units = fuel == null ? 0 : StationFuel.Units(r, fuel);
         for (int i = 0; i < batches; i++) {
-            if (!CarriesBatch(cost) || fuel != null && S.Backpack[fuel] < cost.GetValueOrDefault(fuel) + 1) { if (i == 0) Say("Missing batch ingredients or fuel in backpack."); break; }
-            if (cost.Any(pair => t.Inventory.SlotRoom(pair.Key) < pair.Value) || fuel != null && (t.Burner!.Room(fuel) == 0 || !FuelTakes(t, fuel))) { Say("Input slots are full."); break; }
+            if (!CarriesBatch(cost) || fuel != null && S.Backpack[fuel] < cost.GetValueOrDefault(fuel) + units) { if (i == 0) Say("Missing batch ingredients or fuel in backpack."); break; }
+            if (cost.Any(pair => t.Inventory.SlotRoom(pair.Key) < pair.Value) || fuel != null && (t.Burner!.Room(fuel) < units || !FuelTakes(t, fuel))) { Say("Input slots are full."); break; }
             foreach (var pair in cost) Load(t, pair.Key, pair.Value);
-            if (fuel != null) S.Backpack.TransferTo(t.Burner!, fuel, 1);
+            if (fuel != null) S.Backpack.TransferTo(t.Burner!, fuel, units);
         }
     }
     /// <summary>Manual loading of one input slot, which holds at most one stack.</summary>
@@ -3680,10 +3713,15 @@ public sealed partial class World {
     /// <summary>Starts, fuels and finishes the batches of a station's recipe.</summary>
     private void StationTick(Thing t, float dt) {
         if (t.Kind == ThingKind.IndustrialCokeFurnace || WeaponService.Tick(t, dt)) return;
-        bool wasBurning = stillBurning.Remove(t.Id);
+        Data.Recipes.TryGetValue(t.Recipe, out var recipe);
+        float fire = t.Burner == null ? dt : StationFuel.Tick(this, t, recipe, dt);
         if (t.GlassResult != GlassResult.None && glassBlowing.Resolve(t, dt)) return;
-        if (!Data.Recipes.TryGetValue(t.Recipe, out var recipe)) return;
-        if (GlassBlowing.IsRecipe(t)) { glassBlowing.Tick(t, recipe, dt, wasBurning); return; }
+        if (recipe == null) return;
+        if (recipe.Burns && t.Progress < recipe.Seconds) {
+            if (fire <= 0 && !StationFuel.Usable(t, recipe)) { t.GlassBlower = 0; return; }
+            dt = fire;
+        }
+        if (GlassBlowing.IsRecipe(t)) { glassBlowing.Tick(t, recipe, dt); return; }
         bool hot = t.Kind != ThingKind.Reinforced || t.Heat >= SteelHeat;
         float operatorRate = Worked(t) ? HammeringRate(t) : 1;
         bool atAnvil = operatorRate > 0;
@@ -3691,33 +3729,27 @@ public sealed partial class World {
         string? tool = atAnvil ? StationTool(t, recipe) : null;
         if (t.Tools != null && recipe.Tool != "" && tool == null) atAnvil = false;
         float rate = WorkRate(t.Kind, tool) * operatorRate;
-        if (t.Kind != ThingKind.BeehiveCokeOven && !t.Processing && hot && atAnvil && Stocked(t)) StartStationBatch(t, recipe, wasBurning);
-        if (t.Processing && !hot) {
-            // A cold forge mid-batch keeps burning coal from its slot at the batch fuel rate, but the steel waits for heat.
-            // Burn is the campfire's fuel clock, reused here to time the next coal.
-            t.Burn = Math.Min(recipe.Seconds, t.Burn + dt);
-            if (t.Burn >= recipe.Seconds && FuelOf(t) is string burning && t.Burner!.Remove(burning, 1) > 0) t.Burn = 0;
-        }
+        if (t.Kind != ThingKind.BeehiveCokeOven && !t.Processing && hot && atAnvil && InputsReady(t, recipe)) StartStationBatch(t);
         if (t.Processing && hot && atAnvil) {
             t.Progress = Math.Min(recipe.Seconds, t.Progress + dt * rate);
+            // Counting five seconds down twice and ten seconds up can differ by a fraction of a millisecond.
+            if (recipe.Burns && t.Burn == 0 && recipe.Seconds - t.Progress < .001f) t.Progress = recipe.Seconds;
             if (t.Progress >= recipe.Seconds) FinishStationBatch(t, recipe);
         }
     }
-    /// <summary>Spends one station batch's ingredients and fuel and starts it for the queue while batches wait.</summary>
-    internal void StartStationBatch(Thing t, RecipeDef recipe, bool wasBurning) {
+    /// <summary>Spends the ingredients for one batch. The fire runs independently of the queue.</summary>
+    internal void StartStationBatch(Thing t) {
         t.PickedRecipe = null;
         t.Inventory.Spend(BatchCost(t)); t.Making = t.Recipe; t.Batch = t.Batches > 0 ? BatchFor.Queue : BatchFor.Mark; t.Progress = 0;
         t.BatchNumber++;
         if (t.Batches > 0) t.Batches--;
-        if (FuelOf(t) is string fuel) t.Burner!.Remove(fuel, 1);
-        if (recipe.Burns && !wasBurning) Play("start_fire", t.Pos);
     }
     /// <summary>Moves a finished batch into its output slots once there is room for every product.</summary>
     internal void FinishStationBatch(Thing t, RecipeDef recipe) {
         if (!recipe.OutputFits(t.Inventory)) return;
         if (Array.IndexOf(Item.Keyed, recipe.Output) >= 0) for (int i = 0; i < recipe.Amount; i++) t.Inventory.Add(Item.Empty(recipe.Output, S.NextId++));
         else t.Inventory.Add(recipe.Output, recipe.Amount);
-        EndStationBatch(t); stillBurning.Add(t.Id);
+        EndStationBatch(t);
         S.Milestones.Add(recipe.Output);
         if (recipe.Byproduct is { } extra) {
             t.Inventory.Add(extra.Item, extra.Count);
@@ -3973,6 +4005,8 @@ public sealed partial class World {
             if (t.Kind == ThingKind.Hole && !GroundHoles.Valid(t)) return false;
             if (t.Repair is { } repair && (!repair.Valid || !Data.Buildings.ContainsKey(t.Kind))) return false;
             if (!Plumbing.ValidReceiver(t) || !GlassBlowing.Valid(t) || !BeehiveCokeOven.Valid(t) || !CokeFurnace.Valid(t) || !Lanterns.Valid(t) || !WeaponService.Valid(t)) return false;
+            if (t.BurningFuel is string fuel ? !AnyRecipeBurns(t.Kind, fuel) || !(t.Burn > 0 && t.Burn <= StationFuel.Seconds(fuel))
+                : t.Burner != null && t.Burn != 0) return false;
             // Only a wolf's carcass carries a wound of its own: a person's is in their corpse.
             if (!Enum.IsDefined(t.Wound) || t.Wound == Wound.BothHands || t.Wound != Wound.None && t.Kind != ThingKind.WolfCorpse) return false;
             if (t.Kind == ThingKind.Hut && (t.Inventory.Slots != 1 || t.Inventory.StackSize != 1 || t.Inventory.Count > 1

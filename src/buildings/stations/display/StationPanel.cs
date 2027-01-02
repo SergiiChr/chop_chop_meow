@@ -15,7 +15,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
     // The work of the recipe the station is on, as drawn now.
     private ProcessRow work = null!;
     private Control? serviceWork;
-    private bool servicing, shakeRecipeSlots;
+    private bool servicing, shakeRecipeSlots, shakeFuel;
 
     public override void _Ready() {
         base._Ready();
@@ -47,13 +47,13 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         if (shakeRecipeSlots) {
             shakeRecipeSlots = false;
             // Shake the new row after the redraws that bring back the server's recipe.
-            Callable.From(() => { if (panel.Shows(this)) work.Shake(); }).CallDeferred();
+            Callable.From(() => { if (panel.Shows(this)) ShakeSlots(shakeFuel); }).CallDeferred();
         }
         RedrawOnChange(() => shakeRecipeSlots);
         // The side slots are the leftovers the station held when the page was drawn.
         RedrawOnChange(stationSlots.SideCode);
         RedrawOnChange(stationSlots.ShowsFuel);
-        // The batch time and how long the fuel lasts follow the tool the station is worked with.
+        // The batch time follows the tool the station is worked with.
         RedrawOnChange(stationSlots.RateCode);
         if (thing.Kind == ThingKind.Reinforced) {
             Bellows();
@@ -72,15 +72,22 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         JobButtons();
     }
 
-    private void RecipePickRefused(int station) {
-        if (station == thing.Id && panel.Shows(this)) shakeRecipeSlots = true;
+    private void RecipePickRefused(int station, bool fuel) {
+        if (station != thing.Id || !panel.Shows(this)) return;
+        shakeRecipeSlots = true;
+        shakeFuel = fuel;
+    }
+
+    private void ShakeSlots(bool fuel) {
+        if (fuel && stationSlots.ShowsFuel() && stationSlots.FuelCell is ItemSlot cell) cell.Shake();
+        else work.Shake();
     }
 
     /// <summary>Opens the clicked recipe, or shakes the slots if the station is still using them.</summary>
     private void SelectRecipe(string recipe) {
         SelectService(false);
-        if (!world.Remote && world.PickRecipeBlocked(thing, recipe)) { work.Shake(); return; }
         kit.Run(() => world.PickRecipe(thing, recipe));
+        if (!world.Remote && world.PickRecipeBlocked(thing, recipe)) ShakeSlots(World.FuelBlocksPick(thing, world.Data.Recipes[recipe]));
     }
 
     /// <summary>Shows one work area below the cards, without interrupting work in either.</summary>

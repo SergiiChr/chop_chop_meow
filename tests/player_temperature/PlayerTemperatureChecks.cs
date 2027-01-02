@@ -123,6 +123,7 @@ public static class PlayerTemperatureChecks {
         var furnace = GlassJarSteps.GlassFurnace(world, CabinShadow - GlassBlowing.BlowStand);
         world.Player = CabinShadow;
         SafeTick(world, data.HourSeconds * 3 - 1, step: .25f);
+        furnace.Burner!.Add("coal", 1);
         var neighbor = world.Arrive("bellows", 2);
         neighbor.Pos = furnace.ToWorld(World.BellowsStand);
         GlassJarSteps.TickGlassAt(world, furnace, 80, 3);

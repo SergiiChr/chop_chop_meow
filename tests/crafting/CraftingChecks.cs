@@ -13,6 +13,9 @@ using static EconomySteps;
 /// <summary>Checks of crafting: recipes at stations and by hand, the mark, the queue and batches, the tools a recipe needs, the workers who craft or pump a station, and the stations the recipe map shows.</summary>
 public static class CraftingChecks {
     public static void Run(GameData data) {
+        Test(CheckStationFuelBurnsWhileIdleAndLastsAcrossBatches, data);
+        Test(CheckRunningOutOfFuelPausesAndRestoresTheBatch, data);
+        Test(CheckCraftLoadsEnoughFuelForTheRecipe, data);
         Test(CheckStationGoesBackToWhatItProducesAfterTheBatchesAsked, data);
         Test(CheckStationWaitsWhileAnotherRecipesGoodsSitInItsSlots, data);
         Test(CheckStationTurnsToAnotherRecipeOnlyWhenFree, data);
@@ -66,6 +69,64 @@ public static class CraftingChecks {
         Test(CheckCrewKeepsForgeHot, data);
     }
 
+    private static void CheckStationFuelBurnsWhileIdleAndLastsAcrossBatches(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = world.Add(ThingKind.Furnace, world.Player + Vector2.Right);
+        world.SetRecipe(furnace, "iron_bar");
+        furnace.Burner!.Add("coal", 2);
+        SafeTick(world, 3);
+        Require(furnace.Burner["coal"] == 1 && furnace.Burn == 12, "Coal should burn for 15 seconds from stocking, even without ore.");
+        furnace.Inventory.Add("iron_ore", 4);
+        SafeTick(world, 9);
+        Require(furnace.Inventory["iron_bar"] == 1 && furnace.Progress == 1 && furnace.Burn == 3 && furnace.Burner["coal"] == 1,
+            "The second batch should use the three seconds left from the first Coal.");
+        SafeTick(world, 4);
+        Require(furnace.Burner.Count == 0 && furnace.Burn == 14 && furnace.Progress == 5, "Fresh Coal should light when the first burns out.");
+        var forge = world.Add(ThingKind.Reinforced, world.Player + Vector2.Left);
+        forge.Burner!.Add("coal", 1);
+        SafeTick(world, 4);
+        Require(forge.Burn == 11 && forge.Burner.Count == 0 && forge.Heat == 0, "Even a cold, idle Reinforced furnace should burn stocked Coal.");
+    }
+
+    private static void CheckCraftLoadsEnoughFuelForTheRecipe(GameData data) {
+        foreach (var (fuel, count) in new[] { ("wood", 3), ("charcoal", 2), ("coal", 1) }) {
+            var world = EmptyWorld(data);
+            var table = world.Add(ThingKind.Cooktable, world.Player + Vector2.Right);
+            Give(world, "raw_meat", 1);
+            GiveVessel(world, Water.Empty, Water.Liquid, 1, 1);
+            if (fuel != "wood") Give(world, "wood", 1);
+            Give(world, fuel, 5);
+            world.QueueBatch(table, "meat_stew");
+            Require(table.Burner![fuel] == count && world.Backpack[fuel] == 5 - count,
+                $"Craft should load just {count} {fuel} for a full stew when the other fuel would fall short.");
+            SafeTick(world, 12);
+            Require(table.Inventory["meat_stew"] == 1, "The stew should finish without needing a top-up.");
+        }
+    }
+
+    private static void CheckRunningOutOfFuelPausesAndRestoresTheBatch(GameData data) {
+        var world = EmptyWorld(data);
+        var station = world.Add(ThingKind.Cannery, world.Player + Vector2.Right);
+        world.SetRecipe(station, "canned_meat_stew");
+        station.Inventory.Add("meat_stew", 1);
+        station.Inventory.Add("tin_can", 1);
+        station.Burner!.Add("wood", 1);
+        world.Tick(8);
+        Require(station.Processing && station.Progress == 5 && station.Inventory.Count == 0 && station.Burn == 0,
+            "One Wood should last for only five seconds of canning, including on a long tick.");
+        SafeTick(world, 3);
+        Require(station.Progress == 5 && station.Inventory.Count == 0, "Without fire the batch must keep its place.");
+        station.Burner.Add("charcoal", 1);
+        SafeTick(world, 1);
+        var saved = world.Serialize();
+        SafeTick(world, 14);
+        world.Deserialize(saved);
+        var restored = world.Find(station.Id)!;
+        Require(restored.Progress == 6 && restored.Burn == 9 && restored.Burner!.Count == 0, "The half-made batch and remaining Charcoal must survive a load.");
+        SafeTick(world, 4);
+        Require(restored.Inventory["canned_meat_stew"] == 1 && restored.Burn == 5, "Resuming should use only the four remaining seconds and keep the rest of the fire.");
+    }
+
     /// <summary>
     /// Asking a furnace that produces iron for steak leaves what it produces as it is: it sears the steak asked for, then goes back to iron.
     /// A batch leaves the count as it starts, and producing Nothing the furnace stops.
@@ -95,8 +156,8 @@ public static class CraftingChecks {
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
         world.SetRecipe(furnace, "iron_bar");
         world.Player = furnace.Pos + Vector2.One;
-        Give(world, "iron_ore", 2); Give(world, "coal", 1);
-        world.LoadInput(furnace, "iron_ore", 2); world.LoadFuel(furnace, "coal", 1);
+        Give(world, "iron_ore", 2); Give(world, "coal", 2);
+        world.LoadInput(furnace, "iron_ore", 2); world.LoadFuel(furnace, "coal", 2);
         furnace.Inventory.Add("burnt_steak", 1);
         SafeTick(world, data.Recipes["iron_bar"].Seconds + 1);
         Require(!furnace.Processing && furnace.Inventory["iron_bar"] == 0 && furnace.Inventory["iron_ore"] == 2, "a furnace on iron should start nothing while a steak sits in its slots");
@@ -130,17 +191,17 @@ public static class CraftingChecks {
             "asking for another recipe between batches should turn the station to it and drop the batches that waited, and leave what workers produce as it was");
         Require(world.Backpack["tin_bar"] == 1 && furnace.Inventory["tin_bar"] == 0 && furnace.Inventory["wood"] == 2 && furnace.Burner!["coal"] == 1,
             "turning to another recipe should take the boxes' contents into the backpack and load the new batch with a fuel");
-        // Stone in every free slot leaves no room for the furnace's wood and coal.
+        // Stone in every free slot leaves no room for the furnace's wood.
         Give(world, "stone", world.Backpack.Slots * world.Backpack.StackOf("stone"));
         world.QueueBatch(furnace, "iron_bar");
         Require(world.SwitchBlock(furnace, "iron_bar") != null && furnace.Recipe == "charcoal" && world.Waiting(furnace, "charcoal") == 1 && furnace.Inventory["wood"] == 2,
             "with no room in the backpack for what its boxes hold the station should stay on its recipe");
-        // One log and one coal in place of two stacks of stone: the furnace's wood and coal top those stacks up, with no slot free.
+        // Make room for the returned wood in a stack and bring coal to queue the new batch.
         Drop(world, "stone", world.Backpack.StackOf("stone") * 2); Give(world, "wood", 1); Give(world, "coal", 1);
         world.QueueBatch(furnace, "iron_bar");
-        // The furnace's coal joins the one in the backpack, and one of the two goes back in as the iron's fuel.
-        Require(furnace.Recipe == "iron_bar" && world.Backpack["wood"] == 3 && world.Backpack["coal"] == 1 && furnace.Burner!["coal"] == 1,
-            "wood and coal that top up stacks in a full backpack should let the station turn");
+        // Craft adds one coal for iron, leaving the compatible spare in place.
+        Require(furnace.Recipe == "iron_bar" && world.Backpack["wood"] == 3 && world.Backpack["coal"] == 0 && furnace.Burner!["coal"] == 2,
+            "The furnace should return the wood to its stack and take the coal for iron.");
     }
 
     /// <summary>A station just built produces Nothing for its workers, and its page shows the first recipe of its board.</summary>
@@ -178,7 +239,7 @@ public static class CraftingChecks {
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
         world.Player = furnace.Pos + Vector2.One;
         world.SetRecipe(furnace, "iron_bar");
-        Give(world, "iron_ore", 4); Give(world, "coal", 3); world.LoadInput(furnace, "iron_ore", 4); world.LoadFuel(furnace, "coal", 2);
+        Give(world, "iron_ore", 4); Give(world, "coal", 3); world.LoadInput(furnace, "iron_ore", 4); world.LoadFuel(furnace, "coal", 3);
         world.Tick(.1f);
         Require(furnace.Processing && furnace.Making == "iron_bar", "the furnace should be smelting iron");
         world.SetRecipe(furnace, "tin_bar");
@@ -209,13 +270,17 @@ public static class CraftingChecks {
         var furnace = world.Add(ThingKind.Furnace, new Vector2(20, 20));
         world.SetRecipe(furnace, "");
         world.Player = furnace.Pos + Vector2.One;
-        // Of 5 logs, 2 go in as the batch, 1 as its fuel and 2 more as fuel by hand.
-        Give(world, "wood", 5);
+        // Two logs go into the batch, two fuel it and two more wait in the fuel slot.
+        Give(world, "wood", 6);
         world.QueueBatch(furnace, "charcoal"); world.LoadFuel(furnace, "wood", 2);
         SafeTick(world, data.Recipes["charcoal"].Seconds + 1, until: () => furnace.Inventory["charcoal"] > 0);
-        Require(furnace.Inventory["charcoal"] == 1 && furnace.Burner!["wood"] == 2, "the batch should burn one log and leave two in the fuel slot");
+        Require(furnace.Inventory["charcoal"] == 1 && furnace.Burner!["wood"] == 2, "the second log should still be burning with two logs left in the fuel slot");
         world.QueueBatch(furnace, "iron_bar");
-        Require(furnace.Recipe == "iron_bar" && furnace.Burner!["wood"] == 0 && world.Backpack["wood"] == 2, "turning to iron should take the two logs out of the fuel slot into the backpack");
+        Require(furnace.Recipe != "iron_bar" && furnace.Burner!["wood"] == 0 && world.Backpack["wood"] == 2 && furnace.Burn > 0,
+            "A switch to iron should give back only the spare wood and wait for the fire to die.");
+        SafeTick(world, 2);
+        world.QueueBatch(furnace, "iron_bar");
+        Require(furnace.Recipe == "iron_bar" && furnace.Burn == 0, "The switch to iron should work once the wood burns out.");
     }
 
     /// <summary>A turn from the steel pickaxe to the steel shovel keeps the steel parts and wood parts in the bench's slots, and takes none from the backpack.</summary>
@@ -328,11 +393,12 @@ public static class CraftingChecks {
         var world = EmptyWorld(data);
         var table = world.Add(ThingKind.Cooktable, new Vector2(20, 20));
         world.Player = table.Pos + new Vector2(1.2f, 0);
-        Give(world, "crushed_berries", 2); Give(world, "wood", 2); Give(world, "raw_meat", 1);
-        world.QueueBatch(table, "berry_jam"); world.LoadFuel(table, "wood", 1);
+        Give(world, "crushed_berries", 2); Give(world, "wood", 8); Give(world, "raw_meat", 1);
+        world.QueueBatch(table, "berry_jam");
+        Require(table.Burner!["wood"] == 3, "Craft should load three logs for a twelve-second batch of jam.");
         world.QueueBatch(table, "meat_stew");
-        Require(table.Recipe == "meat_stew" && table.Burner!["wood"] == 2 && world.Backpack["wood"] == 0,
-            "both logs should stay in the fuel slot for the stew, with none more loaded");
+        Require(table.Recipe == "meat_stew" && table.Burner!["wood"] == 6 && world.Backpack["wood"] == 2,
+            "Craft should load three more logs for stew regardless of the spare wood");
         Require(world.Backpack["crushed_berries"] == 2 && table.Inventory["crushed_berries"] == 0 && table.Inventory["raw_meat"] == 1,
             "the crushed berries should go to the backpack and the meat load in");
     }
@@ -425,13 +491,13 @@ public static class CraftingChecks {
         Require(reinforced.Progress == 0, "the reinforced furnace must make no progress while below the steel heat");
         Require(reinforced.Inventory["iron_bar"] == 2, "the reinforced furnace must keep the batch's iron bars while below the steel heat");
         Require(reinforced.Inventory["coal"] == 2, "the reinforced furnace must keep the batch's coal while below the steel heat");
-        Require(reinforced.Burner["coal"] == 1, "the reinforced furnace must keep its fuel coal while below the steel heat");
+        Require(reinforced.Burner["coal"] == 0 && reinforced.Burn == 3, "The first coal must keep burning below steel heat.");
         reinforced.Heat = 100;
         SafeTick(world, Step);
         Require(reinforced.Processing, "once hot enough, the reinforced furnace should start the batch");
         Require(reinforced.Inventory["iron_bar"] == 0, "once hot enough, the reinforced furnace should consume the batch's iron bars");
         Require(reinforced.Inventory["coal"] == 0, "once hot enough, the reinforced furnace should consume the batch's coal");
-        Require(reinforced.Burner["coal"] == 0, "once hot enough, the reinforced furnace should consume one coal of fuel");
+        Require(reinforced.Burner["coal"] == 0, "Heating up should draw no extra coal.");
         reinforced.Burner.Add("coal", 3);
         SafeTick(world, 30);
         Require(reinforced.Processing, "a cooled forge should keep its batch running");
@@ -715,8 +781,8 @@ public static class CraftingChecks {
         var old = EmptyWorld(data);
         var furnace = old.Add(ThingKind.Furnace, new Vector2(14, 10));
         old.Player = furnace.Pos + Vector2.One;
-        // Two batches take 4 wood, and 2 more burn under them.
-        Give(old, "wood", 6);
+        // Two batches take 4 wood, and 4 more burn under them.
+        Give(old, "wood", 8);
         old.QueueBatch(furnace, "charcoal", 2);
         old.Tick(.1f);
         var loaded = EmptyWorld(data);
@@ -899,7 +965,7 @@ public static class CraftingChecks {
         var cannery = world.Add(ThingKind.Cannery, new Vector2(24, 20));
         world.Player = cannery.Pos + Vector2.One;
         world.SetRecipe(cannery, "canned_jam");
-        Give(world, "tin_can"); Give(world, "wood");
+        Give(world, "tin_can"); Give(world, "wood", 2);
         world.LoadBatch(cannery);
         Require(cannery.Inventory[BerryJam.Liquid] == 1 && world.Backpack[Water.Empty] == 1, "loading a batch should pour one liter of jam and keep the bottle");
         SafeTick(world, data.Recipes["canned_jam"].Seconds + 1, until: () => cannery.Inventory["canned_jam"] > 0);
@@ -915,8 +981,8 @@ public static class CraftingChecks {
         world.Player = new Vector2(40, 40);
         var cannery = world.Add(ThingKind.Cannery, new Vector2(24, 20));
         world.SetRecipe(cannery, "canned_meat_stew");
-        cannery.Inventory.Add("meat_stew", 1); cannery.Inventory.Add("tin_can", 1); cannery.Burner!.Add("wood", 1);
-        SafeTick(world, data.Recipes["canned_meat_stew"].Seconds + 1, until: () => cannery.Inventory["canned_meat_stew"] > 0);
+        cannery.Inventory.Add("meat_stew", 1); cannery.Inventory.Add("tin_can", 1); cannery.Burner!.Add("wood", 2);
+        SafeTick(world, data.Recipes["canned_meat_stew"].Seconds + 1, step: 1f / 60, until: () => cannery.Inventory["canned_meat_stew"] > 0);
         Require(cannery.Inventory["canned_meat_stew"] == 1, "the canning station should seal stew into a can");
         Require(cannery.Inventory.Count == 1, "the canning station should use up its ingredients");
         Require(cannery.Burner.Count == 0, "the canning station should burn its wood");

@@ -3221,14 +3221,13 @@ public partial class WorldView : Node3D {
                 break;
             case FurnaceProp furnace:
                 if (live) WorldModels.SyncFuel(furnace, t, World.Data);
-                float smelting = furnace.Burning(t.Processing, dt);
+                float smelting = furnace.Burning(t.Burn > 0, dt);
                 ShowGlow(furnace.Glow, smelting);
                 furnace.Light.LightEnergy = smelting * (1.1f + flicker * .25f) * (.5f + night);
                 Smoke(furnace, smelting > 0, dt, FurnaceSmoke);
                 break;
             case StoveProp stove:
-                // The fire only burns for recipes that take fuel; the mortar's work and kneading dough are cold.
-                float cooking = stove.Burning(t.Processing && World.Data.Recipes.TryGetValue(t.Recipe, out var cooked) && cooked.Burns, dt);
+                float cooking = stove.Burning(t.Burn > 0, dt);
                 ShowGlow(stove.Glow, cooking);
                 stove.Light.LightEnergy = cooking * (.9f + flicker * .25f) * (.5f + night);
                 if (stove.Mortar != null && live) stove.Mortar.Visible = t.Tools != null && World.BenchTool(t, "mortar") != null && !grinding.Contains(t.Id);
@@ -3241,7 +3240,7 @@ public partial class WorldView : Node3D {
             case ForgeProp forge:
                 ShowBlowing(forge, t, live, dt);
                 float heat = t.Heat / 100;
-                float forging = forge.Burning(t.Processing, dt);
+                float forging = forge.Burning(t.Burn > 0, dt);
                 // Hot coals glow on their own, as the fire over them dies down.
                 ShowGlow(forge.Glow, Math.Max(forging, Math.Clamp(heat / HotCoals, 0, 1)));
                 forge.Light.LightEnergy = (heat * 1.5f + forging * .4f) * (1 + flicker * .15f) * (.5f + night);

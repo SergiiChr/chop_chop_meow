@@ -17,21 +17,25 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         string mold = PatternId(thing);
         var pattern = world.CokeFurnace.Pattern(thing);
         AddChild(new RecipeBoard(kit, live, memory, panel, Redraw, thing, opened ? null : mold,
-            () => PatternId(thing), SelectMold, patterns: (MoldRecipes(), Available)));
+            () => PatternId(thing), SelectMold, patterns: (MoldRecipes(), Available, Pot(pattern.SteelBars))));
         opened = true;
 
         var craft = CraftButton.Create(live);
-        TooltipTemplate.Set(craft, "Craft", shortcuts: [new("", "Go to tap"), TooltipTemplate.Shortcut.Note("Hold Space to pour. Release in green.")]);
-        craft.Pressed += () => {
-            if (PatternId(thing) == mold && CanPour()) panel.Player.OperateCokeFurnace(thing, CastingAction.Pour);
+        live.Watch(() => panel.Player.HoldingTap(thing) ? null : world.CokeFurnace.Status(thing), status => {
+            if (status == null) { craft.TooltipText = ""; craft.Popup = null; } else TooltipTemplate.Set(craft, "Craft", status, shortcuts: [new("Hold", "Cast"), TooltipTemplate.Shortcut.Note("Release in green.")]);
+        });
+        craft.ButtonDown += () => {
+            if (PatternId(thing) == mold) panel.Player.HoldTap(true, craft);
         };
+        craft.ButtonUp += () => panel.Player.HoldTap(false, craft);
+        craft.TreeExiting += () => panel.Player.HoldTap(false, craft);
         var output = pattern.HeavyPart != null ? BeamPreview(mold)
             : stationSlots.Slot(thing.Inventory, mold, false, 64, controls: StationSlots.SlotHint);
         var waste = stationSlots.Slot(thing.Inventory, Waste, false, 44, controls: StationSlots.SlotHint);
-        work = new ProcessRow(live, [SteelInput(pattern.SteelBars)], $"{CastSeconds:0.#} s",
-            Progress, Fuel(), StationSlots.Labelled(output, "×1"), [waste], craft: craft);
+        var fuel = new FuelRow("line_flame", Style.Ember, Input(BeehiveCokeOven.Coke, Style.SlotFuel), FuelRow.BurnTime(live, () => CokeTime, () => thing.CokeSeconds));
+        work = new ProcessRow(live, [SteelInput(pattern.SteelBars)], $"Melt {MeltTime} s",
+            () => thing.MeltSeconds / MeltTime, fuel, StationSlots.Labelled(output, "×1"), [waste], craft: craft);
         AddChild(work);
-        Pot();
         Pouring(craft);
         BagGridWithPlumbingSlot(id => world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id)),
             "Shift: stock the furnace · Ctrl: all of it", wanted: Takes);
@@ -78,13 +82,6 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         return column;
     }
 
-    private FuelRow Fuel() {
-        var lasts = Style.Text("", 14, Style.Ink);
-        lasts.Name = "fire_remaining";
-        live.Bind(lasts, text => text.Append("Fire ").Append(Mathf.CeilToInt(thing.CokeSeconds)).Append(" s\n").Append((int)CokeTime).Append(" s per Coke"));
-        return new FuelRow("line_flame", Style.Ember, Input(BeehiveCokeOven.Coke, Style.SlotFuel), lasts);
-    }
-
     private ItemSlot Input(string item, StyleBoxFlat? look = null) => stationSlots.Slot(thing.Inventory, item, true, look: look,
         takes: held => held.Stack is { Box: 0 } stack && stack.Item == item,
         put: (id, count) => world.LoadInput(thing, id, count),
@@ -100,29 +97,30 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         return slot;
     }
 
-    private void Pot() {
-        var dial = new HeatDial { Level = () => thing.Heat, ShowZones = false, TooltipText = $"Steel melts at {World.Celsius(World.SteelHeat)} °C" };
-        var column = dial.AddTo(Row(), live, () => World.Celsius(thing.Heat));
-        column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var pot = Style.Text("", 15, Style.Rim);
-        pot.Name = "pot_stock";
-        column.AddChild(pot);
-        int bars = world.CokeFurnace.Pattern(thing).SteelBars;
-        live.Bind(pot, text => text.Append("Pot ").Append(Mathf.CeilToInt(Remaining(thing, bars))).Append(" / ").Append(Capacity));
-        column.AddChild(Style.Text($"Heat {HeatTime} s · Melt {MeltTime} s", 14, Style.Beige));
-        var status = Style.Wrapped("", 14, Style.Beige);
-        status.Name = "coke_furnace_status";
-        column.AddChild(status);
-        live.Watch(() => world.CokeFurnace.Status(thing), message => status.Text = message);
+    private Control Pot(int bars) {
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", 1);
+        var level = new PotLevel { Name = "pot_level", MaxValue = Capacity, Step = 0, TooltipText = "Steel in the pot" };
+        column.AddChild(level);
+        var count = Style.Text("", 14, Style.Rim);
+        count.Name = "pot_stock";
+        count.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(count);
+        live.Watch(() => Remaining(thing, bars), amount => level.Value = amount);
+        live.Bind(count, text => text.Append(Mathf.CeilToInt(Remaining(thing, bars))).Append('/').Append(Capacity));
+        return column;
     }
 
     private bool CanPour() => world.CokeFurnace.NextAction(thing) == CastingAction.Pour && world.CokeFurnace.Blocked(thing, CastingAction.Pour) == null;
 
     private void Pouring(Button craft) {
-        var gauge = new PourGauge(thing);
-        AddChild(gauge);
-        var hint = Style.Wrapped("Hold Space to pour. Release in green.", 14, Style.Rim);
-        AddChild(hint);
+        var dial = new HeatDial { Level = () => thing.Heat, ShowZones = false, TooltipText = $"Steel melts at {World.Celsius(World.SteelHeat)} °C" };
+        var column = dial.AddTo(Row(), live, () => World.Celsius(thing.Heat));
+        column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        column.AddChild(new PourGauge(thing));
+        var hint = Style.Text("Hold the craft button or Space to cast", 14, Style.Rim);
+        hint.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(hint);
         var resume = kit.Button("", () => {
             var action = world.CokeFurnace.NextAction(thing);
             if (action is CastingAction.Remelt or CastingAction.Tip) panel.Player.OperateCokeFurnace(thing, action);
@@ -130,12 +128,8 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         resume.Name = "operate_coke_furnace";
         Style.SkinPill(resume, Style.Sage);
         AddChild(resume);
-        live.Watch(() => (Ready: CanPour(), Pouring: thing.Casting?.Phase == CastingPhase.Pouring,
-            Own: thing.Casting is { Worker: false, StopAt: 0 } run && run.OperatorId == world.Me.Id), state => {
-                craft.Disabled = !state.Ready;
-                gauge.Visible = state.Ready || state.Pouring;
-                hint.Visible = state.Ready || state.Pouring && state.Own;
-            });
+        live.Watch(() => CanPour() || thing.Casting is { Phase: CastingPhase.Pouring, Worker: false, StopAt: 0 } run && run.OperatorId == world.Me.Id,
+            enabled => craft.Disabled = !enabled);
         live.Watch(() => (Action: world.CokeFurnace.NextAction(thing),
             Blocked: thing.Casting?.Phase == CastingPhase.Tipping && world.CokeFurnace.Blocked(thing, CastingAction.Tip) != null),
             state => {
@@ -144,10 +138,4 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
                 resume.Disabled = state.Blocked;
             });
     }
-
-    private float Progress() => thing.Casting?.Phase switch {
-        CastingPhase.Pouring => thing.Progress * PourSeconds / CastSeconds,
-        CastingPhase.Tipping => (PourSeconds + thing.Progress * TipSeconds) / CastSeconds,
-        _ => 0
-    };
 }

@@ -10,8 +10,61 @@ namespace ChopChopMeow;
 public partial class Game {
     private async Task RunCokeFurnaceUIChecks() {
         await TestClean(CheckTheFurnaceKeepsTheMoldAboveSeparateRefillCraftAndFuelControls);
+        await TestClean(CheckThePotMeltsIndependentlyOfTheFireAndThePour);
+        await TestClean(CheckHoldingCraftCastsUntilReleasedOutsideTheButton);
         await TestClean(CheckHoldingSpaceFillsTheGaugeAndReleasingInGreenPoursOneBeam);
         await TestClean(CheckTheFurnaceShowsTheWarningBeforeAJobAndLetsThePlayerRefill);
+    }
+
+    private async Task CheckThePotMeltsIndependentlyOfTheFireAndThePour() {
+        var home = world.Player;
+        var furnace = Furnace(Hosted, CastingOutcome.Sound);
+        furnace.Inventory.Add("coke", 1);
+        await WarpAndWait(IndustrialCokeFurnace.Stand(furnace, CastingAction.Pour));
+        await ClickOn(furnace);
+        await Until(() => OnPage("pour_gauge") is Godot.Range { Visible: true, Value: 0 }, "the empty casting bar even before loading", 2);
+        Require(HasLabel(panel, "Hold the craft button or Space to cast") && HasLabel(panel, "×6")
+            && OnPage("pot_stock") is Label { Text: "0/18" } amount && amount.GetGlobalRect().End.Y < OnPage("craft_steel_beam")!.GetGlobalRect().Position.Y,
+            "The cast instruction, recipe cost and pot fill above the recipe should be visible from the start.");
+        Require(OnPage("fuel_remaining") is ProgressBar { Value: 0 } bar && OnPage("fire_remaining") is Label { Text: "0 s" } time
+            && time.GetGlobalRect().End.Y <= bar.GetGlobalRect().Position.Y, "Unlit fuel must show zero seconds above an empty fuel bar.");
+        furnace.PotBars = furnace.UnmeltedBars = 9;
+        furnace.Heat = World.SteelHeat;
+        furnace.CokeSeconds = 3;
+        furnace.Casting = new(CastingPhase.Melting);
+        await Until(() => OnPage("progress") is ProgressBar { Value: > 0 and < 1 } && OnPage("pot_level") is Godot.Range { Ratio: .5 }
+            && HasLabel(panel, "9/18") && OnPage("fuel_remaining") is ProgressBar { Value: > 0 and <= .05 }, "half a pot melting on the last seconds of Coke", 3);
+        await Until(() => OnPage("fuel_remaining") is ProgressBar { Value: > .95 } && HasLabel(panel, "60 s"),
+            "the next Coke refilling the fuel bar", 4);
+        Require(OnPage("progress") is ProgressBar { Value: 1 } && OnPage("pour_gauge") is Godot.Range { Value: 0 },
+            "The melt should be complete before the pour starts.");
+        await CloseWithEsc();
+        RemoveThings(Hosted, t => t == furnace);
+        await WarpAndWait(home);
+    }
+
+    private async Task CheckHoldingCraftCastsUntilReleasedOutsideTheButton() {
+        var home = world.Player;
+        var furnace = Furnace(Hosted, CastingOutcome.Sound);
+        furnace.PotBars = 12;
+        furnace.Heat = World.SteelHeat;
+        furnace.MeltSeconds = 2;
+        furnace.CokeSeconds = 60;
+        furnace.Casting = new(CastingPhase.Molten);
+        await WarpAndWait(IndustrialCokeFurnace.Stand(furnace, CastingAction.Pour) + Vector2.Right * .85f);
+        await ClickOn(furnace);
+        var (_, at) = await At("craft_button");
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, ButtonMask = MouseButtonMask.Left, Position = at, GlobalPosition = at, Pressed = true });
+        await Until(() => OnPage("pour_gauge") is Godot.Range { Value: > .1 }, "holding Craft to walk to the tap and start casting", 5);
+        var away = at + Vector2.Down * 70;
+        Input.ParseInputEvent(new InputEventMouseMotion { ButtonMask = MouseButtonMask.Left, Position = away, GlobalPosition = away, Relative = away - at });
+        await Until(() => OnPage("pour_gauge") is Godot.Range { Value: >= .47 and <= .59 }, "the green zone with Craft held", 4);
+        Require(OnPage("progress") is ProgressBar { Value: 1 }, "Pouring must not move the melting bar.");
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = away, GlobalPosition = away, Pressed = false });
+        await Until(() => world.ThingsOf(ThingKind.SteelBeam).Count == 1 && Shown(furnace).PotBars == 6, "releasing Craft in green to cast one beam without a spill", 6);
+        await CloseWithEsc();
+        RemoveThings(Hosted, t => t == furnace || t.Kind == ThingKind.SteelBeam && t.Pos == IndustrialCokeFurnace.OutputAt(furnace));
+        await WarpAndWait(home);
     }
 
     private async Task CheckTheFurnaceKeepsTheMoldAboveSeparateRefillCraftAndFuelControls() {
@@ -61,9 +114,11 @@ public partial class Game {
         Require(warning!.GetGlobalRect().End.Y <= Named("job_operate_coke_furnace")!.GetGlobalRect().Position.Y
             && warning.GetGlobalRect().End.Y <= Named("job_haul")!.GetGlobalRect().Position.Y, "The warning should be above Work and Haul.");
         await Click("workers");
+        int before = sounds.Played;
         await Click("refill_furnace");
         await Until(() => world.Find(furnace.Id) is { Casting: { Phase: CastingPhase.Refilling or CastingPhase.Dropping, Worker: false }, Progress: > 0 },
             "the window receiving the player's refill progress", 4);
+        await Until(() => sounds.Heard(IndustrialCokeFurnace.IngotClink, before), "the ingots clinking as they land in the pot", 4);
         await Until(() => world.Find(furnace.Id)?.Casting is { Phase: CastingPhase.Heating },
             "the window showing the pot has started heating", 5);
         await CloseWithEsc();
@@ -89,7 +144,7 @@ public partial class Game {
             "The player may top up or use Craft to walk to the tap.");
         await Click("craft_button");
         await Until(() => world.CokeFurnace.AtStand(Shown(furnace), CastingAction.Pour), "Craft walking the player to the tap", 5);
-        Require(furnace.PotBars == 12 && furnace.Casting?.Phase == CastingPhase.Molten, "Craft must leave the tap shut until Space is held.");
+        Require(furnace.PotBars == 12 && furnace.Casting?.Phase == CastingPhase.Molten, "Releasing Craft on the walk must leave the tap shut.");
         await Holding(Key.Space, () => Until(() => OnPage("pour_gauge") is Godot.Range { Value: >= IndustrialCokeFurnace.GreenStart and <= IndustrialCokeFurnace.GreenEnd },
             "the fill reaching the green zone", 5));
         await Until(() => world.ThingsOf(ThingKind.SteelBeam).Count == 1 && world.Find(furnace.Id)?.PotBars == 6,

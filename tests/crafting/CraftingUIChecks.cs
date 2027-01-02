@@ -36,7 +36,8 @@ public partial class Game {
         await TestClean(CheckHoldingTheXDoesNotCancelTheNextBatch);
         await TestClean(CheckTheXHidesOnceTheBatchIsMade);
         await TestClean(CheckStationInputLeftoversBlockRecipeSelection);
-        await TestClean(CheckStationFuelCanBeRemovedAfterTheWorkerRecipeChanges);
+        await TestClean(CheckChangingRecipesReturnsSpareFuelAndShakesTheBurningUnit);
+        await TestClean(CheckTheFuelBarRunsDownForOneCoalAndResetsWithTheNext);
         await TestClean(CheckWorkerWindowSetsWhatTheStationProduces);
         await TestClean(CheckCraftButtonWalksToTheWorkSpotOfAWorkedStationOnly);
         await RunRecipeCardUIChecks();
@@ -375,9 +376,8 @@ public partial class Game {
         Give(Hosted, "coal", 1);
         Require(Hosted.LoadFuel(furnace, "coal", 1) == 1 && !furnace.Processing && furnace.Inventory.Count == 0,
             "Ten charcoal batches must wait at the idle furnace with only coal loaded.");
-        int coal = furnace.Burner!["coal"];
         await SelectStationRecipe(furnace, "iron_bar");
-        Require(furnace.Burner!["coal"] == coal && Hosted.Waiting(furnace, "charcoal") == 0 && CraftButtonQueueCount() == "",
+        Require(furnace.BurningFuel == "coal" && furnace.Burner!.Count == 0 && Hosted.Waiting(furnace, "charcoal") == 0 && CraftButtonQueueCount() == "",
             "Selecting Iron bar must keep the compatible fuel and clear the waiting charcoal batches.");
         RemoveThings(Hosted, t => t == furnace); Give(Hosted, "wood", wood); await CloseWithEsc();
     }
@@ -515,29 +515,46 @@ public partial class Game {
         RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();
     }
 
-    /// <summary>A cooking table keeps leftover fuel available to take out when its worker recipe no longer burns it.</summary>
-    private async Task CheckStationFuelCanBeRemovedAfterTheWorkerRecipeChanges() {
-        var table = Hosted.Add(ThingKind.Cooktable, world.Player + new Vector2(1, 0));
-        Hosted.SetRecipe(table, "berry_jam"); Give(Hosted, "wood", 1);
-        Require(Hosted.LoadFuel(table, "wood", 1) == 1, "The cooking table must start with one wood in the fuel slot.");
-        int wood = Hosted.Backpack["wood"];
+    private async Task CheckTheFuelBarRunsDownForOneCoalAndResetsWithTheNext() {
+        var furnace = Hosted.Add(ThingKind.Furnace, world.Player + Vector2.Left);
+        Hosted.SetRecipe(furnace, "iron_bar");
+        furnace.Burner!.Add("coal", 3);
+        await ClickOn(furnace);
+        await Until(() => OnPage("fuel_remaining") is ProgressBar { Value: > .7 } && Shown(furnace).Burner!.Count == 2,
+            "one Coal burning while two wait", 3);
+        Hosted.Tick(8);
+        await Until(() => OnPage("fuel_remaining") is ProgressBar { Value: > 0 and <= .5 } && OnPage("fire_remaining") is Label { Text: "7 s" or "6 s" or "5 s" },
+            "the first coal burning while there is no ore", 2);
+        Hosted.Tick(8);
+        await Until(() => Shown(furnace).Burner!.Count == 1 && OnPage("fuel_remaining") is ProgressBar { Value: > .7 },
+            "a fresh fuel bar after the next Coal is used", 6);
+        RemoveThings(Hosted, t => t == furnace);
+        await CloseWithEsc();
+    }
 
+    /// <summary>A recipe that cannot burn wood waits until the current log has burned out.</summary>
+    private async Task CheckChangingRecipesReturnsSpareFuelAndShakesTheBurningUnit() {
+        var table = Hosted.Add(ThingKind.Cooktable, world.Player + Vector2.Right);
+        Hosted.SetRecipe(table, "berry_jam");
+        Give(Hosted, "wood", 3);
+        Hosted.LoadFuel(table, "wood", 3);
+        int wood = Hosted.Backpack["wood"];
         await ClickOn(table);
+        await Until(() => Shown(table).BurningFuel == "wood", "the first log burning on the guest", 2);
+        await Click("craft_flour");
+        await Until(() => Named("fuel") is ItemSlot { Shakes: > 0 } && world.Backpack["wood"] == wood + 2,
+            "only the fuel cell shaking as the spare wood returns", 2);
+        Require(!WorkRow().Shaking && Shown(table).Burner!.Count == 0 && world.Selected(Shown(table)) == "berry_jam",
+            "The current recipe should stay until the burning log runs out.");
+        Hosted.Tick(5);
+        await Until(() => Shown(table).BurningFuel == null, "the fire going out", 2);
+        await SelectStationRecipe(table, "flour");
         await OpenWorkers();
         await ChooseProducing("Dough");
         await Until(() => Shown(table).Keep == "dough" && Named("output_dough") != null,
             "the cooking table showing the workers' new Dough recipe", 2);
         await Click("worker_window_close");
-        await Until(() => !panel.Workers.Visible, "the Worker assignment window closing", 2);
-        Require(Named("fuel")?.IsVisibleInTree() == true, "Dough must still show the wood left in the fuel slot.");
-        await ExpectStationSelectionBlocked(table, "flour", "dough", "Flour");
-
-        await ShowBackpack();
-        await Holding(Key.Shift, () => Click("fuel"));
-        await Until(() => table.Burner!.Count == 0 && world.Backpack["wood"] == wood + 1,
-            "the leftover wood moving from the fuel slot to the backpack", 2);
-        await SelectStationRecipe(table, "flour");
-        RemoveThings(Hosted, t => t == table); Drop(Hosted, "wood", 1); await CloseWithEsc();
+        RemoveThings(Hosted, t => t == table); Drop(Hosted, "wood", 2); await CloseWithEsc();
     }
 
     /// <summary>

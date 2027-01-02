@@ -70,14 +70,14 @@ internal sealed class GlassBlowing(World world) {
         forge.GlassBlower = 0; forge.GlassOverheat = 0; forge.GlassResult = GlassResult.None; forge.GlassResultLeft = 0;
     }
 
-    internal void Tick(Thing forge, RecipeDef recipe, float dt, bool wasBurning) {
+    internal void Tick(Thing forge, RecipeDef recipe, float dt) {
         if (forge.Processing && forge.Progress >= recipe.Seconds) {
             // The blower already finished the jar. Only room to put it down is missing.
             world.FinishStationBatch(forge, recipe);
             return;
         }
         float rate = 1;
-        if (!HasPipe(forge) || !forge.Processing && !world.Stocked(forge)) {
+        if (!HasPipe(forge) || !forge.Processing && !world.InputsReady(forge, recipe)) {
             forge.GlassBlower = 0;
             if (!forge.Processing) return;
         } else {
@@ -86,7 +86,7 @@ internal sealed class GlassBlowing(World world) {
         bool paired = forge.GlassBlower != 0 && (PlayerAt(forge, World.BellowsStand, still: false, Reach) != 0 || WorkerAt(forge, JobKind.Bellows, WorkerWorkState.Pumping) != null);
         if (!forge.Processing) {
             if (!paired || !InRange(forge.Heat)) { forge.GlassBlower = 0; return; }
-            world.StartStationBatch(forge, recipe, wasBurning);
+            world.StartStationBatch(forge);
         }
         if (forge.Heat > MaxHeat) {
             forge.GlassOverheat += dt;
@@ -154,10 +154,11 @@ internal sealed class GlassBlowing(World world) {
     /// <summary>Why a worker cannot start or continue at this furnace, or null when ready.</summary>
     private string? WorkBlock(Thing forge) {
         if (!HasPipe(forge)) return NeedPipe;
-        if (forge.Processing) return forge.Progress < Seconds ? null : "Glass jar waiting for room in the output slot";
+        if (forge.Processing && forge.Progress >= Seconds) return "Glass jar waiting for room in the output slot";
+        if (forge.Processing) return forge.BurningFuel != null || world.FuelOf(forge) != null ? null : "Needs coal in the fuel slot";
         if (world.Stocked(forge)) return null;
         if (!forge.Inventory.Has(world.BatchCost(forge))) return "Needs sand";
-        return world.FuelOf(forge) == null ? "Needs coal in the fuel slot" : "Nothing to make";
+        return forge.BurningFuel == null && world.FuelOf(forge) == null ? "Needs coal in the fuel slot" : "Nothing to make";
     }
 
     private int Blower(Thing forge, out float rate) {

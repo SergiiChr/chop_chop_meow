@@ -42,8 +42,8 @@ internal sealed class StationHaul : PlaceHaul {
         if (burner.First() is string held && world.FuelOf(t) == null) {
             // Fuel the recipe does not burn leaves the fuel slot, so the right one can go in.
             if (!t.Processing && Taker(t, held, burner.Free(held), burner.Object(held)) is (Thing store, int count)) Offer(ref best, new Carry { Place = t, From = t, To = store, Box = CarryBox.Burner, Item = held, Count = count, Rule = 1 });
-        } else if (FuelSource(t, w.Pos) is (string fuel, Thing from))
-            Offer(ref best, Bring(t, from, fuel, burner.Room(fuel) + (recipe.Inputs.ContainsKey(fuel) ? Math.Max(0, t.Inventory.SlotRoom(fuel)) : 0), burner[fuel], 1) with { Fuel = true });
+        } else if (WantsFire(t, recipe) && FuelSource(t, w.Pos) is (string fuel, Thing from))
+            Offer(ref best, Bring(t, from, fuel, burner.Room(fuel) + (recipe.Inputs.ContainsKey(fuel) ? Math.Max(0, t.Inventory.SlotRoom(fuel)) : 0), burner[fuel], StationFuel.Units(recipe, fuel)) with { Fuel = true });
     }
 
     public override string Wait(Thing place) {
@@ -54,6 +54,9 @@ internal sealed class StationHaul : PlaceHaul {
 
     /// <summary>The room a station's fuel slot has for an input that its recipe also burns; a load of it is shared between the two slots.</summary>
     private int FuelRoom(Thing t, string input) => t.Burner is Inventory burner && world.FuelTakes(t, input) ? burner.Room(input) : 0;
+
+    /// <summary>Stocked fuel burns away even while a station is idle, so haulers leave it in storage until there is a batch to make.</summary>
+    private bool WantsFire(Thing t, RecipeDef recipe) => t.Processing || world.InputsReady(t, recipe) && recipe.OutputFits(t.Inventory);
 
     /// <summary>The nearest storage with vessels that have room for a liquid, emptiest first, and that vessel; or null.</summary>
     private (string Item, Thing Source)? RoomySource(VesselDef v, Vector2 from) => world.NearestFill(v, 0, v.Capacity - 1, from);

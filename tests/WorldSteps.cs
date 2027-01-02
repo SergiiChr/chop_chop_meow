@@ -233,7 +233,7 @@ internal static class WorldSteps {
     /// </summary>
     public static void RunUntilOnDutyFor(World world, float seconds) {
         var data = world.Data;
-        float now = world.DayPhase * data.DaySeconds, lunch = data.LunchHour * data.HourSeconds;
+        float now = world.DayPhase * data.DaySeconds, lunch = (data.LunchHour - 6) * data.HourSeconds;
         if (now + seconds >= data.DuskStarts * data.DaySeconds) RunUntilMorning(world);
         else if (now + seconds >= lunch && now < lunch + data.HourSeconds) RunUntilPhase(world, (lunch + data.HourSeconds) / data.DaySeconds);
     }
