@@ -48,7 +48,7 @@ public partial class Game {
         await Click("craft_button");
         await Until(() => press.Batches == 1 && !press.Processing, "the queued press waiting for water", 10);
         await PickUp(await ShownBagCellOf(start[1]));
-        await Click("steam_supply_water");
+        await Click($"steam_supply_{Water.Liquid}");
         await Until(() => cursor.Empty && state.Supplies[Water.Liquid] == 1, "the held bottle pouring into the water slot", 10);
         await Click("operate_steam_press");
         await Until(() => state.Operator == world.Me.Id && press.Progress > 0, "the guest seeing their own operator and progress", 15);
