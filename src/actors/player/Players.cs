@@ -243,7 +243,6 @@ public sealed partial class World {
             case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
             case Verb.AssembleSteamEngine: SteamEngines.Toggle(t); break;
             case Verb.FitSteamPressEngine: if (c.Count is 0 or 1) SteamPresses.SetEngine(t, c.Count == 1); break;
-            case Verb.SetGrainMillEngine: if (c.Count is 0 or 1) GrainMills.SetEngine(t, c.Count == 1); break;
             case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;

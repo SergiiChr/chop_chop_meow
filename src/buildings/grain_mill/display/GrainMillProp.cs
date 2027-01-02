@@ -5,17 +5,15 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>An open hopper feeds the millstones, with a discharge spout on one side and the Steam engine driving them from the other.</summary>
-internal sealed class GrainMillProp : HearthProp {
+internal sealed class GrainMillProp : Prop {
     private static readonly StandardMaterial3D Oak = Wood("9a704a", .88f), DarkOak = Wood("614d38", .88f);
     private static readonly StandardMaterial3D Cast = Metal("435b57", .72f, .32f), Brass = Metal("b39661", .58f, .38f);
     private static readonly StandardMaterial3D Stonework = Stone("9c9385", .91f);
     private static readonly StandardMaterial3D Grain = Mat("d9b253", .98f);
     private static ArrayMesh? hopper;
     private static readonly Vector3 Across = new(0, 0, 90);
-    private readonly SteamEngineShape engine;
-    private readonly Node3D shaft;
+    internal SteamEngineShape Engine { get; }
     private readonly MeshInstance3D wheat, flour;
-    private float heardAt;
     private const float MillX = -.56f;
     internal const float Height = 1.59f;
 
@@ -43,18 +41,18 @@ internal sealed class GrainMillProp : HearthProp {
         flour = Add(Body, sack.Mesh, sack.Material!, new(MillX, .12f, .56f), scale: Vector3.One * .83f);
 
         Box(Body, new(.83f, .10f, 1.58f), new(.52f, .17f, .02f), DarkOak);
-        engine = new SteamEngineShape(Body);
-        engine.Root.Position = new(.52f, .22f, .02f);
-        Vent = engine.Root.Position + SteamEngineShape.Exhaust;
+        Engine = new SteamEngineShape(Body);
+        Engine.Root.Position = new(.52f, .22f, .02f);
 
         // A keyed coupling drives the gears beside the millstones from the center of the flywheel.
-        var axle = engine.Root.Position + SteamEngineShape.FlywheelCenter;
+        var axle = Engine.Root.Position + SteamEngineShape.FlywheelCenter;
         var gear = new Vector3(-.25f, axle.Y, axle.Z);
         Box(Body, new(.32f, .42f, .22f), gear + new Vector3(-.10f, -.16f, 0), Cast);
-        shaft = Pivot(Body, (axle + gear) / 2);
-        Cylinder(shaft, .047f, .047f, axle.X - gear.X, Vector3.Zero, Cast, Across, 8);
-        Box(shaft, new(.105f, .11f, .11f), Vector3.Right * .06f, Brass);
-        SetContents(installed: false, 0, 0, 0);
+        float shaftLength = axle.X - gear.X;
+        var shaftCenter = Vector3.Left * (shaftLength / 2);
+        Cylinder(Engine.Flywheel, .047f, .047f, shaftLength, shaftCenter, Cast, Across, 8);
+        Box(Engine.Flywheel, new(.105f, .11f, .11f), shaftCenter + Vector3.Right * .06f, Brass);
+        SetContents(installed: false, 0, 0);
     }
 
     /// <summary>The hopper's outer boards, open inner walls and rim meet at the mitered corners.</summary>
@@ -87,8 +85,8 @@ internal sealed class GrainMillProp : HearthProp {
         }
     }
 
-    internal void SetContents(bool installed, float wheatLoaded, int flourGround, float poweredSeconds) {
-        engine.Root.Visible = shaft.Visible = installed;
+    internal void SetContents(bool installed, float wheatLoaded, int flourGround) {
+        Engine.Root.Visible = installed;
         wheat.Visible = wheatLoaded > 0;
         flour.Visible = flourGround > 0;
         if (wheat.Visible) {
@@ -96,23 +94,7 @@ internal sealed class GrainMillProp : HearthProp {
             wheat.Position = new(MillX, 1.105f + .28f * fill, -.05f);
             wheat.Scale = new(.64f + .68f * fill, 1, .64f + .68f * fill);
         }
-        if (!installed) return;
-        // One turn per second under power, with a whole number of turns at the end of a batch.
-        float turn = poweredSeconds * Mathf.Tau;
-        engine.TurnFlywheel(turn);
-        shaft.Rotation = new(turn, 0, 0);
     }
 
-    /// <summary>One metal knock and one exhaust puff per turn, timed from the same powered seconds as the crank.</summary>
-    internal void PlayEngine(Sounds? sounds, Vector2 at, float power, bool running) {
-        float before = heardAt;
-        heardAt = power;
-        if (!running || before < 0 || power <= before || power - before >= 1) return;
-        if (PassedStroke(.14f)) sounds?.Play("rail_clink", at, pitch: .84f);
-        if (PassedStroke(.53f)) sounds?.Play("bellows_pump", at, pitch: 1.14f);
-
-        bool PassedStroke(float stroke) => MathF.Floor(before - stroke) != MathF.Floor(power - stroke);
-    }
-
-    internal void Warm() => SetContents(installed: true, GrainMill.BatchSize, 1, 0);
+    internal void Warm() => SetContents(installed: true, GrainMill.BatchSize, 1);
 }

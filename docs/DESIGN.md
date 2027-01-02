@@ -3085,7 +3085,8 @@ The engine goes in the mill's Tools window. Its one-item fitting uses the statio
 The mill uses the ordinary batch start and finish methods, stock transfers and wheat and Flour hauling. Coal and water are operating supplies in the station inventory.
 The host starts a batch with a fitted engine, 16 free wheat, room for Flour, and both supplies. It spends the wheat once and calls `SteamEngineSlot.Run` to move the batch forward.
 The mill keeps its powered seconds at the same precision as the engine's Coal and water charges and shows them on the usual progress bar. The batch and fitted engine save and travel with the world. Refilling the missing supply resumes the same batch automatically.
-The piston, flywheel, crank knock and exhaust sounds follow the same powered time. The chimney emits smoke while the engine has a batch and both supplies.
+The Grain mill, Steam press and Water pump turn the same flywheel, crank and piston through `SteamEngineShape.Advance`. Each exhaust stroke plays one locomotive chuff and emits smoke at the chimney.
+Save version 79 protects the Grain mill's installed engine, partial charges and powered batch progress from older builds.
 
 ### Sea net fishing
 

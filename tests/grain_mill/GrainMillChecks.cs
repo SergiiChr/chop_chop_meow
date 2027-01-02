@@ -32,6 +32,12 @@ internal static class GrainMillChecks {
         SteamEngineSteps.LearnSteamTechnology(world);
         Require(world.Construction.Build(ThingKind.GrainMill, at) is { GrainMillEngine.Installed: false },
             "The Steam technology read milestone should unlock building the Grain mill with an empty engine slot.");
+        Give(world, "mortar"); Give(world, "wheat");
+        Require(world.Craft("flour"), "The player should still be able to grind one wheat with the mortar.");
+        SafeTick(world, 9);
+        Require(world.Backpack["flour"] == 0, "The manual recipe should still take ten seconds of grinding.");
+        SafeTick(world, 2);
+        Require(world.Backpack["flour"] == 1, "The manual recipe should make the same Flour.");
     }
 
     /// <summary>One load survives both supply stops and a save, then finishes for the player who left it.</summary>
@@ -44,6 +50,15 @@ internal static class GrainMillChecks {
         SafeTick(world, 2);
         Require(mill.Inventory["wheat"] == 16 && mill.Inventory["coal"] == 1 && mill.Inventory[Water.Liquid] == 4,
             "An unfitted mill should leave the whole load and supplies where they were.");
+        FitMillEngine(world, mill);
+        SafeTick(world, 3, step: 1f / 60);
+        float beforeSwap = mill.Progress;
+        world.UnslotTool(mill, SteamEngines.Item);
+        var chest = world.Add(ThingKind.Chest, world.Player + Vector2.Down);
+        Require(world.Transfer(world.Backpack, chest.Inventory, SteamEngines.Item, 1) == 1, "The withdrawn engine should fit in storage.");
+        SafeTick(world, 1);
+        Require(mill.Progress == beforeSwap && mill.GrainMillEngine is { Installed: false, CoalLeft: > .62 and < .63, WaterLeft: > .24 and < .26 },
+            "Taking out the engine should hold the batch and its partial charges in place.");
         FitMillEngine(world, mill);
 
         world.Player = mill.Pos + 30 * Vector2.Right;
@@ -95,7 +110,7 @@ internal static class GrainMillChecks {
         Require(mill.Inventory["flour"] == 32 && mill.Inventory["wheat"] == 0 && world.Reached("flour") && !mill.Processing,
             "Two loaded batches should finish in sequence and credit Flour to the settlement.");
         Require(!world.Construction.Dismantle(mill), "Dismantling should leave a fitted Steam engine safe in its mill.");
-        world.GrainMills.SetEngine(mill, fit: false);
+        world.UnslotTool(mill, SteamEngines.Item);
         Require(mill.GrainMillEngine is { Installed: false } && world.Backpack[SteamEngines.Item] == 1,
             "Removing the fitted Steam engine should return it to the player.");
     }

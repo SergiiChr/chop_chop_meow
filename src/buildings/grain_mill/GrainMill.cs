@@ -13,14 +13,6 @@ internal sealed class GrainMill(World world) {
 
     private RecipeDef Batch => world.Data.Recipes[Recipe];
 
-    internal void SetEngine(Thing mill, bool fit) {
-        if (mill.Kind != ThingKind.GrainMill || mill.GrainMillEngine is not { } engine) return;
-        if (!world.Reaches(mill)) { world.Say("Walk closer first."); return; }
-        if (world.Busy() || world.Forwarded(Verb.SetGrainMillEngine, mill.Id, count: fit ? 1 : 0) || engine.Installed == fit) return;
-        if (fit && !engine.Install(world.S.Backpack)) world.Say("Bring a Steam engine in your backpack.");
-        if (!fit && !engine.Remove(world.S.Backpack)) world.Say("Make room in your backpack for the Steam engine.");
-    }
-
     internal static bool Takes(string item) => item is Wheat or SteamEngineSlot.Coal or Water.Liquid;
 
     private static bool HasCoal(Thing mill) => mill.GrainMillEngine!.CoalLeft > PowerTolerance * CoalPerSecond || mill.Inventory.Free(SteamEngineSlot.Coal) > 0;

@@ -42,8 +42,7 @@ public partial class Game {
         await Until(() => OnPage("grain_mill_status") is Label { Text: "Grinding wheat" } && Shown(mill).Progress > 0
             && world.Backpack[water] == 0 && world.Backpack[Bucket.Item] == 1,
             "pouring the bucket starting the batch and leaving an empty bucket", 3);
-        await Until(() => sounds.Heard("rail_clink", soundsBefore) && sounds.Heard("bellows_pump", soundsBefore),
-            "the running engine sounding its crank and exhaust", 3);
+        await Until(() => sounds.Heard(SteamEngineShape.Chuff, soundsBefore), "the running engine sounding its exhaust", 3);
         await CloseStation(mill);
     }
 }

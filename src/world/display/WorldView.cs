@@ -3216,10 +3216,8 @@ public partial class WorldView : Node3D {
             case GrainMillProp mill:
                 float grain = live ? t.Inventory[GrainMill.Wheat] : 0;
                 if (live && t.Processing) grain += GrainMill.BatchSize * (1 - t.Progress / GrainMill.BatchSeconds);
-                mill.SetContents(live && t.GrainMillEngine is { Installed: true }, grain, live ? t.Inventory[GrainMill.Flour] : 0, live ? t.Progress : 0);
-                bool milling = live && GrainMill.Running(t);
-                Smoke(mill, milling, dt, EngineSmoke);
-                mill.PlayEngine(Sounds, t.Pos, live ? t.Progress : -1, milling && !Paused);
+                mill.SetContents(live && t.GrainMillEngine is { Installed: true }, grain, live ? t.Inventory[GrainMill.Flour] : 0);
+                if (live && GrainMill.Running(t) && mill.Engine.Advance(dt)) SteamExhaust(mill.Engine);
                 break;
             case BeehiveCokeOvenProp oven:
                 float coking = oven.Burning(live && t.Processing, dt);
@@ -3254,7 +3252,7 @@ public partial class WorldView : Node3D {
             case WaterPumpProp pump:
                 pump.ShowStroke(pumping.TryGetValue(t.Id, out float stroke) ? stroke : null, dt);
                 var seenPump = !live && SurfaceFirstPerson ? World.Remembered(t.Id) : t;
-                pump.ShowEngine(seenPump?.PumpEngine is { Installed: true }, live && WaterPumps.UnderSteam(t), dt);
+                if (pump.ShowEngine(seenPump?.PumpEngine is { Installed: true }, live && WaterPumps.UnderSteam(t), dt)) SteamExhaust(pump.Engine);
                 if (live) pump.Pump.SetPressure(t.Pressure / 100);
                 break;
             case ForgeProp forge:
@@ -3526,21 +3524,26 @@ public partial class WorldView : Node3D {
     private static readonly SmokeStyle CampfireSmoke = new(.5f, new Color(.62f, .62f, .6f, .38f), .14f, 2.2f);
     private static readonly SmokeStyle FurnaceSmoke = new(.3f, new Color(.58f, .58f, .56f, .42f), .14f, 2.4f);
     private static readonly SmokeStyle CokeOvenSmoke = new(.12f, new Color(.42f, .39f, .35f, .16f), .095f, 3.4f);
-    private static readonly SmokeStyle SteamPressVapor = new(.16f, new Color(.83f, .88f, .86f, .46f), .12f, 2.7f);
-    private static readonly SmokeStyle EngineSmoke = new(.27f, new Color(.39f, .38f, .35f, .40f), .10f, 2.75f);
+    private static readonly Color EngineSmoke = new(.48f, .47f, .45f, .43f);
     private static readonly SmokeStyle ForgeSmoke = new(.16f, new Color(.36f, .36f, .36f, .55f), .2f, 2.8f);
 
     private void PoseSteamPress(SteamPressProp prop, Thing press, float dt, bool live) {
         bool running = live && press.SteamPress is { Operator: not 0 };
         float share = World.Data.Recipes.TryGetValue(press.Making, out var recipe) ? Math.Clamp(press.Progress / recipe.Seconds, 0, 1) : 0;
-        prop.Show(press.SteamPress?.Engine.Installed == true, live && press.Processing, running, ActorAnimation.LeverPressed(share), dt);
+        if (prop.Show(press.SteamPress?.Engine.Installed == true, live && press.Processing, running, ActorAnimation.LeverPressed(share), dt)) SteamExhaust(prop.Engine);
         if (running && leverPressers.TryGetValue(press.Id, out var presser)) {
             var (rig, actor, reaction) = presser;
             float weight = Mathf.SmoothStep(0, .15f, actor.Time);
             rig.Show(ActorAnimation.LeverPress(actor.Pose, prop.Down, weight), null, false);
             rig.HoldPumpHandle(prop.LeftGrip, prop.RightGrip, weight, reaction);
         }
-        Smoke(prop, running, dt, SteamPressVapor);
+    }
+
+    /// <summary>A chuff and a smoke puff leave the chimney on the same stroke in every machine.</summary>
+    private void SteamExhaust(SteamEngineShape engine) {
+        var vent = engine.Root.ToGlobal(SteamEngineShape.Exhaust);
+        Sounds?.Play(SteamEngineShape.Chuff, new Vector2(vent.X, vent.Z));
+        if (!filming) Burst(vent, Flat(EngineSmoke), 2, .27f, 2.4f, -.57f, .12f, 2.75f);
     }
 
     private void Smoke(HearthProp prop, bool active, float dt, SmokeStyle smoke) {

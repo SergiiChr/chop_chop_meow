@@ -15,10 +15,13 @@ internal sealed class SteamEngineShape {
     private static ArrayMesh? boiler, stack, barrel, wheelMesh, shelfWheel;
     private readonly Node3D bed, cylinder, flywheel, fittings;
     internal static readonly Vector3 Exhaust = ChimneyBase + Vector3.Up * .912f;
+    internal const string Chuff = "steam_engine_chuff";
     private readonly Node3D crank, crankRod, piston;
     private int shown = 4;
+    private float phase;
 
     internal Node3D Root { get; }
+    internal Node3D Flywheel => flywheel;
     internal static Vector3 FlywheelCenter => SteamEngines.FlywheelAt + Vector3.Up * WheelRadius;
 
     internal SteamEngineShape(Node3D? mount = null, bool lightFlywheel = false) {
@@ -66,8 +69,18 @@ internal sealed class SteamEngineShape {
         TurnFlywheel(0);
     }
 
+    /// <summary>Turns the engine under power and reports the exhaust stroke of its double-acting cylinder.</summary>
+    internal bool Advance(float turns) {
+        if (turns <= 0) return false;
+        float next = phase + turns;
+        bool exhaust = Mathf.Floor((next + .375f) * 2) != Mathf.Floor((phase + .375f) * 2);
+        phase = next - Mathf.Floor(next);
+        TurnFlywheel(phase * Mathf.Tau);
+        return exhaust;
+    }
+
     /// <summary>The crank shares the flywheel's axle and drives the piston along the cylinder.</summary>
-    internal void TurnFlywheel(float angle) {
+    private void TurnFlywheel(float angle) {
         flywheel.Rotation = crank.Rotation = new Vector3(angle, 0, 0);
         var pin = crank.Position + (Vector3.Up * CrankRadius).Rotated(Vector3.Right, angle);
         float rise = pin.Y - crank.Position.Y;

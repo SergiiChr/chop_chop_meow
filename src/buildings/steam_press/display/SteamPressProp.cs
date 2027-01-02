@@ -4,13 +4,12 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>A welded press with a removable engine, sliding die and operator handles.</summary>
-internal sealed class SteamPressProp : HearthProp {
+internal sealed class SteamPressProp : Prop {
     private static readonly StandardMaterial3D Frame = Metal("476661", .62f, .38f), Steel = Metal("9daba9", .49f, .55f),
         Iron = Metal("323b3b", .72f, .35f), Brass = Metal("bd9160", .47f, .47f), Concrete = Mat("77756b", .94f);
     private static readonly Vector3 Crosswise = new(0, 0, 90), EngineMount = new(.72f, .32f, -.07f);
-    private readonly SteamEngineShape engine;
+    internal SteamEngineShape Engine { get; }
     private readonly Node3D slide, handles, stock;
-    private float flywheelAngle;
 
     internal float Down { get; private set; }
     // The left hand is on the operator's left when they face towards negative Z.
@@ -45,19 +44,17 @@ internal sealed class SteamPressProp : HearthProp {
         }
         var mount = Pivot(Body, EngineMount);
         mount.Rotation = Vector3.Up * Mathf.Pi;
-        engine = new SteamEngineShape(mount);
-        engine.Root.Visible = installed;
-        Vent = mount.Transform * SteamEngineShape.Exhaust;
+        Engine = new SteamEngineShape(mount);
+        Engine.Root.Visible = installed;
     }
 
-    internal void Show(bool installed, bool loaded, bool running, float stroke, float dt) {
-        if (engine.Root.Visible != installed) engine.Root.Visible = installed;
+    internal bool Show(bool installed, bool loaded, bool running, float stroke, float dt) {
+        if (Engine.Root.Visible != installed) Engine.Root.Visible = installed;
         if (stock.Visible != loaded) stock.Visible = loaded;
-        if (running) flywheelAngle = (flywheelAngle + dt * Mathf.Tau * 2) % Mathf.Tau;
-        engine.TurnFlywheel(flywheelAngle);
         Down = Mathf.MoveToward(Down, running ? stroke : 0, dt * 9);
         slide.Position = new(-.19f, 1.225f - .20f * Down, .155f);
         stock.Scale = new(1, 1 - .45f * Down, 1);
         handles.Rotation = new(-.24f * Down, 0, 0);
+        return installed && running && Engine.Advance(dt * 2);
     }
 }

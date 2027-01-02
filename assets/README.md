@@ -520,7 +520,8 @@ Both are normalised to -18 LUFS integrated loudness.
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
 
-The Steam engine at the Grain mill uses the rail clink for the crank and the bellows sound for exhaust, timed to each powered turn.
+The Steam engine's three `steam_engine_chuff` variants come from [David Lawrence's public-domain recording of a narrow-gauge Steam engine](https://commons.wikimedia.org/wiki/File:Steam_engine.ogg).
+The chuffs at 27.1, 27.4 and 27.6 seconds are cut to mono, pitched down and equalized for more weight. The Grain mill, Steam press and Water pump play the variants at the engine's exhaust strokes.
 
 Each ingot landing inside the Industrial coke furnace plays one of three `ingot_clink` variants.
 Each pairs one of the forging strikes below with a Kenney metal clink and the hollow attack of freefire66’s Bucket Hit.

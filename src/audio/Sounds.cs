@@ -43,6 +43,7 @@ public partial class Sounds : Node {
         ["dig_toss"] = -11,
         ["dig_up"] = -7,
         ["bellows_pump"] = -14,
+        [SteamEngineShape.Chuff] = -7,
         ["grind_mortar"] = -10,
         ["rustle"] = -7,
         ["rake_leaves"] = -9,

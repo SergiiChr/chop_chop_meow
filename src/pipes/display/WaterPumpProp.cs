@@ -6,10 +6,10 @@ namespace ChopChopMeow;
 /// <summary>The pump in the world with its hand lever and removable Steam engine.</summary>
 internal sealed class WaterPumpProp : Prop {
     public readonly WaterPumpShape Pump;
-    private readonly SteamEngineShape engine;
+    internal SteamEngineShape Engine { get; }
     internal Node3D EngineMount { get; }
     internal static readonly Aabb EnginePickBox = new(new(-.41f, .06f, -.84f), new(.82f, 1.57f, 1.68f));
-    private float lastPress, returnTime, flywheelAngle;
+    private float lastPress, returnTime;
 
     /// <summary>Lets go of an interrupted stroke without the lever snapping back to the top.</summary>
     public void ShowStroke(float? pressed, float dt) {
@@ -18,11 +18,9 @@ internal sealed class WaterPumpProp : Prop {
         Pump.SetPress(lastPress * (1 - WorldView.Ease(returnTime / ActorAnimation.BlendSeconds)));
     }
 
-    internal void ShowEngine(bool installed, bool running, float dt) {
+    internal bool ShowEngine(bool installed, bool running, float dt) {
         if (EngineMount.Visible != installed) EngineMount.Visible = installed;
-        if (!installed || !running || dt <= 0) return;
-        flywheelAngle = (flywheelAngle + dt * Mathf.Tau * 1.25f) % Mathf.Tau;
-        engine.TurnFlywheel(flywheelAngle);
+        return installed && running && Engine.Advance(dt * 1.25f);
     }
 
     public WaterPumpProp() {
@@ -41,9 +39,9 @@ internal sealed class WaterPumpProp : Prop {
         var across = new Vector3(0, 0, 90);
         Cylinder(EngineMount, .046f, .046f, .82f, new(-.45f, .202f, 0), iron, across, 8, rings: 0);
         Cylinder(EngineMount, .067f, .067f, .07f, new(-.75f, .202f, 0), iron, across, 8, rings: 0);
-        engine = new SteamEngineShape(EngineMount, lightFlywheel: true);
-        engine.Root.Position = Vector3.Up * .27f;
-        engine.Root.RotationDegrees = new Vector3(0, 180, 0);
+        Engine = new SteamEngineShape(EngineMount, lightFlywheel: true);
+        Engine.Root.Position = Vector3.Up * .27f;
+        Engine.Root.RotationDegrees = new Vector3(0, 180, 0);
         EngineMount.Hide();
     }
 }

@@ -2017,6 +2017,7 @@ The manual Anvil makes two Steel parts and two Steel sheets for it. Select the S
 Put the four kinds of parts on the Workshop receiving shelf. Start the order from the recipe card or **Build Steam engine**. The player or a Skilled worker fits the parts and pushes the engine outside for pickup.
 Pausing preserves the current stage and its spent materials. Base and Motivated workers can haul its materials.
 A compatible machine fits the engine in a slot and uses Coal and water while it runs.
+On the Grain mill, Steam press and Water pump, the piston and flywheel turn together and each exhaust stroke sends a chuff and a puff of smoke up the chimney.
 
 ### Steam press
 

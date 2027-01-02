@@ -17,8 +17,7 @@ internal static class GrainMillSteps {
 
     internal static void FitMillEngine(World world, Thing mill) {
         Give(world, SteamEngines.Item);
-        world.GrainMills.SetEngine(mill, fit: true);
-        Require(mill.GrainMillEngine is { Installed: true } && world.Backpack[SteamEngines.Item] == 0,
+        Require(world.SlotTool(mill, SteamEngines.Item) && mill.GrainMillEngine is { Installed: true } && world.Backpack[SteamEngines.Item] == 0,
             "Fitting the engine should move it out of the backpack into the Grain mill.");
     }
 }

@@ -21,7 +21,7 @@ internal static class GrainMillReview {
         world.Add(ThingKind.Chest, at + new Vector2(2.7f, -.7f)).Inventory.Add(SteamEngineSlot.Coal, 3);
         world.Look();
         if (Launch.Has("--grain-mill-powered")) {
-            world.GrainMills.SetEngine(mill, fit: true);
+            world.SlotTool(mill, SteamEngines.Item);
             world.LoadInput(mill, GrainMill.Wheat, GrainMill.BatchSize);
             world.LoadInput(mill, SteamEngineSlot.Coal, 1);
             world.LoadInput(mill, Water.Liquid, 4);
