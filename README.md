@@ -414,7 +414,8 @@ A click selects the recipe, outlines its card, updates the slots below the list 
 The details include the Recipe map shortcut.
 They close with their X, with Esc or with a click anywhere else. A click on another card opens that one's details instead.
 If a station is working a batch or still has something in an input or output slot, choosing a different recipe opens its details and shakes those slots. The current recipe stays in place.
-A station can keep fuel the selected recipe burns. Clear the fuel slot to choose a recipe that cannot burn what it holds. The fuel slot stays visible until you empty it.
+A station keeps fuel the selected recipe can burn. Choosing an incompatible recipe returns the spare fuel to your backpack.
+If the current piece is still burning, the fuel slot shakes. Choose the recipe again once the fire goes out.
 
 | Tool line | Means |
 | --- | --- |
@@ -482,6 +483,10 @@ The output slot takes back what the recipe makes from your backpack, up to a sta
 By hand a station takes only what its recipe uses, the fuel it burns in its fuel slot, and what it makes; anything else is refused, such as "Stone is not used by what this station makes."
 A flame marks the fuel slot below the progress bar. Beside it, a smaller bar counts down the burning unit with the remaining time above it.
 The slot shows how much fuel is waiting. The small icons show which fuels the recipe accepts.
+At the Stone furnace, Reinforced furnace, Cooking table and Canning station, fuel lights as soon as you stock it.
+Wood burns for 5 seconds, Charcoal for 10 and Coal for 15. The fire keeps burning while idle and between batches, even without pumping.
+If the fire goes out, the batch keeps its materials and progress until you add fuel.
+Craft loads enough whole pieces for each batch from a cold start. For example, a 12-second stew loads three Wood, two Charcoal or one Coal, even if the fire is already lit.
 Fuel the recipe cannot burn shows in brick; workers carry it back to storage and bring a fuel it burns.
 Side outputs and leftovers sit in a second row under the output.
 Each slot holds a single stack of 64.
@@ -1067,7 +1072,7 @@ Choose a mold on the recipe board. The bucket above the recipe shows how full th
 The number below the Steel bars shows how many one casting takes.
 Stock Steel bars in the input slot and Coke in the fuel row below the progress bar.
 Use the **Refill furnace** icon above the Steel bars. The operator tips up to six whole ingots at a time straight into the open pot until it is full or the supplied bars run out.
-If you walk away once the bars start falling, that lift finishes and the remaining stock waits.
+Each ingot clinks as it lands in the pot. If you walk away once the bars start falling, that lift finishes and the remaining stock waits.
 A cold pot takes 14 seconds to heat. At working temperature the ingots soften and sink into the rising steel over 2 seconds.
 
 The dial marks the pot temperature in °C. The bar under Craft shows melting progress. The smaller bar beside the Coke counts down the current fire.
@@ -1099,7 +1104,7 @@ A Skilled worker times the pour correctly and avoids these incidents.
 
 Choose Glass jar at the reinforced furnace and fit one Steel pipe in the Glass blowing pipe slot.
 The pipe stays in the slot at the end of the batch.
-Each attempt uses 5 Sand and 1 coal from the fuel slot.
+Each attempt uses 5 Sand and needs a coal fire.
 
 Work in pairs.
 The glass blower stands in front, faces the furnace and aims the pipe at the glowing center of the chamber.
@@ -1117,11 +1122,11 @@ A jar takes 10 seconds between 1,300 and 1,600 °C.
 If the furnace cools, progress waits.
 Stop pumping above 1,600 °C.
 If it stays that hot for more than half a second, the glass melts off the pipe and falls to the ground.
-That attempt's sand and fuel are lost, and the furnace starts a fresh batch once it is in range again and supplied.
+That attempt's sand is lost. The furnace starts a fresh batch once it is in range again and supplied.
 
 ## Cooking and canning
 
-The Burnt steak recipe takes 2 raw meat and one fuel at the stone furnace to make 2 burnt steaks.
+The Burnt steak recipe cooks 2 raw meat over the fire at the stone furnace to make 2 burnt steaks.
 Each dough bakes into 4 bread at the stone furnace.
 
 The cooking table (2 steel bars, 6 stone, 8 planks) is a steel grill over a stone firebox with a plank counter and a mortar slot.

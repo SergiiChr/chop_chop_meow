@@ -206,8 +206,9 @@ public sealed partial class World {
     private (int Fuel, int Input)? FuelSplit(Thing t, string item, int load, Item? unit) {
         if (!IsStation(t.Kind) || t.Burner is not Inventory burner || !BatchCost(t).TryGetValue(item, out int batch) || !FuelTakes(t, item)) return null;
         int fuelRoom = burner.Room(item);
-        // A batch burns one fuel, so of every batch's worth one unit is fuel.
-        int input = Math.Min(load - Math.Min((load + batch) / (batch + 1), fuelRoom), InputRoom(t, item, unit));
+        int units = StationFuel.Units(Data.Recipes[t.Recipe], item);
+        int forFire = (load * units + batch + units - 1) / (batch + units);
+        int input = Math.Min(load - Math.Min(forFire, fuelRoom), InputRoom(t, item, unit));
         return (Math.Min(load - input, fuelRoom), input);
     }
 

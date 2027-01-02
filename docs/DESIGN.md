@@ -1286,7 +1286,7 @@ A thing out of sight is drawn once as its snapshot, moved on far enough to finis
 A change that did not happen in front of the player is not played when they see it (`WorldView.Watched`): a tree felled out of sight is a stump, a chest filled out of sight keeps its lid shut, and a chip or a building that appeared out of sight neither flies nor lands in dust.
 A thing that leaves the world in front of the player may play its way out (`WorldView.Departs`): its model is kept until `WorldView.Depart` is done with it.
 A rock or ore deposit mined of its last piece in front of the player breaks into chips with a puff of dust and crumbles away in a fifth of a second (`Prop.Crumbled`), though the depleted thing stays in the world.
-A station's or campfire's fire burns fully while it has work or fuel and through the tick between one batch and the next, and dies down over half a second once they run out (`HearthProp.Burning`).
+A station's or campfire's fire burns fully while it has fuel, and dies down over half a second once they run out (`HearthProp.Burning`).
 A felled tree topples and fades over the stump that took its place, and a stump or bush dug out is thrown up, tumbles and shrinks away; one a building now stands over (`World.Clears`), or a gravel path tile lies on (`GravelPaths.Laid`), just goes.
 A tree falls away from whoever landed the last blow, player or worker, the way its stump records (`Thing.FellToward`), so it falls the same way on every machine.
 It turns about the foot of its trunk on the side it falls to, as a stiff pole hinged at its foot does (`TreeFall`): slowly at first, then faster, a taller tree taking longer and landing faster.
@@ -2042,7 +2042,7 @@ Saves and world updates leave out an empty `Keep`, count and batch, so a tree or
 `World.QueueBatch` adds to the count. The Craft button queues against the selected recipe, so a late command cannot turn the station back after its recipe has changed.
 When a caller explicitly queues a turn to another recipe, the station first turns to it:
 it drops the batches that waited and moves to the acting player's backpack what the new recipe has no use for: in `Thing.Inventory` all but its inputs, and the old products even where the new recipe uses them, and in the fuel slot (`Thing.Burner`) a fuel it does not burn (`World.Stays`).
-It then loads from the backpack only what the slots still lack for the batches queued, where more of the same recipe loads a whole batch on top.
+It tops up missing inputs when switching recipes. Otherwise it loads the full inputs for every batch. Each batch loads the fuel for its full duration.
 It leaves `Keep` as it is.
 `World.SwitchBlock` refuses that turn while a batch is in progress or while the backpack has no room for what leaves (`Inventory.Fits`).
 So batches only wait for the recipe in progress when there is one, and `World.Deserialize` refuses a save where they wait for another.
@@ -2156,9 +2156,14 @@ The mortar's recipes and dough (`RecipeDef.Worked`) are worked, while jam and st
 
 #### Fuel
 
-A recipe's `Fuels` list what it can burn, one unit per batch from the station's one-slot fuel box (`Thing.Burner`).
+A recipe's `Fuels` list what it can burn. The fuel slot (`Thing.Burner`) holds the waiting stack.
+`StationFuel` lights the first unit when stocked, then burns Wood for 5 seconds, Charcoal for 10 or Coal for 15.
+`Thing.BurningFuel` and `Thing.Burn` keep the current fuel and seconds remaining across saves and guest updates.
+The fire runs between batches and without heat or ingredients. An unfinished batch waits in place if the fire dies.
+Craft loads enough whole pieces to cover each batch from a cold start, even with time or stock left.
+Changing recipes returns incompatible spare fuel to the player within reach. An incompatible fire shakes the fuel slot and delays the switch until that unit burns out.
 
-- The fuel slot holds one kind at a time, and the next batch burns it only while the recipe lists it (`World.FuelOf`).
+- The fuel slot holds one kind at a time. `World.FuelOf` identifies compatible stock for the current recipe.
 - `World.FuelFits` takes what the station's recipe burns, or with no recipe what any of its recipes burns.
 - `World.BatchCost` lists materials only.
 - Haulers keep the burner topped up with what it holds, fill an empty one with the first listed fuel storage gives out, and carry a fuel the recipe cannot burn back to storage (`Worker.Fueling`).
@@ -2224,7 +2229,7 @@ The saved stroke and casting travel together in `CastingRun` and the furnace pro
 `CastingReturn` pauses progress while the player or worker walks around the mold. Each trip takes one broken piece to the loading pan.
 The first piece stays on the pan while the operator goes back for the second. An interrupted carry saves the pickup spot in `CastingRun`.
 The operator tips both pieces back into the pot with the same pan used for whole ingots.
-The pour sounds while steel flows. The overflow sounds at the rim. A splash and sizzle accompany the burn at ground level.
+Each ingot clinks when the falling bar reaches the steel inside the pot. The pour sounds while steel flows. The overflow sounds at the rim. A splash and sizzle accompany the burn at ground level.
 
 A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
 A mold with a heavy part emits one world object on the tray in front of the mold, using `HeavyLoad.Of` for its load and dimensions.
@@ -2246,7 +2251,7 @@ A walkable yard or straw bed can reach a work spot if it stays outside the bello
 
 Steel recipes consume iron bars and coal.
 Steel only progresses while the heat is at or above the clear bar (`World.SteelHeat`, shown as 1450 °C through `World.Celsius`).
-A batch below it pauses, keeps burning one coal from its fuel slot per batch length while cold, and resumes when reheated, with no failure.
+A cold batch pauses while the fire burns at the usual rate. It resumes once hot and fueled.
 Once an active crew has the forge hot, it never falls below the bar while they are on duty.
 A manual bellows stroke adds 145 °C for either recipe.
 Space or Pump on a selected furnace routes the player to its bellows when out of reach, then presses once.
@@ -2268,8 +2273,8 @@ A still player within 1 m of `GlassBlowing.BlowStand` counts as the blower, whil
 Once a player is the blower, their window walks them onto the spot after `WorkSpotPull.Delay` without input, with any selection, so the pipe reaches the fire.
 At the rear a player pumps manually or a worker keeps the heat near 1,450 °C.
 No progress is made with either operator missing or outside the working range.
-A cooldown below 1,300 °C does not spend another coal.
-After more than half a second above 1,600 °C, a batch loses the sand and coal it already spent, keeps the pipe and retries with fresh materials when the furnace is ready.
+Cooling below 1,300 °C leaves the fire running at the same rate.
+After more than half a second above 1,600 °C, a batch loses its sand, keeps the pipe and retries with fresh materials when the furnace is ready.
 The server sends the glass blower's id, overheat time and batch result to each view.
 The view uses those values to pose the hands and mouth, set the jar on success or drop the molten glass on failure.
 

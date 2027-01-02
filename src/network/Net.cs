@@ -132,7 +132,7 @@ public partial class Net : Node {
     private int appliedSequence;
     private int torchCancelOrder, torchCanceledThrough;
     private int recipePickOrder;
-    private (int Station, int LastUpdate, bool Blocked)? recipePickReply;
+    private (int Station, int LastUpdate, bool Blocked, bool Fuel)? recipePickReply;
     private Dictionary<int, int> work = new();
     private readonly WorldUpdates updates = new();
     // Reused while a guest merges an update into its copy.
@@ -568,8 +568,10 @@ public partial class Net : Node {
         } finally { answeringWindup = default; }
         if (rejected) RpcId(p.Id, MethodName.RejectWindup, order);
         if (command.Verb == Verb.PickRecipe) {
-            bool blocked = World.Find(command.Target) is Thing station && World.PickRecipeBlocked(station, command.Item);
-            RpcId(p.Id, MethodName.ConfirmRecipePick, order, command.Target, sequence, blocked);
+            var station = World.Find(command.Target);
+            bool blocked = station != null && World.PickRecipeBlocked(station, command.Item);
+            bool fuel = blocked && World.FuelBlocksPick(station!, World.Data.Recipes[command.Item]);
+            RpcId(p.Id, MethodName.ConfirmRecipePick, order, command.Target, sequence, blocked, fuel);
         }
         // Only moving items by hand sounds like them: not what placing things spends, or picking them up off the ground gives.
         bool placing = (Verb)verb is Verb.Build or Verb.PlaceCrate or Verb.PickUp or Verb.PickUpCrate or Verb.PlaceBarrel or Verb.PickUpBarrel or Verb.PlaceLantern or Verb.PickUpLantern or Verb.PlaceCharge or Verb.PickUpCharge;
@@ -584,9 +586,9 @@ public partial class Net : Node {
 
     /// <summary>Releases the guest's recipe pick once its world shows an update made after the server handled that click.</summary>
     [Rpc(TransferMode = MultiplayerPeer.TransferModeEnum.Reliable)]
-    private void ConfirmRecipePick(int order, int station, int lastUpdate, bool blocked) {
+    private void ConfirmRecipePick(int order, int station, int lastUpdate, bool blocked, bool fuel) {
         if (!welcomed || order != recipePickOrder) return;
-        recipePickReply = (station, lastUpdate, blocked);
+        recipePickReply = (station, lastUpdate, blocked, fuel);
         FinishRecipePick();
     }
 
@@ -594,7 +596,7 @@ public partial class Net : Node {
         if (recipePickReply is not { } reply || appliedSequence <= reply.LastUpdate) return;
         recipePickReply = null;
         World.PendingRecipePick = null;
-        if (reply.Blocked) World.RecipePickRefused?.Invoke(reply.Station);
+        if (reply.Blocked) World.RecipePickRefused?.Invoke(reply.Station, reply.Fuel);
     }
 
     /// <summary>The item a backpack changed by most, whose sound an action gets when it made none of its own; null when it did not change.</summary>

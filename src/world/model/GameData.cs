@@ -92,7 +92,7 @@ public sealed class RecipeDef {
     /// the first of <see cref="Inputs"/> has to show first.
     /// </summary>
     public bool Hidden { get; set; }
-    /// <summary>The fuels a batch can burn, one unit per batch from the station's fuel slot, in the order workers look for them; empty for a recipe that burns none.</summary>
+    /// <summary>The fuels the recipe accepts, in the order workers look for them.</summary>
     public List<string> Fuels { get; set; } = new();
     public bool Burns => Fuels.Count > 0;
     /// <summary>Made by beating fibres and twisting them by hand: whoever works it strikes blows and twists in turn.</summary>
@@ -351,7 +351,7 @@ public sealed partial class GameData {
                 throw new InvalidOperationException($"Invalid byproduct for {recipe.Key}: {extra.Item}.");
             foreach (var input in recipe.Value.Inputs)
                 if (!Items.ContainsKey(input.Key) || input.Value <= 0) throw new InvalidOperationException($"Invalid input for {recipe.Key}: {input.Key}.");
-            if (recipe.Value.Fuels.Any(fuel => !Items.ContainsKey(fuel)) || recipe.Value.Burns && recipe.Value.Station == null)
+            if (recipe.Value.Fuels.Any(fuel => !Items.ContainsKey(fuel) || StationFuel.Seconds(fuel) == 0) || recipe.Value.Burns && recipe.Value.Station == null)
                 throw new InvalidOperationException($"Invalid fuel for {recipe.Key}.");
         }
         if (!ShotgunParts.ValidRecipe(Recipes[Shotguns.Item])) throw new InvalidOperationException("Every ingredient of the makeshift shotgun needs loose parts.");

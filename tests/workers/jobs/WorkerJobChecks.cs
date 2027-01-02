@@ -62,7 +62,7 @@ public static class WorkerJobChecks {
         world.SetDuty(pumper, berries, JobKind.Gather, true);
         Work(world, 60, () => chest.Inventory["berries"] > 0);
         Require(chest.Inventory["berries"] > 0 && forge.Heat == 0, $"with nothing to smelt a bellows worker should pick berries, their next job: heat {forge.Heat}");
-        forge.Inventory.Add("iron_bar", 2); forge.Inventory.Add("coal", 2); forge.Burner!.Add("coal", 1);
+        forge.Inventory.Add("iron_bar", 2); forge.Inventory.Add("coal", 2); forge.Burner!.Add("coal", 2);
         Work(world, 120, () => forge.Inventory["steel_bar"] > 0);
         Require(forge.Inventory["steel_bar"] == 2, "a bellows worker should pump again once the furnace holds a batch, until the steel is made");
         float berriesBefore = chest.Inventory["berries"];

@@ -33,7 +33,7 @@ internal static class GlassJarChecks {
         Give(world, "steel_pipe", 2);
         world.Player = furnace.ToWorld(GlassBlowing.BlowStand);
         TickGlassAt(world, furnace, 80, 8);
-        Require(furnace.Inventory[Beach.Sand] == 5 && furnace.Burner?["coal"] == 1 && !furnace.Processing,
+        Require(furnace.Inventory[Beach.Sand] == 5 && furnace.Burner?.Count == 0 && furnace.BurningFuel == "coal" && !furnace.Processing,
             "Neither worker heat nor a carried pipe should let a glass batch start without the slotted pipe.");
         Require(world.SlotBlock(furnace, "stone") == "The glass blowing pipe slot takes a steel pipe.",
             "The refusal should name the slot and the item it accepts.");
@@ -108,7 +108,7 @@ internal static class GlassJarChecks {
         world.Player = bed.Pos;
         world.Sleep.Start(bed);
         TickGlassAt(world, furnace, 80, 4);
-        Require(world.Sleep.SleepingAt == bed.Id && !furnace.Processing && furnace.Burner?["coal"] == 1,
+        Require(world.Sleep.SleepingAt == bed.Id && !furnace.Processing && furnace.Burner?.Count == 0 && furnace.BurningFuel == "coal",
             "A player asleep by the hot furnace must not start a glass batch with a hired blower.");
         world.Sleep.Wake();
         TickGlassAt(world, furnace, 80, 4);
@@ -144,7 +144,7 @@ internal static class GlassJarChecks {
         var worker = HireAtGlassFurnace(world, furnace, JobKind.Bellows);
         world.SetDuty(worker, furnace, JobKind.BlowGlass, true);
         TickGlassAt(world, furnace, 80, 40);
-        Require(!furnace.Processing && furnace.Inventory[Beach.Sand] == 5 && furnace.Burner?["coal"] == 1,
+        Require(!furnace.Processing && furnace.Inventory[Beach.Sand] == 5 && furnace.Burner?.Count == 0 && furnace.BurningFuel == "coal",
             "Assigning both jobs to one worker cannot substitute for two people at opposite ends.");
     }
 
@@ -228,8 +228,8 @@ internal static class GlassJarChecks {
         Require(furnace.Processing && furnace.Inventory[GlassBlowing.Item] == 0,
             "The backup batch should start from scratch, not pick up the melted batch's progress.");
         TickGlassAt(world, furnace, 80, 2);
-        Require(furnace.Inventory[GlassBlowing.Item] == 1 && furnace.Burner?["coal"] == 0 && furnace.Inventory[Beach.Sand] == 0,
-            "The next five sand and one coal should make one jar without another recipe order.");
+        Require(furnace.Inventory[GlassBlowing.Item] == 1 && furnace.Burner?["coal"] == 1 && furnace.Inventory[Beach.Sand] == 0,
+            "The second batch should finish on the same coal without another recipe order.");
     }
 
     private static void CheckGlassWorkSurvivesSaveAndLoad(GameData data) {

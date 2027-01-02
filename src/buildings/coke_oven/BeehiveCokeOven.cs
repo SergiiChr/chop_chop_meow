@@ -199,7 +199,7 @@ internal sealed class BeehiveCokeOven(World world) {
     /// <summary>Tips one load in. A worker who slips loses the load and never makes Coke.</summary>
     private bool Pour(Thing oven, Worker? worker) {
         bool falls = worker is { Tier: not WorkerTier.Skilled } && Falls(oven.Id, oven.BatchNumber);
-        world.StartStationBatch(oven, world.Data.Recipes[Coke], wasBurning: false);
+        world.StartStationBatch(oven);
         if (falls && worker != null) {
             oven.CokeOvenLoading = null;
             World.EndStationBatch(oven);

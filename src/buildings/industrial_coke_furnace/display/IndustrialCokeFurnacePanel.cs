@@ -22,8 +22,7 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
 
         var craft = CraftButton.Create(live);
         live.Watch(() => panel.Player.HoldingTap(thing) ? null : world.CokeFurnace.Status(thing), status => {
-            if (status == null) { craft.TooltipText = ""; craft.Popup = null; }
-            else TooltipTemplate.Set(craft, "Craft", status, shortcuts: [new("Hold", "Cast"), TooltipTemplate.Shortcut.Note("Release in green.")]);
+            if (status == null) { craft.TooltipText = ""; craft.Popup = null; } else TooltipTemplate.Set(craft, "Craft", status, shortcuts: [new("Hold", "Cast"), TooltipTemplate.Shortcut.Note("Release in green.")]);
         });
         craft.ButtonDown += () => {
             if (PatternId(thing) == mold) panel.Player.HoldTap(true, craft);
@@ -33,7 +32,7 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         var output = pattern.HeavyPart != null ? BeamPreview(mold)
             : stationSlots.Slot(thing.Inventory, mold, false, 64, controls: StationSlots.SlotHint);
         var waste = stationSlots.Slot(thing.Inventory, Waste, false, 44, controls: StationSlots.SlotHint);
-        var fuel = new FuelRow("line_flame", Style.Ember, Input(BeehiveCokeOven.Coke, Style.SlotFuel), FuelRow.BurnTime(live, CokeTime, () => thing.CokeSeconds));
+        var fuel = new FuelRow("line_flame", Style.Ember, Input(BeehiveCokeOven.Coke, Style.SlotFuel), FuelRow.BurnTime(live, () => CokeTime, () => thing.CokeSeconds));
         work = new ProcessRow(live, [SteelInput(pattern.SteelBars)], $"Melt {MeltTime} s",
             () => thing.MeltSeconds / MeltTime, fuel, StationSlots.Labelled(output, "×1"), [waste], craft: craft);
         AddChild(work);
