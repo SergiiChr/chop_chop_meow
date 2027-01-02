@@ -135,7 +135,7 @@ internal sealed class ChainCost {
     /// <summary>Units of each gathered good, and liters of water, one worker brings in a day.</summary>
     public Dictionary<string, float> Gathered { get; }
     /// <summary>The farm plot's crop, whose work and growing time come from <see cref="FarmDef"/>.</summary>
-    private string Crop => data.Farm.Yield.Keys.First();
+    private CropDef Wheat => data.Farm.Crops[FarmCrop.Wheat];
 
     public ChainCost(GameData data) {
         this.data = data; world = new World(data, false);
@@ -156,12 +156,12 @@ internal sealed class ChainCost {
     public float CrateWorkerDays(string item) => data.CrateCapacity * WorkerDays(item) + WorkerDays("crate") + 1 / Packed(item);
 
     /// <summary>Whether every step of a good's chain is gathered by a hire, made at a station or grown on a farm plot.</summary>
-    public bool Measurable(string item) => Gathered.ContainsKey(item) || item == Crop || data.RecipeIdOf(item) is string key && EconomySteps.BatchCost(world, key).Keys.All(Measurable);
+    public bool Measurable(string item) => Gathered.ContainsKey(item) || item == Wheat.Item || data.RecipeIdOf(item) is string key && EconomySteps.BatchCost(world, key).Keys.All(Measurable);
 
     /// <summary>Worker-days per unit: a hire's day over what it gathers, a harvest's work over its crop, or a batch's materials plus one over the station's daily output.</summary>
     public float WorkerDays(string item) {
         if (Gathered.TryGetValue(item, out float perDay)) return 1 / perDay;
-        if (item == Crop) return data.Farm.HarvestWorkdays / data.Farm.Yield[Crop];
+        if (item == Wheat.Item) return data.Farm.HarvestWorkdays / Wheat.Yield[Wheat.Item];
         string key = data.RecipeIdOf(item)!;
         return EconomySteps.BatchCost(world, key).Sum(p => WorkerDays(p.Key) * p.Value) / data.Recipes[key].Amount + 1 / Made(key);
     }
@@ -169,13 +169,13 @@ internal sealed class ChainCost {
     /// <summary>Coins spent per unit buying from Town what a harvest uses up, such as fertilizer; seeds a harvest gives back more of cost nothing.</summary>
     public float Coins(string item) {
         if (Gathered.ContainsKey(item)) return 0;
-        if (item == Crop)
-            return data.Farm.Sow.Sum(p => Math.Max(0, p.Value - data.Farm.Yield.GetValueOrDefault(p.Key)) * world.LotPrice(p.Key) / (float)world.Lot(p.Key)) / data.Farm.Yield[Crop];
+        if (item == Wheat.Item)
+            return Wheat.Sow.Sum(p => Math.Max(0, p.Value - Wheat.Yield.GetValueOrDefault(p.Key)) * world.LotPrice(p.Key) / (float)world.Lot(p.Key)) / Wheat.Yield[Wheat.Item];
         string key = data.RecipeIdOf(item)!;
         return EconomySteps.BatchCost(world, key).Sum(p => Coins(p.Key) * p.Value) / data.Recipes[key].Amount;
     }
 
     /// <summary>Days a good's chain waits on a crop growing.</summary>
     public float WaitDays(string item) =>
-        Gathered.ContainsKey(item) ? 0 : item == Crop ? data.Farm.GrowDays : EconomySteps.BatchCost(world, data.RecipeIdOf(item)!).Keys.Max(WaitDays);
+        Gathered.ContainsKey(item) ? 0 : item == Wheat.Item ? data.Farm.GrowDays : EconomySteps.BatchCost(world, data.RecipeIdOf(item)!).Keys.Max(WaitDays);
 }

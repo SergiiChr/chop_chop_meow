@@ -19,7 +19,7 @@ internal sealed class IndustrialCokeFurnace(World world) {
     internal const float HeatTime = 14, MeltTime = 2, CokeTime = 60, PourSeconds = 4.8f;
     internal const float OpenTap = .13f, GreenStart = .47f, GreenEnd = .59f;
     internal const float RefillSeconds = 2.6f, FirstBar = .414f, SlideOut = .385f;
-    private const float TipSeconds = 1.9f;
+    internal const float TipSeconds = 1.9f;
     // Leave the lifting path along the mold clear, including the beam's rear flange.
     private static readonly Vector2 SolidCenter = new(0, -.214f), BodyHalfSize = new(1.015f, 1.046f);
     private const float BurnRadius = 1.18f, RefillDamage = 18, SpillDamage = 28;

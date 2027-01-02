@@ -9,9 +9,23 @@ public partial class Game {
     private async Task RunFarmUIChecks() {
         var restoreWeather = UseDryWeather(Hosted);
         try { await TestClean(CheckFarmPageSaysWhenTheWheatRipensAndOnlyThenHarvest); } finally { restoreWeather(); }
+        await TestClean(CheckChoosingCottonChangesThePlotSlots);
         await TestClean(CheckFarmPageShowsDamageFromTheServer);
         await TestClean(CheckDamagedFarmShowsStockThatBlocksCleanup);
         await TestClean(CheckFarmPageShowsSoakedSoilAndTurnsTheValve);
+    }
+
+    private async Task CheckChoosingCottonChangesThePlotSlots() {
+        var farm = Hosted.Add(ThingKind.Farm, world.Player + new Vector2(-3, 3));
+        await Until(() => view.PropOf(farm.Id) is { Shown: true }, "the fallow plot appearing", 2);
+        await Click(view.Screen(farm.Pos + new Vector2(2.5f, 2.5f), .03f));
+        await Click("crop_cotton");
+        await Until(() => OnPage("input_cotton_seeds")?.IsVisibleInTree() == true && OnPage("output_cotton")?.IsVisibleInTree() == true
+            && OnPage("output_cotton_seeds")?.IsVisibleInTree() == true && OnPage("input_wheat_seeds") == null, "cotton replacing wheat on the plot", 3);
+        await Click("crop_wheat");
+        await Until(() => OnPage("input_wheat_seeds")?.IsVisibleInTree() == true, "choosing wheat again", 3);
+        await CloseWithEsc();
+        RemoveThings(Hosted, t => t == farm);
     }
 
     private async Task CheckFarmPageShowsDamageFromTheServer() {

@@ -142,6 +142,8 @@ public static class SimulationChecks {
         PileChecks.Run(data);
         DebugChestChecks.Run(data);
         FarmChecks.Run(data);
+        CottonChecks.Run(data);
+        InsulatedPipeChecks.Run(data);
         TradeChecks.Run(data);
         GoalChecks.Run(data);
         TorchChecks.Run(data);

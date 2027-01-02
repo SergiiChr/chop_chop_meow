@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using ChopChopMeow;
+using Godot;
 using static Checks;
 using static MineOreSteps;
 using static MineSteelSupportSteps;
@@ -9,6 +10,7 @@ using static WorldSteps;
 
 internal static class MineSupportChecks {
     public static void Run(GameData data) {
+        Test(CheckBothSteelSupportHammersStrikeTheirPins);
         Test(CheckWorkersFetchSupportsAndStopAtTheSteelGoal, data);
         Test(CheckThePlayerCanBuildOneTimberSupportAtAnOpenSupportPoint, data);
         Test(CheckTheTimberSupportPlanRespectsTheTimberLimit, data);
@@ -22,6 +24,38 @@ internal static class MineSupportChecks {
         Test(CheckTimberAndUnsupportedSectionsReportTheirOwnRisk, data);
         Test(CheckWorkersInsideEitherUnsafeSettingEarnDoubleAtDawn, data);
         Test(CheckAnUnpaidUnsafeWageBecomesTheFullStrikeDebt, data);
+    }
+
+    private static void CheckBothSteelSupportHammersStrikeTheirPins() {
+        var passage = new MinePassage(Cliff.Of(ThingKind.Iron), 20);
+        foreach (var skin in new[] { ActorSkin.Player, ActorSkin.Worker }) {
+            var rig = new ActorRig(skin);
+            var state = new ActorState();
+            try {
+                for (int side = -1; side <= 1; side += 2) {
+                    int blows = 0;
+                    bool raised = false;
+                    for (int frame = 120; frame < 180; frame++) {
+                        var fit = new SteelSupportFitting(passage, 20, frame / 60f);
+                        var at = fit.Stand(side);
+                        var yaw = ActorAnimation.Yaw(fit.Post(side) - at, 0);
+                        rig.Root.Transform = new(new Basis(Vector3.Up, yaw), WorldView.To3(at));
+                        SteelSupportFrame.Fit(rig, state, fit, side, 2.1f, 0);
+                        if (rig.ToolShown != "steel_hammer") continue;
+                        var face = rig.Root.Transform * rig.Holds(ActorRig.HammerFace);
+                        var pin = SteelSupportFrame.PinAt(fit, side);
+                        Require((face - pin).Dot(WorldView.To3(passage.Inward)) < .015f,
+                            $"The {skin} hammer passed through the pin at frame {frame}, side {side}.");
+                        if (face.DistanceTo(pin) > .3f) raised = true;
+                        if (raised && face.DistanceTo(pin) < .015f) {
+                            blows++;
+                            raised = false;
+                        }
+                    }
+                    Require(blows == 2, $"The {skin} hammer must make two contacts on side {side}, saw {blows}.");
+                }
+            } finally { rig.Root.Free(); }
+        }
     }
 
     private static void CheckTheTimberSupportPlanRespectsTheTimberLimit(GameData data) {
@@ -222,11 +256,30 @@ internal static class MineSupportChecks {
         world.Construction.Build(ThingKind.SteelSupport, aim);
         Require(world.Me.HeavyCarryId == beam.Id && worker.HeavyCarryId == beam.Id && !MineSupports.HasSteel(mine, 20),
             "placing the plan must claim that beam for the player and one worker before fitting");
-        Work(world, 90, () => world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed);
-        Require(mine.MineSteelSupports == 8 && world.Find(beam.Id) == null && world.Me.HeavyCarryId == 0,
+        int strikes = 0;
+        world.Sound += (cue, at) => {
+            if (cue == "anvil_work" && passage.Depth(at) > 19) strikes++;
+        };
+        Work(world, 90, () => strikes > 0);
+        Require(beam.HeavyCarried && beam.Progress > 0 && !MineSupports.HasSteel(mine, 20) &&
+            passage.Depth(world.Player) > 19 && passage.Depth(worker.Pos) > 19 && passage.Across(world.Player) * passage.Across(worker.Pos) < 0,
+            "the player and helper must stand at opposite posts and hammer them before the beam is spent");
+        string interrupted = world.Serialize();
+        Work(world, 2, () => world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed);
+        Require(strikes == 4 && mine.MineSteelSupports == 8 && world.Find(beam.Id) == null && world.Me.HeavyCarryId == 0,
             "the player and helper must seat the beam and finish the goal");
         ExcavateLayer(world, mine);
         Require(MinePassage.Length(mine) == 20.25f, "the player can dig safely past the new steel support");
+
+        world.Deserialize(interrupted);
+        mine = world.Find(mine.Id)!;
+        beam = world.Find(beam.Id)!;
+        Require(beam.Progress == 0 && !beam.HeavyCarried && mine.MineFittingBeam == 0 && !MineSupports.HasSteel(mine, 20),
+            "reloading during hammering must leave the original beam loose and both posts unfinished");
+        world.Construction.Build(ThingKind.SteelSupport, aim);
+        Work(world, 30, () => MineSupports.HasSteel(mine, 20));
+        Require(MineSupports.HasSteel(mine, 20) && world.Find(beam.Id) == null,
+            "the player and helper must be able to pick up that beam and complete the interrupted support");
     }
 
     private static void CheckBuildingPlansKeepMineSupplyClearBeforeTheTimberLimit(GameData data) {

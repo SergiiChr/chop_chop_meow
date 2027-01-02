@@ -6,6 +6,7 @@ namespace ChopChopMeow;
 
 /// <summary>Steel pipe tiles in their own layer under the ground, buildings and paths.</summary>
 public sealed class SteelPipes(World world) {
+    internal static bool IsPlan(ThingKind? kind) => kind is ThingKind.SteelPiping or ThingKind.InsulatedPipe;
     public const double Capacity = 1;
     private const float RepairSeconds = 6;
     internal const float DigSeconds = 1.5f, BackfillSeconds = 1.5f;
@@ -48,6 +49,19 @@ public sealed class SteelPipes(World world) {
     /// <summary>The map indices of all tiles with steel pipes.</summary>
     public Dictionary<int, PipeTile>.KeyCollection Tiles => world.S.SteelPipes.Keys;
 
+    private int countedRevision = -1, insulatedCount;
+
+    /// <summary>The Goal Log counts protected sections again only when the network changes.</summary>
+    public int InsulatedCount {
+        get {
+            if (countedRevision == Revision) return insulatedCount;
+            countedRevision = Revision;
+            insulatedCount = 0;
+            foreach (var pipe in world.S.SteelPipes.Values) if (pipe.Insulated) insulatedCount++;
+            return insulatedCount;
+        }
+    }
+
     /// <summary>Whether a pipe is already laid on this tile.</summary>
     public bool Laid(Vector2I tile) => Terrain.OnMap(tile) && world.S.SteelPipes.ContainsKey(Terrain.TileIndex(tile));
 
@@ -56,6 +70,9 @@ public sealed class SteelPipes(World world) {
 
     /// <summary>Whether a pipe on this tile is insulated.</summary>
     public bool Insulated(Vector2I tile) => PipeAt(tile) is { Insulated: true };
+
+    /// <summary>The item or plan that supplies the name and icon for a laid section.</summary>
+    internal string SectionId(int index) => Insulated(Tile(index)) ? ThingKind.InsulatedPipe.Id() : "steel_pipe";
 
     /// <summary>Whether a pipe on this tile has burst and needs repair.</summary>
     public bool Broken(Vector2I tile) => Terrain.OnMap(tile) && Broken(Terrain.TileIndex(tile));
@@ -112,20 +129,24 @@ public sealed class SteelPipes(World world) {
     /// <summary>Where neighboring pipes meet this tile, even when a burst has stopped flow between them.</summary>
     internal int LaidConnectionMask(Vector2I tile, int ports) => MatchingPorts(tile, ports, intactOnly: false);
 
-    private int MatchingPorts(Vector2I tile, int ports, bool intactOnly) {
+    /// <summary>Matching ends where an insulated section shares its wrapping with the next one.</summary>
+    internal int InsulatedLinks(Vector2I tile, int ports) => MatchingPorts(tile, ports, intactOnly: false, insulatedOnly: true);
+
+    private int MatchingPorts(Vector2I tile, int ports, bool intactOnly, bool insulatedOnly = false) {
         if (!Terrain.OnMap(tile)) return 0;
         int links = 0;
         foreach (var (offset, port, opposite) in Sides) {
             var next = tile + offset;
             if ((ports & port) == 0 || PipeAt(next) is not PipeTile other || intactOnly && Broken(Terrain.TileIndex(next))) continue;
+            if (insulatedOnly && !other.Insulated) continue;
             if ((PortMask(other.Rotation, other.Shape) & opposite) != 0) links |= port;
         }
         return links;
     }
 
     /// <summary>Lays a pipe under a tile that construction has accepted.</summary>
-    internal void Lay(Vector2I tile, float rotation, PipeShape shape) {
-        world.S.SteelPipes.Add(Terrain.TileIndex(tile), new(rotation, shape));
+    internal void Lay(Vector2I tile, float rotation, PipeShape shape, bool insulated = false) {
+        world.S.SteelPipes.Add(Terrain.TileIndex(tile), new(rotation, shape) { Insulated = insulated });
         revision++;
     }
 
@@ -174,13 +195,14 @@ public sealed class SteelPipes(World world) {
         }
         var access = CabinRepairAccess(at);
         var stand = access?.Stand ?? ExcavationStand(worker, at);
-        if (!world.Repairs.WorkAt(worker, stand ?? at, stand.HasValue ? AccessReach : World.WalkReach, "steel pipe", work, dt, exact: stand.HasValue)) return false;
+        string name = world.Lower(world.Data.Name(SectionId(index)));
+        if (!world.Repairs.WorkAt(worker, stand ?? at, stand.HasValue ? AccessReach : World.WalkReach, name, work, dt, exact: stand.HasValue)) return false;
         if (worker.WorkState == WorkerWorkState.Repairing && work.Needed) {
             worker.RepairPipeIndex = index;
             worker.Status = StageOf(index) switch {
-                RepairStage.Digging => "Digging up steel pipe",
+                RepairStage.Digging => world.Phrase("Digging up ", name),
                 RepairStage.Backfilling => "Filling the repair hole",
-                _ => "Repairing steel pipe"
+                _ => worker.Status
             };
         }
         if (!work.Needed) {

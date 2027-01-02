@@ -77,8 +77,8 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/buildings/display/BenchShape.cs` — the Crafting bench's split-timber top with bark edges, trimmed legs and wooden pegs. The vise and slotted tools sit on its hewn face.
 - `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
 - `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
-  A steel support seats the cast 3.2 m I-beam across the roof, with its ends in the side walls.
-  The Timber support plan icon and snapped preview use the same frame.
+  A steel support seats the cast 3.2 m I-beam across the roof on two flanged posts with footplates and driven pins.
+  Each support uses the same frame for its plan icon, snapped preview and installed model.
   Wood in Supply uses the mine’s existing pile of logs beside the entrance. Steel beams are set down in front of the portal.
   The first rolling stones knock down the miners. The closest support buckles as the roof falls toward the portal.
   `MineShape.Rubble` supplies four 20-triangle fragments for the broken roof. Their rock grain turns with them.
@@ -185,7 +185,8 @@ Models are assembled from code-built or baked Godot meshes.
   - Built in code: the acorn with its brown cap, wood parts (a handle with a knob, a grip and two pegs), steel parts (an axe head, a sledge head and a
     six-sided collar, none with a handle), steel and tin sheets (three in a loose stack, the top one with its near
     corner bent up), the open tin can with its ribs and bent-up lid, the two sealed cans with their paper labels, the tied sheaves of grass and wheat, the flour sack tied with a
-    ribbon, the open sacks of fertilizer and wheat seeds, dough on a floured board, and coins.
+    ribbon, the open sacks of fertilizer, wheat seeds and cotton seeds, cotton bolls, folded cloth, rolled pipe insulation, dough on a floured board, and coins.
+    The cotton boll has four tufts in a split dry husk. The icon adds a clipped stem, ribs on the husk and smaller tufts.
   - The open glass jar shares its translucent material across the icon, heap and glassblowing pose.
     The heap uses a lighter mesh with the same proportions and open rim.
     The mesh comes from NVIDIA SimReady via Patch. See [glass jar credits](models/glass_jar/README.md)
@@ -312,10 +313,13 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `GravelPathShape` (`src/paths/display/GravelPathShape.cs`) — one gravel path tile on its own, a flat round pad as wide
   as a path in the gravel photoscan, for the plan's icon and its ghost while placing. Laid tiles are drawn by the
   ground, joined to their neighbours ([DESIGN](../docs/DESIGN.md#gravel-paths)).
-- `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants and ripe wheat. Leaves are tapered and two-sided, stems are triangular and grain heads are shaped. A plot uses one crop mesh for its current stage.
+- `FarmShape` — caches the farm's ten shaped soil rows and three seeded variants of sprouts, green plants, ripe wheat and cotton with white bolls. Wheat has tapered leaves, triangular stems and shaped grain heads. A plot uses one crop mesh for its current stage.
   Dead crops have short, wilted leaves. Spoiled wheat droops with dark heads.
   Uprooted crops lie sideways on churned soil. A separate trail of split hoofprints follows the boar's approach and remains through the next morning.
   `FarmSoil` darkens irregular patches on the pad or rows as the plot fills with water, retaining the soil scan.
+- `CottonShape` builds sixteen branched plants on the soil ridges. On ripe plants, each branch and the crown carry an open boll.
+  The four quarters of [cotton.svg](models/cotton.svg) supply a veined leaf, a leafy twig, a white tuft and a pointed husk.
+  The leaves fold along their midribs and four cupped tufts form each boll.
 - `MineShape` builds a portal frame, a tapered entrance, the recessed rock walls and floor, and the fractured rock face.
   Interlocking boulders and smaller stones jut out from the working face.
   The mine uses the cave rock scan and an uneven rim. `MinePassageView` reveals rock in place as the face advances.
@@ -323,7 +327,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `MineRockShape` — a continuous single-mesh outcrop at the cave mouth. Its rear is embedded beneath the mountain triangles sampled by `MountainShape`. The middle cliff columns are removed, and the mountain triangles are clipped around the tunnel to leave its interior clear.
 - `CrateShape` — shared hollow shipping-crate body and lid meshes: chamfered slats with real gaps, end handholds, fitted corner battens, nail heads, floor planks and two low runners. Each crate has its own rear lid hinge and lifting body transform.
 - `SignpostShape` — the market post's shared fitted signboard, mounted blackboard, pallet, rounded sheet-metal mailbox and separate order flag. Two decorative storage crates reuse `CrateShape`. The chalkboard uses a static generic price label, without live market values. The mailbox flag animates with the order state. The picking volume covers the board and storage.
-- `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost.
+- `SteelPipeShape` — a slim hollow steel tube, shared by the item and plan icons and the placement ghost. Thick turns of cloth cover connected insulated sections through bends and branches. Two raised Nettle rope ties secure each end of the wrap.
   Straight, tee, cross and elbow pieces meet side to side at the tile edge, with matching walls and bore.
   Storage piles show lighter tubes in stacked rows. [Plumbing design reference](../docs/art/plumbing-reference.webp).
 - `PipeExcavations` — the uneven cut through the turf above a burst pipe. The banks and loose clods beside the opening use the farm's soil scan.
@@ -513,7 +517,7 @@ The ends overlap in a crossfade so the flow can continue through the loop.
 At the mold rim, `steel_overflow` uses a shorter, heavier surge from separate parts of those sounds.
 At ground impact, `steel_splash` layers two heavy clay splats with smaller blobs and lets the sizzle die away last.
 
-The anvil and weapon station play three `anvil_work` variants.
+The anvil, weapon station and steel support pins use three `anvil_work` variants.
 The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
 Each is mixed to mono, softened in the ringing frequencies, faded out over its decay and matched in loudness.
 The supplied metal strikes play as `flint_strike` when lighting a torch or fuse.

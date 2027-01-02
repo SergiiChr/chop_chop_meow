@@ -50,7 +50,7 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Tunnel) return p.DistanceSquaredTo(TunnelProject.Marker) <= 1.5f * 1.5f ? TunnelProject.Marker : p;
         if (kind == ThingKind.Mine) return Mines.Snap(p);
         if (kind == ThingKind.Pier) return PierSite.Snap(p);
-        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping) return Terrain.TileAt(p);
+        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping or ThingKind.InsulatedPipe) return Terrain.TileAt(p);
         if (!IsZone(kind) || world.Nearest(Zones, p) is not Thing near) return p;
         float half = World.Footprint(kind), other = World.Footprint(near.Kind);
         float touch = half + other;
@@ -98,12 +98,16 @@ public sealed class Construction(World world) {
         if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
         if (!below && !portable && !digging && LandBlocks(kind, p, rotation)) return LandClaims.OutsideOwnedLand;
         if (!below && OverlapsGeologistTent(kind, p, rotation)) return "Leave the geologist's tent clear.";
-        if (kind == ThingKind.SteelPiping) {
+        if (SteelPipes.IsPlan(kind)) {
             if (!Enum.IsDefined(pipeShape)) return "Choose a pipe shape.";
             var tile = Terrain.TileAt(p);
             if (!Terrain.OnMap(tile)) return "Choose a tile on the map.";
             if (TooFar(tile) is string pipeFar) return pipeFar;
-            if (world.SteelPipes.Laid(tile)) return "A steel pipe is already laid here.";
+            if (world.SteelPipes.Laid(tile)) {
+                if (kind != ThingKind.InsulatedPipe) return "A steel pipe is already laid here.";
+                if (world.SteelPipes.Insulated(tile)) return "This pipe is already insulated.";
+                return world.S.Backpack.Has(world.Data.PipeUpgrade) ? null : "Missing pipe insulation in your backpack.";
+            }
             if (world.PipesWouldMix(tile, world.SteelPipes.PreviewMask(tile, rotation, pipeShape)))
                 return "Different liquids cannot share connected pipes.";
             return Unaffordable(kind);
@@ -215,7 +219,7 @@ public sealed class Construction(World world) {
             return !world.LandClaims.OwnsFootprint(WorkshopSite.OnMap(at, rotation, WorkshopSite.Floor))
                 || !world.LandClaims.OwnsFootprint(WorkshopSite.OnMap(at, rotation, WorkshopSite.Apron));
         var half = kind switch {
-            ThingKind.GravelPath or ThingKind.SteelPiping => Vector2.One * .5f,
+            ThingKind.GravelPath or ThingKind.SteelPiping or ThingKind.InsulatedPipe => Vector2.One * .5f,
             ThingKind.StrawBed => new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength).Rotated(rotation).Abs(),
             _ => Vector2.One * World.Footprint(kind),
         };
@@ -283,7 +287,7 @@ public sealed class Construction(World world) {
             var bed = new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength);
             return WorkshopSite.OnMap(at, rotation, new Rect2(-bed, bed * 2)).Intersects(area);
         }
-        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping || IsZone(kind)) {
+        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping or ThingKind.InsulatedPipe || IsZone(kind)) {
             float extent = IsZone(kind) ? World.Footprint(kind) : .5f;
             return new Rect2(at - Vector2.One * extent, Vector2.One * (extent * 2)).Intersects(area);
         }
@@ -466,10 +470,17 @@ public sealed class Construction(World world) {
             }
             return null;
         }
-        world.S.Backpack.Spend(world.Data.Buildings[kind].Cost);
+        bool upgrade = kind == ThingKind.InsulatedPipe && world.SteelPipes.Laid(Terrain.TileAt(p));
+        world.S.Backpack.Spend(upgrade ? world.Data.PipeUpgrade : world.Data.Buildings[kind].Cost);
         world.S.Milestones.Add(kind.Id());
         if (kind == ThingKind.GravelPath) { world.GravelPaths.Lay(Terrain.TileAt(p)); world.Play("place_building", p); return null; }
-        if (kind == ThingKind.SteelPiping) { world.SteelPipes.Lay(Terrain.TileAt(p), rotation, pipeShape); world.Play("place_building", p); return null; }
+        if (SteelPipes.IsPlan(kind)) {
+            var tile = Terrain.TileAt(p);
+            if (upgrade) world.SteelPipes.Insulate(tile);
+            else world.SteelPipes.Lay(tile, rotation, pipeShape, kind == ThingKind.InsulatedPipe);
+            world.Play("place_building", p);
+            return null;
+        }
         var t = world.Add(kind, p, rotation: rotation); world.Settle(t); world.Play("place_building", p);
         if (kind == ThingKind.MountainStairs) {
             world.MountainStairs.SetStart(t);

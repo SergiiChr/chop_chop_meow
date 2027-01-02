@@ -190,14 +190,21 @@ public sealed class MineDef {
     public float Seconds { get; set; } = 2;
     public int Workers { get; set; } = 3;
 }
-/// <summary>A farm plot's season: what sows it, how long the wheat grows and how much work its harvest takes.</summary>
+/// <summary>Planting stock and one harvest of the crop selected on a plot.</summary>
+public sealed class CropDef(string item, string seeds) {
+    public string Item { get; } = item;
+    public string Seeds { get; } = seeds;
+    public Dictionary<string, int> Sow { get; } = new() { [seeds] = 1, ["fertilizer"] = 1 };
+    public Dictionary<string, int> Yield { get; } = new() { [item] = 4, [seeds] = 2, ["grass"] = 1 };
+}
+
+/// <summary>Farm plots share watering and harvest times across crops.</summary>
 public sealed class FarmDef {
-    public Dictionary<string, int> Sow { get; set; } = new();
+    public Dictionary<FarmCrop, CropDef> Crops { get; init; } = new();
     /// <summary>Days of watered growth, with nights included.</summary>
     public float GrowDays { get; set; } = 3;
     /// <summary>Working days of one worker that a harvest takes; several workers share it.</summary>
     public float HarvestWorkdays { get; set; } = 2;
-    public Dictionary<string, int> Yield { get; set; } = new();
 }
 /// <summary>The end goals: a mine on every ore and a week of steady profit.</summary>
 public sealed class GoalsDef {
@@ -377,7 +384,8 @@ public sealed partial class GameData {
                 throw new InvalidOperationException($"Invalid Workshop project: {id}.");
         if (Mine.Materials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Mine.StageWorkdays <= 0 || Mine.Seconds <= 0 || Mine.Workers <= 0 || Goals.DailyProfit <= 0 || Goals.ProfitDays <= 0)
             throw new InvalidOperationException("Invalid mine or goals in GameData.");
-        if (Farm.Sow.Count == 0 || Farm.Yield.Count == 0 || Farm.Sow.Concat(Farm.Yield).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Farm.GrowDays <= 0 || Farm.HarvestWorkdays <= 0)
+        if (Farm.GrowDays <= 0 || Farm.HarvestWorkdays <= 0 || Enum.GetValues<FarmCrop>().Any(c => !Farm.Crops.ContainsKey(c))
+            || Farm.Crops.Values.Any(c => c.Sow.Concat(c.Yield).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0)))
             throw new InvalidOperationException("Invalid farm in GameData.");
         if (Recipes.FirstOrDefault(p => p.Value.Worked && p.Value.Station != ThingKind.Cooktable).Key is string misplaced)
             throw new InvalidOperationException($"{misplaced}: only cooking table recipes choose whether they are worked.");

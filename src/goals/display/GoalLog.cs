@@ -176,6 +176,13 @@ public partial class GoalLog : VBoxContainer {
             progress.Watch(() => Diary.FoundDays(world.Me), days => found.Text = $"{days} of {DiaryDay.All.Length} pages found");
             return;
         }
+        if (goal.Id == GoalId.InsulatePipes) {
+            var count = Style.Text("", 14, Style.Tan, wrap: true);
+            detailBody.AddChild(count);
+            progress.Watch(() => (world.SteelPipes.InsulatedCount, world.SteelPipes.Tiles.Count), pipes =>
+                count.Text = pipes.Count == 0 ? "No pipes laid" : $"{pipes.InsulatedCount} of {pipes.Count} sections insulated");
+            return;
+        }
         if (goal.Id == GoalId.WinterFood) {
             var daysCovered = Style.Text("", 14, Style.Tan, wrap: true);
             detailBody.AddChild(daysCovered);

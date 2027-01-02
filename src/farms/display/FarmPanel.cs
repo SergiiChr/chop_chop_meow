@@ -7,11 +7,15 @@ namespace ChopChopMeow;
 /// A farm plot's growing and harvest controls, or its cleanup controls while damaged.
 /// </summary>
 public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools, subject) {
+    private CropDef Crop => world.Farms.Crop(thing);
     private bool Damaged => Farms.Damaged(thing.FarmStage);
     protected override bool ShowsPlumbing => !Damaged;
 
     protected override void Body() {
-        if (!Damaged) AddChild(GrowthStages());
+        if (!Damaged) {
+            AddChild(CropPicker());
+            AddChild(GrowthStages());
+        }
         AddStatus();
         if (Damaged) AddCleanup();
         else {
@@ -23,11 +27,35 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         ValveRow();
         if (!Damaged) StoreBagGrid(id => world.Holds(thing, id));
         JobButtons();
-        RedrawOnChange(() => Damaged);
+        RedrawOnChange(() => (Damaged, thing.FarmCrop));
+    }
+
+    private HBoxContainer CropPicker() {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        foreach (var (kind, crop) in world.Data.Farm.Crops) {
+            var button = kit.Button(world.Data.Name(crop.Item), () => world.Farms.SetCrop(thing, kind));
+            button.Name = $"crop_{crop.Item}";
+            button.Icon = Icons.Of(crop.Item);
+            button.AddThemeConstantOverride("icon_max_width", 26);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(button);
+            if (thing.FarmCrop == kind) {
+                Style.SkinPill(button, Style.Rise);
+                button.AddThemeColorOverride("font_disabled_color", Style.Rim);
+                button.AddThemeColorOverride("icon_disabled_color", Colors.White);
+                button.Disabled = true;
+                button.TooltipText = "Selected crop";
+            } else live.Watch(() => world.Farms.CropBlock(thing), block => {
+                button.Disabled = block != null;
+                button.TooltipText = block ?? "";
+            });
+        }
+        return row;
     }
 
     private StageTrack GrowthStages() {
-        string?[] looks = { null, "wheat_seeds", "grass", "wheat" };
+        string?[] looks = { null, Crop.Seeds, "grass", Crop.Item };
         string[] names = { "Fallow", "Sown", "Growing", "Ripe" };
         var nodes = new PanelContainer[4];
         for (int i = 0; i < 4; i++) {
@@ -74,7 +102,7 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         stock.AddThemeConstantOverride("separation", 10);
         column.AddChild(stock);
         live.Watch(CleanupBlocked, blocked => stock.Visible = blocked);
-        foreach (string item in world.Data.Farm.Yield.Keys) {
+        foreach (string item in Crop.Yield.Keys) {
             var slot = OutputSlot(item, StationSlots.SlotHint);
             stock.AddChild(slot);
             live.Watch(() => thing.Output![item] > 0, filled => slot.Visible = filled);
@@ -84,7 +112,7 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
     private VBoxContainer Inputs() {
         var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", 8);
-        foreach (var (item, perSowing) in world.Data.Farm.Sow) {
+        foreach (var (item, perSowing) in Crop.Sow) {
             bool fertilizer = item == "fertilizer";
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 8);
@@ -104,8 +132,8 @@ public partial class FarmPanel(PageTools tools, Thing subject) : ThingPage(tools
         column.AddThemeConstantOverride("separation", 12);
         var outputs = new HBoxContainer();
         outputs.AddThemeConstantOverride("separation", 10);
-        foreach (var (item, count) in world.Data.Farm.Yield) {
-            string hint = item == "wheat_seeds" ? $"{StationSlots.SlotHint} · put seeds back in the input slot" : StationSlots.SlotHint;
+        foreach (var (item, count) in Crop.Yield) {
+            string hint = item == Crop.Seeds ? $"{StationSlots.SlotHint} · put seeds back in the input slot" : StationSlots.SlotHint;
             outputs.AddChild(StationSlots.Labelled(OutputSlot(item, hint), $"×{count}"));
         }
         column.AddChild(outputs);

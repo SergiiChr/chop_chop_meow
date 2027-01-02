@@ -108,6 +108,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
+| `--showcase --cotton --panel` | Finish an autumn cotton harvest beside a crafting bench, a trading post and two bare pipes. The backpack contains Nettle rope and spare Steel pipes. Add `--cave-map` for a comparison of insulated and bare pipe sections or use `--zoom 3` to inspect the cotton plants. |
 | `--showcase --winter-pipes-review winter --cave-map` | Inspect a lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run, or `valve` to inspect a farm with a closed irrigation valve at the end of the burst run. The fixture fits insulation on one run. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
@@ -849,7 +850,10 @@ Completing it reveals **Infinite power**.
 Reaching the Badlands reveals **Build a tunnel** for the settlement. Open the goal and click **GPS · Show tunnel site**
 to point to the exact marking spot in the valley. Finishing the stone lining completes the goal.
 
-The first autumn dawn reveals **Winter is coming**. Each player sees how many of the 30 days their own canned food covers at the normal hunger rate.
+The first autumn dawn reveals **Insulate pipes**. The Goal Log counts insulated sections across the settlement.
+The goal is complete while at least one section is laid and every section is insulated.
+
+The same dawn reveals **Winter is coming**. Each player sees how many of the 30 days their own canned food covers at the normal hunger rate.
 Cans in your backpack count, including those in crates you carry.
 The goal moves to **Completed** once you have enough and returns to the active list if your supply drops below 30 days.
 
@@ -932,7 +936,7 @@ Movement controls are disabled while the map is open.
 An item discovered while the map is open reveals its name and icon without reopening the map.
 
 - The map groups items by category. Coal and the iron, steel and tin chains are in **Metals**. The wheat chain is in
-  **Food**. Follow the arrows from a material to what it makes. A building branches from the material it costs most.
+  **Food**. Cotton seeds, Cotton, Cloth, Pipe insulation and the Insulated pipe plan are under **Farm**. Follow the arrows from a material to what it makes. A building branches from the material it costs most.
   Discovered cards can show where an item is made or found. Marking a mine site reveals its plan.
 - Items the settlement has made, gathered, bought or started with have a filled icon slot, as do their materials.
   Anything you can see elsewhere in the game shows too: every building in the build menu, everything made by hand,
@@ -996,6 +1000,9 @@ Nettles can still be put into the bench's slots by hand, where they wait for a m
 A worker needs the mallet in the slot, so a bench with one hammer slot makes either rope or what a steel hammer makes.
 One Nettle rope makes five Nettle fish line at the bench. Separating the line takes no tool.
 
+At the same bench, weave 2 Cotton into 1 Cloth. Combine 1 Cloth, 2 Cotton and 1 Nettle rope to make 4 Pipe insulation.
+Neither recipe needs a tool. One cotton harvest supplies the cloth and padding for four sections.
+
 A better tool always does a plainer tool's work; the steel chisel works twice as fast as the stone one.
 The stone chisel itself is only knapped by hand.
 
@@ -1055,14 +1062,17 @@ A schematic building’s name and build cost appear in the Recipe map after the 
 ### Industrial coke furnace
 
 The Industrial coke furnace holds up to 18 Steel bars in one melting pot.
-Stock Steel bars and Coke, then choose **Refill furnace**. The operator tips up to six whole ingots at a time straight into the open pot until it is full or the supplied bars run out.
+Choose a mold on the recipe board. The number below the Steel bars shows how many one casting takes.
+Stock Steel bars in the input slot and Coke in the fuel row below the progress bar.
+Use the **Refill furnace** icon above the Steel bars. The operator tips up to six whole ingots at a time straight into the open pot until it is full or the supplied bars run out.
 If you walk away once the bars start falling, that lift finishes and the remaining stock waits.
 A cold pot takes 14 seconds to heat. At working temperature the ingots soften and sink into the rising steel over 2 seconds.
 
+The dial shows the pot temperature. The fuel row shows how long the current fire has left.
 Each Coke burns for 60 seconds. The fire takes another Coke while there is steel in the pot or a defective casting to remelt.
 Once empty, the furnace finishes the burning Coke and cools. Without fuel the pot cools over 14 seconds. Add Coke to heat the steel again.
 
-The Steel beam mold holds six bars. Select the furnace and hold **Space** to walk to the tap and pour. **Go to tap** lets you walk there first.
+The Steel beam mold holds six bars. Select the furnace and hold **Space** to walk to the tap and pour. The **Craft** button lets you walk there first.
 Release **Space** when the bar reaches the green zone. Releasing before steel flows cancels the pour.
 Once the casting cools, the operator takes the mold lever and tips the casting onto the tray as part of the same job.
 If the operator leaves before the casting slides out, choose **Resume tipping** or let a worker finish.
@@ -1443,6 +1453,11 @@ A passage that crosses over another without joining it is drawn across it.
 Click a laid pipe underground to see what it holds and its available flow rate in L/s.
 The remove tool still switches layers with right-click and takes up a pipe or a surface object with left-click.
 
+Choose **Insulated pipe** in **Building plans** (B) to lay a wrapped section for 1 Steel pipe and 1 Pipe insulation.
+Use the same plan on an existing section to spend just 1 Pipe insulation. Its shape, direction, contents and connections stay in place.
+Connected insulated sections share one continuous wrap through bends and branches. Green rope ties mark the ends of the wrap.
+Taking it up returns the Steel pipe. The insulation is used up.
+
 In winter, water in an uninsulated steel pipe freezes and bursts that section.
 It spills its water and stops flow through that tile until repaired. Empty pipes, insulated pipes and pipes holding jam stay intact.
 Burst sections show in orange underground and carry a broken-pipe marker. Their markers also show above ground within sight. Insulated sections carrying water show in teal.
@@ -1451,7 +1466,7 @@ The worker brings a hammer, digs to expose the pipe, crouches to repair it and f
 The opening shows adjoining pipes where the run continues into the soil.
 Once every burst in a run is repaired, the run can carry water again.
 A bare section bursts again if it takes on water in winter.
-Only the winter pipe showcase has a protected run. Players cannot install insulation yet.
+You can insulate a burst section before the worker finishes. It still needs the repair, then it can refill safely.
 A closed irrigation valve stops the sprinklers. Water can still fill and burst a bare pipe below that plot.
 
 ## Caves
@@ -1551,7 +1566,7 @@ Its trees, rocks and bushes are like the valley's: chop the trees for wood, mine
 bushes with a shovel.
 Some birches away from the water and some bushes have dry, straw-coloured leaves.
 Deer and boars roam the grassland. Boars root through leaf spots for acorns, leaving the leaves.
-Boars also raid nearby Badlands farm plots. They pick a spot among the crops and dig with their snouts for several seconds, scattering soil as they root up growing or ripe wheat.
+Boars also raid nearby Badlands farm plots. They pick a spot among the crops and dig with their snouts for several seconds, scattering soil as they root up growing or ripe crops.
 Torn plants remain in the churned soil until a Farm worker clears them.
 The split hoofprints last through the following morning, even if the plot has been cleared.
 When you get close, a boar turns, lowers its head, and charges straight ahead. Step aside to avoid its tusks.
@@ -1683,14 +1698,15 @@ Take tiles up with the remove selector, which gives the 4 gravel back ([Taking b
 ## Farming
 
 A farm plot (8 wood) is 6×6 tiles and snaps edge to edge with piles and other plots.
-Put 1 wheat seeds and 1 fertilizer in it and it sows.
-The soil darkens, and over 3 days of watered growth small green straws come up, grow into tall green plants and turn into yellow wheat.
-Wheat uses 10 liters of water per day of growth and pauses when the plot runs dry.
+Choose **Wheat** or **Cotton** on a fallow plot. New plots start on Wheat. To change crops, remove the old seeds and harvested crop from the plot first.
+Each sowing takes one seed of the selected crop and 1 fertilizer. The plot keeps the selection for the next sowing.
+After 3 days of watered growth, wheat turns yellow and cotton plants open white bolls.
+Either crop uses 10 liters of water per day of growth and pauses when the plot runs dry.
 Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or water the plot with a selected bucket. A hand watering fills the soil reserve up to 10 L.
 Light rain waters exposed plots. Heavy rain and open sprinklers can push the same reserve past the healthy range of 5–10 L.
 The bar under fertilizer shows how much water is left and marks the healthy range. Damp patches darken the soil. When the panel says **Soaked**, shallow puddles collect in low spots and spread as the reserve rises.
-The crop still grows and uses water while soaked. A full in-game day of continuous soaking kills growing wheat or spoils ripe wheat.
-When the wheat ripens, the water slot hides and the water bar stays visible.
+The crop still grows and uses water while soaked. A full in-game day of continuous soaking kills growing plants or spoils a ripe crop.
+When the crop ripens, the water slot hides and the water bar stays visible.
 
 On a plot fitted with sprinklers, turn the **Irrigation valve** in the Farm panel to close or open it.
 The handle lies along the pipe while open and turns a quarter turn when closed.
@@ -1698,23 +1714,23 @@ A worker on Farm closes it at 10 L and opens it below 5 L when they reach the pl
 
 Hold right mouse on a ripe plot to harvest it by hand, no tool needed.
 Assigned workers spread out across the plot to harvest or clear it. Everyone adds to one shared progress, so you can stop and come back.
-A harvest takes one worker about 1 working day and gives 4 wheat, 2 wheat seeds and 1 grass into the plot's output.
+A harvest takes one worker about 1 working day and leaves 4 Wheat or 4 Cotton, 2 seeds of the same crop and 1 Grass in the plot's output.
 At the first dawn of winter, growing and ripe crops die and leave remains to clear.
 Seeds and fertilizer can wait in a fallow plot until spring, when it sows again.
 
 Seeds do not sow themselves: move them from the output into the input slot by hand, or let a hauler do it.
-The farm panel stacks seeds, fertilizer and water on the left, with wheat, seeds and grass in a row on the right.
-While the wheat grows, the panel shows how much growing time is left and says when it needs water.
+The farm panel stacks seeds, fertilizer and water on the left, with the harvest, seeds and grass in a row on the right.
+While the crop grows, the panel shows how much growing time is left and says when it needs water.
 
 - Dead, spoiled or uprooted crops stay on the plot until cleared, and the next sowing waits even if seeds and fertilizer are ready.
 - While a plot is damaged, its panel shows the damage, cleanup progress, Organic waste and worker assignment. If cleanup needs room, any harvest left in the output is shown so it can be taken out. The growing controls return after cleanup.
 - Clearing a plot leaves 4 Organic waste in its output, enough for one batch of compost. The worker waits if the output is full. Move the waste to a compost pile by hand or let a worker on Haul carry it there.
-- A worker on Haul keeps the plot's input slots at one sowing, also while the wheat grows: seed from the plot's own harvest first, then seed and fertilizer from storage.
+- A worker on Haul keeps the plot's input slots at one sowing, also while the crop grows: seed from the plot's own harvest first, then seed and fertilizer from storage.
   The rest of the harvest goes to storage; spare seed that no storage takes stacks up in the plot's seed slot.
   When a growing plot runs dry, the hauler takes a steel bucket from a tool station, fills it at the lake or a full
   barrel, and walks around the plot, pouring at four spots.
 
-Wheat seeds and fertilizer can also be bought from Town.
+Town sells Wheat seeds, Cotton seeds and Fertilizer through the trading post.
 
 ## Trading post
 
@@ -1767,7 +1783,7 @@ Buy buttons show what Town sells. A schematic appears when its goal opens in the
 | Handheld saw | One |
 | Canned meat stew | Crate of 12 |
 | Filled bottle, empty bottle | One bottle |
-| Wheat seeds, fertilizer | Crate of 4 |
+| Wheat seeds, cotton seeds, fertilizer | Crate of 4 |
 
 The sheet only shows sale prices as last heard from Town and says how many days old they are.
 It updates when a cart returns, or when a worker on Manage deliveries is sent to fetch fresh prices (a one-time errand to Town and back on the ferry).
@@ -1892,7 +1908,8 @@ To fit a support yourself, choose **Timber support** in **Building plans** while
 At 20 m the **Steel supports** goal opens with the steel support plan and the **Metalworking book**.
 Cast a Steel beam at the Industrial coke furnace. From the beam, start a carry and choose the mine to put it down in Supply.
 The mine keeps its Supply approach clear of new buildings. If a building already stands in the way, carriers can use another reachable spot in Supply.
-A miner and a second available worker carry the beam into the passage and fit it across the roof.
+A miner and a second available worker carry the beam into the passage and lift it across the roof.
+They push the steel posts upright and hammer the pins into place.
 You can also choose **Steel support** in **Building plans** and aim near the support point. Confirm the plan to meet a worker at the beam, carry it in together and fit it. Press Esc to set the beam down.
 One beam fits one steel support. Safe work needs steel at 20 and 25 m. The first fitting completes the **Steel supports** goal.
 The **Ignore safety** control in the mine panel has three settings.
@@ -2429,7 +2446,10 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from versions 45 through 58 forward, back it up and set the copy's top-level `Version` to `67`. Test the copy before replacing a slot.
+Back up a version 67 save and change only the copy's top-level `Version` to `74`. Existing plots keep their wheat, supplies and progress.
+Test the copy before replacing a slot.
+
+For versions 45 through 58, back up the save and set the copy's top-level `Version` to `74` as well.
 Keep exposed mine deposits and their remaining ore as saved.
 On the first two days of winter, check where everyone stands before resuming play. Ice over deep water may still be forming or too thin to stand on.
 In a save from before version 58, the lake starts with all ice holes closed. Keep any ice holes saved by version 58.

@@ -16,6 +16,7 @@ public partial class Game {
         Signal("irrigation-farm", farm.Id.ToString(CultureInfo.InvariantCulture));
         await Until(() => farm.FarmValveClosed, "the host receiving the guest's close request", 6);
         await Signaled("irrigation-closed");
+        Require(farm.FarmCrop == FarmCrop.Cotton, "the server should share the guest's crop choice");
         RemoveThings(Hosted, t => t == farm);
     }
 
@@ -25,6 +26,8 @@ public partial class Game {
             "the guest in reach of the farm with its installed plumbing and soaked soil", 6);
         world.Farms.SetValve(farm!, closed: true);
         await Until(() => world.Find(id) is { FarmValveClosed: true }, "the guest receiving the valve's closed state", 6);
+        world.Farms.SetCrop(farm!, FarmCrop.Cotton);
+        await Until(() => world.Find(id) is { FarmCrop: FarmCrop.Cotton }, "the cotton choice returning to the guest", 6);
         Signal("irrigation-closed");
     }
 }

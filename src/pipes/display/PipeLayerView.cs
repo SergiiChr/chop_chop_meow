@@ -28,12 +28,11 @@ internal partial class PipeLayerView : Node3D {
     private static readonly Material WetSteel = ModelKit.Vertex(Surface.Metal, .52f, .47f, "356fc6");
     private static readonly Material JamSteel = ModelKit.Vertex(Surface.Metal, .52f, .47f, BerryJam.Color);
     private static readonly Material BurstSteel = ModelKit.Flat(new Color("ff992e"));
-    private static readonly Material InsulatedSteel = ModelKit.Vertex(Surface.Metal, .76f, .1f, "ad9869");
-    private static readonly Material InsulatedWater = ModelKit.Vertex(Surface.Metal, .76f, .1f, "4eaaa5");
+    private static readonly Material InsulatedWater = ModelKit.Vertex(Surface.Cloth, .9f, tint: "58cece");
     private static readonly Material RiserSteel = ModelKit.Metal("93a6af", .55f, .38f);
     private int revision = -1, explored = -1, waterRevision = -1;
     private int? marked;
-    private (int Ports, int Links, bool Ready)? preview;
+    private (int Ports, int Links, bool Ready, bool Insulated, int InsulatedLinks)? preview;
 
     public Dictionary<Vector2I, float?>.KeyCollection InletTiles => inletRiserTops.Keys;
 
@@ -81,7 +80,7 @@ internal partial class PipeLayerView : Node3D {
     }
 
     public void Update(World world, List<Thing> known, List<Vector3> people, Camera3D surface, bool survey, bool showExcavations, Vector2I? placing, float rotation,
-        PipeShape shape, Vector2I? removing) {
+        PipeShape shape, bool insulated, Vector2I? removing) {
         bool open = excavations.Sync(world, !survey && showExcavations);
         bool active = survey || open;
         if (active != Visible) {
@@ -117,7 +116,7 @@ internal partial class PipeLayerView : Node3D {
         bool recolor = changed || water != waterRevision;
         if (recolor) {
             foreach (var (index, pipe) in meshes)
-                ShowContents(pipe, world.SteelPipes, index, SteelPipeShape.Finish);
+                ShowContents(pipe, world.SteelPipes, index, riser: false);
             waterRevision = water;
         }
         UpdateRisers(world, known, recolor);
@@ -129,10 +128,17 @@ internal partial class PipeLayerView : Node3D {
         }
         ghost.Visible = placing.HasValue;
         if (placing is not Vector2I at) return;
-        var state = (Ports: SteelPipes.PortMask(rotation, shape), Links: world.SteelPipes.PreviewMask(at, rotation, shape),
-            Ready: world.Construction.PlacementBlock(ThingKind.SteelPiping, at, rotation: rotation, pipeShape: shape) == null);
+        var plan = insulated ? ThingKind.InsulatedPipe : ThingKind.SteelPiping;
+        if (insulated && world.SteelPipes.ShapeAt(at) is PipeShape existing) {
+            shape = existing;
+            rotation = world.SteelPipes.RotationAt(at)!.Value;
+        }
+        int ports = SteelPipes.PortMask(rotation, shape);
+        int insulatedLinks = insulated ? world.SteelPipes.InsulatedLinks(at, ports) : 0;
+        var state = (Ports: ports, Links: world.SteelPipes.PreviewMask(at, rotation, shape) | insulatedLinks,
+            Ready: world.Construction.PlacementBlock(plan, at, rotation: rotation, pipeShape: shape) == null, Insulated: insulated, InsulatedLinks: insulatedLinks);
         if (preview != state) {
-            SteelPipeShape.SetConnections(ghost, state.Ports, state.Links);
+            SteelPipeShape.SetConnections(ghost, ports, state.Links, insulated, insulatedLinks);
             ghost.MaterialOverride = state.Ready ? PreviewTint : Blocked;
             preview = state;
         }
@@ -157,9 +163,11 @@ internal partial class PipeLayerView : Node3D {
                 if (meshes.ContainsKey(Terrain.TileIndex(tile)) && layout.ShapeAt(tile) is PipeShape shape
                     && layout.RotationAt(tile) is float rotation) {
                     int ports = SteelPipes.PortMask(rotation, shape), links = layout.ConnectionMask(tile);
+                    bool insulated = layout.Insulated(tile);
+                    if (insulated) links |= layout.InsulatedLinks(tile, ports);
                     var localOrigin = origin - WorldView.To3(tile, PipeGround.FloorY);
                     foreach (var (offset, port, _) in SteelPipes.Sides)
-                        if ((ports & port) != 0) Check(tile, localOrigin, direction, SteelPipeShape.ArmBounds(offset, port, links));
+                        if ((ports & port) != 0) Check(tile, localOrigin, direction, SteelPipeShape.ArmBounds(offset, port, links, insulated));
                 }
                 if (risers.TryGetValue(tile, out var riser)) {
                     var into = riser.GlobalTransform.AffineInverse();
@@ -187,12 +195,13 @@ internal partial class PipeLayerView : Node3D {
         blend.SetShaderParameter(FootCount, footCount);
     }
 
-    private static void ShowContents(MeshInstance3D pipe, SteelPipes pipes, int index, Material empty) {
-        bool insulated = pipes.Insulated(SteelPipes.Tile(index));
+    private static void ShowContents(MeshInstance3D pipe, SteelPipes pipes, int index, bool riser) {
+        bool insulated = !riser && pipes.Insulated(SteelPipes.Tile(index));
         var finish = pipes.Broken(index) ? BurstSteel : pipes.LiquidAt(index) switch {
             BerryJam.Liquid => JamSteel,
             Water.Liquid => insulated ? InsulatedWater : WetSteel,
-            _ => insulated ? InsulatedSteel : empty
+            _ when riser => RiserSteel,
+            _ => insulated ? SteelPipeShape.Insulation : SteelPipeShape.Finish
         };
         if (pipe.MaterialOverride != finish) pipe.MaterialOverride = finish;
     }
@@ -220,7 +229,7 @@ internal partial class PipeLayerView : Node3D {
                 risers.Add(at, riser);
                 updateFinish = true;
             }
-            if (updateFinish) ShowContents(riser, world.SteelPipes, Terrain.TileIndex(at), RiserSteel);
+            if (updateFinish) ShowContents(riser, world.SteelPipes, Terrain.TileIndex(at), riser: true);
             float height = top - PipeGround.FloorY - SteelPipeShape.CenterHeight;
             if (Mathf.IsEqualApprox(riser.Scale.Y, height)) continue;
             riser.Scale = new Vector3(1, height, 1);
@@ -295,10 +304,13 @@ internal partial class PipeLayerView : Node3D {
             var at = new Vector2I(index % Terrain.Size, index / Terrain.Size);
             if (!world.Explored(at)) continue;
             int ports = SteelPipes.PortMask(world.SteelPipes.RotationAt(at)!.Value, world.SteelPipes.ShapeAt(at)!.Value);
-            int links = world.SteelPipes.ConnectionMask(at);
-            if (meshes.TryGetValue(index, out var mesh)) SteelPipeShape.SetConnections(mesh, ports, links);
+            bool insulated = world.SteelPipes.Insulated(at);
+            int insulatedLinks = insulated ? world.SteelPipes.InsulatedLinks(at, ports) : 0;
+            // Wrapping can span a burst while flow is still blocked pending repair.
+            int links = world.SteelPipes.ConnectionMask(at) | insulatedLinks;
+            if (meshes.TryGetValue(index, out var mesh)) SteelPipeShape.SetConnections(mesh, ports, links, insulated, insulatedLinks);
             else {
-                mesh = SteelPipeShape.Build(pipes, ports, links);
+                mesh = SteelPipeShape.Build(pipes, ports, links, insulated, insulatedLinks);
                 mesh.Position = WorldView.To3(at);
                 meshes.Add(index, mesh);
             }

@@ -13,6 +13,8 @@ public readonly record struct TimberSupportFitting(int MineId, int Depth, float 
 internal static class MineSupports {
     internal const int Interval = 5, TimberLimit = 20;
     internal const float FittingSeconds = 1.2f, FrameSetback = .18f;
+    // The 26 cm flanges have to clear the stones protruding at the top of the working face.
+    internal const float SteelSetback = .43f;
     internal const int LastSupport = (int)(MinePassage.StarterLength + (MinePassage.ExcavationLimit - 1) * MinePassage.AdvancePerStone) / Interval * Interval;
     internal const string Timber = "wood";
     internal const string NeedsTimber = "Fit a Timber support from Building plans or put Wood in Supply for the crew.";
@@ -21,7 +23,7 @@ internal static class MineSupports {
     internal const string PlayerFitting = "A player is fitting a timber support.";
 
     internal readonly record struct Site(Thing Mine, MinePassage Passage, int Depth) {
-        internal Vector2 Position => Passage.At(Depth - FrameSetback);
+        internal Vector2 Position => Passage.At(Depth - (NeedsSteelAt(Mine, Depth) ? SteelSetback : FrameSetback));
     }
 
     internal static bool IsPlan(ThingKind kind) => kind is ThingKind.TimberSupport or ThingKind.SteelSupport;

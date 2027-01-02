@@ -69,7 +69,7 @@ public partial class HeldCursor : Control {
 
     public override void _Process(double delta) {
         // Over the ground the buried pipe preview already shows the held plan at the placement tile.
-        string? item = Plan == "steel_piping" && GetViewport().GuiGetHoveredControl() == null ? null : Item;
+        string? item = Plan != null && SteelPipes.IsPlan(Kinds.Parse(Plan)) && GetViewport().GuiGetHoveredControl() == null ? null : Item;
         (string? Item, int Count) now = (item, Plan != null ? 0 : Stack?.Count ?? 0);
         if (now != shown) {
             shown = now;

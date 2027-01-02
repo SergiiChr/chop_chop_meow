@@ -322,12 +322,28 @@ public static class Style {
 }
 
 /// <summary>
-/// The reinforced furnace's heat as a round stovetop dial in degrees Celsius: a dark track, a brick band where steel forms, and a needle.
+/// A furnace's heat as a round dial, with optional working ranges for the bellows.
 /// </summary>
 public partial class HeatDial : Control {
     public Func<float> Level { get; set; } = () => 0;
     public bool Glass { get; set; }
+    public bool ShowZones { get; init; } = true;
     private const float Sweep = Mathf.Pi * 1.5f, Start = Mathf.Pi * .75f;
+
+    /// <summary>Adds the dial and returns the column beside it, with the current temperature at the top.</summary>
+    internal VBoxContainer AddTo(HBoxContainer row, LiveUpdates live, Func<int> celsius) {
+        row.AddThemeConstantOverride("separation", 18);
+        Name = "heat";
+        CustomMinimumSize = new Vector2(132, 132);
+        row.AddChild(this);
+        var column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        column.AddThemeConstantOverride("separation", 8);
+        row.AddChild(column);
+        var degrees = Style.Heading("", 30);
+        column.AddChild(degrees);
+        live.Watch(celsius, value => { QueueRedraw(); degrees.Text = $"{value} °C"; });
+        return column;
+    }
 
     public override void _Draw() {
         var centre = Size / 2;
@@ -336,9 +352,11 @@ public partial class HeatDial : Control {
         DrawArc(centre, radius, 0, Mathf.Tau, 48, Style.Line, 3, true);
         float track = radius - 8;
         DrawArc(centre, track, Start, Start + Sweep, 40, new Color(Style.Line, .3f), 2, true);
-        float min = Glass ? GlassBlowing.MinHeat : World.SteelHeat, max = Glass ? GlassBlowing.MaxHeat : 100;
-        DrawArc(centre, track, Start + Sweep * min / 100, Start + Sweep * max / 100, 12, Glass ? Style.Ready : Style.Brick, 8, true);
-        if (Glass) DrawArc(centre, track, Start + Sweep * max / 100, Start + Sweep, 12, Style.Brick, 8, true);
+        if (ShowZones) {
+            float min = Glass ? GlassBlowing.MinHeat : World.SteelHeat, max = Glass ? GlassBlowing.MaxHeat : 100;
+            DrawArc(centre, track, Start + Sweep * min / 100, Start + Sweep * max / 100, 12, Glass ? Style.Ready : Style.Brick, 8, true);
+            if (Glass) DrawArc(centre, track, Start + Sweep * max / 100, Start + Sweep, 12, Style.Brick, 8, true);
+        }
         float heat = Mathf.Clamp(Level(), 0, 100);
         DrawLine(centre, centre + Vector2.FromAngle(Start + Sweep * heat / 100) * (track - 4), Style.Enamel, 4, true);
         DrawCircle(centre, 6, Style.Enamel);
