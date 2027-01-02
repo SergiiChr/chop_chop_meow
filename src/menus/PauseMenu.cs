@@ -21,7 +21,7 @@ public partial class PauseMenu : PanelContainer {
     public Button JoinButton { get; }
     public Button SaveButton { get; }
 
-    public PauseMenu(UiKit kit, Net net, StartMenu startMenu, IGameFlow flow, RecipeMap map, Action openDiary, Action showTunnelGps, Action openLandOwnership, Action showSchematics) {
+    public PauseMenu(UiKit kit, Net net, StartMenu startMenu, IGameFlow flow, RecipeMap map, Action openDiary, Action showTunnelGps, Action openLandOwnership, Action<string> showSchematics) {
         this.kit = kit; world = kit.World; this.net = net; this.startMenu = startMenu; this.flow = flow;
         Visible = false; CustomMinimumSize = new Vector2(820, 0);
         AddThemeStyleboxOverride("panel", Style.Board);

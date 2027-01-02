@@ -177,14 +177,14 @@ internal static class CokeOvenChecks {
         MineOreSteps.ExcavateAndCollectStone(world, mine, 68);
         world.Player = post.Pos;
         Require(MinePassage.Length(mine) == 20 && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active
-            && world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.MetalworkingOrdered,
+            && world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.HasOrdered(book),
             "The 20 m excavation should reveal Steel supports and Buy the book together.");
-        Require(world.Buy(post, book, 1) && world.Schematics.MetalworkingOrdered && !world.Schematics.MetalworkingDelivered,
+        Require(world.Buy(post, book, 1) && world.Schematics.HasOrdered(book) && !world.Schematics.HasDelivered(book),
             "Buying the book should place a Town order without delivering it or granting the plan.");
         world.Deserialize(world.Serialize());
         post = world.Find(post.Id)!;
         UntilCartsReturn(world);
-        Require(world.Schematics.MetalworkingDelivered && post.Output![book] == 1 && !world.Schematics.CanRead(book)
+        Require(world.Schematics.HasDelivered(book) && post.Output![book] == 1 && !world.Schematics.CanRead(book)
             && !world.Construction.PlanKnown(ThingKind.BeehiveCokeOven) && !world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace),
             "The delivered book must wait in the mailbox until carried and read.");
         Require(world.Transfer(post.Output!, world.Backpack, book, 1) == 1 && world.Schematics.CanRead(book),

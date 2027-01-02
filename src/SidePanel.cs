@@ -15,7 +15,7 @@ public sealed class PageMemory {
     public bool Hiring;
     /// <summary>The Town prices sections the player has closed.</summary>
     public readonly HashSet<string> ClosedPriceSections = new();
-    public bool JumpToSchematics;
+    public string? SchematicToShow;
     /// <summary>The number of the packed crate opened from the backpack, or 0 for an empty crate.</summary>
     public int CarriedCrate;
     /// <summary>The backpack cell of the open steel barrel.</summary>
@@ -249,13 +249,13 @@ public partial class SidePanel : MovableWindow {
         }
     }
 
-    /// <summary>Opens the closest Trading post on its Schematics listing.</summary>
-    internal void ShowSchematics() {
+    /// <summary>Opens the closest Trading post on the given book's listing.</summary>
+    internal void ShowSchematics(string book) {
         if (kit.World.Nearest(ThingKind.Signpost, kit.World.Player) is not Thing post) {
-            kit.Notify("Build a Trading post to order the Metalworking book.");
+            kit.Notify($"Build a Trading post to order the {world.Data.Name(book)}.");
             return;
         }
-        tools.Memory.JumpToSchematics = true;
+        tools.Memory.SchematicToShow = book;
         tools.Memory.Hiring = false;
         tools.Memory.ClosedPriceSections.Remove("Schematics");
         Select(post);
@@ -377,10 +377,12 @@ public partial class SidePanel : MovableWindow {
 
     /// <summary>Hands over the board's long list, so <see cref="Fit"/> sizes its scroll area to the room left; without <paramref name="rest"/> the rest of the board is measured.</summary>
     /// <param name="hidesDrawer">Hides the backpack drawer while the list shows, so the board reaches down to the hotbar, for a list picked from by click.</param>
-    public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false) {
+    /// <param name="revealRow">The row to bring into view once the sheet has its size. With no row, the sheet keeps its scroll offset.</param>
+    public void ShowSheetRows(ScrollContainer scrollArea, Control rows, float? rest = null, bool hidesDrawer = false, Control? revealRow = null) {
         sheetScroll = scrollArea; sheetRows = rows; sheetRest = rest; sheetHidesDrawer = hidesDrawer;
         scrollArea.CustomMinimumSize = new Vector2(0, sheetPlace.Height);
-        RestoreScroll(scrollArea, sheetPlace.Offset);
+        if (revealRow != null) RevealSheetRow(scrollArea, revealRow);
+        else RestoreScroll(scrollArea, sheetPlace.Offset);
     }
 
     /// <summary>Shows the Tools window and gives the column a page fills it with.</summary>
@@ -420,7 +422,20 @@ public partial class SidePanel : MovableWindow {
         scrollArea.ScrollVertical = offset; scrollArea.Modulate = Colors.White;
     }
 
-    /// <summary>The most frames a list redrawn with its place kept waits for its size before it scrolls back there.</summary>
+    /// <summary>Waits for the sheet and the row to fit after both the panel and the scroll container lay them out.</summary>
+    private async void RevealSheetRow(ScrollContainer sheet, Control row) {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        for (int frame = 0; frame < RestoreFrames; frame++) {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (!IsInstanceValid(sheet) || !IsInstanceValid(row) || !row.IsVisibleInTree()) return;
+            var shown = sheet.GetGlobalRect();
+            var target = row.GetGlobalRect();
+            if (target.Size.Y > 0 && target.Position.Y >= shown.Position.Y && target.End.Y <= shown.End.Y) return;
+            sheet.EnsureControlVisible(row);
+        }
+    }
+
+    /// <summary>The most frames a list waits for its size before scrolling to a row or a kept offset.</summary>
     private const int RestoreFrames = 10;
 
     /// <summary>Sizes the panel's scroll area to what it shows, up to the room between the clock and the hotbar.</summary>

@@ -50,7 +50,7 @@ public partial class Game {
         const string book = Schematics.MetalworkingBook;
         Hosted.Schematics.ReachTimberLimit();
         TemporarilyDiscover(Hosted, book);
-        Give(guest, book);
+        Require(Give(guest, book) == 1, "The guest should receive the settlement's only Metalworking book.");
         await Until(() => Hosted.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
             && Hosted.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "the guest's read teaching the host both plans");
         Require(Hosted.Backpack[book] == 0, "The host should learn both plans without taking their own copy.");
@@ -86,9 +86,11 @@ public partial class Game {
         try {
             Signal("coke-oven-guest-ready");
             await Until(() => world.Schematics.CanRead(Schematics.MetalworkingBook), "the guest receiving a readable book");
-            world.Schematics.Read(Schematics.MetalworkingBook);
+            await KeyStroke(Key.Tab);
+            await DoubleClick(await ShownBagCellOf(Schematics.MetalworkingBook));
             await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
                 && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "the guest receiving both learned plans");
+            await CloseWithEsc();
             var manual = await Until(() => world.ThingsOf(ThingKind.BeehiveCokeOven).FirstOrDefault(),
                 t => t != null && world.Player.DistanceTo(BeehiveCokeOven.Stand(t) + Vector2.Down * 1.2f) < .1f,
                 "the guest standing beyond the loading steps");

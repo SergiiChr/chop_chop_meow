@@ -1052,9 +1052,11 @@ If you leave the game before tipping the Coal, your progress waits for you at th
 The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
 Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
 
-Reaching a mine’s 20 m timber limit reveals **Steel supports** and **Metalworking**.
-Once revealed, follow the goal to **Schematics** at the Trading post. Order the book from Town and take it from the mailbox when the cart returns.
-Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans.
+Reaching a mine’s 20 m timber limit reveals **Steel supports** and starts **Metalworking** with **Buy the book**.
+The furnace badge in **Steel supports** shows which book unlocks it, then opens the furnace’s Recipe map entry once the plan is learned.
+**Show in Schematics** opens the closest Trading post and scrolls its price sheet to the Metalworking book.
+Order it from Town. **Read the book** appears when the cart returns with it in the mailbox.
+Take the book and use its **Read** shortcut in the backpack. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans and reveals **Build a Beehive coke oven**.
 A schematic building’s name and build cost appear in the Recipe map after the settlement learns its plan.
 
 ### Industrial coke furnace

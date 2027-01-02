@@ -2231,9 +2231,10 @@ A mold with an inventory part puts one unit of the pattern's item in the furnace
 The Steel beam mold and tray must be clear before another charge is poured.
 
 Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
-The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
-The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.
-Reading records a settlement milestone used by both building plans.
+`SchematicGoal` supplies the book, its reveal milestone and the first build or recipe to show after reading. That first step's milestone completes the goal.
+`TradeDef.SchematicGoal` ties the Town listing to the same goal. Show in Schematics opens the closest Trading post and scrolls to that book's listing.
+Buy the book tracks the Town order, Read the book appears on delivery, and Build a Beehive coke oven appears after a player reads the carried copy.
+Use a schematic book from the backpack or hotbar to read it and record a settlement milestone used by its plans.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.
