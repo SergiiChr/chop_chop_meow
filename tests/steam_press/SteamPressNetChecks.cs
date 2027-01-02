@@ -11,7 +11,8 @@ public partial class Game {
     private async Task HostSeesTheGuestCompleteAPressBatch(PlayerState guest) {
         Vector2 home = guest.Pos;
         var press = Hosted.Add(ThingKind.SteamPress, new Vector2(26, 26));
-        Warp(guest, SteamPresses.Stand(press));
+        var approach = press.ToWorld(Vector2.Down * 2.5f);
+        Warp(guest, approach);
         Require(guest.Backpack[SteamEngines.Item] == 1 && Hosted.Reached(SteamEngines.Item),
             "Use the engine the guest assembled and collected at the Workshop.");
         Give(guest, SteamEngineSlot.Coal);
@@ -29,17 +30,20 @@ public partial class Game {
     private async Task GuestFitsAndRunsThePress() {
         var start = (await Signaled("steam-press-ready")).Split(':');
         int id = int.Parse(start[0]);
-        var press = (await Until(() => world.Find(id), t => t?.SteamPress != null && world.AtStation(t)
+        var press = (await Until(() => world.Find(id), t => t?.SteamPress != null && world.Player.DistanceTo(t.ToWorld(Vector2.Down * 2.5f)) < .05f
             && world.Backpack[SteamEngines.Item] > 0 && world.Backpack[start[1]] > 0, "the guest receiving the press and supplies", 20))!;
         var state = press.SteamPress!;
         await ClickOn(press);
         await Click("steam_press_engine");
         world.Transfer(world.Backpack, state.Supplies, SteamEngineSlot.Coal, 1);
-        world.Transfer(world.Backpack, state.Supplies, start[1], 1);
-        await Until(() => state.Engine.Installed && state.Supplies[SteamEngineSlot.Coal] == 1 && state.Supplies[Water.Liquid] == 1,
+        await Until(() => state.Engine.Installed && state.Supplies[SteamEngineSlot.Coal] == 1,
             "the guest's existing engine and supply controls seeing the host's changes", 15);
         await Click("craft_steel_pipe");
         await Click("craft_button");
+        await Until(() => press.Batches == 1 && !press.Processing, "the queued press waiting for water", 10);
+        world.Transfer(world.Backpack, state.Supplies, start[1], 1);
+        await Until(() => state.Supplies[Water.Liquid] == 1, "the press receiving the guest's water", 10);
+        await Click("operate_steam_press");
         await Until(() => state.Operator == world.Me.Id && press.Progress > 0, "the guest seeing their own operator and progress", 15);
         await Until(() => press.Inventory["steel_pipe"] == 1 && world.Reached(SteamPresses.FirstBatch), "one powered Steel pipe and its milestone on the guest", 15);
         Require(state.Engine.CoalLeft > 0 && state.Engine.WaterLeft > 0 && state.Supplies.Count == 0,

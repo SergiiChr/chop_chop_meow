@@ -24,7 +24,8 @@ internal sealed class WorkSpotPull(World world, SidePanel panel, InteractionAppr
 
     /// <summary>The station whose page is open and the spot it pulls the player to, or null when it pulls nobody.</summary>
     private (Thing, Vector2)? Spot() {
-        if (panel.Page != Page.Inspect || world.Find(panel.Selection.Thing) is not Thing station || !World.PlayersWork(station)
+        if (panel.Page != Page.Inspect || world.Find(panel.Selection.Thing) is not Thing station
+            || station.Kind == ThingKind.SteamPress || !World.PlayersWork(station)
             || !world.Reaches(station) || world.WorkSpot(station, world.Selected(station)) is not Vector2 at
             || world.WorkSpotOccupied(station)) return null;
         // A player working the bellows of a glass furnace stays there.

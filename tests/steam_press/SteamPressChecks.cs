@@ -14,6 +14,7 @@ internal static class SteamPressChecks {
         Test(CheckThePressWaitsForEngineWaterCoalAndOperator, data);
         Test(CheckAWorkerPicksUpTheSavedPressBatch, data);
         Test(CheckPressOnlyRecipesUseNormalProduction);
+        Test(CheckAQuarterTurnedPressKeepsItsWorkSpotReachable, data);
         Test(CheckTheSteamPressModelFitsTheStationCeiling);
         Test(CheckTheSteamPressWorkingTickAllocatesNothing, data);
     }
@@ -137,6 +138,19 @@ internal static class SteamPressChecks {
         SafeTick(world, 2, until: () => press.Inventory["steel_parts"] == 1);
         Require(press.Inventory["steel_parts"] == 1 && press.Inventory["steel_sheet"] == 0,
             "A dedicated press recipe should shape its input through the standard queue and output slots.");
+    }
+
+    private static void CheckAQuarterTurnedPressKeepsItsWorkSpotReachable(GameData data) {
+        var world = EmptyWorld(data);
+        var press = world.Add(ThingKind.SteamPress, new Vector2(26, 26), rotation: Mathf.Pi / 2);
+        var search = new WalkSearch(world);
+        var front = press.ToWorld(Vector2.Down * 2.5f);
+        var back = press.ToWorld(Vector2.Up * 2.5f);
+        var stand = SteamPresses.Stand(press);
+        var ledges = SurfaceCrossing.LedgesFor(world.Backpack);
+        Require(world.CanStand(stand) && search.DirectlyOpen(front, stand, ledges),
+            "The route to the handles should end outside the rotated foundation.");
+        Require(!search.DirectlyOpen(back, stand, ledges), "A straight leg from behind the press should hit the foundation.");
     }
 
     private static void CheckTheSteamPressWorkingTickAllocatesNothing(GameData data) {

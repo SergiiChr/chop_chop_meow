@@ -230,9 +230,11 @@ internal sealed class WalkSearch(World world) {
         return true;
     }
 
-    private bool BlockedAt(Obstacle obstacle, Vector2 at) => obstacle.Thing.Kind == ThingKind.IndustrialCokeFurnace
-        ? IndustrialCokeFurnace.Blocks(obstacle.Thing, at, obstacle.Thing == approachedFurnace)
-        : at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at);
+    private bool BlockedAt(Obstacle obstacle, Vector2 at) => obstacle.Thing.Kind switch {
+        ThingKind.IndustrialCokeFurnace => IndustrialCokeFurnace.Blocks(obstacle.Thing, at, obstacle.Thing == approachedFurnace),
+        ThingKind.SteamPress => SteamPresses.Blocks(obstacle.Thing, at),
+        _ => at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at)
+    };
 
     private bool OpenSegment(Vector2 from, Vector2 to) {
         if (!world.GroundOpen(from) || !world.GroundOpen(to)) return false;
@@ -263,6 +265,7 @@ internal sealed class WalkSearch(World world) {
     private bool OpenFootprint(Obstacle obstacle, Vector2 from, Vector2 heading, float length) {
         if (obstacle.Thing.Kind == ThingKind.Workshop) return !WorkshopSite.BlocksSegment(obstacle.Thing, from, from + heading * length);
         if (obstacle.Thing.Kind == ThingKind.SawingStation) return !SawingStation.BlocksSegment(obstacle.Thing, from, from + heading * length);
+        if (obstacle.Thing.Kind == ThingKind.SteamPress) return !SteamPresses.BlocksSegment(obstacle.Thing, from, from + heading * length);
         float along = (obstacle.Center - from).Dot(heading);
         var nearest = from + heading * Math.Clamp(along, 0, length);
         if (nearest.DistanceSquaredTo(obstacle.Center) >= obstacle.Radius * obstacle.Radius) return true;

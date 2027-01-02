@@ -10,14 +10,28 @@ internal sealed class SteamPresses(World world) {
     internal const float Footprint = 1.42f, StandReach = .24f;
     internal static readonly Vector2 FoundationCenter = new(.10f, -.05f), FoundationSize = new(1.95f, 1.72f);
     internal static readonly Vector2 WorkStand = new(0, 1.22f);
+    private static readonly Vector2 FoundationHalf = FoundationSize / 2;
 
     internal bool Known => world.SteamEngines.Known && world.Reached(SteamEngines.Item);
     internal static Vector2 Stand(Thing press) => press.ToWorld(WorkStand);
 
     internal static bool Blocks(Thing press, Vector2 at) {
-        var offset = ((at - press.Pos).Rotated(-press.Rotation) - FoundationCenter).Abs();
-        return offset.X < FoundationSize.X / 2 && offset.Y < FoundationSize.Y / 2;
+        var offset = Local(press, at).Abs();
+        return offset.X < FoundationHalf.X && offset.Y < FoundationHalf.Y;
     }
+
+    // Walk search must clear the same foundation as player movement, including between tile centers.
+    internal static bool BlocksSegment(Thing press, Vector2 from, Vector2 to) {
+        var a = Local(press, from);
+        var b = Local(press, to);
+        var normal = (b - a).Orthogonal();
+        var min = a.Min(b);
+        var max = a.Max(b);
+        return min.X < FoundationHalf.X && max.X > -FoundationHalf.X && min.Y < FoundationHalf.Y && max.Y > -FoundationHalf.Y
+            && (normal == Vector2.Zero || Math.Abs(a.Dot(normal)) < FoundationHalf.Dot(normal.Abs()));
+    }
+
+    private static Vector2 Local(Thing press, Vector2 at) => (at - press.Pos).Rotated(-press.Rotation) - FoundationCenter;
 
     internal static string? Short(Thing press, bool free) {
         var state = press.SteamPress!;
