@@ -7,20 +7,21 @@ namespace ChopChopMeow;
 internal sealed class SteamPressProp : HearthProp {
     private static readonly StandardMaterial3D Frame = Metal("476661", .62f, .38f), Steel = Metal("9daba9", .49f, .55f),
         Iron = Metal("323b3b", .72f, .35f), Brass = Metal("bd9160", .47f, .47f), Concrete = Mat("77756b", .94f);
-    private static readonly Vector3 Crosswise = new(0, 0, 90);
+    private static readonly Vector3 Crosswise = new(0, 0, 90), EngineMount = new(.72f, .32f, -.07f);
     private readonly SteamEngineShape engine;
     private readonly Node3D slide, handles, stock;
     private float flywheelAngle;
 
-    internal LocalClock Stroke { get; } = new(.5f);
     internal float Down { get; private set; }
     // The left hand is on the operator's left when they face towards negative Z.
     internal Vector3 LeftGrip => handles.ToGlobal(new(-.16f, .18f, .24f));
     internal Vector3 RightGrip => handles.ToGlobal(new(.16f, .18f, .24f));
 
     internal SteamPressProp(bool installed) {
-        Box(Body, new(1.75f, .13f, 1.53f), new(0, .065f, -.05f), Concrete);
-        Box(Body, new(1.58f, .19f, 1.23f), new(0, .225f, -.07f), Iron);
+        var foundation = SteamPresses.FoundationSize;
+        var center = SteamPresses.FoundationCenter;
+        Box(Body, new(foundation.X, .13f, foundation.Y), new(center.X, .065f, center.Y), Concrete);
+        Box(Body, new(1.82f, .19f, 1.33f), new(.14f, .225f, -.07f), Iron);
         Box(Body, new(1.18f, .46f, .65f), new(-.19f, .55f, 0), Frame);
         Box(Body, new(1.10f, .10f, .74f), new(-.19f, .80f, .04f), Iron);
         foreach (float x in (System.ReadOnlySpan<float>)[-.67f, .29f]) {
@@ -36,15 +37,17 @@ internal sealed class SteamPressProp : HearthProp {
         stock = Pivot(Body, new(-.19f, .905f, .155f));
         stock.Visible = false;
         Box(stock, new(.55f, .062f, .21f), new(0, .031f, 0), Brass);
-        Box(Body, new(.48f, .13f, .42f), new(.48f, .63f, .36f), Frame);
+        Box(Body, new(.45f, .16f, .30f), new(0, .66f, .42f), Frame);
         handles = Pivot(Body, new(0, .81f, .55f));
         foreach (float x in (System.ReadOnlySpan<float>)[-.16f, .16f]) {
             Box(handles, new(.035f, .038f, .27f), new(x, .155f, .115f), Iron, new(-10, 0, 0));
             Cylinder(handles, .034f, .034f, .11f, new(x, .18f, .24f), Brass, Crosswise, 8);
         }
-        engine = new SteamEngineShape(Pivot(Body, new(.48f, .31f, -.07f)));
+        var mount = Pivot(Body, EngineMount);
+        mount.Rotation = Vector3.Up * Mathf.Pi;
+        engine = new SteamEngineShape(mount);
         engine.Root.Visible = installed;
-        Vent = new(.31f, 1.21f, -.34f);
+        Vent = mount.Transform * SteamEngineShape.Exhaust;
     }
 
     internal void Show(bool installed, bool loaded, bool running, float stroke, float dt) {

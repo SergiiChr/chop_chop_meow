@@ -252,6 +252,7 @@ Simulation and data:
 | `src/buildings/workshop/model/WorkshopRoute.cs`, `src/buildings/workshop/display/WorkshopWorkView.cs` | Builder's path, grips, hammer blows and push through the exit |
 | `src/buildings/workshop/display/WorkshopShape.cs`, `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
 | `src/items/steam_engine/` | Steam engine assembly, part models and Coal and water supply to installed engines |
+| `src/buildings/steam_press/` | Steam press production, engine supply slots and operator model |
 | `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |

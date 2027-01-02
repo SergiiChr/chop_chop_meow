@@ -11,7 +11,8 @@ internal sealed class SteamEngineShape {
     private static readonly StandardMaterial3D frame = Metal(Iron, .6f, .4f), bright = Metal(Steel, .5f, .44f), brass = Metal(Brass, .5f, .48f);
     private static readonly Vector3 along = new(90, 0, 0), across = new(0, 0, 90);
     private static ArrayMesh? boiler, stack, barrel, wheelMesh, shelfWheel;
-    private readonly Node3D bed, cylinder, flywheel, wheel, fittings;
+    private readonly Node3D bed, cylinder, flywheel, fittings;
+    internal static readonly Vector3 Exhaust = new(0, 1.357f, -.582f);
     private int shown = 4;
 
     internal Node3D Root { get; }
@@ -32,9 +33,8 @@ internal sealed class SteamEngineShape {
         cylinder = BuildCylinder();
         Root.AddChild(cylinder);
         cylinder.Position = SteamEngines.CylinderAt;
-        flywheel = BuildFlywheel(out wheel);
-        Root.AddChild(flywheel);
-        flywheel.Position = SteamEngines.FlywheelAt;
+        flywheel = Pivot(Root, SteamEngines.FlywheelAt + Vector3.Up * WheelRadius);
+        Add(flywheel, WheelMesh, metal, Vector3.Zero, across);
 
         fittings = Pivot(Root, Vector3.Zero);
         Add(fittings, stack ??= Chimney(), metal, new(0, .445f, -.582f));
@@ -120,14 +120,11 @@ internal sealed class SteamEngineShape {
         return s.Commit();
     }
 
-    internal void TurnFlywheel(float angle) => wheel.Rotation = new(angle, 0, 0);
+    internal void TurnFlywheel(float angle) => flywheel.Rotation = new(angle, 0, 0);
 
-    internal static Node3D BuildFlywheel(bool light = false) => BuildFlywheel(out _, light);
-
-    private static Node3D BuildFlywheel(out Node3D wheel, bool light = false) {
+    internal static Node3D BuildFlywheel(bool light = false) {
         var root = new Node3D();
-        wheel = Pivot(root, Vector3.Up * WheelRadius);
-        Add(wheel, light ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Zero, across);
+        Add(root, light ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Up * WheelRadius, across);
         return root;
     }
 

@@ -110,7 +110,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
 | `--showcase --cotton --panel` | Finish an autumn cotton harvest beside a crafting bench, a trading post and two bare pipes. The backpack contains Nettle rope and spare Steel pipes. Add `--cave-map` for a comparison of insulated and bare pipe sections or use `--zoom 3` to inspect the cotton plants. |
 | `--showcase --winter-pipes-review winter --cave-map` | Inspect a lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run, or `valve` to inspect a farm with a closed irrigation valve at the end of the burst run. The fixture fits insulation on one run. |
-| `--showcase --steam-press setup` | Open a Steam press beside a manual Anvil with materials in your backpack. Use `run`, `worker` or `dry` to see a player, a worker or a press waiting for water. Add `--panel` to open its recipe panel. |
+| `--showcase --steam-press setup` | Open a Steam press beside a manual Anvil with materials in your backpack. Use `run`, `worker`, `dry` or `anvil` for powered work, worker operation, missing water or the manual comparison. Use `plans` for Building plans or `map` for the Recipe Map. Add `--panel` for the recipe panel, and `--workers` with `worker` for Worker assignment. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |

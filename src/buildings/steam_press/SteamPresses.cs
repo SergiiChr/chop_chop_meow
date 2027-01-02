@@ -7,11 +7,17 @@ namespace ChopChopMeow;
 internal sealed class SteamPresses(World world) {
     internal const string FirstBatch = "steam_press_first_batch";
     internal const float Rate = 3.6f, SupplyPerSecond = 1f / 6;
-    internal const float Footprint = 1.2f, StandReach = .24f;
+    internal const float Footprint = 1.42f, StandReach = .24f;
+    internal static readonly Vector2 FoundationCenter = new(.10f, -.05f), FoundationSize = new(1.95f, 1.72f);
     internal static readonly Vector2 WorkStand = new(0, 1.22f);
 
-    internal bool Known => world.SteamEngines.Known && world.HadItself(SteamEngines.Item);
+    internal bool Known => world.SteamEngines.Known && world.Reached(SteamEngines.Item);
     internal static Vector2 Stand(Thing press) => press.ToWorld(WorkStand);
+
+    internal static bool Blocks(Thing press, Vector2 at) {
+        var offset = ((at - press.Pos).Rotated(-press.Rotation) - FoundationCenter).Abs();
+        return offset.X < FoundationSize.X / 2 && offset.Y < FoundationSize.Y / 2;
+    }
 
     internal static string? Short(Thing press, bool free) {
         var state = press.SteamPress!;

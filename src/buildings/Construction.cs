@@ -74,7 +74,9 @@ public sealed class Construction(World world) {
     /// <summary>Why the plan is unavailable before checking its site and materials.</summary>
     internal string? PlanUnavailable(ThingKind kind) {
         if (kind == ThingKind.SawingStation && !world.SawingStation.Preview) return "The Sawing station plan is unavailable.";
-        return PlanKnown(kind) ? null : kind == ThingKind.SteelSupport ? "Excavate a mine to 20 m to learn the Steel support plan." : "This building needs its schematic.";
+        if (PlanKnown(kind)) return null;
+        if (kind == ThingKind.SteamPress && world.SteamEngines.Known) return "Finish a Steam engine at the Workshop.";
+        return kind == ThingKind.SteelSupport ? "Excavate a mine to 20 m to learn the Steel support plan." : "This building needs its schematic.";
     }
 
     /// <summary>Whether the settlement has read any schematic required for the building.</summary>

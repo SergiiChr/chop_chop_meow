@@ -3516,8 +3516,7 @@ public partial class WorldView : Node3D {
 
     private void PoseSteamPress(SteamPressProp prop, Thing press, float dt, bool live) {
         bool running = live && press.SteamPress is { Operator: not 0 };
-        float count = Clocked(prop.Stroke, press.Progress, running, dt);
-        float share = World.Data.Recipes.TryGetValue(press.Making, out var recipe) ? Math.Clamp(count / recipe.Seconds, 0, 1) : 0;
+        float share = World.Data.Recipes.TryGetValue(press.Making, out var recipe) ? Math.Clamp(press.Progress / recipe.Seconds, 0, 1) : 0;
         prop.Show(press.SteamPress?.Engine.Installed == true, live && press.Processing, running, ActorAnimation.LeverPressed(share), dt);
         if (running && leverPressers.TryGetValue(press.Id, out var presser)) {
             var (rig, actor, reaction) = presser;

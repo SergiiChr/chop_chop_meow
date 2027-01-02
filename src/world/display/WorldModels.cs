@@ -476,7 +476,7 @@ public static class WorldModels {
         ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
         ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
         ThingKind.SteamEngine => [new Hit(.68f, 0, 1.34f)],
-        ThingKind.SteamPress => [new Hit(.94f, 0, .89f), new Hit(.71f, .89f, 1.64f)],
+        ThingKind.SteamPress => [new Hit(1.05f, 0, .89f), new Hit(.85f, .89f, 1.64f)],
         ThingKind.LooseSteelPipe => [new Hit(.45f, 0, .2f)],
         ThingKind.LoosePlanks => [new Hit(.68f, 0, .26f)],
         _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],

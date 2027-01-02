@@ -30,7 +30,7 @@ internal static class SteamPressChecks {
         Require(world.Construction.Build(ThingKind.SteamPress, new Vector2(26, 26)) == null,
             "The press should follow the settlement's first completed Steam engine.");
         Give(world, SteamEngines.Item);
-        world.Got(SteamEngines.Item);
+        Achieve(world, SteamEngines.Item);
         var press = BuildSteamPress(world);
         FitSteamEngine(world, press);
         SupplySteamPress(world, press, coal: 3, water: 3);

@@ -13,7 +13,7 @@ internal static class SteamPressReview {
         world.Player = at + new Vector2(0, 2.5f).Rotated(rotation);
 
         world.S.Milestones.Add(Schematics.SteamTechnologyRead);
-        world.Got(SteamEngines.Item);
+        world.S.Milestones.Add(SteamEngines.Item);
         foreach (var (item, count) in world.Data.Buildings[ThingKind.SteamPress].Cost) world.S.Backpack.Add(item, count);
         var press = world.Construction.Build(ThingKind.SteamPress, at, rotation)
             ?? throw new System.InvalidOperationException("The Steam press review needs clear ground beside the Anvil.");
@@ -39,7 +39,17 @@ internal static class SteamPressReview {
 
         view.Zoom = Launch.Number("--zoom", 2.4f);
         view.CameraPitch = Launch.Number("--steam-press-pitch", 35);
-        if (Launch.Has("--panel")) panel.Select(press); else panel.Close();
+        if (scene == "anvil") {
+            world.Player = anvil.Pos + Vector2.Down;
+            world.QueueBatch(anvil, "steel_pipe", 3);
+        }
+        if (scene == "plans") panel.Open(Page.Build);
+        else if (scene == "map") panel.Map.OpenAt(ThingKind.SteamPress.Id());
+        else if (Launch.Has("--panel")) {
+            panel.Select(scene == "anvil" ? anvil : press);
+            if (scene == "worker" && Launch.Has("--workers"))
+                panel.FindChild("workers", true, false)?.EmitSignal(BaseButton.SignalName.Pressed);
+        } else panel.Close();
         if (Launch.Has("--hide-ui")) ui.Visible = false;
         world.Tick(0);
     }
