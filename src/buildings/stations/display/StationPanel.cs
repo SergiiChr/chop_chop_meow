@@ -170,13 +170,10 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
 
     /// <summary>The reinforced furnace's heat dial in degrees Celsius, with the bellows' pump and its key.</summary>
     private void Bellows() {
-        var row = Row(); row.AddThemeConstantOverride("separation", 18);
         bool glass = world.Selected(thing) == GlassBlowing.Item;
         string heatRange = glass ? "Glass requires 1,300–1,600 °C" : $"Steel requires {World.Celsius(World.SteelHeat)}+ °C";
-        var dial = new HeatDial { Glass = glass, Level = () => thing.Heat, CustomMinimumSize = new Vector2(132, 132), Name = "heat", TooltipText = heatRange };
-        row.AddChild(dial);
-        var column = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }; column.AddThemeConstantOverride("separation", 8); row.AddChild(column);
-        var degrees = Style.Heading("", 30); column.AddChild(degrees);
+        var dial = new HeatDial { Glass = glass, Level = () => thing.Heat, TooltipText = heatRange };
+        var column = dial.AddTo(Row(), live, () => glass ? GlassBlowing.Celsius(thing.Heat) : World.Celsius(thing.Heat));
         column.AddChild(Style.Text(heatRange, 14, Style.Beige));
         if (glass) {
             var hint = Style.Text("Stand behind the furnace to pump.", 14, Style.Beige, wrap: true); hint.Name = "bellows_hint"; column.AddChild(hint);
@@ -188,7 +185,5 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         pump.Name = "pump"; pump.TooltipText = "Pump the bellows · Space"; pump.CustomMinimumSize = new Vector2(84, 38);
         Style.SkinPill(pump, Style.Sage);
         pumpRow.AddChild(pump); pumpRow.AddChild(Style.Pill("Space", Style.KeyPill, Style.Line, 12));
-        // Redrawn only when the shown degrees change.
-        live.Watch(() => glass ? GlassBlowing.Celsius(thing.Heat) : World.Celsius(thing.Heat), celsius => { dial.QueueRedraw(); degrees.Text = $"{celsius} °C"; });
     }
 }

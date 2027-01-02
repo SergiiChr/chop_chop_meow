@@ -2186,6 +2186,9 @@ A fall loses the worker and that load. The worker drops the pan, catches the rim
 A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
+The Industrial coke furnace shows the molds on the shared recipe board. A mold's card and details count steel in the backpack, input slot, falling load and pot.
+The refill icon above the input loads the pot independently of the mold. The Craft button walks to the tap and leaves it closed until the player holds Space.
+The progress bar covers pouring and tipping. The fuel row shows Coke and the remaining fire time. The reinforced furnace dial shows the pot temperature without the bellows' working ranges.
 The Industrial coke furnace takes any number of Steel bars up to the pot's capacity of 18.
 The operator loads up to six whole ingots per lift. Each drops directly from the loading pan into the open pot.
 The first ingot over the rim commits that lift. The bars leave stock and finish falling even if the operator leaves. Extra stock waits in the slot.

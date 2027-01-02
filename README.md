@@ -1050,14 +1050,17 @@ A schematic building’s name and build cost appear in the Recipe map after the 
 ### Industrial coke furnace
 
 The Industrial coke furnace holds up to 18 Steel bars in one melting pot.
-Stock Steel bars and Coke, then choose **Refill furnace**. The operator tips up to six whole ingots at a time straight into the open pot until it is full or the supplied bars run out.
+Choose a mold on the recipe board. The number below the Steel bars shows how many one casting takes.
+Stock Steel bars in the input slot and Coke in the fuel row below the progress bar.
+Use the **Refill furnace** icon above the Steel bars. The operator tips up to six whole ingots at a time straight into the open pot until it is full or the supplied bars run out.
 If you walk away once the bars start falling, that lift finishes and the remaining stock waits.
 A cold pot takes 14 seconds to heat. At working temperature the ingots soften and sink into the rising steel over 2 seconds.
 
+The dial shows the pot temperature. The fuel row shows how long the current fire has left.
 Each Coke burns for 60 seconds. The fire takes another Coke while there is steel in the pot or a defective casting to remelt.
 Once empty, the furnace finishes the burning Coke and cools. Without fuel the pot cools over 14 seconds. Add Coke to heat the steel again.
 
-The Steel beam mold holds six bars. Select the furnace and hold **Space** to walk to the tap and pour. **Go to tap** lets you walk there first.
+The Steel beam mold holds six bars. Select the furnace and hold **Space** to walk to the tap and pour. The **Craft** button lets you walk there first.
 Release **Space** when the bar reaches the green zone. Releasing before steel flows cancels the pour.
 Once the casting cools, the operator takes the mold lever and tips the casting onto the tray as part of the same job.
 If the operator leaves before the casting slides out, choose **Resume tipping** or let a worker finish.
