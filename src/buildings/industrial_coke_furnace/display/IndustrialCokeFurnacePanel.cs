@@ -43,8 +43,12 @@ internal sealed partial class IndustrialCokeFurnacePanel(PageTools tools, Thing 
         var recipes = new Dictionary<string, RecipeDef>();
         foreach (var (item, pattern) in world.Data.Castings)
             recipes.Add(item, new RecipeDef {
-                Name = world.Data.Name(item), Group = RecipeGroup.Materials, Station = thing.Kind,
-                Inputs = { [SteelBar] = pattern.SteelBars }, Output = item, Seconds = CastSeconds
+                Name = world.Data.Name(item),
+                Group = RecipeGroup.Materials,
+                Station = thing.Kind,
+                Inputs = { [SteelBar] = pattern.SteelBars },
+                Output = item,
+                Seconds = CastSeconds
             });
         return recipes;
     }
