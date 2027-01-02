@@ -146,7 +146,7 @@ public partial class Game {
         await OpenRecipeMap();
         foreach (var (kind, plan) in world.Data.Buildings) {
             if (kind == ThingKind.SawingStation) continue;
-            int expected = plan.Schematic == null || world.Schematics.HasRead(plan.Schematic) ? 1 : 0;
+            int expected = kind == ThingKind.SteelSupport ? 0 : plan.Schematic == null || world.Schematics.HasRead(plan.Schematic) ? 1 : 0;
             Require(recipeMap.FindChildren($"map_{kind.Id()}", "", true, false).Count == expected,
                 $"The main map should have {expected} cards for the {plan.Name} plan.");
         }

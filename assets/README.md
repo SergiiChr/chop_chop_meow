@@ -77,8 +77,9 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/buildings/display/BenchShape.cs` — the Crafting bench's split-timber top with bark edges, trimmed legs and wooden pegs. The vise and slotted tools sit on its hewn face.
 - `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
 - `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
-  The Timber support plan icon and snapped preview use the same frame.
-  Wood in Supply uses the mine’s existing pile of logs beside the entrance.
+  A steel support seats the cast 3.2 m I-beam across the roof on two flanged posts with footplates and driven pins.
+  Each support uses the same frame for its plan icon, snapped preview and installed model.
+  Wood in Supply uses the mine’s existing pile of logs beside the entrance. Steel beams are set down in front of the portal.
   The first rolling stones knock down the miners. The closest support buckles as the roof falls toward the portal.
   `MineShape.Rubble` supplies four 20-triangle fragments for the broken roof. Their rock grain turns with them.
   A five-metre section uses up to 1,500 triangles of loose rock.
@@ -516,7 +517,7 @@ The ends overlap in a crossfade so the flow can continue through the loop.
 At the mold rim, `steel_overflow` uses a shorter, heavier surge from separate parts of those sounds.
 At ground impact, `steel_splash` layers two heavy clay splats with smaller blobs and lets the sizzle die away last.
 
-The anvil and weapon station play three `anvil_work` variants.
+The anvil, weapon station and steel support pins use three `anvil_work` variants.
 The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
 Each is mixed to mono, softened in the ringing frequencies, faded out over its decay and matched in loudness.
 The supplied metal strikes play as `flint_strike` when lighting a torch or fuse.

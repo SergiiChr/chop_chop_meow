@@ -28,7 +28,7 @@ public sealed class MapDiscovery {
         this.world = world;
         var data = world.Data;
         foreach (var (kind, building) in data.Buildings)
-            if (building.Schematic != null) TrackChain(kind.Id());
+            if (building.Schematic != null || kind == ThingKind.SteelSupport) TrackChain(kind.Id());
             else AddChain(kind.Id(), kind == ThingKind.Tunnel ? tunnelMaterials : alwaysShown);
         foreach (var recipe in data.Recipes.Values) if ((recipe.Station == null || recipe.Hand) && !recipe.Hidden) AddChain(recipe.Output, alwaysShown);
         foreach (string item in data.MapItems) TrackChain(item);
@@ -52,6 +52,7 @@ public sealed class MapDiscovery {
             _ => MapState.NotMade
         };
         if (Made(item)) return MapState.Made;
+        if (world.Data.Castings.ContainsKey(item)) return Shown(item) ? MapState.NotMade : MapState.Undiscovered;
         if (alwaysShown.Contains(item) || tunnelMaterials.Contains(item) && world.Reached(TunnelProject.Discovery)) return MapState.NotMade;
         if (!shownWith.TryGetValue(item, out var roots)) return MapState.Undiscovered;
         foreach (string root in roots) if (Shown(root)) return MapState.NotMade;
@@ -60,6 +61,7 @@ public sealed class MapDiscovery {
 
     /// <summary>Building plans count as made once built, and items once had.</summary>
     private bool Made(string item) => item == Lanterns.FirebugLantern ? firebugLanternSeen || world.Reached(item)
+        : item == ThingKind.SteelSupport.Id() ? world.Reached(MineSteelSupports.FirstFitted)
         : world.Data.IsBuilding(item) ? world.Reached(item) : (world.Data.Items.ContainsKey(item) || world.Data.Castings.ContainsKey(item)) && world.Had(item);
 
     /// <summary>

@@ -40,12 +40,12 @@ public sealed class Construction(World world) {
     public const float ZoneSize = 3;
     internal static bool IsQuarterTurn(float rotation) => rotation is 0 or Mathf.Pi / 2 or Mathf.Pi or 3 * Mathf.Pi / 2;
     internal static bool ValidRotation(ThingKind kind, float rotation) => rotation == 0 ||
-        (kind == ThingKind.MountainStairs ? MountainStairSegment.ValidRotation(rotation) : kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel or ThingKind.TimberSupport) && IsQuarterTurn(rotation));
+        (kind == ThingKind.MountainStairs ? MountainStairSegment.ValidRotation(rotation) : kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel) && !MineSupports.IsPlan(kind) && IsQuarterTurn(rotation));
     /// <summary>
     /// Snaps a mine to its cliff, a yard to a neighboring yard's grid, and gravel paths and pipes to tile centers.
     /// </summary>
     public Vector2 Snap(ThingKind kind, Vector2 p) {
-        if (kind == ThingKind.TimberSupport) return world.Mines.TimberSupportAt(p)?.Position ?? p;
+        if (MineSupports.IsPlan(kind)) return world.Mines.SupportAt(p)?.Position ?? p;
         if (kind == ThingKind.MountainStairs) return world.MountainStairs.Snap(p);
         if (kind == ThingKind.Tunnel) return p.DistanceSquaredTo(TunnelProject.Marker) <= 1.5f * 1.5f ? TunnelProject.Marker : p;
         if (kind == ThingKind.Mine) return Mines.Snap(p);
@@ -73,11 +73,11 @@ public sealed class Construction(World world) {
     /// <summary>Why the plan is unavailable before checking its site and materials.</summary>
     internal string? PlanUnavailable(ThingKind kind) {
         if (kind == ThingKind.SawingStation && !world.SawingStation.Preview) return "The Sawing station plan is unavailable.";
-        return PlanKnown(kind) ? null : "This building needs its schematic.";
+        return PlanKnown(kind) ? null : kind == ThingKind.SteelSupport ? "Excavate a mine to 20 m to learn the Steel support plan." : "This building needs its schematic.";
     }
 
     /// <summary>Whether the settlement has read any schematic required for the building.</summary>
-    internal bool PlanKnown(ThingKind kind) => world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book);
+    internal bool PlanKnown(ThingKind kind) => kind == ThingKind.SteelSupport ? world.Schematics.MetalworkingRevealed : world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book);
 
     /// <summary>
     /// Why a building, a container, or a hole cannot go here.
@@ -90,9 +90,9 @@ public sealed class Construction(World world) {
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
         if (world.Occupied) return "You are busy.";
         if (world.S.Sheltered != 0) return "Leave the cabin first.";
-        if (kind == ThingKind.TimberSupport) {
-            return world.Mines.TimberSupportAt(p) is MineSupports.Site site
-                ? world.Mines.TimberPlacementBlock(site) : "Aim near a support point inside an open mine.";
+        if (MineSupports.IsPlan(kind)) {
+            if (world.Mines.SupportAt(p) is not MineSupports.Site site) return "Aim near a support point inside an open mine.";
+            return kind == ThingKind.TimberSupport ? world.Mines.TimberPlacementBlock(site) : world.Mines.Steel.PlacementBlock(site);
         }
         bool below = world.Caves.Underground;
         if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
@@ -126,6 +126,7 @@ public sealed class Construction(World world) {
         if (!below && !world.SulfurQuarry.ClearsWork(kind, p)) return "Leave the quarry crew room to work.";
         if (kind == ThingKind.SulfurQuarry && world.SulfurQuarry.PlacementBlock(p, rotation) is string quarryBlock) return quarryBlock;
         if (!below && !world.Mines.ClearsEntrance(kind, p)) return "Leave the mine entrance clear.";
+        if (!below && !portable && !world.Mines.Steel.ClearsSupply(kind, p, rotation)) return "Leave the mine’s Supply approach clear.";
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
         if (!digging)
             foreach (var pier in world.ThingsOf(ThingKind.Pier))
@@ -450,7 +451,7 @@ public sealed class Construction(World world) {
         if (!world.Data.Buildings.ContainsKey(kind) || !p.IsFinite()) return null;
         var snapped = Snap(kind, p);
         var blocked = PlacementBlock(kind, kind == ThingKind.Pier ? p : snapped, rotation: rotation, pipeShape: pipeShape);
-        bool badlands = kind != ThingKind.TimberSupport && !world.Caves.Underground && BadlandsTerrain.Contains(p);
+        bool badlands = !MineSupports.IsPlan(kind) && !world.Caves.Underground && BadlandsTerrain.Contains(p);
         if (badlands || blocked == LandClaims.OutsideOwnedLand) {
             if (!ValidRotation(kind, rotation) || world.Busy()) return null;
             // A refused build changes the settlement's goals, so even this attempt must reach its server.
@@ -462,8 +463,11 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Pier) rotation = PierSite.RotationAt(p);
         if (blocked != null) { world.Say(blocked); return null; }
         if (world.Busy() || world.Forwarded(Verb.Build, item: kind.Id(), at: p, rotation: rotation, pipeShape: pipeShape)) return null;
-        if (kind == ThingKind.TimberSupport) {
-            if (world.Mines.TimberSupportAt(p) is MineSupports.Site site) world.Mines.BeginTimberFitting(site);
+        if (MineSupports.IsPlan(kind)) {
+            if (world.Mines.SupportAt(p) is MineSupports.Site site) {
+                if (kind == ThingKind.TimberSupport) world.Mines.BeginTimberFitting(site);
+                else world.Mines.Steel.BeginPlayerFitting(site);
+            }
             return null;
         }
         bool upgrade = kind == ThingKind.InsulatedPipe && world.SteelPipes.Laid(Terrain.TileAt(p));

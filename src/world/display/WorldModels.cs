@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, float MineOpenLength, int MineTimberSupports, int MineIncidentDays, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, float MineOpenLength, int MineTimberSupports, int MineSteelSupports, int MineIncidentDays, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -482,7 +482,7 @@ public static class WorldModels {
         ThingKind.Pile => new[] { new Hit(1.5f, 0, .5f) },
         ThingKind.Farm => new[] { new Hit(Farms.HalfSize, 0, .5f) },
         ThingKind.Pump => [new Hit(.52f, 0, 1.15f)],
-        ThingKind.SteelPiping or ThingKind.InsulatedPipe or ThingKind.GravelPath or ThingKind.Tent or ThingKind.TimberSupport => Array.Empty<Hit>(),
+        ThingKind.SteelPiping or ThingKind.InsulatedPipe or ThingKind.GravelPath or ThingKind.Tent or ThingKind.TimberSupport or ThingKind.SteelSupport => Array.Empty<Hit>(),
         ThingKind.LeafSpot => [LeafSpotHit(t.TreeStage)],
         ThingKind.Grave => new[] { new Hit(.65f, 0, 1.5f) },
         ThingKind.Anvil => new[] { new Hit(.45f, 0, .85f) },
@@ -577,6 +577,7 @@ public static class WorldModels {
             case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(); break;
+            case ThingKind.SteelSupport: prop = new Prop(); _ = new SteelSupportFrame(prop.Body); break;
             case ThingKind.TimberSupport: prop = new Prop(); MinePassageView.BuildTimberFrame(prop.Body); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");

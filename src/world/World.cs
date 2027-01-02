@@ -180,6 +180,8 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public MineSafety MineSafety { get; set; }
     /// <summary>One bit per timber support point from the mouth inward.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineTimberSupports { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineSteelSupports { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineFittingBeam { get; set; }
     /// <summary>The mine in whose passage this deposit was exposed, or zero for surface resources.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineDepositOf { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public PierStage PierStage { get; set; }
@@ -468,7 +470,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 73;
+    public int Version { get; set; } = 74;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -3860,6 +3862,7 @@ public sealed partial class World {
             memory.BoarHoofprintsSpot = t.BoarHoofprintsSpot;
             if (HeavyLoad.Of(t.Kind) != null) memory.Rotation = t.Rotation;
             memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.MineTimberSupports = t.MineTimberSupports; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.FarmCrop = t.FarmCrop; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
+            memory.MineSteelSupports = t.MineSteelSupports;
             memory.MineRubble = t.MineRubble; memory.MineLastIncidentDay = t.MineLastIncidentDay;
             memory.MineDepositOf = t.MineDepositOf;
         }
@@ -4062,6 +4065,7 @@ public sealed partial class World {
         if (!BeehiveCokeOven.RestorePlayerLoads(loaded)) throw new InvalidOperationException("This save holds invalid oven operators.");
         // Network peer IDs change when players return. Release their sheds while those IDs still identify each builder.
         S = loaded;
+        foreach (var mine in loaded.Things.Of(ThingKind.Mine)) mine.MineFittingBeam = 0;
         Mines.RestoreTimberLimit();
         Farms.ApplySeason(Season);
         Workshops.BeginTick();
@@ -4072,7 +4076,7 @@ public sealed partial class World {
         }
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = player.RescueCarrier = 0;
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
-        foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
+        foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; load.Progress = 0; }
         foreach (var station in loaded.Things.Of(ThingKind.SawingStation)) SawingStation.ResetCrew(station);
         Tunnel.ClearEmbeddedActors();
         CokeOven.ClearEmbeddedActors();

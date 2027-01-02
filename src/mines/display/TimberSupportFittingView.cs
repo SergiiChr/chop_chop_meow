@@ -19,11 +19,15 @@ internal sealed class TimberSupportFittingView {
 
     internal void Hide() => post.Hide();
 
+    internal static float Tilt(float phase) => .24f * (1 - Mathf.SmoothStep(.22f, .88f, phase));
+    internal static float Grip(float phase) => Mathf.SmoothStep(0, .22f, phase) * (1 - Mathf.SmoothStep(.88f, 1, phase));
+    internal static float Press(float phase) => Mathf.SmoothStep(.05f, .34f, phase) * (1 - Mathf.SmoothStep(.64f, 1, phase));
+
     internal void Fit(ActorState state, MinePassage passage, Vector2 at, float seconds, CombatReactions.Reaction reaction) {
         float phase = seconds / MineSupports.FittingSeconds;
-        float grip = Mathf.SmoothStep(0, .22f, phase) * (1 - Mathf.SmoothStep(.88f, 1, phase));
-        float press = Mathf.SmoothStep(.05f, .34f, phase) * (1 - Mathf.SmoothStep(.64f, 1, phase));
-        float tip = .24f * (1 - Mathf.SmoothStep(.22f, .88f, phase));
+        float grip = Grip(phase);
+        float press = Press(phase);
+        float tip = Tilt(phase);
         var foot = WorldView.To3(at, state.Surface.Height);
         var toward = WorldView.To3((state.Position - at).Normalized());
         var hinge = Vector3.Up.Cross(toward);

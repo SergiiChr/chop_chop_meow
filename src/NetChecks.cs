@@ -21,7 +21,7 @@ public partial class Game {
         BoatFishingNetScene, SwingsNetScene, ShotgunNetScene, WeaponServiceNetScene,
         FriendlyFireNetScene, SweepContactNetScene, BigUpdateNetScene, GravelPathNetScene, SteelPipeNetScene, StorageNetScene, GatheringNetScene, FallenTrunkNetScene, HandheldSawNetScene, HeavyCarryNetScene, SawingStationNetScene,
         BarrelNetScene, ReplantingNetScene, FirebugNetScene, NettleNetScene, SandNetScene, LanternNetScene, ChargeNetScene,
-        DiaryNetScene, TunnelNetScene, MineNetScene, MineCaveInNetScene, LandClaimNetScene, GeologicalSurveyNetScene, IrrigationNetScene, CokeOvenNetScene, CokeWindowNetScene, CokeFurnaceNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, PlayerTemperatureNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, OwlNetScene, RainNetScene, TentNetScene,
+        DiaryNetScene, TunnelNetScene, MineNetScene, MineCaveInNetScene, LandClaimNetScene, GeologicalSurveyNetScene, IrrigationNetScene, CokeOvenNetScene, CokeWindowNetScene, CokeFurnaceNetScene, MineSteelSupportNetScene, CabinNetScene, FoodEffectNetScene, FerryNetScene, PlayerTemperatureNetScene, FarmCleanupNetScene, SeasonCalendarNetScene, BatColonyNetScene, RatNetScene, OwlNetScene, RainNetScene, TentNetScene,
         WinterFoodGoalNetScene, WinterEffectsNetScene, WolfDeerNetScene, TemperatureRescueNetScene, LakeIceNetScene, WinterPipeNetScene, GeologistChaseNetScene, BerryPlantingNetScene,
     ];
 
@@ -39,15 +39,15 @@ public partial class Game {
     }
 
     /// <summary>
-    /// Plays one side of every scene in turn, given the guest's player on the host.
+    /// Plays one side of every scene in turn, with the current guest on the host after any reconnect.
     /// Each side says when it has finished a scene and waits for the other, so both start the next one together.
     /// </summary>
-    private async Task PlayNetScenes(PlayerState? guest) {
+    private async Task PlayNetScenes(bool hosting) {
         // Each scene runs under its own limit, so the gameplay check does not run out of time as scenes are added.
         foreach (var scene in NetScenes) await Test(async () => {
-            if (guest != null) { SkipLunch(); await scene.Host(guest); } else await scene.Guest();
-            Signal($"{scene.Name}-{(guest != null ? "host" : "guest")}-done");
-            await Signaled($"{scene.Name}-{(guest != null ? "guest" : "host")}-done");
+            if (hosting) { SkipLunch(); await scene.Host(ConnectedGuest); } else await scene.Guest();
+            Signal($"{scene.Name}-{(hosting ? "host" : "guest")}-done");
+            await Signaled($"{scene.Name}-{(hosting ? "guest" : "host")}-done");
         }, scene.Slow, $"{scene.Name} scene");
     }
 
@@ -118,7 +118,7 @@ public partial class Game {
         await Until(() => view.ShowsPlayer(ConnectedGuest.Id), "the guest's figure appearing");
         await Until(() => view.OtherAnimation(ConnectedGuest.Id) == ActorAction.Hammer, "the host seeing the guest hammer at the anvil beside it");
         Signal("saw-hammering");
-        await PlayNetScenes(ConnectedGuest);
+        await PlayNetScenes(hosting: true);
     }
 
     // The same guest and settlement continue from the gameplay check and are then loaded from the save.
@@ -195,7 +195,7 @@ public partial class Game {
         await Until(() => view.ShowsPlayer(hostId), "the host's figure appearing");
         await Until(() => view.OtherAnimation(hostId) == ActorAction.Hammer, "the guest seeing the host hammer at the anvil beside it");
         await Signaled("saw-hammering");
-        await PlayNetScenes(null);
+        await PlayNetScenes(hosting: false);
     }
 
     /// <summary>

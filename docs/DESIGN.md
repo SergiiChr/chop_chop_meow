@@ -254,7 +254,9 @@ Simulation and data:
 | `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
-| `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Timber support points, safety settings and the collapse chance for a new section |
+| `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Support points, safety settings and the collapse chance for a new section |
+| `src/mines/MineSteelSupports.cs` | Stages a cast Steel beam in Supply, sets the fitting task and records the first steel support |
+| `src/mines/model/SteelSupportFitting.cs`, `src/mines/display/SteelSupportFrame.cs` | The two carriers turn and raise the beam, brace the posts and hammer the pins |
 | `src/mines/MineCaveIns.cs` | Cave-in rolls, closed passage, worker deaths and the incident date |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
@@ -2430,7 +2432,7 @@ A cabin blocks the ground above its pipes, so workers open the ground next to it
 The excavation follows the ends that match on neighboring tiles. It shows adjoining pipes entering the soil even where a burst has stopped flow between them.
 Backfilling completes the repair and restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
 The save includes insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
-To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `73` on a disposable copy.
+To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `74` on a disposable copy.
 Leave `SteelPipes`, `PipeWater`, `PipeJam`, `LakeIceHoles` and worker jobs as saved. The new fields default to intact, uninsulated pipes and no pipe Repair duties.
 Verify the copy on a headless server before replacing the slot and keep the original backup.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.
@@ -2879,14 +2881,26 @@ The mine stops advancing when stone output is full and reports once if there is 
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.
 
 The open mine uses its former frame-material inventory for Supply. A miner takes Wood at the doorway,
-carries it in their normal load slot, and pauses to seat the timber post. The view matches the miner's hands to the post as it turns upright. The mine spends the Wood and stores one bit per installed support when fitting finishes.
+carries it in their normal load slot, and pauses to seat the timber post. The view matches the miner's hands to the post as it turns upright. The mine spends the Wood and sets the installed timber support bit when fitting finishes.
 The Timber support building plan snaps to exposed support points in the player's mine. The player walks to the same fitting stand as a miner and seats the post with the same animation.
 The host saves and sends the player's fitting progress. It checks the stand and materials before spending one Wood from the backpack and setting the support bit at the end of the motion. The crew waits while a player is fitting the support it needs.
 The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
 and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
 When work advances the face to 20 m, `Mines.AdvanceFace` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+The player orders shared heavy transport from a cast Steel beam by choosing the mine as its destination.
+The two carriers set the beam down in Supply aligned to the passage.
+Building placement keeps the carry approach clear as soon as the mine is marked.
+If something already blocks the usual drop or its approach, a delivery can use another spot that the carriers can reach with the beam and leave from toward the passage. The physical beam's saved position also identifies it in Supply.
+A miner and a second available worker lift the beam, carry it through the portal and spend three seconds fitting it at the next steel support point.
+The Steel support plan snaps to that point and lets the player take the miner’s end of the beam. The same heavy carry handles lifting, movement and fitting.
+A save during a carry leaves the beam at the saved position. A miner can resume the carry or the player can choose the plan again.
+The 3.2 m cast beam crosses the 2.86 m passage, with both ends embedded in the rock.
+During fitting the host advances the beam’s `Progress` in seconds and moves the carriers to opposite walls.
+Both windows draw the lift, the press against the posts and the hammer blows from that time.
+Cancelling or loading clears the fitting time and leaves the beam where both carriers can pick it up.
+`MineSteelSupports.FirstSupportFitted` fires once on the host and the saved milestone completes Steel supports.
 
-Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
+Dig past the timber limit still requires supports, and permits timber at 20 and 25 m. Dig without supports skips fitting timber.
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
 It supplies the mine, the section's starting depth, the chance from `MineSupports.CollapseChance` and the miner if a worker opened it.
 An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.
@@ -2896,7 +2910,7 @@ With no installed supports it lies halfway from the start of the new section to 
 `MinePassage.Length` subtracts `Thing.MineRubble` from the deepest excavated ground. Ore records keep their IDs and amounts while covered, including spent deposits.
 The fall moves players off the closed floor, including players signed out in the passage.
 `WorkerSafety.Report` kills every worker on that floor regardless of duty and sends the positional impact cue.
-`MineCaveIns.Buried` hides bodies and recovery boxes and blocks access until the crew clears their spot.
+`MineCaveIns.Buried` hides bodies, recovery boxes and Steel beams and blocks access until the crew clears their spot.
 The `mine_cave_in` sound starts with loose gravel. `MineCaveInView` uses the preceding fatal hits to show workers bracing where they stood.
 Stones strike their hard hats and the workers fall. The overhead camera follows the advancing rubble back to the player's new position.
 `MinePassageView` keeps the rock face at the excavated depth. The roof breaks up in sections and the closest support tips as the rock comes down.
@@ -3076,7 +3090,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `73` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `74` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3161,8 +3175,8 @@ The ground dressing clears meadow plants across the square.
 `Farm` in `GameTables` defines the seeds and yield for each crop and the growth and harvest times they share.
 `Thing.FarmCrop` selects Wheat or Cotton. The server accepts a change from a nearby player on a fallow plot after the old crop and its seeds have been removed.
 Fertilizer, water, Grass and Organic waste can stay. Farm workers stock the selected seed, including seeds from the plot's own harvest.
-The crop travels with the plot in saves, remembered views and network updates. Save version 73 prevents an older build from turning cotton back into wheat.
-To upgrade a version 67 save, back it up and change only the top-level `Version` to `73` on a copy. Existing plots default to Wheat. Verify the copy before replacing a slot.
+The crop travels with the plot in saves, remembered views and network updates. Save version 74 prevents an older build from turning cotton back into wheat.
+To upgrade a version 67 save, back it up and change only the top-level `Version` to `74` on a copy. Existing plots default to Wheat. Verify the copy before replacing a slot.
 
 `Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
 A fallow plot sows itself from its own inventory outside winter. A plot cleared during winter can hold the next sowing until spring.

@@ -342,7 +342,7 @@ internal static class IndustrialCokeFurnaceChecks {
             SafeTick(world, 55, until: () => furnace.Inventory[BeehiveCokeOven.Coke] == BeehiveCokeOven.CokePerBatch);
             Require(oven.Rounds == 1 && furnace.Inventory[IndustrialCokeFurnace.SteelBar] == 6
                 && furnace.Inventory[BeehiveCokeOven.Coke] == BeehiveCokeOven.CokePerBatch && oven.Inventory[BeehiveCokeOven.Coke] == 0,
-                $"The hauler should deliver all the oven's Coke at rotation {rotation}. {hauler.Status}, {hauler.Pos.DistanceTo(stand):0.000} m from the oven steps.");
+                $"The hauler should deliver all the oven's Coke at rotation {rotation}. {hauler.Status}, {hauler.Pos.DistanceTo(CokeOvenWindow.At(oven)):0.000} m from the bottom window.");
             Require(World.HasDuty(loader, oven.Id, JobKind.LoadCokeOven) && loader.Pos.DistanceTo(stand) < 1,
                 $"The operator should stay assigned by the steps at rotation {rotation}. {loader.Pos.DistanceTo(stand):0.000} m from the steps.");
         }
@@ -353,19 +353,19 @@ internal static class IndustrialCokeFurnaceChecks {
         var furnace = Furnace(world, CastingOutcome.Sound);
         var oven = world.Add(ThingKind.BeehiveCokeOven, furnace.Pos + Vector2.Right * 5);
         oven.Inventory.Add(BeehiveCokeOven.Coke, BeehiveCokeOven.CokePerBatch);
-        var stand = BeehiveCokeOven.Stand(oven);
+        var stand = CokeOvenWindow.At(oven);
         var blockedSide = stand + Vector2.Right * .18f;
-        // Put a chest across the short reach to the loading steps, leaving both ends open.
+        // Put a chest across the short reach to the bottom window, leaving both ends open.
         var chest = world.Add(ThingKind.Chest, stand + new Vector2(.09f, .4475f));
         Require(world.CanStand(stand) && world.CanStand(blockedSide) && !world.CanStand(stand.Lerp(blockedSide, .5f)),
-            "The short route to the steps should cross the chest's solid footprint.");
+            "The short route to the bottom window should cross the chest's solid footprint.");
         var hauler = AddWorker(world, blockedSide);
         world.SetDuty(hauler, furnace, JobKind.Haul, true);
         world.Tick(1f / 60);
         Require(oven.Inventory[BeehiveCokeOven.Coke] == 3 && hauler.Bag[BeehiveCokeOven.Coke] == 0,
             "The hauler must walk around an obstruction before collecting Coke they can reach across it.");
         RemoveThings(world, t => t == chest);
-        SafeTick(world, 15, until: () => furnace.Inventory[BeehiveCokeOven.Coke] == 3);
+        SafeTick(world, 20, until: () => furnace.Inventory[BeehiveCokeOven.Coke] == 3);
         Require(furnace.Inventory[BeehiveCokeOven.Coke] == 3, "Once the route is clear, the hauler should deliver the same Coke.");
     }
 

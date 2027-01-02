@@ -139,7 +139,7 @@ public sealed partial class World {
         var t = Find(c.Target);
         var w = S.Workers.Find(w => w.Id == c.Other);
         switch (c.Verb) {
-            case Verb.StartHeavyCarry: if (t != null && (c.Other == 0 || Find(c.Other) is { Kind: ThingKind.SawingStation })) HeavyCarry.Start(t, c.At, c.Count == 1, Find(c.Other)); break;
+            case Verb.StartHeavyCarry: if (t != null && (c.Other == 0 || Find(c.Other) is { Kind: ThingKind.SawingStation or ThingKind.Mine })) HeavyCarry.Start(t, c.At, c.Count == 1, Find(c.Other)); break;
             case Verb.JoinSawingStation: if (t != null) SawingStation.Join(t, c.Count); break;
             case Verb.LeaveSawingStation: if (t != null) SawingStation.Leave(t); break;
             case Verb.StopHeavyCarry: HeavyCarry.Stop(c.Target); break;

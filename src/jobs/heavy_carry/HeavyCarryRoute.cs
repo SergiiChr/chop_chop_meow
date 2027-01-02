@@ -17,10 +17,7 @@ internal sealed class HeavyCarryRoute(CarryClearance clearance, CarryPose start,
     private readonly HashSet<Node> closed = new();
 
     internal WalkSearch.Result Begin(List<CarryPose> route) {
-        var end = End(start);
-        if (destinationAngle == null && start.At.DistanceSquaredTo(destination) < .001f ||
-            destinationAngle != null && Travel(clearance.Load, start, end) < .001f) return WalkSearch.Result.Found;
-        if (clearance.Between(start, end)) { route.Add(end); return WalkSearch.Result.Found; }
+        if (Finish(start, route)) { route.Reverse(); return WalkSearch.Result.Found; }
         var origin = new Node(Vector2I.Zero, 0);
         visited.Add(origin, (origin, 0));
         open.Enqueue(origin, 0);
@@ -31,9 +28,7 @@ internal sealed class HeavyCarryRoute(CarryClearance clearance, CarryPose start,
         while (budget-- > 0 && open.TryDequeue(out var here, out _)) {
             if (!closed.Add(here)) continue;
             var from = Pose(here);
-            var end = End(from);
-            if (from.At.DistanceSquaredTo(destination) < Grid * Grid * 2 && clearance.Between(from, end)) {
-                route.Add(end);
+            if (from.At.DistanceSquaredTo(destination) < Grid * Grid * 2 && Finish(from, route)) {
                 for (var step = here; step.Tile != Vector2I.Zero || step.Heading != 0; step = visited[step].Previous) route.Add(Pose(step));
                 route.Reverse();
                 return WalkSearch.Result.Found;
@@ -51,6 +46,25 @@ internal sealed class HeavyCarryRoute(CarryClearance clearance, CarryPose start,
         float turn = Mathf.AngleDifference(startPose.Angle, angle);
         if (Mathf.Abs(turn) > Mathf.Pi / 2) turn -= Mathf.Sign(turn) * Mathf.Pi;
         return new CarryPose(destination, startPose.Angle + turn);
+    }
+
+    private bool Finish(CarryPose from, List<CarryPose> route) {
+        var end = End(from);
+        if (destinationAngle == null && from.At.DistanceSquaredTo(destination) < .001f ||
+            destinationAngle != null && Travel(clearance.Load, from, end) < .001f) return true;
+        if (clearance.Between(from, end)) { route.Add(end); return true; }
+        if (destinationAngle == null) return false;
+        var across = new CarryPose(destination, from.Angle);
+        if (clearance.Between(from, across) && clearance.Between(across, end)) {
+            if (Mathf.Abs(Mathf.AngleDifference(across.Angle, end.Angle)) > .001f) route.Add(end);
+            if (from.At.DistanceSquaredTo(across.At) >= .000001f) route.Add(across);
+            return true;
+        }
+        var turned = new CarryPose(from.At, end.Angle);
+        if (!clearance.Between(from, turned) || !clearance.Between(turned, end)) return false;
+        route.Add(end);
+        route.Add(turned);
+        return true;
     }
 
     private CarryPose Pose(Node node) => new(start.At + (Vector2)node.Tile * Grid, start.Angle + node.Heading * Turn);
