@@ -1807,7 +1807,7 @@ public sealed partial class World {
     private static readonly Dictionary<string, int> NoCost = new();
     /// <summary>
     /// The fuel loading a recipe burns: what the fuel slot holds, or for an empty slot the first fuel the recipe burns
-    /// that the backpack has beyond what <paramref name="inputs"/> takes. Says why and gives null when there is none.
+    /// that covers the batch after reserving <paramref name="inputs"/>. A smaller supply can start a batch too.
     /// </summary>
     private string? FuelFromBackpack(Thing t, RecipeDef r, Dictionary<string, int> inputs, bool say = true) {
         if (t.Burner?.First() is string held) {
@@ -1815,7 +1815,14 @@ public sealed partial class World {
             if (say) Say($"The fuel slot holds {Lower(Data.Name(held))}, which the {r.Name} recipe cannot use as fuel. Take it out first.");
             return null;
         }
-        foreach (string fuel in r.Fuels) if (S.Backpack[fuel] > inputs.GetValueOrDefault(fuel)) return fuel;
+        // Prefer a full batch in recipe order. A partial supply can still start work while more is on its way.
+        string? partial = null;
+        foreach (string fuel in r.Fuels) {
+            int spare = S.Backpack.Free(fuel) - inputs.GetValueOrDefault(fuel);
+            if (spare >= StationFuel.Units(r, fuel)) return fuel;
+            if (spare > 0) partial ??= fuel;
+        }
+        if (partial != null) return partial;
         if (say) Say(Phrase("Needs ", FuelWords(r.Fuels), " in your backpack for the fire."));
         return null;
     }

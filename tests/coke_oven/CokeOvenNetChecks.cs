@@ -17,7 +17,7 @@ public partial class Game {
         var guestStart = guest.Pos;
         var oven = Hosted.Add(ThingKind.BeehiveCokeOven, guestStart + new Vector2(-2.5f, -2.5f));
         oven.Inventory.Add("coal", 4);
-        Hosted.StartStationBatch(oven, Hosted.Data.Recipes["coke"], wasBurning: false);
+        Hosted.StartStationBatch(oven);
         // Leave stock from an earlier batch in the output while this batch runs.
         oven.Inventory.Add("coke", 3);
         await Until(() => oven.CokeOvenRaking is { Worker: false, Progress: > 0 } rake && rake.OperatorId == guest.Id,

@@ -1286,7 +1286,7 @@ A thing out of sight is drawn once as its snapshot, moved on far enough to finis
 A change that did not happen in front of the player is not played when they see it (`WorldView.Watched`): a tree felled out of sight is a stump, a chest filled out of sight keeps its lid shut, and a chip or a building that appeared out of sight neither flies nor lands in dust.
 A thing that leaves the world in front of the player may play its way out (`WorldView.Departs`): its model is kept until `WorldView.Depart` is done with it.
 A rock or ore deposit mined of its last piece in front of the player breaks into chips with a puff of dust and crumbles away in a fifth of a second (`Prop.Crumbled`), though the depleted thing stays in the world.
-A station's or campfire's fire burns fully while it has fuel, and dies down over half a second once they run out (`HearthProp.Burning`).
+A station or campfire burns fully while it has fuel, then dies down over half a second (`HearthProp.Burning`).
 A felled tree topples and fades over the stump that took its place, and a stump or bush dug out is thrown up, tumbles and shrinks away; one a building now stands over (`World.Clears`), or a gravel path tile lies on (`GravelPaths.Laid`), just goes.
 A tree falls away from whoever landed the last blow, player or worker, the way its stump records (`Thing.FellToward`), so it falls the same way on every machine.
 It turns about the foot of its trunk on the side it falls to, as a stiff pole hinged at its foot does (`TreeFall`): slowly at first, then faster, a taller tree taking longer and landing faster.
@@ -2160,7 +2160,7 @@ A recipe's `Fuels` list what it can burn. The fuel slot (`Thing.Burner`) holds t
 `StationFuel` lights the first unit when stocked, then burns Wood for 5 seconds, Charcoal for 10 or Coal for 15.
 `Thing.BurningFuel` and `Thing.Burn` keep the current fuel and seconds remaining across saves and guest updates.
 The fire runs between batches and without heat or ingredients. An unfinished batch waits in place if the fire dies.
-Craft loads enough whole pieces to cover each batch from a cold start, even with time or stock left.
+Craft loads enough whole pieces to cover each batch from a cold start, even with time or stock left. It fills an empty slot with the first listed fuel that can cover one batch, falling back to a partial supply when needed.
 Changing recipes returns incompatible spare fuel to the player within reach. An incompatible fire shakes the fuel slot and delays the switch until that unit burns out.
 
 - The fuel slot holds one kind at a time. `World.FuelOf` identifies compatible stock for the current recipe.

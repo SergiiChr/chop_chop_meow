@@ -15,6 +15,7 @@ public static class CraftingChecks {
     public static void Run(GameData data) {
         Test(CheckStationFuelBurnsWhileIdleAndLastsAcrossBatches, data);
         Test(CheckRunningOutOfFuelPausesAndRestoresTheBatch, data);
+        Test(CheckCraftLoadsEnoughFuelForTheRecipe, data);
         Test(CheckStationGoesBackToWhatItProducesAfterTheBatchesAsked, data);
         Test(CheckStationWaitsWhileAnotherRecipesGoodsSitInItsSlots, data);
         Test(CheckStationTurnsToAnotherRecipeOnlyWhenFree, data);
@@ -85,6 +86,22 @@ public static class CraftingChecks {
         forge.Burner!.Add("coal", 1);
         SafeTick(world, 4);
         Require(forge.Burn == 11 && forge.Burner.Count == 0 && forge.Heat == 0, "Even a cold, idle Reinforced furnace should burn stocked Coal.");
+    }
+
+    private static void CheckCraftLoadsEnoughFuelForTheRecipe(GameData data) {
+        foreach (var (fuel, count) in new[] { ("wood", 3), ("charcoal", 2), ("coal", 1) }) {
+            var world = EmptyWorld(data);
+            var table = world.Add(ThingKind.Cooktable, world.Player + Vector2.Right);
+            Give(world, "raw_meat", 1);
+            GiveVessel(world, Water.Empty, Water.Liquid, 1, 1);
+            if (fuel != "wood") Give(world, "wood", 1);
+            Give(world, fuel, 5);
+            world.QueueBatch(table, "meat_stew");
+            Require(table.Burner![fuel] == count && world.Backpack[fuel] == 5 - count,
+                $"Craft should load just {count} {fuel} for a full stew when the other fuel would fall short.");
+            SafeTick(world, 12);
+            Require(table.Inventory["meat_stew"] == 1, "The stew should finish without needing a top-up.");
+        }
     }
 
     private static void CheckRunningOutOfFuelPausesAndRestoresTheBatch(GameData data) {
@@ -174,12 +191,12 @@ public static class CraftingChecks {
             "asking for another recipe between batches should turn the station to it and drop the batches that waited, and leave what workers produce as it was");
         Require(world.Backpack["tin_bar"] == 1 && furnace.Inventory["tin_bar"] == 0 && furnace.Inventory["wood"] == 2 && furnace.Burner!["coal"] == 1,
             "turning to another recipe should take the boxes' contents into the backpack and load the new batch with a fuel");
-        // Stone in every free slot leaves no room for the furnace's wood and coal.
+        // Stone in every free slot leaves no room for the furnace's wood.
         Give(world, "stone", world.Backpack.Slots * world.Backpack.StackOf("stone"));
         world.QueueBatch(furnace, "iron_bar");
         Require(world.SwitchBlock(furnace, "iron_bar") != null && furnace.Recipe == "charcoal" && world.Waiting(furnace, "charcoal") == 1 && furnace.Inventory["wood"] == 2,
             "with no room in the backpack for what its boxes hold the station should stay on its recipe");
-        // One log and one coal in place of two stacks of stone: the furnace's wood and coal top those stacks up, with no slot free.
+        // Make room for the returned wood in a stack and bring coal to queue the new batch.
         Drop(world, "stone", world.Backpack.StackOf("stone") * 2); Give(world, "wood", 1); Give(world, "coal", 1);
         world.QueueBatch(furnace, "iron_bar");
         // Craft adds one coal for iron, leaving the compatible spare in place.

@@ -22,7 +22,10 @@ internal static class StationFuel {
         while (true) {
             if (station.Burn <= 0) {
                 station.BurningFuel = null;
-                if (station.Burner!.First() is not string fuel || !(recipe?.Fuels.Contains(fuel) == true || world.FuelFits(station, fuel)) || station.Burner.Remove(fuel, 1) == 0) break;
+                if (station.Burner!.First() is not string fuel) break;
+                // A worker can supply the running recipe while a player has a different card selected.
+                if (recipe?.Fuels.Contains(fuel) != true && !world.FuelFits(station, fuel)) break;
+                if (station.Burner.Remove(fuel, 1) == 0) break;
                 station.BurningFuel = fuel;
                 station.Burn = Seconds(fuel);
                 if (!lit) world.Play("start_fire", station.Pos);
