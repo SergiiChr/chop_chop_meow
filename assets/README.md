@@ -79,6 +79,10 @@ Models are assembled from code-built or baked Godot meshes.
 - `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
   The Timber support plan icon and snapped preview use the same frame.
   Wood in Supply uses the mine’s existing pile of logs beside the entrance.
+  The first rolling stones knock down the miners. The closest support buckles as the roof falls toward the portal.
+  `MineShape.Rubble` supplies four 20-triangle fragments for the broken roof. Their rock grain turns with them.
+  A five-metre section uses up to 1,500 triangles of loose rock.
+  A board at the portal reads out the days since the last incident.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -312,6 +316,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   Uprooted crops lie sideways on churned soil. A separate trail of split hoofprints follows the boar's approach and remains through the next morning.
   `FarmSoil` darkens irregular patches on the pad or rows as the plot fills with water, retaining the soil scan.
 - `MineShape` builds a portal frame, a tapered entrance, the recessed rock walls and floor, and the fractured rock face.
+  Interlocking boulders and smaller stones jut out from the working face.
   The mine uses the cave rock scan and an uneven rim. `MinePassageView` reveals rock in place as the face advances.
   Crossing the mouth switches to the underground view and lights the opening with `CaveMouthLight`, shared with the utility tunnel.
 - `MineRockShape` — a continuous single-mesh outcrop at the cave mouth. Its rear is embedded beneath the mountain triangles sampled by `MountainShape`. The middle cliff columns are removed, and the mountain triangles are clipped around the tunnel to leave its interior clear.
@@ -641,6 +646,10 @@ The shotgun's sounds are cut with ffmpeg from four recordings supplied for this 
 Spent casings reaching the ground play `rail_clink`.
 
 Credits: Kenney ([www.kenney.nl](https://www.kenney.nl)) and Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com)).
+
+`mine_cave_in` uses iwanPlays' [Bricks/Stones/Rocks/Gravel Falling](https://freesound.org/people/iwanPlays/sounds/567249/) (CC0 1.0).
+The mono mix starts with a few settling pebbles. The main fall starts 0.42 seconds later, slowed to 90% with a lower layer at 60% for the heavy impacts.
+It fades as the last stones settle and measures about −16 LUFS.
 
 `explosion`, an explosive charge going off, is [Explosion](https://pixabay.com/sound-effects/film-special-effects-explosion-80108/),
 and `rock_blast`, laid over it when the blast brings down a wolf den, is

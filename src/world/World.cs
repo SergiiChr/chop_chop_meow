@@ -172,8 +172,11 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int[]? TunnelPiles { get; set; }
     /// <summary>How far a mine is built.</summary>
     public MineStage MineStage { get; set; }
-    /// <summary>How many quarter-metre steps of rock have been excavated beyond the entrance.</summary>
+    /// <summary>How many quarter-metre steps of rock have ever been excavated beyond the entrance.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineExcavated { get; set; }
+    /// <summary>How many quarter-metre steps of the passage are closed by rubble.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineRubble { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineLastIncidentDay { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public MineSafety MineSafety { get; set; }
     /// <summary>One bit per timber support point from the mouth inward.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MineTimberSupports { get; set; }
@@ -463,7 +466,7 @@ public sealed class SaveState {
     /// Raised when different builds cannot safely read and write the same save.
     /// Saves from any other version are refused, never converted.
     /// </summary>
-    public int Version { get; set; } = 69;
+    public int Version { get; set; } = 71;
     public ThingList Things { get; set; } = new();
     public List<FishNet> FishNets { get; set; } = new();
     public List<Worker> Workers { get; set; } = new();
@@ -890,6 +893,7 @@ public sealed partial class World {
     public bool Near(Thing t, float radius = 3.2f, Vector2? at = null) => !Downed
         && (t.CaveFloor != null ? Caves.Sees(t) && Player.DistanceTo(t.Pos) <= radius
             : !Caves.Underground && (S.Sheltered == 0 || S.Sheltered == t.Id) && Player.DistanceTo(at ?? GatherAt(t, Player)) <= radius
+                && !Mines.CaveIns.Buried(t)
                 && (t.MineDepositOf == 0 || Mines.DepositPassage(t) is MinePassage passage && passage.Contains(Player)));
     public int Coins => S.Backpack[Inventory.Coins];
     /// <summary>What every worker's wage comes to each dawn.</summary>
@@ -1301,6 +1305,7 @@ public sealed partial class World {
         if (!t.IsResource) return "Select a natural resource.";
         if (t.FirstBerryFruitAt > 0)
             return !BerriesCanRegrow && Time >= t.FirstBerryFruitAt ? "The bush bears its first berries in spring." : "The berry bush is still growing.";
+        if (t.MineDepositOf != 0 && Mines.DepositPassage(t) == null) return "This deposit is covered by mine rubble.";
         if (t.Remaining <= 0) return t.Kind switch {
             ThingKind.Berries when !BerriesCanRegrow => "Picked clean. Berries grow again in spring.",
             ThingKind.Berries => Phrase("Picked clean. The bush fruits again within ", Number(Data.BerryRegrowHours), " hours."),
@@ -3300,7 +3305,8 @@ public sealed partial class World {
         foreach (var kind in Kinds.All) {
             if (GatherRules.Of(kind)?.JobName != job || !CanWork(w, kind)) continue;
             foreach (var t in S.Things.Of(kind)) {
-                if (t.CaveFloor != null || t.Remaining <= 0 || TreePlanting.IsYoung(t) || kind == ThingKind.Log && t.HeavyOrderBy != 0) continue;
+                if (t.CaveFloor != null || t.Remaining <= 0 || TreePlanting.IsYoung(t) || kind == ThingKind.Log && t.HeavyOrderBy != 0
+                    || t.MineDepositOf != 0 && Mines.DepositPassage(t) == null) continue;
                 // Roaming firebugs leave no memory, so a new order needs one in a player's sight to start.
                 if ((t.Roams ? startingOrder && Unseen(t.Pos) : !S.Remembered.ContainsKey(t.Id)) || HasDuty(w, t.Id))
                     continue;
@@ -3852,6 +3858,7 @@ public sealed partial class World {
             memory.BoarHoofprintsSpot = t.BoarHoofprintsSpot;
             if (HeavyLoad.Of(t.Kind) != null) memory.Rotation = t.Rotation;
             memory.Pos = t.Pos; memory.Remaining = t.Remaining; memory.Keep = t.Keep; memory.Progress = t.Progress; memory.MineStage = t.MineStage; memory.MineExcavated = t.MineExcavated; memory.MineTimberSupports = t.MineTimberSupports; memory.PierStage = t.PierStage; memory.FarmStage = t.FarmStage; memory.OfTree = t.OfTree; memory.TreeStage = t.TreeStage;
+            memory.MineRubble = t.MineRubble; memory.MineLastIncidentDay = t.MineLastIncidentDay;
             memory.MineDepositOf = t.MineDepositOf;
         }
     }
@@ -4029,7 +4036,8 @@ public sealed partial class World {
         // Until its machines join, the save's world runs as the player no machine has claimed, else the first.
         loaded.Actor = loaded.Absent.GetValueOrDefault("") ?? loaded.Absent.Values.First();
         RebuildAllStacks(loaded);
-        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HandheldSaw.Valid(t) || !SawingStation.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || !BerryPlanting.Valid(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk or ThingKind.LoosePlanks) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
+        int day = DayAt(loaded.Time);
+        if (loaded.Things.Concat(loaded.Remembered.Values).Any(t => !Enum.IsDefined(t.Kind) || !FallenTrunk.Valid(t) || !HandheldSaw.Valid(t) || !SawingStation.Valid(t) || !HeavyLoad.Valid(t) || !ChopChopMeow.Mines.Valid(t, day) || !Piers.Valid(t) || !Workshops.Valid(t) || !MountainStairs.Valid(t) || !SulfurDeposit.Valid(t) || !Farms.ValidStage(t) || !TreePlanting.ValidStage(t) || !BerryPlanting.Valid(t) || t.Rotation != 0 && t.Kind is not (ThingKind.Saltpeter or ThingKind.FallenTrunk or ThingKind.LoosePlanks) && HeavyLoad.Of(t.Kind) == null && (t.Kind is not (ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern) && !Data.Buildings.ContainsKey(t.Kind) || !Construction.ValidRotation(t.Kind, t.Rotation)))) throw new InvalidOperationException("Unsupported or incomplete save.");
         if (!MineOre.Valid(loaded.Things)) throw new InvalidOperationException("The save has missing or invalid mine ore deposits.");
         if (!ChopChopMeow.GeologicalSurveys.Valid(loaded.GeologicalSurveyOrders, loaded.GeologistVisit, DayAt(loaded.Time), loaded.Things))
             throw new InvalidOperationException("The save has invalid geological survey orders.");

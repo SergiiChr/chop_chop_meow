@@ -38,6 +38,8 @@ void fragment() {
         * (1.0 - smoothstep(0.02, 0.09, mine_at.y)) * (1.0 - smoothstep(0.42, 1.35, abs(mine_at.x)));
     vec3 lit_normal;
     sample_rock(rock_at, face, eye, wear, ALBEDO, lit_normal);
+    // Less lamplight reaches the seams between the stones.
+    if (working_face) ALBEDO *= mix(0.38, 1.0, smoothstep(-0.24, 0.12, mine_at.z));
     NORMAL = mat3(VIEW_MATRIX) * lit_normal;
     ROUGHNESS = 0.93;
     SPECULAR = 0.25;

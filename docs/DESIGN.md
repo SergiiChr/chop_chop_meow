@@ -254,6 +254,7 @@ Simulation and data:
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Timber support points, safety settings and the collapse chance for a new section |
+| `src/mines/MineCaveIns.cs` | Cave-in rolls, closed passage, worker deaths and the incident date |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
 | `src/resources/wood/model/HandheldSaw.cs`, `src/resources/wood/display/HandheldSawShape.cs`, `src/resources/wood/display/SawStroke.cs` | Sawing a grounded Log from one end, and the saw, grip and stroke the player shows |
@@ -572,7 +573,8 @@ Rendering and sound:
 | `src/farms/display/FarmShape.cs` | Tilled soil, wheat, damaged crop remains, churned soil and hoofprints |
 | `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine portal and outcrop |
-| `src/mines/display/MinePassageView.cs` | The walkable mine, its moving rock face and the overhead cutaway |
+| `src/mines/display/MinePassageView.cs` | The mine cutaway, excavated face, falling supports and rubble |
+| `src/mines/display/MineCaveInView.cs` | Falling stones, hard hat impacts and the advancing rubble that buries workers |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
 | `src/actors/enemies/wolf/display/TugView.cs` | A wolf tugging a player out of a doorway, wolves reared up onto the player's arms, and the lunge onto them as they fall |
 | `src/actors/enemies/wolf/display/FeedingSpots.cs` | Where a pinning wolf's forepaws stand on the chest |
@@ -2850,7 +2852,7 @@ The rock walls have cave-like recesses outside the walkable floor. Excavation re
 The passage uses the same daylight through the mouth as the utility tunnel. Stepping outside restores the valley view.
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
-`Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
+`Mines.AdvanceFace` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output when excavating fresh rock.
 `MineOre` gives each cliff a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
 In each inland iron or coal mine, the two deepest deposits hold the other ore. The first cliffs of each ore keep all eight deposits of their surface ore.
 The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
@@ -2872,15 +2874,29 @@ The Timber support building plan snaps to exposed support points in the player's
 The host saves and sends the player's fitting progress. It checks the stand and materials before spending one Wood from the backpack and setting the support bit at the end of the motion. The crew waits while a player is fitting the support it needs.
 The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
 and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
-When work advances the face to 20 m, `Mines.Work` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+When work advances the face to 20 m, `Mines.AdvanceFace` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
 
 Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
 `Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
-It supplies the mine, the section's starting depth and one chance, from `MineSupports.CollapseChance`.
+It supplies the mine, the section's starting depth, the chance from `MineSupports.CollapseChance` and the miner if a worker opened it.
 An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.
-The section signal supplies the chance to a collapse handler. Progress saved within a section does not emit it again.
+`MineCaveIns` rolls this chance on the host. A cave-in closes the new section and destroys the nearest installed support.
+The new rubble face lies halfway between the destroyed support and the next intact support or the portal.
+With no installed supports it lies halfway from the start of the new section to the portal.
+`MinePassage.Length` subtracts `Thing.MineRubble` from the deepest excavated ground. Ore records keep their IDs and amounts while covered, including spent deposits.
+The fall moves players off the closed floor, including players signed out in the passage.
+`WorkerSafety.Report` kills every worker on that floor regardless of duty and sends the positional impact cue.
+`MineCaveIns.Buried` hides bodies and recovery boxes and blocks access until the crew clears their spot.
+The `mine_cave_in` sound starts with loose gravel. `MineCaveInView` uses the preceding fatal hits to show workers bracing where they stood.
+Stones strike their hard hats and the workers fall. The overhead camera follows the advancing rubble back to the player's new position.
+`MinePassageView` keeps the rock face at the excavated depth. The roof breaks up in sections and the closest support tips as the rock comes down.
+Small stones fall first, followed by larger blocks that settle in layers along the closed passage.
+Each block keeps its place until a shovel clears that layer. A second collapse adds to the pile and loading a save shows the same settled rocks.
+The mine returns to Work safely at once. `Thing.MineLastIncidentDay` drives the entrance board and its text in the mine panel.
+The shovel clears one quarter-metre layer at a time without mining the same stone twice. Clearing uses the same support gates and `Mines.SectionOpened` risk as excavation.
+Progress saved within either kind of section does not emit the signal again. Reopening a section that has since collapsed can emit it again.
 
-An open mine saves and sends its safety setting and installed supports. A worker carries the risky-wage flag through the day,
+An open mine saves and sends its safety setting, installed supports, rubble and last incident day. A worker carries the risky-wage flag through the day,
 even after leaving the mine or returning it to Work safely. Any worker inside while either unsafe setting is active earns double
 their full wage, accounted for in dawn payment or strike debt and the previous day's profit.
 
@@ -3273,7 +3289,7 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
 Sound effects are one-shot MP3s in `assets/sounds`, apart from a held sound's looping WAV (below); `x_1.mp3`, `x_2.mp3`
 and so on are variants of one sound `x`.
 Each play picks a variant other than the previous one, with small random changes in volume and usually pitch.
-Anvil strikes, the wolves' howls, the mortar and the two goal popup chimes keep their pitch (`Sounds.KeepsPitch`).
+Anvil strikes, mine cave-ins, the wolves' howls, the mortar and the two goal popup chimes keep their pitch (`Sounds.KeepsPitch`).
 
 A held sound loops for as long as its source holds it again each frame (`Sounds.Hold`), one sound a source.
 It starts at a random moment of its recording and fades in and out over 0.15 seconds, so it neither clicks on nor cuts
@@ -3293,7 +3309,7 @@ It plays at full volume at the player and fades with the square of the distance 
 Its reach (`Sounds.ReachOf`) is:
 
 - 16 metres for most sounds;
-- `HowlRadius` for an explosion and for a shot;
+- `HowlRadius` for an explosion, a mine cave-in or a shot
 - twice `WolfSightRange` for the growl of a wolf breaking into its sprint, so it plays at a quarter from where the sprint starts;
 - `HowlRadius` for a howl.
 

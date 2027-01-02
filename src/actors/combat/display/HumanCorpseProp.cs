@@ -102,8 +102,12 @@ internal sealed class HumanCorpseProp : Prop {
         return (new Vector2(feet.X, feet.Z), new Vector2(throat.X - feet.X, throat.Z - feet.Z));
     }
 
-    internal HumanCorpseProp(Thing thing) {
-        var corpse = thing.HumanCorpse;
+    internal HumanCorpseProp(Thing thing) : this(thing.HumanCorpse, thing.Id, thing.Pos, thing.CaveFloor) { }
+
+    /// <summary>Shows the fall of a worker in a passage before the rubble covers the body.</summary>
+    internal HumanCorpseProp(Vector2 fallToward) : this(new HumanCorpse(HumanCorpseKind.Worker, 0, fallToward.Angle(), 0), 0, default, null) { }
+
+    private HumanCorpseProp(HumanCorpse? corpse, int id, Vector2 at, float? caveFloor) {
         string? shirt = corpse is { Kind: HumanCorpseKind.Player } player ? WorldView.Shirts[player.Shirt] : null;
         var skin = corpse?.Kind switch {
             HumanCorpseKind.Player => ActorSkin.Player,
@@ -121,7 +125,7 @@ internal sealed class HumanCorpseProp : Prop {
         startsProne = corpse?.Start == HumanCorpseStart.Prone;
         if (corpse?.Start == HumanCorpseStart.Seated)
             lowStart = ActorAnimation.PoseAt(ActorAction.Sit, 0, false, eating: 0);
-        else if (thing.CaveFloor is float floor && ValleyCaves.Map.Spot(thing.Pos, floor, out var spot) &&
+        else if (caveFloor is float floor && ValleyCaves.Map.Spot(at, floor, out var spot) &&
             spot.Stance != CaveStance.Standing)
             lowStart = CavePoses.PoseAt(0, 0, 1, spot.Stance == CaveStance.Crawling ? 1 : 0, false, false, 0, 0);
         if (lostHands) rig.ShowWristCuts(WoundView.Flesh);
@@ -131,7 +135,7 @@ internal sealed class HumanCorpseProp : Prop {
             bool arm = wounded.Wound is Wound.LeftArm or Wound.RightArm, left = wounded.Wound is Wound.LeftArm or Wound.LeftLeg;
             var joint = new Basis(Vector3.Up, yaw) * new Vector3((left ? 1 : -1) * (arm ? ActorRig.ShoulderOut : ActorAnimation.LegSide), arm ? 1.25f : .8f, 0);
             if (WoundView.Mark(rig, spare, wounded.Wound) is Node3D limb)
-                severed = new SeveredLimb(Root, limb, joint, Vector2.FromAngle(wounded.FallYaw), thing.Id);
+                severed = new SeveredLimb(Root, limb, joint, Vector2.FromAngle(wounded.FallYaw), id);
             spare.Root.Free();
         }
         ShowAge(impaled ? DeerDefense.ImpaleSeconds : FallSeconds, 0);

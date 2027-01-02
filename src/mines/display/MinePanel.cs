@@ -53,16 +53,18 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
             var hats = new WorkerHats(data.Workers, "miner"); AddChild(hats);
             var depth = Style.Wrapped("", 14, Style.Beige);
             AddChild(depth);
-            live.Watch(() => thing.MineExcavated, _ => {
-                var passage = new MinePassage(thing);
-                depth.Text = $"Passage · {passage.OpenLength:0.##} m";
-            });
+            live.Watch(() => MinePassage.Length(thing), length => depth.Text = $"Passage · {length:0.##} m");
             var ore = Style.Wrapped("", 14, Style.Beige);
             AddChild(ore);
-            live.Watch(() => (FullyExcavated: thing.MineExcavated >= MinePassage.ExcavationLimit, HasOre: world.Mines.HasExposedOre(thing)), state => {
-                ore.Text = state.HasOre ? "Mine exposed ore deposits with a pickaxe."
+            live.Watch(() => (Clearing: thing.MineRubble > 0, FullyExcavated: Mines.Finished(thing), HasOre: world.Mines.HasExposedOre(thing)), state => {
+                ore.Text = state.Clearing ? "Clear mine rubble with a shovel. Fit replacement supports as the passage reopens."
+                    : state.HasOre ? "Mine exposed ore deposits with a pickaxe."
                     : state.FullyExcavated ? "The mine is exhausted." : "Excavate farther to expose ore deposits.";
             });
+            var board = Style.Wrapped("", 14, Style.Beige);
+            board.Name = "mine_incident_board";
+            AddChild(board);
+            live.Watch(() => MineCaveIns.DaysSinceIncident(thing, world.Day), days => board.Text = MineCaveIns.BoardText(days));
             Safety();
             var row = Well(new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center });
             row.AddThemeConstantOverride("separation", 28);
@@ -103,8 +105,8 @@ public partial class MinePanel(PageTools tools, Thing subject) : ThingPage(tools
         AddChild(explanation);
         live.Watch(() => thing.MineSafety, mode => explanation.Text = mode switch {
             MineSafety.WorkSafely => "The crew fits timber supports every 5 m. At 20 m, steel supports are needed.",
-            MineSafety.DigPastTimberLimit => "Timber supports past 20 m carry a 5% collapse chance per new section. Any worker inside earns double wages for the day.",
-            _ => "Past the supported stretch, each new section carries a 30% collapse chance. Any worker inside earns double wages for the day."
+            MineSafety.DigPastTimberLimit => "Timber past 20 m has a 5% collapse risk per new section. Workers caught in rubble die. Everyone inside earns double wages for the day.",
+            _ => "Each unsupported section has a 30% collapse risk. Workers caught in rubble die. Everyone inside earns double wages for the day."
         });
         var stop = Style.Wrapped("", 14, Style.Warn);
         stop.Name = "mine_support_stop";

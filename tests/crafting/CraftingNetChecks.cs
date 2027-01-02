@@ -15,7 +15,8 @@ public partial class Game {
     private async Task GuestStaysPutAtTheHostsAnvil() {
         var anvil = world.Things.Single(t => t.Kind == ThingKind.Anvil && t.Pos == NetAnvil);
         var home = world.Player;
-        Require(anvil.Processing, "The host must still be hammering a batch when the guest opens the anvil.");
+        // Nothing is in process for the instant between one batch and the next, and an update can show the guest that instant.
+        await Until(() => anvil.Processing, "the host hammering a batch when the guest opens the anvil", 5);
         await ClickOn(anvil);
         // Give an unwanted walk time to start.
         await Seconds(.8f);
