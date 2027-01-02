@@ -44,6 +44,9 @@ internal static class InsulatedPipeChecks {
         Require(world.Goals.Status(goal) == GoalStatus.Active, "one exposed section should keep the task open");
         world.Construction.Build(ThingKind.InsulatedPipe, tile);
         Require(world.Goals.Status(goal) == GoalStatus.Completed, "upgrading the last section should complete the task");
+        Give(world, "steel_pipe");
+        world.Construction.Build(ThingKind.SteelPiping, tile + Vector2I.Left);
+        Require(world.Goals.Status(goal) == GoalStatus.Active, "extending the network with a bare pipe should reopen the task");
     }
 
     private static void CheckTheSamePlanLaysAndUpgradesPipes(GameData data) {
@@ -62,7 +65,9 @@ internal static class InsulatedPipeChecks {
             "a new section should spend one Steel pipe and one Pipe insulation");
         world.Construction.Build(plan, elbow, 0, PipeShape.Cross);
         world.Construction.Build(plan, elbow);
-        world.Deserialize(world.Serialize());
+        string save = world.Serialize();
+        Require(world.Construction.TakeUpPipe(elbow), "the upgraded elbow should come up before reloading");
+        world.Deserialize(save);
         Require(world.SteelPipes.Insulated(elbow) && world.SteelPipes.RotationAt(elbow) == Mathf.Pi
             && world.SteelPipes.ShapeAt(elbow) == PipeShape.Elbow && world.SteelPipes.ConnectionMask(tile) == 1,
             "an upgrade should preserve the existing elbow, orientation and connection after loading");

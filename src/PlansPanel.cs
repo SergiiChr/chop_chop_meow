@@ -14,8 +14,8 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
         var grid = NewGrid(); AddChild(grid);
         var details = Style.Wrapped("Hover a plan to see what it needs. Pick it up and click open ground nearby, or put it on a hotbar slot.", 14, Style.Beige);
         ThingKind? selected = null;
-        live.Watch(() => (selected, world.Carried("pipe_insulation"), world.Carried("steel_pipe")), _ => {
-            if (selected is not ThingKind id) return;
+        void ShowDetails(ThingKind id) {
+            selected = id;
             var def = world.Data.Buildings[id];
             // Staged plans list what their work and supply stages take, separately from marking.
             details.Text = id switch {
@@ -24,6 +24,9 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
                 ThingKind.Mine => $"{def.Name}\n{PlanNeeds(world, id, explainMineMarking: true)}",
                 _ => $"{def.Name}\n{def.Description}\n\n{PlanNeeds(world, id)}"
             };
+        }
+        live.Watch(() => (world.Carried("pipe_insulation"), world.Carried("steel_pipe")), _ => {
+            if (selected is ThingKind id && SteelPipes.IsPlan(id)) ShowDetails(id);
         });
         foreach (var (id, def) in world.Data.Buildings) {
             if (world.Construction.PlanUnavailable(id) != null) continue;
@@ -36,7 +39,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
                 Takes = held => held.Plan != null,
                 Put = (held, _) => held.Release(),
             };
-            cell.MouseEntered += () => selected = id;
+            cell.MouseEntered += () => ShowDetails(id);
             live.Watch(() => world.Backpack.Has(def.Cost) || id == ThingKind.InsulatedPipe
                 && world.SteelPipes.InsulatedCount < world.SteelPipes.Tiles.Count && world.Backpack.Has(world.Data.PipeUpgrade),
                 ready => cell.Modulate = ready ? Colors.White : Style.Unready);

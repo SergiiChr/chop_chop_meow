@@ -72,7 +72,7 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
     }
 
     /// <summary>What a job does here: the table's words, with a haul's goods and a mine's crew named for the place.</summary>
-    private string Hint(JobKind job) => t == null ? "Brings a hammer and repairs this steel pipe when it has burst." : job switch {
+    private string Hint(JobKind job) => t == null ? "Brings a hammer and repairs this pipe when it has burst." : job switch {
         JobKind.Haul when t.Kind == ThingKind.Farm => "Brings seeds and fertilizer, waters crops with a steel bucket and carries out the harvest and Organic waste.",
         JobKind.Build when BuildsBoats(job, t) => "Finishes boats in the shed. Starts new boats when the Pier is producing Boat and a berth is free.",
         JobKind.Build when t.Kind == ThingKind.Pier => "Builds the supplied Pier with a hammer, then works on boats in the shed.",
@@ -182,11 +182,13 @@ public partial class JobRow(World world, LiveUpdates live, WorkerWindow window, 
         if (elsewhere.Count == 0) return line;
         var circle = Style.Pill(elsewhere.Count.ToString(), Style.Round(Style.Enamel, 11).Item1, Style.Rim, 12);
         circle.CustomMinimumSize = new Vector2(22, 22); circle.MouseFilter = MouseFilterEnum.Pass;
-        circle.TooltipText = string.Join("\n", elsewhere.Select(duty => {
-            if (duty.PipeIndex is int index) return $"{PipePanel.PipeName(index)} · repair";
+        string OtherJobs() => string.Join("\n", elsewhere.Select(duty => {
+            if (duty.PipeIndex is int index) return $"{PipePanel.PipeName(world, index)} · repair";
             var at = world.DutyPlace(worker, duty.Thing);
             return $"{(at == null ? "?" : world.Data.Name(at.Kind))} · {JobTitle(world, duty.Job, at).ToLowerInvariant()}";
         }));
+        if (elsewhere.Any(duty => duty.PipeIndex != null)) ticks.Watch(() => world.SteelPipes.Revision, _ => circle.TooltipText = OtherJobs());
+        else circle.TooltipText = OtherJobs();
         line.AddChild(circle);
         return line;
     }

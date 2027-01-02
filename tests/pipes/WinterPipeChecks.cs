@@ -49,6 +49,8 @@ internal static class WinterPipeChecks {
         world.Construction.Build(ThingKind.InsulatedPipe, JunctionTile);
         Require(world.SteelPipes.Insulated(JunctionTile) && world.SteelPipes.Broken(JunctionTile) && World.HasPipeRepairDuty(worker, JunctionTile),
             "insulation should preserve the burst and worker duty");
+        Work(world, 8, () => worker.Status == "Repairing insulated pipe");
+        Require(worker.Status == "Repairing insulated pipe", "the repair status should name the upgraded pipe");
         Work(world, 15);
         Require(!world.SteelPipes.Broken(JunctionTile) && world.PipeReading(JunctionTile).Liters == 1,
             "the repaired insulated section should stay full through winter");

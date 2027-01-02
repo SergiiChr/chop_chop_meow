@@ -71,6 +71,9 @@ public sealed class SteelPipes(World world) {
     /// <summary>Whether a pipe on this tile is insulated.</summary>
     public bool Insulated(Vector2I tile) => PipeAt(tile) is { Insulated: true };
 
+    /// <summary>The item or plan that supplies the name and icon for a laid section.</summary>
+    internal string SectionId(int index) => Insulated(Tile(index)) ? ThingKind.InsulatedPipe.Id() : "steel_pipe";
+
     /// <summary>Whether a pipe on this tile has burst and needs repair.</summary>
     public bool Broken(Vector2I tile) => Terrain.OnMap(tile) && Broken(Terrain.TileIndex(tile));
 
@@ -192,13 +195,14 @@ public sealed class SteelPipes(World world) {
         }
         var access = CabinRepairAccess(at);
         var stand = access?.Stand ?? ExcavationStand(worker, at);
-        if (!world.Repairs.WorkAt(worker, stand ?? at, stand.HasValue ? AccessReach : World.WalkReach, "steel pipe", work, dt, exact: stand.HasValue)) return false;
+        string name = world.Lower(world.Data.Name(SectionId(index)));
+        if (!world.Repairs.WorkAt(worker, stand ?? at, stand.HasValue ? AccessReach : World.WalkReach, name, work, dt, exact: stand.HasValue)) return false;
         if (worker.WorkState == WorkerWorkState.Repairing && work.Needed) {
             worker.RepairPipeIndex = index;
             worker.Status = StageOf(index) switch {
-                RepairStage.Digging => "Digging up steel pipe",
+                RepairStage.Digging => world.Phrase("Digging up ", name),
                 RepairStage.Backfilling => "Filling the repair hole",
-                _ => "Repairing steel pipe"
+                _ => worker.Status
             };
         }
         if (!work.Needed) {

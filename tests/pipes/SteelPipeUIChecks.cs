@@ -83,6 +83,15 @@ public partial class Game {
         await Until(() => World.HasPipeRepairDuty(worker, tile), "assigning Repair to this pipe", 2);
         await CloseWithEsc();
         await Click(layerButton);
+        await KeyStroke(Key.H);
+        await Click($"crew_{worker.Id}");
+        await Until(() => OnPage("job_0") is Control row && HasLabel(row, "Steel pipe ("), "the worker's bare pipe assignment", 2);
+        Give(Hosted, "pipe_insulation");
+        Hosted.Construction.Build(ThingKind.InsulatedPipe, tile);
+        await Until(() => OnPage("job_0") is Control row && HasLabel(row, "Insulated pipe (")
+            && row.GetChildren().OfType<TextureRect>().Any(icon => icon.Texture == Icons.Of("insulated_pipe")),
+            "the open assignment updating its pipe name and icon after insulation", 2);
+        await CloseWithEsc();
         worker.Tool = "steel_hammer";
         await Until(() => view.WorkerAnimation(worker.Id) == ActorAction.RepairPipe, "the worker crouching over the exposed pipe", 6);
         // Pause the repair so the opening stays the same while changing cameras through the menus.

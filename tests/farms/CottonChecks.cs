@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Text.Json.Nodes;
 using ChopChopMeow;
 using static Checks;
 using static FarmSteps;
@@ -18,11 +17,10 @@ internal static class CottonChecks {
     private static void CheckOldWheatPlotKeepsItsCropAndSupplies(GameData data) {
         var (world, _, farm) = FarmBesideCompost(data);
         farm.Inventory.Add("wheat_seeds", 1);
-        var original = JsonNode.Parse(world.Serialize())!.AsObject();
-        original["Version"] = 67;
-        var copy = original.DeepClone();
-        copy["Version"] = new SaveState().Version;
-        world.Deserialize(copy.ToJsonString());
+        string save = world.Serialize();
+        Require(!save.Contains("\"FarmCrop\""), "wheat should use the same plot fields as an upgraded version 67 save");
+        RemoveThings(world, t => t == farm);
+        world.Deserialize(save);
         farm = world.Find(farm.Id)!;
         world.Farms.SetCrop(farm, FarmCrop.Cotton);
         Require(farm.FarmCrop == FarmCrop.Wheat && farm.Inventory["wheat_seeds"] == 1,
@@ -41,7 +39,9 @@ internal static class CottonChecks {
         SafeTick(world, 5);
         Require(farm.FarmStage == FarmStage.Growing && world.Farms.Growth(farm) == 0, "dry cotton should wait for water");
         world.Farms.SetCrop(farm, FarmCrop.Wheat);
-        world.Deserialize(world.Serialize());
+        string save = world.Serialize();
+        RemoveThings(world, t => t == farm);
+        world.Deserialize(save);
         farm = world.Find(farm.Id)!;
         Require(farm.FarmCrop == FarmCrop.Cotton && farm.Inventory.Count == 0, "switching crops during growth or loading should not replace planted cotton");
         for (int day = 0; day < 3; day++) {
