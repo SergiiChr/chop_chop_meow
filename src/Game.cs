@@ -588,7 +588,7 @@ public partial class Game : Node, IGameFlow {
         GD.Print($"Screenshot: {path} ({error})"); Quit(error == Error.Ok ? 0 : 1);
     }
     public override void _Notification(int what) {
-        if (what == NotificationApplicationFocusOut) player?.HoldTap(false);
+        if (what == NotificationApplicationFocusOut) player?.ReleaseTap();
         if (what == NotificationWMCloseRequest && !GetTree().AutoAcceptQuit) Quit();
     }
     private async void Quit(int code = 0) {

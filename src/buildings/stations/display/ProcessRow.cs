@@ -69,8 +69,22 @@ public partial class ProcessRow(LiveUpdates live, IEnumerable<Control> inputs, s
     }
 }
 
-/// <summary>The fuel position under a process bar: an icon for what it is, its slot or picture, how long it lasts, and what else it takes.</summary>
-public partial class FuelRow(string glyph, Color tint, Control slot, Label lasts, Control? accepted = null) : HBoxContainer {
+/// <summary>The fuel position under a process bar with the slot, remaining time and accepted fuels.</summary>
+public partial class FuelRow(string glyph, Color tint, Control slot, Control lasts, Control? accepted = null) : HBoxContainer {
+    /// <summary>The current unit counts down from full to empty independently of the waiting stack.</summary>
+    internal static VBoxContainer BurnTime(LiveUpdates live, float duration, Func<float> remaining) {
+        var column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var time = Style.Text("", 14, Style.Ink);
+        time.Name = "fire_remaining";
+        time.HorizontalAlignment = HorizontalAlignment.Center;
+        column.AddChild(time);
+        var bar = new ProgressBar { Name = "fuel_remaining", MaxValue = 1, Step = 0, ShowPercentage = false, CustomMinimumSize = new Vector2(60, 10) };
+        column.AddChild(bar);
+        live.Bind(time, text => PageText.AppendDuration(text, remaining()));
+        live.Watch(() => Mathf.RoundToInt(remaining() / duration * 100), percent => bar.Value = percent / 100f);
+        return column;
+    }
+
     public override void _Ready() {
         AddThemeConstantOverride("separation", 8);
         AddChild(Style.Glyph(glyph, 24, tint)); AddChild(slot); AddChild(lasts);

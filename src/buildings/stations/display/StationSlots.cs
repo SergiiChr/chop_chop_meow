@@ -115,7 +115,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
     /// <summary>Shows a fuel slot for a recipe that burns fuel, or so the player can take out fuel still in it.</summary>
     public bool ShowsFuel() => t.Burner is Inventory burner && (burner.Count > 0 || world.SelectedRecipe(t)?.Burns == true);
 
-    /// <summary>The fuel slot under the bar: a flame, its slot, how long the fuel in it lasts at one per batch, and the fuels the recipe burns.</summary>
+    /// <summary>The fuel slot and accepted fuels beside the time left on the unit already burning.</summary>
     private FuelRow FuelSlot(RecipeDef recipe, float batchSeconds) {
         var burner = t.Burner!;
         var (cell, count) = ItemSlot.Create("fuel");
@@ -123,7 +123,14 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         string ShownFuel() => burner.First() ?? (recipe.Burns ? recipe.Fuels[0] : World.ShownFuel(t, world.Data));
         moves.TakeCell(cell, burner, burner.First, t, held => held.Stack is { Box: 0 } stack && world.FuelFits(t, stack.Item),
             (item, units) => world.LoadFuel(t, item, units), shown: ShownFuel);
-        var lasts = Style.Text("", 14, Style.Ink);
+        float Remaining() {
+            if (!recipe.Burns || !t.Processing || t.Progress >= recipe.Seconds) return 0;
+            // Below steel heat the batch pauses, but the coal has its own clock until the next unit lights.
+            if (t.Kind == ThingKind.Reinforced && !GlassBlowing.IsRecipe(t) && t.Heat < World.SteelHeat)
+                return recipe.Seconds - t.Burn;
+            return batchSeconds * (1 - t.Progress / recipe.Seconds);
+        }
+        var lasts = FuelRow.BurnTime(live, batchSeconds, Remaining);
         string burns = world.FuelWords(recipe.Fuels);
         var accepted = new HBoxContainer { Name = "burns", TooltipText = $"The {recipe.Name} recipe burns {burns}", MouseFilter = Control.MouseFilterEnum.Stop, Visible = recipe.Burns };
         accepted.AddThemeConstantOverride("separation", 2);
@@ -144,7 +151,6 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
                 ItemTooltip.Set(cell, world, fuel, status: status, controls: $"{SlotHint} · {load} · {RecipeMap.AltClickHint}");
             } else ItemTooltip.SetPreview(cell, world.Data, fuel, $"0/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch",
                 $"Put {burns} here · {RecipeMap.AltClickHint}");
-            lasts.Text = burnable ? LiveText.Of(text => PageText.AppendDuration(text, held * batchSeconds)) : "";
         });
         return new FuelRow("line_flame", Style.Ember, cell, lasts, accepted);
     }

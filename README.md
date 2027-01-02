@@ -249,7 +249,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
-| Hold Space with the Industrial coke furnace selected | Pour molten steel and release in the green zone |
+| Hold Craft or Space with the Industrial coke furnace selected | Pour molten steel and release in the green zone |
 | Space otherwise | Swing an axe or fist along the held movement keys, the way your character faces with none held, or where you look in first person |
 | Shotgun selected | You face the pointer, which becomes a red dot, with the barrels on the spot under it, and walk any way with the movement keys. Right mouse button anywhere in the world shoots at that spot, R reloads, Space hits with the butt toward the pointer, and sprinting lowers the gun |
 | Fishing rod selected | Right mouse button casts the loaded lure or reels in. R restrings a rod with a snapped line. |
@@ -277,7 +277,7 @@ The hotbar starts with an axe, pickaxe, chest, campfire, furnace, anvil, craftin
 Open **Options** from the start or pause menu and switch on **First-person preview**. Each launch starts overhead.
 Move with WASD or the arrow keys relative to where you look. Move the mouse to look around.
 Left and right click act on nearby things under the centre dot.
-Space swings where you look, or walks into position and pumps once if a reinforced furnace or water pump is selected. With an Industrial coke furnace selected, hold Space to pour and release in green.
+Space swings where you look, or walks into position and pumps once if a reinforced furnace or water pump is selected. With an Industrial coke furnace selected, hold Craft or Space to pour and release in green.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
 On a worker's page, **Gather…** opens the resource list with the pointer free. Its **Pick manually** closes the page so you can aim at a resource with the centre dot.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
@@ -480,7 +480,8 @@ Press Space with the furnace selected, or click Pump, to walk to the bellows and
 Stations show one slot per recipe input, the batch time above a progress bar and the output slot, with what one batch takes or makes under each slot.
 The output slot takes back what the recipe makes from your backpack, up to a stack.
 By hand a station takes only what its recipe uses, the fuel it burns in its fuel slot, and what it makes; anything else is refused, such as "Stone is not used by what this station makes."
-A station that burns fuel has its own fuel slot under the bar, marked by a flame, with how long the fuel in it lasts and the fuels the recipe burns beside it.
+A flame marks the fuel slot below the progress bar. Beside it, a smaller bar counts down the burning unit with the remaining time above it.
+The slot shows how much fuel is waiting. The small icons show which fuels the recipe accepts.
 Fuel the recipe cannot burn shows in brick; workers carry it back to storage and bring a fuel it burns.
 Side outputs and leftovers sit in a second row under the output.
 Each slot holds a single stack of 64.
@@ -1062,18 +1063,19 @@ A schematic building’s name and build cost appear in the Recipe map after the 
 ### Industrial coke furnace
 
 The Industrial coke furnace holds up to 18 Steel bars in one melting pot.
-Choose a mold on the recipe board. The number below the Steel bars shows how many one casting takes.
+Choose a mold on the recipe board. The bucket above the recipe shows how full the pot is out of 18 bars.
+The number below the Steel bars shows how many one casting takes.
 Stock Steel bars in the input slot and Coke in the fuel row below the progress bar.
 Use the **Refill furnace** icon above the Steel bars. The operator tips up to six whole ingots at a time straight into the open pot until it is full or the supplied bars run out.
 If you walk away once the bars start falling, that lift finishes and the remaining stock waits.
 A cold pot takes 14 seconds to heat. At working temperature the ingots soften and sink into the rising steel over 2 seconds.
 
-The dial shows the pot temperature. The fuel row shows how long the current fire has left.
+The dial marks the pot temperature in °C. The bar under Craft shows melting progress. The smaller bar beside the Coke counts down the current fire.
 Each Coke burns for 60 seconds. The fire takes another Coke while there is steel in the pot or a defective casting to remelt.
 Once empty, the furnace finishes the burning Coke and cools. Without fuel the pot cools over 14 seconds. Add Coke to heat the steel again.
 
-The Steel beam mold holds six bars. Select the furnace and hold **Space** to walk to the tap and pour. The **Craft** button lets you walk there first.
-Release **Space** when the bar reaches the green zone. Releasing before steel flows cancels the pour.
+The Steel beam mold holds six bars. Select the furnace and hold **Craft** or **Space** to walk to the tap and pour.
+Release when the marker on the casting bar beside the dial reaches the green zone. Releasing before steel flows cancels the pour.
 Once the casting cools, the operator takes the mold lever and tips the casting onto the tray as part of the same job.
 If the operator leaves before the casting slides out, choose **Resume tipping** or let a worker finish.
 Two ordinary carriers can lift the finished Steel beam. Leave both ends clear and move it off the tray before the next pour.

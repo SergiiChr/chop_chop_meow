@@ -51,7 +51,7 @@ public sealed class PlayerControl {
     private int digPress, digAttempt, pourPress, pourAttempt;
     /// <summary>The farm plot or sapling this hold pours into, or null for open ground.</summary>
     private Thing? pourInto;
-    private int heldTap;
+    private (int Furnace, Button? Craft) heldTap;
     /// <summary>The ground spot this hold pours onto, or the place of what it pours into, locked until it ends.</summary>
     private Vector2? pouringAt;
     private bool digDismissed;
@@ -146,30 +146,37 @@ public sealed class PlayerControl {
             world.CokeOven.Load, "No clear path to the oven’s loading steps.");
     }
 
-    /// <summary>A press walks to the selected furnace. A release closes only the tap that press opened.</summary>
-    internal bool HoldTap(bool down) {
+    internal bool HoldingTap(Thing furnace) => heldTap.Furnace == furnace.Id;
+
+    /// <summary>Only the control that started a cast can end it by releasing, even while walking to the tap.</summary>
+    internal bool HoldTap(bool down, Button? craft = null) {
         if (!down) {
-            if (heldTap == 0) return false;
-            int id = heldTap;
-            heldTap = 0;
-            if (world.Find(id) is Thing furnace) world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+            if (heldTap.Furnace == 0 || heldTap.Craft != craft) return false;
+            ReleaseTap();
             return true;
         }
         if (panel.Page != Page.Inspect || world.Find(panel.Selection.Thing) is not { Kind: ThingKind.IndustrialCokeFurnace } selected) return false;
-        if (world.CokeFurnace.NextAction(selected) == CastingAction.Pour && world.CokeFurnace.Blocked(selected, CastingAction.Pour) == null) {
-            heldTap = selected.Id;
+        if (!kit.Paused && heldTap.Furnace == 0 && world.CokeFurnace.NextAction(selected) == CastingAction.Pour && world.CokeFurnace.Blocked(selected, CastingAction.Pour) == null) {
+            heldTap = (selected.Id, craft);
             OperateCokeFurnace(selected, CastingAction.Pour);
         }
         return true;
     }
 
-    /// <summary>Walks to the loading pan or tap and only starts pouring if Space is still down.</summary>
+    /// <summary>Closes the tap on release, leaving the page or losing focus.</summary>
+    internal void ReleaseTap() {
+        int id = heldTap.Furnace;
+        heldTap = default;
+        if (id != 0 && world.Find(id) is Thing furnace) world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+    }
+
+    /// <summary>Walks to the loading pan or tap and only starts pouring if the control is still held.</summary>
     internal void OperateCokeFurnace(Thing furnace, CastingAction action) {
         if (kit.Paused || action == CastingAction.None) return;
         cabinApproach.Cancel();
         interactionApproach.Start(furnace, world.CokeFurnace.WorkSpot(furnace, action), world.CokeFurnace.AtStand(furnace, action),
             station => {
-                if (action != CastingAction.Pour || heldTap == station.Id) world.CokeFurnace.Operate(station, action);
+                if (action != CastingAction.Pour || HoldingTap(station)) world.CokeFurnace.Operate(station, action);
             }, "No clear path to the furnace work spot.");
     }
 
@@ -260,8 +267,8 @@ public sealed class PlayerControl {
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel, bool editingText) {
-        if (heldTap != 0 && (kit.Paused || panel.Map.Visible || panel.Page != Page.Inspect || panel.Selection.Thing != heldTap))
-            HoldTap(false);
+        if (heldTap.Furnace != 0 && (kit.Paused || panel.Map.Visible || panel.Page != Page.Inspect || panel.Selection.Thing != heldTap.Furnace))
+            ReleaseTap();
         followingTunnelFace = false;
         world.Me.Selected = hotbar.ActiveItem() ?? "";
         world.Me.CarryDirection = Vector2.Zero;

@@ -2201,8 +2201,9 @@ A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
 The Industrial coke furnace shows the molds on the shared recipe board. A mold's card and details count steel in the backpack, input slot, falling load and pot.
-The refill icon above the input loads the pot independently of the mold. The Craft button walks to the tap and leaves it closed until the player holds Space.
-The progress bar covers pouring and tipping. The fuel row shows Coke and the remaining fire time. The reinforced furnace dial shows the pot temperature without the bellows' working ranges.
+The refill icon above the input loads the pot independently of the mold. The bucket above the recipe shows the steel remaining in the pot out of 18 bars.
+The progress bar under Craft shows only melting. The marked temperature dial sits beside the casting bar, which is visible as soon as the page opens.
+The fuel row counts down the current Coke, with the time left above a shrinking bar. Other crafting stations use the same display for the fuel in use.
 The Industrial coke furnace takes any number of Steel bars up to the pot's capacity of 18.
 The operator loads up to six whole ingots per lift. Each drops directly from the loading pan into the open pot.
 The first ingot over the rim commits that lift. The bars leave stock and finish falling even if the operator leaves. Extra stock waits in the slot.
@@ -2211,7 +2212,7 @@ The fire takes another Coke only while the pot holds steel or a casting needs re
 
 Players and workers approach the loading pan and tap separately. Both ends of the tray stay accessible to carriers.
 The server keeps the pot's contents, heat, remaining fire and melt time between pours. It sends those values and the current `CastingRun` with the furnace.
-Holding Space opens the tap. The server measures when the player lets go. A release before the flow starts cancels the pour.
+Holding Craft or Space walks to the tap and opens it. The server measures when the player releases the same control. A release before the flow starts cancels the pour.
 An operator who leaves closes the tap. Steel already released finishes falling. The green zone in `PourGauge` marks a complete fill.
 A short pour traps only the bars that left the pot. An overpour leaves the full casting intact and spends one surplus bar on Steel waste.
 `SteelFlow` times the gate, the channel, the fall into the mold and the overflow. The gate finishes the current bar as it slides shut.

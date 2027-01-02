@@ -19,7 +19,7 @@ namespace ChopChopMeow;
 /// <param name="patterns">A choice of molds with their own recipes and supply of metal.</param>
 public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory, SidePanel panel, Action redraw, Thing? station,
         string? openOn, Func<string> selected, Action<string> select, (Func<bool> Selected, Action<bool> Select)? service = null,
-        (IReadOnlyDictionary<string, RecipeDef> Recipes, Func<string, int> Available)? patterns = null) : VBoxContainer {
+        (IReadOnlyDictionary<string, RecipeDef> Recipes, Func<string, int> Available, Control Pot)? patterns = null) : VBoxContainer {
     private readonly World world = kit.World;
     private IReadOnlyDictionary<string, RecipeDef> Recipes => patterns?.Recipes ?? world.Data.Recipes;
 
@@ -59,7 +59,14 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
             var ids = recipes.Where(id => Recipes[id].Group == group).ToList();
             if (ids.Count == 0) continue;
             bool open = !memory.ClosedGroups.Contains(group);
-            groups.AddChild(Heading(group, ids, open));
+            var heading = Heading(group, ids, open);
+            if (patterns is { } molds && group == RecipeGroup.Materials) {
+                var row = new HBoxContainer();
+                heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                row.AddChild(heading);
+                row.AddChild(molds.Pot);
+                groups.AddChild(row);
+            } else groups.AddChild(heading);
             if (!open) continue;
             // Two cards a row; an odd last card keeps its half beside an empty one.
             var cards = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; cards.AddThemeConstantOverride("separation", station != null ? 12 : 8);

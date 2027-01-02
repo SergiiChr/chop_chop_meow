@@ -37,6 +37,7 @@ public partial class Game {
         await TestClean(CheckTheXHidesOnceTheBatchIsMade);
         await TestClean(CheckStationInputLeftoversBlockRecipeSelection);
         await TestClean(CheckStationFuelCanBeRemovedAfterTheWorkerRecipeChanges);
+        await TestClean(CheckTheFuelBarRunsDownForOneCoalAndResetsWithTheNext);
         await TestClean(CheckWorkerWindowSetsWhatTheStationProduces);
         await TestClean(CheckCraftButtonWalksToTheWorkSpotOfAWorkedStationOnly);
         await RunRecipeCardUIChecks();
@@ -513,6 +514,24 @@ public partial class Game {
         Require(furnace.Inventory["wood"] == 2 && world.Backpack["wood"] == wood,
             "The wood must remain in the furnace when its slots are occupied.");
         RemoveThings(Hosted, t => t == furnace); await CloseWithEsc();
+    }
+
+    private async Task CheckTheFuelBarRunsDownForOneCoalAndResetsWithTheNext() {
+        var furnace = Hosted.Add(ThingKind.Furnace, world.Player + Vector2.Left);
+        Hosted.SetRecipe(furnace, "iron_bar");
+        furnace.Burner!.Add("coal", 3);
+        await ClickOn(furnace);
+        await Until(() => OnPage("fuel_remaining") is ProgressBar { Value: 0 }, "waiting Coal leaving the fuel bar empty", 2);
+        furnace.Inventory.Add("iron_ore", 4);
+        await Until(() => OnPage("fuel_remaining") is ProgressBar { Value: > .7 } && Shown(furnace).Burner!.Count == 2,
+            "one Coal burning while two wait", 3);
+        Hosted.Tick(4);
+        await Until(() => OnPage("fuel_remaining") is ProgressBar { Value: > 0 and <= .5 } && OnPage("fire_remaining") is Label { Text: "4 s" or "3 s" or "2 s" },
+            "the remaining seconds of the first Coal", 2);
+        await Until(() => Shown(furnace).Burner!.Count == 1 && OnPage("fuel_remaining") is ProgressBar { Value: > .7 },
+            "a fresh fuel bar after the next Coal is used", 6);
+        RemoveThings(Hosted, t => t == furnace);
+        await CloseWithEsc();
     }
 
     /// <summary>A cooking table keeps leftover fuel available to take out when its worker recipe no longer burns it.</summary>

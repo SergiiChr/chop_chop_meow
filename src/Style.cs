@@ -330,7 +330,7 @@ public partial class HeatDial : Control {
     public bool ShowZones { get; init; } = true;
     private const float Sweep = Mathf.Pi * 1.5f, Start = Mathf.Pi * .75f;
 
-    /// <summary>Adds the dial and returns the column beside it, with the current temperature at the top.</summary>
+    /// <summary>Bellows show the current temperature beside the dial. The melting pot has a marked dial instead.</summary>
     internal VBoxContainer AddTo(HBoxContainer row, LiveUpdates live, Func<int> celsius) {
         row.AddThemeConstantOverride("separation", 18);
         Name = "heat";
@@ -339,9 +339,11 @@ public partial class HeatDial : Control {
         var column = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         column.AddThemeConstantOverride("separation", 8);
         row.AddChild(column);
-        var degrees = Style.Heading("", 30);
-        column.AddChild(degrees);
-        live.Watch(celsius, value => { QueueRedraw(); degrees.Text = $"{value} °C"; });
+        if (ShowZones) {
+            var degrees = Style.Heading("", 30);
+            column.AddChild(degrees);
+            live.Watch(celsius, value => { QueueRedraw(); degrees.Text = $"{value} °C"; });
+        } else live.Watch(celsius, _ => QueueRedraw());
         return column;
     }
 
@@ -356,10 +358,32 @@ public partial class HeatDial : Control {
             float min = Glass ? GlassBlowing.MinHeat : World.SteelHeat, max = Glass ? GlassBlowing.MaxHeat : 100;
             DrawArc(centre, track, Start + Sweep * min / 100, Start + Sweep * max / 100, 12, Glass ? Style.Ready : Style.Brick, 8, true);
             if (Glass) DrawArc(centre, track, Start + Sweep * max / 100, Start + Sweep, 12, Style.Brick, 8, true);
-        }
+        } else DrawScale(centre, track);
         float heat = Mathf.Clamp(Level(), 0, 100);
-        DrawLine(centre, centre + Vector2.FromAngle(Start + Sweep * heat / 100) * (track - 4), Style.Enamel, 4, true);
+        float fraction = ShowZones ? heat / 100 : World.Celsius(heat) / ScaleMax;
+        var direction = Vector2.FromAngle(Start + Sweep * fraction);
+        DrawLine(centre, centre + direction * (ShowZones ? track - 4 : track - 35), Style.Enamel, 4, true);
         DrawCircle(centre, 6, Style.Enamel);
+    }
+
+    private const float ScaleMax = 1800;
+
+    private void DrawScale(Vector2 centre, float track) {
+        for (int degrees = 0; degrees <= ScaleMax; degrees += 100) {
+            // Leave room for the line where steel melts, between the two nearest ticks.
+            if (degrees is 1400 or 1500) continue;
+            Mark(degrees, degrees switch { 0 => "0", 500 => "500", 1000 => "1000", 1800 => "1800", _ => null });
+        }
+        Mark(1450, "1450");
+        DrawString(Style.Bold, centre + new Vector2(-16, 47), "°C", HorizontalAlignment.Center, 32, 14, Style.Ink);
+
+        void Mark(float degrees, string? text) {
+            var direction = Vector2.FromAngle(Start + Sweep * degrees / ScaleMax);
+            DrawLine(centre + direction * (track - (text == null ? 2 : 4)), centre + direction * track, Style.Line, 1.5f, true);
+            if (text == null) return;
+            var at = centre + direction * (track - 19);
+            DrawString(Style.Bold, at + new Vector2(-18, 4), text, HorizontalAlignment.Center, 36, 12, Style.Ink);
+        }
     }
 }
 
