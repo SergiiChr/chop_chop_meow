@@ -1,18 +1,16 @@
 using Godot;
+using static ChopChopMeow.MetalShape;
 using static ChopChopMeow.ModelKit;
 
 namespace ChopChopMeow;
 
-/// <summary>One Steam engine, with the same cast parts in the bay, on the ground and in its icons.</summary>
+/// <summary>The flanged cylinder and flywheel fit above a horizontal boiler on two saddles.</summary>
 internal sealed class SteamEngineShape {
-    private static readonly StandardMaterial3D frame = Metal("46665e", .61f, .31f);
-    private static readonly StandardMaterial3D cast = Metal("566361", .78f, .38f);
-    private static readonly StandardMaterial3D machined = Metal("8c9b96", .48f, .49f);
-    private static readonly StandardMaterial3D copper = Metal("ab7449", .53f, .49f);
-    private static readonly StandardMaterial3D bore = Metal("2b3130", .84f, .25f);
+    private const string Jacket = "467469", Iron = "394447", Steel = "8e9a96", Brass = "d59a53", Black = "24292c";
+    private static readonly StandardMaterial3D metal = Vertex(Surface.Metal, .52f, .39f);
+    private static readonly StandardMaterial3D frame = Metal(Iron, .6f, .4f), bright = Metal(Steel, .5f, .44f), brass = Metal(Brass, .5f, .48f);
     private static readonly Vector3 along = new(90, 0, 0), across = new(0, 0, 90);
-    private static readonly TorusMesh rim = new() { InnerRadius = .246f, OuterRadius = .32f, Rings = 12, RingSegments = 6 };
-    private static readonly TorusMesh lightRim = new() { InnerRadius = .246f, OuterRadius = .32f, Rings = 10, RingSegments = 4 };
+    private static ArrayMesh? boiler, stack, barrel, wheelMesh, shelfWheel;
     private readonly Node3D bed, cylinder, flywheel, fittings;
     private int shown = 4;
 
@@ -22,27 +20,32 @@ internal sealed class SteamEngineShape {
         Root = new Node3D();
         mount?.AddChild(Root);
         bed = Pivot(Root, Vector3.Zero);
-        Box(bed, new(.72f, .13f, 1.28f), new(0, .125f, 0), frame);
-        foreach (float x in (System.ReadOnlySpan<float>)[-.31f, .31f])
-            Box(bed, new(.16f, .10f, 1.34f), new(x, .055f, 0), cast);
-        Box(bed, new(.44f, .20f, .41f), new(0, .27f, -.30f), frame);
-        Box(bed, new(.24f, .28f, .23f), new(0, .30f, .29f), frame);
+        Add(bed, boiler ??= Boiler(), metal, new(0, .445f, 0), along);
+        foreach (float z in (System.ReadOnlySpan<float>)[-.47f, .47f]) {
+            Box(bed, new(.66f, .052f, .21f), new(0, .026f, z), frame);
+            Box(bed, new(.56f, .255f, .148f), new(0, .166f, z), frame);
+        }
+        Box(bed, new(.335f, .119f, .39f), new(-.036f, .736f, -.161f), frame);
+        Box(bed, new(.46f, .228f, .14f), new(0, .815f, .324f), frame);
+        Cylinder(bed, .043f, .043f, .69f, new(-.065f, .936f, .324f), bright, across, 6);
+
         cylinder = BuildCylinder();
         Root.AddChild(cylinder);
         cylinder.Position = SteamEngines.CylinderAt;
         flywheel = BuildFlywheel();
         Root.AddChild(flywheel);
         flywheel.Position = SteamEngines.FlywheelAt;
+
         fittings = Pivot(Root, Vector3.Zero);
+        Add(fittings, stack ??= Chimney(), metal, new(0, .445f, -.582f));
         var brace = SteamEngines.Project.PushAt;
-        Box(fittings, new(.55f, .045f, .045f), brace, machined);
-        foreach (float x in (System.ReadOnlySpan<float>)[-.25f, .25f])
-            Box(fittings, new(.038f, .53f, .038f), new(x, .447f, brace.Z), frame);
-        Cylinder(fittings, .029f, .029f, .43f, new(0, .51f, .18f), machined, along, 6);
-        Box(fittings, new(.08f, .06f, .24f), new(.078f, .51f, .26f), machined);
-        Box(fittings, new(.11f, .10f, .18f), new(-.18f, .68f, -.30f), copper);
-        Cylinder(fittings, .028f, .028f, .22f, new(-.18f, .76f, -.27f), copper, sides: 6);
-        Cylinder(fittings, .045f, .045f, .049f, new(-.18f, .88f, -.27f), copper, sides: 8);
+        Box(fittings, new(.55f, .045f, .045f), brace, bright);
+        foreach (float x in (System.ReadOnlySpan<float>)[-.222f, .222f])
+            Box(fittings, new(.037f, .29f, .04f), new(x, brace.Y - .137f, brace.Z + .053f), frame, new(-21, 0, 0));
+        Box(fittings, new(.21f, .053f, .054f), new(0, .445f, -.794f), brass, new(0, 0, 18));
+        Box(fittings, new(.053f, .044f, .38f), new(-.04f, .977f, .179f), bright, new(-13, 0, 0));
+        Box(fittings, new(.094f, .134f, .066f), new(-.04f, .986f, .324f), brass);
+        Box(fittings, new(.12f, .075f, .19f), new(-.04f, 1.075f, -.16f), brass);
     }
 
     internal void ShowCompletedSteps(int steps) {
@@ -55,22 +58,90 @@ internal sealed class SteamEngineShape {
         fittings.Visible = steps >= 4;
     }
 
+    private static ArrayMesh Boiler() {
+        using var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        Turn(s, Vector3.Zero, [
+            (0, -.782f, ""), (.219f, -.782f, Black), (.271f, -.756f, Steel), (.296f, -.727f, Iron),
+            (.296f, -.458f, Black), (.318f, -.442f, Brass), (.299f, -.39f, Iron),
+            (.299f, -.053f, Jacket), (.299f, -.005f, Brass),
+            (.299f, .432f, Jacket), (.306f, .441f, Steel), (.299f, .49f, Iron),
+            (.299f, .702f, Jacket), (.261f, .748f, Iron), (0, .748f, Black)
+        ], 10);
+        return s.Commit();
+    }
+
+    private static ArrayMesh Chimney() {
+        using var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        Turn(s, Vector3.Zero, [
+            (.125f, .25f, ""), (.086f, .35f, Iron), (.079f, .72f, Black),
+            (.094f, .74f, Brass), (.094f, .774f, Brass), (.084f, .782f, Iron),
+            (.104f, .912f, Iron), (.068f, .912f, Steel), (.066f, .831f, Black), (0, .831f, "100f10")
+        ], 6);
+        return s.Commit();
+    }
+
+    internal static Mesh CylinderMesh => barrel ??= CylinderCasting();
+    internal static Mesh WheelMesh => wheelMesh ??= Wheel(false);
+
     internal static Node3D BuildCylinder() {
         var root = new Node3D();
-        Cylinder(root, .172f, .172f, .36f, Vector3.Up * .172f, cast, along, 10);
-        foreach (float z in (System.ReadOnlySpan<float>)[-.19f, .19f])
-            Cylinder(root, .19f, .19f, .044f, new(0, .172f, z), machined, along, 10);
-        Cylinder(root, .097f, .097f, .015f, new(0, .172f, .218f), bore, along, 8);
+        Add(root, CylinderMesh, metal, Vector3.Up * .16f, along);
         return root;
+    }
+
+    private static ArrayMesh CylinderCasting() {
+        using var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        Turn(s, Vector3.Zero, [
+            (0, -.21f, ""), (.16f, -.21f, Steel), (.16f, -.166f, Brass), (.134f, -.166f, Iron),
+            (.134f, .166f, Jacket), (.16f, .166f, Iron), (.16f, .21f, Brass),
+            (.075f, .21f, Steel), (0, .21f, Black)
+        ], 8);
+        return s.Commit();
     }
 
     internal static Node3D BuildFlywheel(bool light = false) {
         var root = new Node3D();
-        var wheel = Pivot(root, Vector3.Up * .32f);
-        Add(wheel, light ? lightRim : rim, cast, Vector3.Zero, across);
-        for (int i = 0; i < 3; i++)
-            Box(wheel, new(.044f, .058f, .52f), Vector3.Zero, cast, new(i * 60, 0, 0));
-        Cylinder(wheel, .095f, .095f, .125f, Vector3.Zero, machined, across, 8);
+        Add(root, light ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Up * WheelRadius, across);
         return root;
+    }
+
+    internal const float WheelRadius = .32f, InnerRim = .259f;
+    internal const int Spokes = 6;
+
+    // Follow the same bowed edges on the wheel and on the six cores that leave its openings in the mold.
+    internal static Vector3 SpokeEdge(int spoke, int step, int side) {
+        float angle = spoke * Mathf.Tau / Spokes;
+        float radius = step switch { 0 => .052f, 1 => .119f, 2 => .193f, _ => .268f };
+        float offset = step switch { 1 => .043f, 2 => .045f, _ => 0 };
+        return new Vector3(offset + side * .021f, 0, radius).Rotated(Vector3.Up, angle);
+    }
+
+    private static ArrayMesh Wheel(bool light) {
+        using var s = new SurfaceTool();
+        s.Begin(Mesh.PrimitiveType.Triangles);
+        Turn(s, Vector3.Zero, [
+            (WheelRadius, -.044f, ""), (WheelRadius, .044f, Steel), (InnerRim, .044f, Iron),
+            (InnerRim, -.044f, Steel), (WheelRadius, -.044f, Iron)
+        ], light ? 10 : 18);
+        Turn(s, Vector3.Zero, [(0, -.065f, ""), (.074f, -.065f, Brass), (.074f, .065f, Iron), (0, .065f, Brass)], 6);
+        var up = Vector3.Up * .023f;
+        for (int i = 0; i < Spokes; i++) {
+            for (int step = 0, next; step < 3; step = next) {
+                next = light && step == 1 ? 3 : step + 1;
+                var a = SpokeEdge(i, step, -1);
+                var b = SpokeEdge(i, step, 1);
+                var c = SpokeEdge(i, next, 1);
+                var d = SpokeEdge(i, next, -1);
+                Quad(s, a + up, b + up, c + up, d + up, Vector3.Up, Iron);
+                Quad(s, a - up, b - up, c - up, d - up, Vector3.Down, Iron);
+                if (light) continue;
+                Quad(s, a - up, a + up, d + up, d - up, a - b, Steel);
+                Quad(s, b - up, b + up, c + up, c - up, b - a, Steel);
+            }
+        }
+        return s.Commit();
     }
 }

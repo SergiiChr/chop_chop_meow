@@ -6,13 +6,13 @@ namespace ChopChopMeow;
 /// <summary>Builds the first Steam engine in the Workshop and leaves it at the end of the apron.</summary>
 internal sealed class SteamEngines(World world) {
     internal const string Item = "steam_engine", Cylinder = "steam_cylinder", Flywheel = "steam_flywheel";
-    internal static readonly Vector3 CylinderAt = new(0, .34f, -.30f), FlywheelAt = new(-.22f, .14f, .29f);
+    internal static readonly Vector3 CylinderAt = new(-.04f, .776f, -.16f), FlywheelAt = new(-.343f, .616f, .324f);
     internal static readonly WorkshopProject Project = new("Steam engine", Item, [
         new("Assemble the base", 4, new() { ["steel_sheet"] = 2 }, "steel_sheet", new(0, .11f, 0)),
         new("Fit the Steam cylinder", 5, new() { [Cylinder] = 1 }, Cylinder, CylinderAt),
         new("Fit the Steam flywheel", 5, new() { [Flywheel] = 1 }, Flywheel, FlywheelAt),
-        new("Connect the Steel fittings", 4, new() { ["steel_parts"] = 2 }, "steel_parts", new(-.20f, .43f, .12f))
-    ], new(0, .69f, -.60f)) {
+        new("Connect the Steel fittings", 4, new() { ["steel_parts"] = 2 }, "steel_parts", new(-.175f, .807f, .13f))
+    ], new(0, .69f, -.833f)) {
         WorkStand = new(-.86f, .04f),
         Use = static (game, shop) => game.SteamEngines.Toggle(shop)
     };

@@ -7,6 +7,51 @@ using static SetupSteps;
 using static WorldSteps;
 
 internal static class SteamEngineSteps {
+    // Look down on the open mold from just below the spout. The long beam uses the whole bed.
+    internal static (float Center, float Wing, float Edge, float Rim, float Island) MoldProfile(IndustrialCokeFurnaceProp prop) {
+        var heights = new float[5];
+        Vector2[] points = [new(.009f, .01f), new(-.93f, .01f), new(-.85f, .21f), new(-.361f, .008f), new(.154f, .121f)];
+        foreach (var mesh in ModelSteps.AllMeshes(prop.Body)) {
+            if (mesh.Mesh == null) continue;
+            var at = mesh.Transform;
+            Node3D parent = mesh.GetParentNode3D();
+            while (parent != prop.Body && parent.Visible) {
+                at = parent.Transform * at;
+                parent = parent.GetParentNode3D();
+            }
+            if (!mesh.Visible || !parent.Visible) continue;
+            var faces = mesh.Mesh.GetFaces();
+            for (int j = 0; j < points.Length; j++) {
+                var from = WorldView.To3(IndustrialCokeFurnace.MoldCenter + points[j], .5f);
+                for (int i = 0; i < faces.Length; i += 3)
+                    if (Geometry3D.RayIntersectsTriangle(from, Vector3.Down, at * faces[i], at * faces[i + 1], at * faces[i + 2]).Obj is Vector3 hit)
+                        heights[j] = Mathf.Max(heights[j], hit.Y);
+            }
+        }
+        return (heights[0], heights[1], heights[2], heights[3], heights[4]);
+    }
+
+    internal static void CheckEnginePartClearsTheMold(IndustrialCokeFurnaceProp prop, string part, int frame) {
+        var casting = ModelSteps.AllMeshes(prop.Body).Find(mesh => mesh.Visible && mesh.MaterialOverride == prop.CastingSteel && mesh.GetParent() == prop.Body);
+        Require(casting != null, $"The {part} should remain visible while tipping.");
+        var local = prop.Mold.Transform.AffineInverse() * casting.Transform;
+        var onTray = true;
+        foreach (var vertex in casting.Mesh.GetFaces()) {
+            var point = local * vertex;
+            if (point.Y < .2f) {
+                if (part == SteamEngines.Flywheel) {
+                    float r = new Vector2(point.X, point.Z).Length();
+                    Require(r <= .331f || r >= .41f, $"The flywheel clipped its mold rim at frame {frame} at {point}.");
+                } else Require(Mathf.Abs(point.Z) <= .173f || Mathf.Abs(point.Z) >= .261f,
+                    $"The cylinder clipped its mold rim at frame {frame} at {point}.");
+            }
+            var at = casting.Transform * vertex;
+            Require(at.Y >= .012f, $"The {part} passed through the tray at frame {frame}.");
+            if (at.Z < 1.44f) onTray = false;
+        }
+        if (frame == 114) Require(onTray, $"The {part} must leave the mold and rest on the tray.");
+    }
+
     internal static void LearnSteamTechnology(World world) {
         // The reveal and book order belong to progression. Start with the settlement having read the book.
         Achieve(world, Schematics.SteamTechnologyRead);

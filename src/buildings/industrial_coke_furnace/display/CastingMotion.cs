@@ -52,7 +52,7 @@ internal sealed class CastingMotion {
         float heat = tipping ? 0 : 1 - Mathf.SmoothStep(spill ? .91f : .75f, 1, pour);
         // The two halves separate as the steel cools. The entire top flange stays full through the overflow.
         float split = broken ? 1 : Outcome(stop) == CastingOutcome.Defective ? Mathf.SmoothStep(.7f, .997f, pour) : 0;
-        float height = Cast(prop, spread, fraction, heat, split, tip, mold == Beam ? 1 : .36f);
+        float height = Cast(prop, spread, fraction, heat, split, tip, mold);
         float bars = Remaining(furnace, full);
         if (returning) bars += CastingReturnView.RestingPieces(prop, furnace, Level(bars));
         Pot(prop, furnace, bars, Landed, dt, watched);
@@ -204,15 +204,14 @@ internal sealed class CastingMotion {
         return new Transform3D(new Basis(Vector3.Right, angle * (1 - flat)), new Vector3(0, height, at));
     }
 
-    private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip, float width) {
+    private static float Cast(IndustrialCokeFurnaceProp prop, float spread, float fraction, float heat, float split, float tip, string mold) {
         var support = Tip(prop, tip);
         prop.Defective.Visible = split > 0;
         float depth = Mathf.SmoothStep(0, 1, spread);
         float top = Mathf.Lerp(SteelFlow.Bed, SteelFlow.Top, depth);
         prop.CastingSteel.EmissionEnergyMultiplier = (split == 1 ? 0 : heat) * 1.45f;
-        var shape = new Vector3(Mathf.Max(.001f, spread), Mathf.Lerp(.028f, 1, depth), 1);
-        prop.ShowCasting(split == 0 && spread > 0,
-            support * new Transform3D(Basis.Identity.Scaled(shape), Vector3.Up * (top - .15f * shape.Y)));
+        prop.ShowCasting(split == 0 && spread > 0, support, spread, depth, top, tip);
+        float width = mold == Beam ? 1 : .36f;
         if (prop.Defective.Visible) {
             prop.Defective.Transform = support;
             // The fracture opens at the height the pour reached. A short casting cannot grow while cooling.
@@ -229,7 +228,7 @@ internal sealed class CastingMotion {
                 piece.Rotation = new(0, side * .022f * split, side * .023f * split);
             }
         }
-        return top;
+        return mold == Beam ? top : SteamMold.Height(mold == SteamEngines.Flywheel, depth);
     }
 
     internal static float Stroke(float progress, float start, float lifted, float lower, float end) =>

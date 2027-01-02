@@ -18,6 +18,48 @@ internal static class SteamEngineChecks {
         Test(CheckTheInstalledEngineRunsForOnlyAsLongAsBothSuppliesLast);
         Test(CheckTheEngineModelsFitTheirTriangleCeiling);
         Test(CheckFittingTheBaseAllocatesNothingPerTick, data);
+        Test(CheckTheSelectedMoldHasItsOwnCavity, data);
+    }
+
+    private static void CheckTheSelectedMoldHasItsOwnCavity(GameData data) {
+        var world = EmptyWorld(data);
+        var furnace = Furnace(world, CastingOutcome.Sound);
+        world.Player = IndustrialCokeFurnace.Stand(furnace, CastingAction.Refill);
+        var prop = new IndustrialCokeFurnaceProp();
+        try {
+            foreach (string part in new[] { SteamEngines.Cylinder, SteamEngines.Flywheel, IndustrialCokeFurnace.Beam }) {
+                world.CokeFurnace.SelectMold(furnace, part);
+                int bars = world.CokeFurnace.Pattern(furnace).SteelBars;
+                prop.Motion.Show(prop, furnace, bars, 0, false);
+                var profile = MoldProfile(prop);
+                Require(profile.Center < .18f, $"The empty {part} mold needs a clear opening under the tap.");
+                if (part == IndustrialCokeFurnace.Beam) {
+                    Require(profile.Wing < .13f && profile.Edge > .26f, "Switching back should restore the long beam channel.");
+                } else {
+                    Require(profile.Wing < .13f && profile.Edge < .13f, $"The long beam walls should come off for {part}.");
+                    Require(profile.Rim > .26f, $"The {part} mold should have its own short rim, got {profile.Rim}.");
+                    Require(part == SteamEngines.Flywheel ? profile.Island > .26f : profile.Island < .14f,
+                        $"Only the wheel needs a core between its spokes, got {profile.Island}.");
+                }
+                furnace.PotBars = bars;
+                furnace.Casting = new(CastingPhase.Pouring, StopAt: .52f);
+                furnace.Progress = .82f;
+                prop.Motion.Show(prop, furnace, bars, 0, false);
+                int count = ModelSteps.Triangles(prop.Root, visibleOnly: true);
+                Require(count <= 2500, $"The furnace casting {part} should fit in 2500 triangles, got {count}.");
+                if (part != IndustrialCokeFurnace.Beam) {
+                    furnace.Casting = new(CastingPhase.Tipping);
+                    for (int frame = 0; frame <= 114; frame++) {
+                        furnace.Progress = frame / 114f;
+                        prop.Motion.Show(prop, furnace, bars, 0, false);
+                        CheckEnginePartClearsTheMold(prop, part, frame);
+                    }
+                }
+                furnace.Casting = null;
+                furnace.PotBars = 0;
+                furnace.Progress = 0;
+            }
+        } finally { prop.Root.Free(); }
     }
 
     private static void CheckHeatCollapsePausesCheckoutUntilThePlayerResumes(GameData data) {
@@ -170,9 +212,19 @@ internal static class SteamEngineChecks {
     }
 
     private static void CheckTheEngineModelsFitTheirTriangleCeiling() {
+        var placed = WorldModels.Build(new Thing { Id = 178, Kind = ThingKind.SteamEngine, Rotation = Mathf.Pi / 2 });
+        try {
+            Require(placed.Body.Basis.IsEqualApprox(Basis.Identity) && Mathf.IsEqualApprox(placed.Root.Rotation.Y, -Mathf.Pi / 2),
+                "The engine should keep the bay's heading when it reaches the apron.");
+        } finally { placed.Root.Free(); }
         var prop = new SteamEngineShape();
         try {
-            Require(ModelSteps.Triangles(prop.Root) <= 1000, "The Steam engine should fit the carried item triangle ceiling.");
+            int count = ModelSteps.Triangles(prop.Root);
+            Require(count <= 1000, $"The Steam engine should fit the carried item triangle ceiling, got {count}.");
+            foreach (var item in new[] { SteamEngines.Cylinder, SteamEngines.Flywheel }) {
+                using var mesh = ItemShape.Piece(item);
+                Require(mesh.GetFaces().Length / 3 <= 162, $"The {item} must fit on the Workshop shelf without being boxed.");
+            }
         } finally { prop.Root.Free(); }
     }
 }

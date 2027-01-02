@@ -263,7 +263,9 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `src/buildings/workshop/display/WorkshopShape.cs` — the timber frame, corrugated roof, hand hoist, tool rack and mine cart rails.
   `WorkshopProp.cs` draws the stock on the receiving shelf, moves a component from its shelf cell to its fitting point and carries the assembly through the opening.
 - `src/buildings/workshop/display/MineCartShape.cs` — the wheeled chassis and open hopper of the original mine cart for the Workshop showcase and its `mine_cart.png` recipe and output icon.
-- `src/items/steam_engine/display/SteamEngineShape.cs` builds the engine base, cast parts, rear handhold and steel fittings. The finished pieces appear on the assembly as the builder fits them.
+- `src/items/steam_engine/display/SteamEngineShape.cs` builds the banded horizontal boiler on two saddles, the flanged Steam cylinder, raised Steam flywheel, chimney, rear handhold and steel fittings.
+  The finished pieces appear on the assembly as the builder fits them. The engine keeps the same heading when it leaves the bay.
+  `MetalShape` turns the stepped metal profiles of the boiler, chimney, flywheel, cylinder and furnace.
 
 - `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
   an open-front shed with a bench, tools and a slip into the sea. The raised deck clears high tide. The roof stays in place as the builder works inside the open-front shed.
@@ -279,6 +281,8 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   The pan returns to the bin before the next lift. Up to three layers glow, soften and sink at different rates as liquid rises between them.
   `CastingMotion` lowers the surface in the pot as the operator lifts the gate with a crank. Steel travels along the channel and falls from its lip.
   `MoldFlow` follows the stream into the mold. The beam fills from the center to both ends. Excess steel runs across the full top flange and over the rim beside the crank.
+  `SteamMold` replaces the long trough with a short mold widened at the cylinder flanges or a round mold with six cores between the flywheel spokes.
+  The wheel lies flat on the bed. Both molds use the same castings as the finished engine.
   Droplets scatter at each impact. The pool spreads and cools into Steel waste at the burn site.
   After cooling, the operator takes the mold lever. A rigid link raises the back of the mold while the front wall folds down.
   The casting slides onto the tray. Carriers lift the beam from there. For a short casting, the operator lifts each piece from the tray with both hands, walks it around the mold and sets it on the loading pan. The two pieces slide down the rails together as the operator tips the pan.

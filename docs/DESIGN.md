@@ -2235,7 +2235,9 @@ Each ingot clinks when the falling bar reaches the steel inside the pot. The pou
 A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
 A mold with a heavy part emits one world object on the tray in front of the mold, using `HeavyLoad.Of` for its load and dimensions.
 A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
-The Steel beam mold and tray must be clear before another charge is poured.
+The furnace shows the selected mold on the bed, including while heating. The selected pattern stays fixed during pouring, tipping and remelting.
+Changing molds keeps any other finished inventory parts in the process row’s side slots.
+A Steel beam on the tray blocks every mold until the carriers take it away.
 
 Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
 `SchematicGoal` supplies the book, its reveal milestone and the first build or recipe to show after reading. That first step's milestone completes the goal.
