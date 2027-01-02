@@ -74,7 +74,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --owls forest` | Watch owls hunt rats beside an exposed berry pile, or use `clearing` to see the same starting burrows and food with the trees cleared. `--owl-nights 4` runs four nights and logs the rat and berry counts. `--owl-seconds` starts the camera partway into the first night. |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --berry-planting growing` | Show a controlled planting fixture. Use `hole`, `first-fruit`, `harvest`, `regrown`, `worker`, `delivery`, `deer`, `hoofprints`, `winter` or `winter-first-fruit` to see the other stages |
-| `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
+| `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, Wood in Supply with `--mine-supply`, an exterior view with `--mine-exterior`, or a nearby Trading post with `--mine-trade` |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
@@ -1041,7 +1041,7 @@ If you leave the game before tipping the Coal, your progress waits for you at th
 The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
 Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
 
-The mine-support update will reveal **Metalworking** when the steel-support goal opens at a mine's timber limit.
+Reaching a mine’s 20 m timber limit reveals **Steel supports** and **Metalworking**.
 Once revealed, follow the goal to **Schematics** at the Trading post. Order the book from Town and take it from the mailbox when the cart returns.
 Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement the Beehive coke oven and Industrial coke furnace plans as those buildings become available.
 A schematic building’s name and build cost appear in the Recipe map after the settlement learns its plan.
@@ -1855,6 +1855,17 @@ Build and Haul use separate job slots. Fitting the frame removes the Build job a
 When the stone output fills, or the miners reach the end, they carry loads out through the entrance to the nearest place that accepts stone.
 The mine reports when they have nowhere to put it. You can take stone from the mine panel.
 An excavated passage stays part of the cliff.
+
+Put Wood in **Supply** in the mine panel, or assign a worker to Haul Wood there from storage.
+A miner carries one Wood from Supply and sets the timber upright before digging resumes. The starter passage can be worked up to the first support at 5 m with an empty Supply.
+To fit a support yourself, choose **Timber support** in **Building plans** while inside an open mine. Aim near an exposed support point to see the frame snap across the passage. Confirm it and your character walks up to the post and pushes it upright. Fitting spends one Wood from your backpack when the frame seats. Walking away before then cancels the fitting.
+The **Ignore safety** control in the mine panel has three settings.
+
+- **Work safely** is the default. The crew stops when a timber support is missing at 5, 10 or 15 m. At 20 m it stops for steel and reveals the **Steel supports** goal and the **Metalworking book**.
+- **Dig past the timber limit** keeps fitting timber supports beyond 20 m. Each new section there carries a 5% collapse risk.
+- **Dig without supports** skips fitting supports. Each new section beyond the supported stretch carries a 30% collapse risk.
+
+Any worker who spends time inside while either unsafe setting is active earns double their full wage at the next dawn, even if the crew returns to **Work safely** before then.
 
 ## Crossing raised and recessed surfaces
 

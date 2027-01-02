@@ -161,6 +161,7 @@ public partial class WorldView : Node3D {
     internal bool RisingFromStrawBed => playerSleep.Rising(World.Me);
     private (float PullL, float PullR) playerArmPull;
     private ActorRig playerRig = null!;
+    private TimberSupportFittingView playerTimber = null!;
     private string playerShirt = "";
     /// <summary>The other players in the game, keyed by their id.</summary>
     private readonly Dictionary<int, Avatar> others = new();
@@ -177,7 +178,7 @@ public partial class WorldView : Node3D {
     }
     // The host keeps the original teal; each guest keeps the first one free when it joined.
     internal static readonly string[] Shirts = { "2f7f86", "a8473a", "7a5c9e", "c9a23b" };
-    private readonly Dictionary<int, (ActorRig Rig, ActorState State, TunnelCrewView Tunnel, SulfurQuarryCrewView Quarry)> crew = new();
+    private readonly Dictionary<int, (ActorRig Rig, ActorState State, TunnelCrewView Tunnel, SulfurQuarryCrewView Quarry, TimberSupportFittingView MineSupport)> crew = new();
     private FerryView ferries = null!;
     /// <summary>Whether a spot is in view, kept as one delegate so handing it to the ferries every frame allocates nothing.</summary>
     private Func<Vector2, bool>? drawsAt;
@@ -480,7 +481,10 @@ public partial class WorldView : Node3D {
 
     private ActorRig MakePlayerRig(string shirt, bool local) {
         var rig = new ActorRig(ActorSkin.Player, shirt);
-        if (local) FirstPersonCamera.SetHeadLayer(rig.Head);
+        if (local) {
+            FirstPersonCamera.SetHeadLayer(rig.Head);
+            playerTimber = new(rig);
+        }
         CaveMouthLight.Receive(rig.Root);
         people.AddChild(rig.Root);
         return rig;
@@ -597,6 +601,7 @@ public partial class WorldView : Node3D {
 
     private sealed class Avatar(ActorRig rig, string shirt) {
         public readonly ActorRig Rig = rig;
+        public readonly TimberSupportFittingView Timber = new(rig);
         public readonly string Shirt = shirt;
         public readonly ActorState State = new();
         public readonly StrawBedView Sleep = new();
@@ -1539,6 +1544,13 @@ public partial class WorldView : Node3D {
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
         var split = heavy == null && door == null && !World.Downed && !World.Me.BoarHit.HasValue
             ? FinishLogSwing(World.Me.Id, at, ref action, ref target, ref subject) : null;
+        var timber = !World.Downed && !World.Me.BoarHit.HasValue && World.Me.IceFall == null ? World.Mines.FittingSite(World.Me) : null;
+        if (timber is MineSupports.Site site) {
+            action = ActorAction.PickUp;
+            target = TimberSupportFittingView.PostAt(site.Passage, site.Depth, at);
+            subject = null;
+            aims = false;
+        }
         at = split?.StandAt(at) ?? at;
         bool stopped = HitStopped(World.Player);
         // By a blow that has just landed the body holds its pose, drawn where the game has it.
@@ -1555,7 +1567,7 @@ public partial class WorldView : Node3D {
             : split == null ? Mark(subject, player, action) : LogSplitMark(player, split);
         pulseRemaining = Math.Max(0, pulseRemaining - dt);
         string? tool = ActorAnimation.Tool(action) ?? (Carries(player) ? HeldTool(SelectedTool, World.S.Backpack) : null);
-        PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt);
+        PosePlayer(playerRig, player, World.Me, ref playerArmPull, downedFor, Grade(tool, StationHammer(tool, worked, World.Me) ?? SelectedTool, World.S.Backpack), door, playerSleep, playerGait, dt, timber, playerTimber);
         ShowSaw(playerRig, player, subject);
         if (player.Action == ActorAction.PourWater) ShowPour(playerRig, player, World.Me);
         if (SwingsSlottedHammer(tool, worked, World.Me)) swung.Add(worked!.Id);
@@ -1584,7 +1596,7 @@ public partial class WorldView : Node3D {
             if (!crew.TryGetValue(worker.Id, out var entry) || entry.Rig.Skin != skin) {
                 entry.Rig?.Root.QueueFree();
                 var rig = new ActorRig(skin);
-                entry = (rig, new ActorState { Position = worker.Pos }, new TunnelCrewView(rig), new SulfurQuarryCrewView(rig));
+                entry = (rig, new ActorState { Position = worker.Pos }, new TunnelCrewView(rig), new SulfurQuarryCrewView(rig), new TimberSupportFittingView(rig));
                 CaveMouthLight.Receive(rig.Root);
                 scene.AddChild(entry.Rig.Root); crew[worker.Id] = entry;
             }
@@ -1595,6 +1607,7 @@ public partial class WorldView : Node3D {
             var state = entry.State;
             if (worldReplaced) { state.Surface = default; entry.Tunnel.Reset(); }
             if (worker.FishingTrip != null) {
+                entry.MineSupport.Hide();
                 state.Surface = default;
                 state.Position = worker.Pos;
                 entry.Rig.Root.Visible = DrawsWorker(worker);
@@ -1649,6 +1662,15 @@ public partial class WorldView : Node3D {
             if (aboard && World.Ferries.Find(worker.Ferry) is FerryState ridden) facing = worker.Pos + World.Ferries.PoseOf(ridden).Bow;
             var carried = World.HeavyCarry.InHands(worker.HeavyCarryId);
             if (carried != null) { work = walking ? ActorAction.Walk : ActorAction.Idle; facing = carried.Pos; assignment = null; }
+            var fittingMine = carried == null && deck == null && worker.WorkState == WorkerWorkState.Hammering && worker.MineSupportFor != 0
+                ? World.Find(worker.MineSupportFor) : null;
+            int fittingDepth = fittingMine is { Kind: ThingKind.Mine } ? MineSupports.NeededAt(fittingMine) : 0;
+            var fittingPassage = fittingMine == null ? default : new MinePassage(fittingMine);
+            bool fittingSupport = fittingDepth > 0 && Math.Abs(fittingPassage.Depth(worker.Pos) - fittingDepth) <= 1;
+            if (fittingSupport) {
+                facing = TimberSupportFittingView.PostAt(fittingPassage, fittingDepth, worker.Pos);
+                work = ActorAction.PickUp;
+            } else entry.MineSupport.Hide();
             var sawStation = assignment is { Kind: ThingKind.SawingStation } station && AtJointSaw(station, -worker.Id, worker.Pos) ? station : null;
             if (sawStation != null) { work = ActorAction.SawAtStation; facing = sawStation.Pos; }
             var workerSplit = carried == null && deck == null && !atRubble
@@ -1691,7 +1713,10 @@ public partial class WorldView : Node3D {
             bool filled = waterTool && Vessels.LitersIn(toolUnit) > 0;
             var waterTarget = worker.WaterAction is WorkerWaterAction.None or WorkerWaterAction.WalkFarm ? null : World.Find(worker.WaterTarget);
             var reaction = combatReactions.At(CombatantKind.Worker, worker.Id, Elapsed);
-            if (atRubble) {
+            if (fittingSupport) {
+                StandingPose(entry.Rig, state, World, dt);
+                entry.MineSupport.Fit(state, fittingPassage, facing, worker.Timer, reaction);
+            } else if (atRubble) {
                 entry.Tunnel.ShowWork(World, worker, assignment!, state, dt, Sounds);
                 state.Surface = default;
             } else if (quarryWork && work == ActorAction.PickUp) {
@@ -1742,7 +1767,7 @@ public partial class WorldView : Node3D {
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
             entry.Rig.Root.Visible = DrawsWorker(worker) && !cokeOvens.Falling(worker.Id);
             entry.Rig.Headlamp?.Light(!World.Ferries.Hides(worker) && (World.Tunnel.HasRoofAt(worker.Pos) || World.Mines.PassageAt(worker.Pos) != null));
-            if (!atRubble) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
+            if (!atRubble && !fittingSupport) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment,
                 entry.Rig, CombatantKind.Worker, worker.Id);
         }
@@ -1926,6 +1951,13 @@ public partial class WorldView : Node3D {
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
             var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.BoarHit.HasValue
                 ? FinishLogSwing(p.Id, at, ref action, ref facing, ref subject) : null;
+            var timber = other.DownedFor == 0 && !p.BoarHit.HasValue && p.IceFall == null ? World.Mines.FittingSite(p) : null;
+            if (timber is MineSupports.Site site) {
+                action = ActorAction.PickUp;
+                facing = TimberSupportFittingView.PostAt(site.Passage, site.Depth, at);
+                subject = null;
+                aims = false;
+            }
             at = split?.StandAt(at) ?? at;
             bool stopped = HitStopped(p.Pos);
             state.Update(at, action, facing, stopped ? 0 : dt, heavy != null || aims || split != null || (door?.Backing ?? steered),
@@ -1935,7 +1967,7 @@ public partial class WorldView : Node3D {
                 : split == null ? Mark(subject, state, action) : LogSplitMark(state, split);
             other.PulseRemaining = Math.Max(0, other.PulseRemaining - dt);
             string? tool = ActorAnimation.Tool(action) ?? (Carries(state) ? HeldTool(p.Selected, p.Backpack) : null);
-            PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt);
+            PosePlayer(other.Rig, state, p, ref other.ArmPull, other.DownedFor, Grade(tool, StationHammer(tool, worked, p) ?? p.Selected, p.Backpack), door, other.Sleep, other.Gait, dt, timber, other.Timber);
             ShowSaw(other.Rig, state, subject);
             if (state.Action == ActorAction.PourWater) ShowPour(other.Rig, state, p);
             if (SwingsSlottedHammer(tool, worked, p)) swung.Add(worked!.Id);
@@ -2043,7 +2075,18 @@ public partial class WorldView : Node3D {
 
     /// <summary>A player's arms follow the wolves holding them and ease free as the player stands or falls.</summary>
     private void PosePlayer(ActorRig rig, ActorState state, PlayerState who, ref (float PullL, float PullR) pull,
-        float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt) {
+        float downed, string? tool, DoorShown? door, StrawBedView sleep, CaveGait gait, float dt,
+        MineSupports.Site? timber, TimberSupportFittingView timberView) {
+        if (timber is MineSupports.Site site && who.TimberFitting is { } fit) {
+            StandingPose(rig, state, World, dt, motion: who == World.Me ? who.SurfaceCrossing : null,
+                report: World.ReportedCrossings.GetValueOrDefault(who.Id));
+            var post = TimberSupportFittingView.PostAt(site.Passage, site.Depth, state.Position);
+            timberView.Fit(state, site.Passage, post, fit.Seconds, combatReactions.At(CombatantKind.Player, who.Id, Elapsed));
+            rig.Lanterns?.Sync(World, who, null, false, 0, state);
+            shotguns.Hide(who.Id);
+            return;
+        }
+        timberView.Hide();
         string? equipped = Lanterns.InHand(who);
         if (who.IceFall is { } fall) {
             (state.IceFall ??= new()).Show(rig, state, who, fall, this);
@@ -2523,7 +2566,7 @@ public partial class WorldView : Node3D {
                 : t.Kind is ThingKind.Tree or ThingKind.LeafSpot ? t.TreeStage
                 : t.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.WolfCorpse || t.IsDug ? t.Progress : t.Kind == ThingKind.MountainStairs ? (int)t.MountainStairStage : 0;
             int crop = t.Kind == ThingKind.Farm ? World.Farms.CropLook(t) : 0;
-            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.PierStage, crop,
+            var look = (t.Pos, t.Remaining, progress, t.MineStage, t.MineExcavated, t.MineTimberSupports, t.PierStage, crop,
                 t.Compost, t.Kind == ThingKind.Hut && dark, live);
             // Hoofprints can fade with the clock even when the crop is drawn as last seen.
             if (prop is FarmProp farm) {
@@ -3306,9 +3349,10 @@ public partial class WorldView : Node3D {
                 bool finished = t.MineStage == MineStage.Open;
                 bool inside = IsShownMine(t);
                 var passage = new MinePassage(t);
-                mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside);
+                mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside, t.MineTimberSupports);
                 mine.Outline.Visible = !finished && !inside;
                 mine.Supplies.Visible = t.MineStage == MineStage.Supplied && !inside;
+                mine.SupplyTimber.Visible = mine.Supplies.Visible || finished && live && t.Inventory[MineSupports.Timber] > 0;
                 mine.Frame.Visible = finished || stageShare > 0;
                 mine.Frame.Scale = new Vector3(1, finished ? 1 : Math.Max(.05f, stageShare), 1);
                 mine.Fire.Visible = finished && live;
@@ -3806,9 +3850,12 @@ public partial class WorldView : Node3D {
         bool digging = kind == ThingKind.Hole;
         bool canPoint = Placing != null && Layer == Layer.Surface
             && (DiggingAt.HasValue || TryGroundPoint(Mouse, out ground, raisedSand: digging || kind == ThingKind.GravelPath, tunnelPlan: kind == ThingKind.Tunnel, mountainStairPlan: kind == ThingKind.MountainStairs));
-        var at = canPoint ? World.Construction.Snap(kind, kind == ThingKind.MountainStairs ? ground : ground.Round()) : Vector2.Zero;
+        var support = canPoint && kind == ThingKind.TimberSupport ? World.Mines.TimberSupportAt(ground) : null;
+        if (kind == ThingKind.TimberSupport) canPoint = World.Me.TimberFitting == null &&
+            support is MineSupports.Site site && !MineSupports.HasTimber(site.Mine, site.Depth);
+        var at = canPoint ? support?.Position ?? World.Construction.Snap(kind, kind == ThingKind.MountainStairs ? ground : ground.Round()) : Vector2.Zero;
         bool sand = canPoint && digging && Beach.IsSand(at);
-        placeTile.Visible = canPoint && (!digging || sand);
+        placeTile.Visible = canPoint && kind != ThingKind.TimberSupport && (!digging || sand);
         var shown = !canPoint || sand ? null : kind == ThingKind.Mine ? mineGhosts[Cliff.Nearest(at).Ore] : ghosts[kind];
         if (shown != ghost) {
             if (ghost != null) ghost.Root.Visible = false;
@@ -3846,6 +3893,7 @@ public partial class WorldView : Node3D {
         if (shown.Tint != valid) { SetOverride(shown.Root, valid ? GhostValid : GhostBlocked); shown.Tint = valid; }
         shown.Root.Transform = kind == ThingKind.Mine ? surface : surface.RotatedLocal(Vector3.Up, -rotation);
         if (kind == ThingKind.Mine) shown.Body.Rotation = MineModel.Yaw(Cliff.Nearest(at).Face);
+        if (support is MineSupports.Site timber) shown.Body.Rotation = MineModel.Yaw(timber.Passage.Cliff.Face);
     }
 
     /// <summary>Builds a hidden, faded ghost of every building and placeable item, so picking one in build mode compiles nothing mid-game.</summary>
@@ -3853,7 +3901,7 @@ public partial class WorldView : Node3D {
         Prop Ghost(ThingKind kind, Vector2 at) {
             var built = kind is ThingKind.Hole or ThingKind.MountainStairs ? new Prop() : WorldModels.Build(new Thing { Kind = kind, Pos = at });
             if (kind == ThingKind.Hole) TreePlantingShape.Outline(built.Body);
-            if (built is MineProp mine) mine.Passage.Visible = mine.Supplies.Visible = mine.Fire.Visible = false;
+            if (built is MineProp mine) mine.Passage.Visible = mine.Supplies.Visible = mine.SupplyTimber.Visible = mine.Fire.Visible = false;
             if (built is WorkshopProp workshop) workshop.ShowCheckoutOutline();
             SetFade(built.Root, .35f);
             NoShadows(built.Root);

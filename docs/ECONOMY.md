@@ -84,6 +84,7 @@ Base hires cost 60 coins up front, Motivated hires cost 120 with a wage of 25 pe
 Wages are paid at dawn from the trading posts' wage slots first, where sale coins land, and then from the backpack.
 The slot has no limit, so every sale coin lands there.
 Workers on medical leave receive their full daily wage.
+Workers who spent time inside a mine while either unsafe setting was active receive twice their full wage for that day.
 
 ### Output
 

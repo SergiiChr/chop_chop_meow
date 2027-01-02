@@ -679,6 +679,9 @@ public static class ActorAnimation {
         }, .10f, -.10f);
     }
 
+    internal static Pose FitTimber(float press) => OnFeet(
+        new Pose(Lean: 4 + 9 * press, Head: 4 - 10 * press, Hips: .75f - .06f * press), .11f, -.10f);
+
     /// <summary>Swings that play out in full on the move: the arms and body keep swinging while the legs keep walking.</summary>
     public static bool SwingsOnTheMove(ActorAction action) => Contact(action) > 0;
 

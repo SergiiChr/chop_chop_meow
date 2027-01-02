@@ -15,6 +15,7 @@ public partial class Game {
         OpenMine(mine);
         var home = guest.Pos;
         int picks = Give(guest, "steel_pick");
+        Require(Give(guest, "wood") == 1, "the test guest must have Wood for Supply");
         int oreBefore = guest.Backpack["iron_ore"];
         Warp(guest, cliff.MineSpot - cliff.Face * 4.5f);
         Signal("mine-ready");
@@ -25,6 +26,8 @@ public partial class Game {
         int reserve = deposit!.Remaining;
         Signal("mine-deposit-ready");
         await Until(() => guest.Backpack["iron_ore"] > oreBefore, "the host awarding ore from the deposit", 10);
+        await Until(() => mine.MineSafety == MineSafety.DigWithoutSupports && mine.Inventory["wood"] == 1,
+            "the host accepting the guest’s safety setting and Supply delivery", 8);
         await Signaled("mine-ore-seen");
         Require(deposit.Remaining + guest.Backpack["iron_ore"] - oreBefore == reserve, "the guest's ore must come out of this deposit");
         Warp(guest, home);
@@ -54,6 +57,10 @@ public partial class Game {
         await Until(() => world.Backpack["iron_ore"] > oreBefore && world.Find(deposit.Id)!.Remaining < reserve,
             "the guest receiving ore and seeing the deposit shrink", 8);
         RightRelease(point);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        world.Mines.Supply(mine, "wood", 1);
+        await Until(() => world.Find(mine.Id) is { MineSafety: MineSafety.DigWithoutSupports } changed
+            && changed.Inventory["wood"] == 1, "the safety setting and supplied wood reaching the guest", 7);
         Signal("mine-ore-seen");
         // The next scene aims at the cabin by its screen position, so let the return trip reach this window first.
         await Until(() => world.ThingsOf(ThingKind.Mine).Count == 0, "the guest receiving the return to the clearing", 5);

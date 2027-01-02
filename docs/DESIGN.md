@@ -252,6 +252,7 @@ Simulation and data:
 | `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
+| `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Timber support points, safety settings and the collapse chance for a new section |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
 | `src/resources/wood/model/HandheldSaw.cs`, `src/resources/wood/display/HandheldSawShape.cs`, `src/resources/wood/display/SawStroke.cs` | Sawing a grounded Log from one end, and the saw, grip and stroke the player shows |
@@ -2187,10 +2188,10 @@ A fall loses the worker and that load. The worker drops the pan, catches the rim
 A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
-Both coke buildings use the Metalworking book as their schematic. `Schematics.ReachTimberLimit` is the call for the mining change when it opens the steel-support goal.
+Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
 The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
 The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.
-Reading records a settlement milestone used by both building plans. The current mine has no timber-depth limit, so the reveal call belongs to the mine support change.
+Reading records a settlement milestone used by both building plans.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.
@@ -2831,6 +2832,24 @@ Spent deposits keep their records. A fully excavated passage with no ore left is
 Workers use different places across the face, visibly step forward as it recedes, then walk out through the mouth when carrying stone.
 The mine stops advancing when stone output is full and reports once if there is nowhere to take it.
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.
+
+The open mine uses its former frame-material inventory for Supply. A miner takes Wood at the doorway,
+carries it in their normal load slot, and pauses to seat the timber post. The view matches the miner's hands to the post as it turns upright. The mine spends the Wood and stores one bit per installed support when fitting finishes.
+The Timber support building plan snaps to exposed support points in the player's mine. The player walks to the same fitting stand as a miner and seats the post with the same animation.
+The host saves and sends the player's fitting progress. It checks the stand and materials before spending one Wood from the backpack and setting the support bit at the end of the motion. The crew waits while a player is fitting the support it needs.
+The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
+and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
+When work advances the face to 20 m, `Mines.Work` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+
+Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
+`Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
+It supplies the mine, the section's starting depth and one chance, from `MineSupports.CollapseChance`.
+An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.
+The section signal supplies the chance to a collapse handler. Progress saved within a section does not emit it again.
+
+An open mine saves and sends its safety setting and installed supports. A worker carries the risky-wage flag through the day,
+even after leaving the mine or returning it to Work safely. Any worker inside while either unsafe setting is active earns double
+their full wage, accounted for in dawn payment or strike debt and the previous day's profit.
 
 ### The ferry to Town
 

@@ -18,6 +18,7 @@ internal static class MineOreChecks {
         Test(CheckAnExposedDepositFeedsAWorkerCarry, data);
         Test(CheckMiningRecoversTheSurveyReserveExactly, data);
         Test(CheckSavedDeepDepositsKeepTheirOreAndExactReport, data);
+        Test(CheckADeepMineRestoresTheTimberGoalAndExposesItsRemainingOre, data);
         Test(CheckPartialAndExhaustedDepositsSurviveAResume, data);
         Test(CheckABlastAtTheEntranceCannotResetTheMine, data);
     }
@@ -28,6 +29,8 @@ internal static class MineOreChecks {
         var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
         OpenMine(mine);
         Give(world, "steel_pick");
+        world.Player = Mines.Door(mine);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         while (mine.MineExcavated < 13) ExcavateLayer(world, mine);
         var ore = world.ThingsOf(ThingKind.Coal)[1];
         var passage = new MinePassage(mine);
@@ -105,6 +108,8 @@ internal static class MineOreChecks {
             var world = FundedWorld(data);
             var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
             OpenMine(mine);
+            world.Player = Mines.Door(mine);
+            world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
             Give(world, "steel_pick");
             var reported = MineOre.MaximumRecoverableAt(world, cliff);
             string item = World.ResourceItem(cliff.Ore);
@@ -141,7 +146,9 @@ internal static class MineOreChecks {
         var mine = world.Add(ThingKind.Mine, iron.MineSpot);
         OpenMine(mine);
         Give(world, "steel_pick");
-        ExcavateAndCollectStone(world, mine);
+        world.Player = Mines.Door(mine);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        ExcavateAndCollectStone(world, mine, 108);
         var deep = world.ThingsOf(ThingKind.Coal).Where(deposit => deposit.MineDepositOf == mine.Id).ToArray();
         var spent = deep[0];
         var partial = deep[1];
@@ -166,12 +173,48 @@ internal static class MineOreChecks {
         Require(WorkOreToExhaustion(restored, workingMine, ore) == 89, "the saved deep deposit must let the player mine its remaining iron");
     }
 
+    private static void CheckADeepMineRestoresTheTimberGoalAndExposesItsRemainingOre(GameData data) {
+        var world = FundedWorld(data);
+        var iron = GeologicalSurveyReview.InlandIronCliff;
+        var mine = world.Add(ThingKind.Mine, iron.MineSpot);
+        OpenMine(mine);
+        Give(world, "steel_pick");
+        world.Player = Mines.Door(mine);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        ExcavateAndCollectStone(world, mine, 89);
+        var deep = world.ThingsOf(ThingKind.Coal).Single(deposit => deposit.MineDepositOf == mine.Id);
+        KeepOriginalMineDeposit(world, deep, ThingKind.Iron, 89);
+        world.Mines.SetSafety(mine, MineSafety.WorkSafely);
+
+        var restored = EmptyWorld(data);
+        restored.Deserialize(CopyMineSaveBeforeSafety(world));
+        var workingMine = restored.Find(mine.Id)!;
+        var ore = restored.Find(deep.Id)!;
+        Require(workingMine.MineExcavated == 89 && workingMine.MineSafety == MineSafety.WorkSafely
+            && ore is { Kind: ThingKind.Iron, Remaining: 89 }, "a mine from before supports must load its original ore, quantity and depth");
+        Require(restored.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active && restored.CanBuy(Schematics.MetalworkingBook),
+            "a loaded mine that already reached the timber limit must reveal both the goal and the listing");
+        var report = MineOre.MaximumRecoverableAt(restored, iron);
+        Require(report.Count == 2 && report.GetValueOrDefault("iron_ore") == 938 && report.GetValueOrDefault("coal") == 134,
+            "the report must count the existing iron layer and the deeper coal still to expose");
+        Require(WorkOreToExhaustion(restored, workingMine, ore) == 89, "the saved deposit must let the player mine its remaining iron");
+        restored.Player = Mines.Door(workingMine);
+        restored.Mines.SetSafety(workingMine, MineSafety.DigWithoutSupports);
+        ExcavateAndCollectStone(restored, workingMine, 108);
+        var coal = restored.ThingsOf(ThingKind.Coal).Single(deposit => deposit.MineDepositOf == mine.Id);
+        Require(WorkOreToExhaustion(restored, workingMine, coal) == 134
+            && MineOre.MaximumRecoverableAt(restored, iron).OrderBy(pair => pair.Key).SequenceEqual(report.OrderBy(pair => pair.Key)),
+            "deeper excavation after loading must expose the predicted coal while preserving the original reserve report");
+    }
+
     private static void CheckPartialAndExhaustedDepositsSurviveAResume(GameData data) {
         var world = FundedWorld(data);
         var cliff = Cliff.Of(ThingKind.Iron);
         var mine = world.Add(ThingKind.Mine, cliff.MineSpot);
         OpenMine(mine);
         Give(world, "steel_pick");
+        world.Player = Mines.Door(mine);
+        world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
         while (mine.MineExcavated < 13) ExcavateLayer(world, mine);
         var first = world.ThingsOf(ThingKind.Iron)[0];
         var second = world.ThingsOf(ThingKind.Iron)[1];

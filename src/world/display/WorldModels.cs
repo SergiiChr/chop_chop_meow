@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, int MineExcavated, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, int MineExcavated, int MineTimberSupports, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -333,7 +333,11 @@ public static class WorldModels {
             Stage(Tree(new Thing { Kind = ThingKind.Tree, Id = id }, mangrove: true).Root);
             Stage(Stump(id, 0, mangrove: true).Root);
         }
-        foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
+        foreach (var ore in Cliff.Ores) {
+            var mine = (MineProp)Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot });
+            mine.Passage.Warm();
+            Stage(mine.Root);
+        }
         Stage(new WolfModel().Root);
         Stage(RatBurrowModel.Build());
         Stage(new RatModel().Root);
@@ -470,7 +474,7 @@ public static class WorldModels {
         ThingKind.Pile => new[] { new Hit(1.5f, 0, .5f) },
         ThingKind.Farm => new[] { new Hit(Farms.HalfSize, 0, .5f) },
         ThingKind.Pump => [new Hit(.52f, 0, 1.15f)],
-        ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tent => Array.Empty<Hit>(),
+        ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tent or ThingKind.TimberSupport => Array.Empty<Hit>(),
         ThingKind.LeafSpot => [LeafSpotHit(t.TreeStage)],
         ThingKind.Grave => new[] { new Hit(.65f, 0, 1.5f) },
         ThingKind.Anvil => new[] { new Hit(.45f, 0, .85f) },
@@ -563,6 +567,7 @@ public static class WorldModels {
             case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(); break;
+            case ThingKind.TimberSupport: prop = new Prop(); MinePassageView.BuildTimberFrame(prop.Body); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");
         }
@@ -650,7 +655,7 @@ public static class WorldModels {
             case "tunnel": return TunnelMarkerProp.Icon();
             case "mine": {
                     var prop = MineModel.Build();
-                    prop.Outline.Visible = prop.Supplies.Visible = prop.Fire.Visible = false;
+                    prop.Outline.Visible = prop.Supplies.Visible = prop.SupplyTimber.Visible = prop.Fire.Visible = false;
                     return prop.Root;
                 }
         }
