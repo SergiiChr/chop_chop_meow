@@ -3121,7 +3121,8 @@ The check fixture supplies batch quantities and nutrition to exercise the two re
 The Steam press plan opens after the settlement reads the Steam technology book and finishes its first Steam engine.
 The press turns the installed engine only while a player or a worker with Produce stands at the controls and a batch can advance.
 Its own die works the Anvil's recipes. They share ingredients, quantities and base seconds. The Steam press uses its powered rate in place of the manual Anvil's tool rate.
-Coal and fresh water go into dedicated supply slots. A filled vessel pours its water there. Haul brings metal, Coal and filled water vessels from storage and carries out the products.
+Coal and fresh water go into dedicated supply slots. Each slot takes up to 12 units, and a vessel keeps any water past that limit. Haul brings metal, Coal and filled water vessels from storage and carries out the products.
+If an older press holds excess stock in both slots, take the extra back into the backpack or into empty vessels. Once the remainder fits in one stack, the other slot opens.
 A batch starts once its operator, ingredients and both engine supplies are ready. A shortage or departure holds work at the finished fraction until someone powers it again.
 A batch already made has to fit in the output slots before the host records its completion. Removing the Steam engine returns it to the backpack.
 

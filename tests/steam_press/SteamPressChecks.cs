@@ -10,6 +10,11 @@ using static WorldSteps;
 
 internal static class SteamPressChecks {
     internal static void Run(GameData data) {
+        Test(CheckBulkCoalLeavesRoomForWater, data);
+        Test(CheckBulkWaterLeavesRoomForCoal, data);
+        Test(CheckTargetedCoalMovesLeaveTheWaterSlotOpen, data);
+        Test(() => CheckAnOverstockedPressRecoversItsOtherSlot(data, SteamEngineSlot.Coal));
+        Test(() => CheckAnOverstockedPressRecoversItsOtherSlot(data, Water.Liquid));
         Test(CheckSteamPressMakesTheFourAnvilRecipesInHalfTheTime, data);
         Test(CheckThePressWaitsForEngineWaterCoalAndOperator, data);
         Test(CheckAWorkerPicksUpTheSavedPressBatch, data);
@@ -17,6 +22,76 @@ internal static class SteamPressChecks {
         Test(CheckAQuarterTurnedPressKeepsItsWorkSpotReachable, data);
         Test(CheckTheSteamPressModelFitsTheStationCeiling);
         Test(CheckTheSteamPressWorkingTickAllocatesNothing, data);
+    }
+
+    private static void CheckBulkCoalLeavesRoomForWater(GameData data) {
+        var world = EmptyWorld(data);
+        var press = world.Add(ThingKind.SteamPress, world.Player + Vector2.Down * 3);
+        var supplies = press.SteamPress!.Supplies;
+        Give(world, SteamEngineSlot.Coal, 24);
+        Require(world.Transfer(world.Backpack, supplies, SteamEngineSlot.Coal, 24) == 12
+            && world.Backpack[SteamEngineSlot.Coal] == 12, "A bulk load should fill one Coal slot and leave twelve Coal in the backpack.");
+        string water = GiveWater(world);
+        Require(world.Transfer(world.Backpack, supplies, water, 1) == 1 && supplies[Water.Liquid] == 3,
+            "The water slot should still accept a bottle after a bulk load of Coal.");
+        Require(world.Transfer(supplies, world.Backpack, SteamEngineSlot.Coal, 5) == 5, "Five Coal should come back out.");
+        Require(world.Transfer(world.Backpack, supplies, SteamEngineSlot.Coal, 17) == 5
+            && supplies[SteamEngineSlot.Coal] == 12 && supplies[Water.Liquid] == 3,
+            "A Coal top-up should stop at twelve and leave the water in its slot.");
+    }
+
+    private static void CheckBulkWaterLeavesRoomForCoal(GameData data) {
+        var world = EmptyWorld(data);
+        var press = world.Add(ThingKind.SteamPress, world.Player + Vector2.Down * 3);
+        var supplies = press.SteamPress!.Supplies;
+        string water = GiveWater(world, count: 8);
+        Require(world.Transfer(world.Backpack, supplies, water, 8) == 4 && supplies[Water.Liquid] == 12,
+            "A bulk pour from eight full bottles should empty four and leave twelve liters in the press.");
+        Give(world, SteamEngineSlot.Coal, 24);
+        Require(world.Transfer(world.Backpack, supplies, SteamEngineSlot.Coal, 24) == 12,
+            "A full water slot should leave a complete Coal slot available.");
+        Require(world.Transfer(supplies, world.Backpack, Water.Liquid, 2) == 2, "The empty bottles should accept two liters back.");
+        string topUp = GiveWater(world);
+        Require(world.Transfer(world.Backpack, supplies, topUp, 1) == 1 && supplies[Water.Liquid] == 12
+            && supplies[SteamEngineSlot.Coal] == 12 && Vessels.LitersIn(world.Backpack, topUp) == 1,
+            "A water top-up should stop at twelve and leave the unpoured liter in its bottle.");
+    }
+
+    private static void CheckTargetedCoalMovesLeaveTheWaterSlotOpen(GameData data) {
+        var world = EmptyWorld(data);
+        var press = world.Add(ThingKind.SteamPress, world.Player + Vector2.Down * 3);
+        var supplies = press.SteamPress!.Supplies;
+        var chest = world.Add(ThingKind.Chest, world.Player + Vector2.Right * 3);
+        Give(world, SteamEngineSlot.Coal, 36);
+        int source = Enumerable.Range(0, world.Backpack.Layout.Count).First(at => world.Backpack.Layout[at].Item == SteamEngineSlot.Coal);
+        Require(world.TransferSlot(world.Backpack, supplies, source, 0, SteamEngineSlot.Coal, 24) == 12
+            && world.TransferSlot(world.Backpack, supplies, source, 1, SteamEngineSlot.Coal, 24) == 0,
+            "Exact-cell moves must respect the Coal limit even when targeting the remaining space.");
+        Require(world.Transfer(world.Backpack, chest.Inventory, SteamEngineSlot.Coal, 24) == 24,
+            "Bulk moves to ordinary storage should still take the entire load.");
+    }
+
+    private static void CheckAnOverstockedPressRecoversItsOtherSlot(GameData data, string excess) {
+        var world = EmptyWorld(data);
+        var press = world.Add(ThingKind.SteamPress, world.Player + Vector2.Down * 3);
+        // Older presses could store the same supply in both slots. Keep that saved layout for the recovery check.
+        Require(press.SteamPress!.Supplies.Add(excess, 17) == 17, "The old press fixture needs two stacks of one supply.");
+        int id = press.Id;
+        world.Deserialize(world.Serialize());
+        var supplies = world.Find(id)!.SteamPress!.Supplies;
+        Require(supplies[excess] == 17 && supplies.UsedSlots == 2, "Reload should leave both older stacks intact.");
+        string incoming;
+        if (excess == SteamEngineSlot.Coal) incoming = GiveWater(world);
+        else {
+            Give(world, Water.Empty, 2);
+            Give(world, SteamEngineSlot.Coal, 1);
+            incoming = SteamEngineSlot.Coal;
+        }
+        Require(world.Transfer(world.Backpack, supplies, incoming, 1) == 0 && supplies[excess] == 17,
+            "Trying the blocked slot must leave the existing supplies intact.");
+        Require(world.Transfer(supplies, world.Backpack, excess, 5) == 5, "The old stock above the limit should come back into the backpack.");
+        Require(world.Transfer(world.Backpack, supplies, incoming, 1) == 1 && supplies[excess] == 12 && supplies.UsedSlots == 2,
+            "The remaining stack should consolidate so the other slot can load immediately.");
     }
 
     private static void CheckSteamPressMakesTheFourAnvilRecipesInHalfTheTime(GameData data) {

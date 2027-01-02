@@ -399,6 +399,8 @@ public sealed partial class World {
         if (FillFromBarrel(from, item, to, targetSlot, into) > 0) return 1;
         if (from != to && BoxBlock(b, to, item, from) is string refused) { Say(refused); return 0; }
         if (from != to && FillBlock(from, to, item, into) is string dry) { Say(dry); return 0; }
+        bool pressSupplies = into?.SteamPress?.Supplies == to;
+        if (pressSupplies && from == to) return 0;
         if (quantity > 0 && from != to && into?.Kind == ThingKind.Packer && to == into.Inventory) {
             int room = PackingRoom(into, item);
             if (room == 0) { Say(FullInput(item)); return 0; }
@@ -406,7 +408,7 @@ public sealed partial class World {
         }
         // A drop on another item's cell in another inventory still stores the stack wherever it fits, and so does a liquid or a vessel that pours.
         int moved;
-        if (from != to && (Data.VesselFor(item) != null || PoursInto(into, to, item, from.Object(item)) != null || into?.Kind is ThingKind.Farm or ThingKind.Tunnel)) {
+        if (from != to && (pressSupplies || Data.VesselFor(item) != null || PoursInto(into, to, item, from.Object(item)) != null || into?.Kind is ThingKind.Farm or ThingKind.Tunnel)) {
             from.PreferredSlot = sourceSlot;
             try { moved = Carry(from, to, into, item, quantity); } finally { from.PreferredSlot = -1; }
         } else if (from != to && to.Layout[targetSlot].Item is var there && there != "" && there != item) {

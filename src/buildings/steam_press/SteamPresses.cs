@@ -57,6 +57,7 @@ internal sealed class SteamPresses(World world) {
     internal void Tick(float dt) {
         foreach (var press in world.ThingsOf(ThingKind.SteamPress)) {
             var state = press.SteamPress!;
+            state.StackSupplies();
             state.Operator = 0;
             if (!world.Data.Recipes.TryGetValue(press.Recipe, out var recipe)) continue;
             if (press.Processing && press.Progress >= recipe.Seconds) {

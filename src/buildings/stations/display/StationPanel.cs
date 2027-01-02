@@ -116,7 +116,9 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             bool waiting = thing.Processing || thing.Batches > 0;
             string? blocked = world.Data.Recipes.TryGetValue(thing.Making, out var recipe) && World.Stalled(thing, recipe) ? "Output slot is full"
                 : waiting && !thing.Processing && !world.Stocked(thing) ? "Waiting for materials" : shortOfPower;
-            return (Text: blocked ?? (state.Operator != 0 ? "Pressing" : waiting ? "Waiting for operator" : "Ready"),
+            string? overstock = state.Supplies[SteamEngineSlot.Coal] > SteamPressState.SupplyStack ? "Take a stack of Coal out to make room for water"
+                : state.Supplies[Water.Liquid] > SteamPressState.SupplyStack ? "Take water out into empty vessels to make room for Coal" : null;
+            return (Text: overstock ?? blocked ?? (state.Operator != 0 ? "Pressing" : waiting ? "Waiting for operator" : "Ready"),
                 CanOperate: waiting && state.Operator == 0 && blocked == null);
         }, shown => {
             status.Text = shown.Text;

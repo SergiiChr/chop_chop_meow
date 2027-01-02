@@ -110,7 +110,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
 | `--showcase --cotton --panel` | Finish an autumn cotton harvest beside a crafting bench, a trading post and two bare pipes. The backpack contains Nettle rope and spare Steel pipes. Add `--cave-map` for a comparison of insulated and bare pipe sections or use `--zoom 3` to inspect the cotton plants. |
 | `--showcase --winter-pipes-review winter --cave-map` | Inspect a lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run, or `valve` to inspect a farm with a closed irrigation valve at the end of the burst run. The fixture fits insulation on one run. |
-| `--showcase --steam-press setup` | Open a Steam press beside a manual Anvil with materials in your backpack. Use `run`, `worker`, `dry` or `anvil` for powered work, worker operation, missing water or the manual comparison. Use `plans` for Building plans or `map` for the Recipe Map. Add `--panel` for the recipe panel, and `--workers` with `worker` for Worker assignment. |
+| `--showcase --steam-press setup` | Open a Steam press beside a manual Anvil with materials in your backpack. Use `run`, `worker`, `dry` or `anvil` for powered work, worker operation, missing water or the manual comparison. Use `supplies` to try bulk loading or `legacy-supplies` to take back excess Coal from a staged older press. Use `plans` for Building plans or `map` for the Recipe Map. Add `--panel` for the recipe panel, and `--workers` with `worker` for Worker assignment. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
 | `--showcase --resolution 2560x1440` | Render at a given size, such as the player's own |
@@ -2015,6 +2015,7 @@ A compatible machine fits the engine in a slot and uses Coal and water while it 
 
 After the first Steam engine is finished, the Steam press appears under Plans. Build it with clear ground at the two front handles.
 Open its recipe panel, choose **Fit engine**, and load Coal and fresh water into their supply slots. You can pour from a filled bottle or bucket in your backpack.
+The slots hold up to 12 Coal and 12 L of water. Any extra stays in your backpack or vessel.
 Queue a batch as at the Anvil. **Operate** walks you back to the handles when a batch is waiting. A worker assigned to **Produce** can also run it. **Haul** brings the ingredients and engine supplies and takes away finished goods.
 The press makes Steel parts, Steel sheets, Tin sheets and Steel pipe with its built-in die. A player or a base worker finishes each in half the manual Anvil time with a Steel hammer.
 Progress and any fuel already charged are held while the operator leaves or a supply runs out. **Remove engine** returns the Steam engine to the backpack.

@@ -252,6 +252,12 @@ public sealed partial class World {
         if (into?.Kind == ThingKind.Farm && to == into.Inventory)
             room = Math.Min(room, item == Water.Liquid || Barrels.CanPourWater(Data, item, from.Object(item)) ? Farms.WaterRoom(into) : to.SlotRoom(item));
         if (into?.Kind == ThingKind.Packer && to == into.Inventory) room = Math.Min(room, PackingRoom(into, item));
+        if (into?.SteamPress is { } press && to == press.Supplies) {
+            if (from == to || SteamPresses.SupplyItem(item, from.Object(item)) is not string supply) return 0;
+            press.StackSupplies();
+            room = Math.Min(room, to.SlotRoom(supply));
+            if (room <= 0) return 0;
+        }
         // Each of a station's slots holds one stack, its output slot too; a vessel pours into the stack of its liquid.
         if (into != null && IsStation(into.Kind) && to == into.Inventory) room = Math.Min(room, to.SlotRoom(PoursInto(into, to, item, from.Object(item))?.Liquid ?? item));
         if (Data.VesselFor(item) != null) {

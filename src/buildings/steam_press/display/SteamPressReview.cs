@@ -22,9 +22,15 @@ internal static class SteamPressReview {
         world.SlotTool(anvil, "steel_hammer");
         world.S.Backpack.Add(SteamEngines.Item, 1);
         world.S.Backpack.Add("steel_bar", 18);
-        world.S.Backpack.Add(SteamEngineSlot.Coal, 8);
         var bottle = world.FullVessel(world.Data.VesselFor(Water.Liquid)!);
-        world.S.Backpack.Add(bottle);
+        if (scene is "supplies" or "legacy-supplies") {
+            world.S.Backpack.Add(SteamEngineSlot.Coal, 24);
+            for (int i = 0; i < 3; i++) world.S.Backpack.Add(Vessels.Holding(Bucket.Item, world.S.NextId++, Bucket.Capacity, Water.Liquid, Bucket.Capacity));
+            if (scene == "legacy-supplies") press.SteamPress!.Supplies.Add(SteamEngineSlot.Coal, 17);
+        } else {
+            world.S.Backpack.Add(SteamEngineSlot.Coal, 8);
+            world.S.Backpack.Add(bottle);
+        }
         if (scene is "run" or "worker" or "dry") {
             world.SteamPresses.SetEngine(press, install: true);
             world.Transfer(world.Backpack, press.SteamPress!.Supplies, SteamEngineSlot.Coal, 8);
