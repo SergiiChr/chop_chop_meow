@@ -113,6 +113,7 @@ public partial class WorldView : Node3D {
     private Sky overheadSky = null!;
     private FirstPersonSky? previewSky;
     private Node3D scene = null!, valleyGround = null!;
+    private BeehiveCokeOvenView cokeOvens = null!;
     private BadlandsView badlands = null!;
     private TunnelView tunnelView = null!;
     private TunnelLightView tunnelLight = null!;
@@ -382,6 +383,8 @@ public partial class WorldView : Node3D {
         };
         AddChild(sun);
         scene = new Node3D(); AddChild(scene);
+        cokeOvens = new BeehiveCokeOvenView(this, scene);
+        WorkerSafetyIncidentShown += cokeOvens.ShowFall;
         people = new Node3D(); AddChild(people);
         marks = new Node3D(); AddChild(marks);
         caves = new CaveView(); AddChild(caves);
@@ -1334,6 +1337,7 @@ public partial class WorldView : Node3D {
             owlView.Sync(World, scene, dt, worldReplaced, drawsAt);
         }
         if (moved) { ShowRescueCarry(dt); ShowHeavyCarryHands(dt); ShowJointSawHands(dt); }
+        cokeOvens.Tick(dt, worldReplaced);
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
         rain.Update(belowShown || tunnelShown || Layer != Layer.Surface ? Precipitation.None : World.Weather.Rain,
             To3(player.Position, player.Ground), Elapsed, this);
@@ -1736,7 +1740,7 @@ public partial class WorldView : Node3D {
             }
             if (!atRubble) entry.Tunnel.Carry(worker.TunnelStone && work == ActorAction.Carry && !state.Surface.StowsProps);
             entry.Rig.AnimateCampfireMusic(campfire.Instrument, campfire.Playing, campfire.Nodding, campfire.Beat);
-            entry.Rig.Root.Visible = DrawsWorker(worker);
+            entry.Rig.Root.Visible = DrawsWorker(worker) && !cokeOvens.Falling(worker.Id);
             entry.Rig.Headlamp?.Light(!World.Ferries.Hides(worker) && (World.Tunnel.HasRoofAt(worker.Pos) || World.Mines.PassageAt(worker.Pos) != null));
             if (!atRubble) Work(state, work is ActorAction.Idle or ActorAction.Walk or ActorAction.Carry or ActorAction.Sit or ActorAction.Perch or ActorAction.Protest
                 or ActorAction.ClimbLadder or ActorAction.PourWater or ActorAction.FillVessel ? null : assignment,
@@ -3098,6 +3102,22 @@ public partial class WorldView : Node3D {
                 if (berryStage > 0) bush.Fruit.Mesh = bush.Stages[berryStage - 1];
                 prop.Body.Scale = new Vector3(1 + wobble * .04f, 1 - wobble * .03f, 1 + wobble * .04f);
                 break;
+            case BeehiveCokeOvenProp oven:
+                float coking = oven.Burning(live && t.Processing, dt);
+                ShowGlow(oven.Glow, coking);
+                oven.Light.LightEnergy = coking * (1.12f + flicker * .13f) * (.45f + night);
+                Smoke(oven, coking > 0 && t.Progress >= CokeOvenMotion.FirstPieceLands, dt, CokeOvenSmoke);
+                ActorRig? loader = live && t.CokeOvenLoading is { } load
+                    ? load.Worker ? crew.GetValueOrDefault(load.OperatorId).Rig
+                        : load.OperatorId == World.Me.Id ? playerRig : others.GetValueOrDefault(load.OperatorId)?.Rig
+                    : null;
+                if (loader?.Root.Visible == true && t.CokeOvenLoading is { } loading) cokeOvens.Load(t, oven, loader, loading.Progress);
+                else if (live && t.Processing && t.Progress < CokeOvenMotion.PourEnds) cokeOvens.FinishPour(t, oven);
+                else if (oven.Pan.Root.Visible) oven.Pan.Root.Hide();
+                if (live && t.CokeOvenRaking is { OperatorId: > 0 } rake && VisibleRig(rake.Worker ? -rake.OperatorId : rake.OperatorId) is { } operatorRig)
+                    cokeOvens.Rake(t, oven, operatorRig, rake);
+                else oven.CloseWindow();
+                break;
             case FurnaceProp furnace:
                 if (live) WorldModels.SyncFuel(furnace, t, World.Data);
                 float smelting = furnace.Burning(t.Processing, dt);
@@ -3376,6 +3396,7 @@ public partial class WorldView : Node3D {
     private readonly record struct SmokeStyle(float Every, Color Color, float Size, float Grow);
     private static readonly SmokeStyle CampfireSmoke = new(.5f, new Color(.62f, .62f, .6f, .38f), .14f, 2.2f);
     private static readonly SmokeStyle FurnaceSmoke = new(.3f, new Color(.58f, .58f, .56f, .42f), .14f, 2.4f);
+    private static readonly SmokeStyle CokeOvenSmoke = new(.12f, new Color(.42f, .39f, .35f, .16f), .095f, 3.4f);
     private static readonly SmokeStyle ForgeSmoke = new(.16f, new Color(.36f, .36f, .36f, .55f), .2f, 2.8f);
 
     private void Smoke(HearthProp prop, bool active, float dt, SmokeStyle smoke) {

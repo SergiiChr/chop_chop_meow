@@ -15,6 +15,7 @@ public partial class Game {
         await TestClean(CheckWorkerAssignmentFitsAndScrollsToTheLastWorker);
         await TestClean(CheckWorkerAssignmentSortsByTotalJobs);
         await TestClean(CheckWorkerAssignmentSearchFiltersByName);
+        await TestClean(CheckAClickRightAfterThePageIsDrawnAgainTicksTheWorker);
         await TestClean(CheckBothWorkerListsFollowAvailability);
         await TestClean(CheckBothWorkerListsFollowAHeldHaulLoad);
     }
@@ -221,7 +222,7 @@ public partial class Game {
             "a case-insensitive match inside each name, keeping the workers sorted by job count", 2);
         await KeyStroke(Key.Left);
         Hosted.SetRecipe(bench, "crate");
-        await Until(() => Named("input_wood") is { Visible: true }, "the bench displaying the crate recipe's Wood slot", 2);
+        await Until(() => Named("output_crate") is { Visible: true }, "the bench displaying the crate recipe", 2);
         await Type("X");
         await Until(() => OnPage("worker_search") is LineEdit { Text: "MXB" } && !VisibleWorkerRows().Any() && panel.Workers.FindChildren("*", "Label", true, false).OfType<Label>()
             .Any(label => label.IsVisibleInTree() && label.Text == "No workers match."), "the empty search result", 2);
@@ -234,6 +235,19 @@ public partial class Game {
         await Until(() => World.HasDuty(bramble, bench.Id, JobKind.Haul), "assigning Haul to a worker found by name", 2);
         await Click("worker_window_close");
         await CloseWorkerAssignment(bench, [bramble, amber, rowan]);
+    }
+
+    private async Task CheckAClickRightAfterThePageIsDrawnAgainTicksTheWorker() {
+        var bench = Hosted.Add(ThingKind.Bench, world.Player + new Vector2(-2, 0));
+        var worker = AddWorker(Hosted, world.Player + new Vector2(4, 4));
+        await OpenWorkerAssignment(bench, JobKind.Haul, worker);
+        var (tick, at) = await At($"duty_{worker.Id}");
+        // The panel fits its lists once a frame, before timers run. A page drawn again from a timer takes the click before the next fit.
+        await Seconds(0);
+        panel.FindChildren("*", "", true, false).OfType<PagePanel>().Single(page => page.IsVisibleInTree()).Redraw();
+        await Press(tick, at, alt: false);
+        await Until(() => World.HasDuty(worker, bench.Id, JobKind.Haul), "the click on the redrawn list assigning Haul", 2);
+        await CloseWorkerAssignment(bench, [worker]);
     }
 
     private async Task CheckWorkerPageShowsWhatEachPlaceIsSetToMake() {

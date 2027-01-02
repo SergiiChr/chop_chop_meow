@@ -109,6 +109,6 @@ internal sealed class BoarHitView {
         var across = BodySide.Out(forward, left ? BodySide.Left : BodySide.Right) * .14f;
         var strike = new Vector2(swept, sweptLift + world.WalkingHeight(at + across + forward * swept) - floor);
         var support = new Vector2(planted, plantedLift + world.WalkingHeight(at - across + forward * planted) - floor);
-        return left ? ActorAnimation.AcrossBoatSide(pose, strike, support) : ActorAnimation.AcrossBoatSide(pose, support, strike);
+        return left ? ActorAnimation.OnUnevenGround(pose, strike, support) : ActorAnimation.OnUnevenGround(pose, support, strike);
     }
 }

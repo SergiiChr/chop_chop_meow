@@ -500,6 +500,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | --- | --- |
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
+| Beehive coke oven | Work, Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
@@ -819,6 +820,7 @@ The overhead camera lifts the roof while you stand under it so you can see and s
 | Tool station | 8 planks, 4 stone |
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
+| Beehive coke oven | 24 stone bricks, 4 iron bars |
 | Anvil | 4 iron bars, 6 stone |
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
@@ -1024,6 +1026,27 @@ After four seconds of work at the station, by you or a worker with the Produce j
 Servicing resets a shotgun's condition without changing the shells or casings inside. It uses no new ingredients. Choose a recipe card to return to crafting.
 
 ## Furnaces, steel and glass
+
+### Beehive coke oven
+
+The brick dome is 3.5 m across. Leave dry, open ground at the foot of the steps and in front of the bottom window.
+Bring four Coal to the input slot and use **Load hatch**. The player walks to the steps if needed.
+Climbing the six steps, tipping the pan and coming back down takes about six seconds. Walking away before the pour leaves the Coal at the steps.
+Once the Coal is in the hatch, the oven makes three Coke on its own in 24 seconds.
+
+Select the Coke output slot to walk to the bottom window, open the iron door and rake the Coke into your backpack.
+The stroke takes about three seconds. Walking away before the door closes leaves the Coke in the oven.
+Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps, rake out finished Coke and take it to storage.
+If you leave the game before tipping the Coal, your progress waits for you at the hatch. Another player can choose **Start new load** to begin from the start.
+The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
+Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
+
+The mine-support update will reveal **Metalworking** when the steel-support goal opens at a mine's timber limit.
+Once revealed, follow the goal to **Schematics** at the Trading post. Order the book from Town and take it from the mailbox when the cart returns.
+Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement the Beehive coke oven and Industrial coke furnace plans as those buildings become available.
+A schematic building’s name and build cost appear in the Recipe map after the settlement learns its plan.
+
+### Other furnaces
 
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.

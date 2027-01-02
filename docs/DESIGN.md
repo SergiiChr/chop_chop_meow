@@ -63,6 +63,7 @@ These came from the user; change them only after asking.
   present. Mouse shortcuts show the relevant button on the shared mouse icon, with modifiers and the action as text.
   Backpack tooltips omit the standard pickup hints. A stack's count stays on the slot badge. Item descriptions also show in the Recipe map details.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
+- **Beehive coke oven:** a player or worker tips in Coal through the top hatch. The batch finishes alone. Skilled operators eliminate the worker’s risk of a fatal fall.
 - **Fuel:** iron and tin smelt over coal or charcoal; wood only cooks food and makes charcoal. Charcoal cannot substitute for coal in steel.
 - **Steel:** needs iron, coal, a reinforced furnace and active bellows heat. Two assigned workers divide bellows and hauling.
 - **Glass jars:** need 5 sand, coal fuel, one steel pipe fitted to the reinforced furnace, and two operators.
@@ -375,6 +376,9 @@ UI and input:
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
+| `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
+| `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, the bottom window and the loading, firing, raking and fall animations |
+| `src/showcase/CokeOvenReview.cs` | Beehive coke oven review fixtures for the player, an ordinary or Skilled loader, and a fatal slip |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs`, `src/farms/display/FarmValveHandle.cs` | A farm plot's stages and cleanup view, input column, harvest row, soil water bar and quarter-turn irrigation valve |
@@ -2157,6 +2161,36 @@ The containers are made of sheets.
 A smith stays with a running batch and fetches the next load once it is done.
 
 #### Furnaces, steel and glass
+
+The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the steps is the recipe input and the oven has no separate fuel slot.
+**Load hatch** walks the player to the loading stand if needed and starts their load. **Work** brings a worker to the same stand. **Haul** stocks the input and takes finished Coke.
+Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
+Haulers bring Coal to the steps. They collect or return Coke at the bottom window on the next side of the oven.
+Choosing the Coke slot walks the player to the same window. A secondary press takes half, rounded up.
+One operator opens the iron door, draws the Coke out with a rake and closes the door in three seconds.
+The output stays in the oven until the stroke finishes. Walking away or interrupting the haul leaves the stock in place.
+The saved and networked `CokeOvenRaking` tracks the operator, amount and progress separately from the batch.
+A returning player can finish the stroke on a new peer unless someone else has claimed the window in their absence.
+The saved and networked `CokeOvenLoading` tracks progress and identifies the loader for animation.
+Placement reserves a radius of 2.24 m for the dome, door and steps. The loading stand lies 2.47 m from the center. The operator at the bottom window stands clear of the door swing.
+The loader lifts the pan from the second step, climbs six steps with both hands on the grips, tips it over the hatch and backs down.
+The whole action takes six seconds at normal work speed. The 24-second batch starts at the pour.
+Four pieces of Coal slide off in turn. Each tumbles into the oven even if the loader leaves after the pour.
+A manual load belongs to the saved player who started it, even when they return with a new network peer ID.
+When an earlier oven save puts a loader inside the enlarged dome, the loader resumes at the new steps if clear.
+Other walkers inside the dome move to open ground at its edge. Loading a save leaves nearby buildings in place.
+The first loading tick can include the guest's arrival at the steps. Movement after that interrupts the load.
+Before the pour, an absent loader's progress waits for them. Starting a fresh load from the steps clears the paused attempt.
+Leaving before the pour leaves the Coal at the steps. Once tipped in, the batch no longer needs an operator.
+An ordinary worker has about a 1 in 500 chance per load. The draw is keyed to the oven and batch attempt, so a reload preserves it.
+A fall loses the worker and that load. The worker drops the pan, catches the rim and pitches through the hatch as sparks flare.
+A Skilled worker skips the risk, and the player can load safely.
+
+`Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
+Both coke buildings use the Metalworking book as their schematic. `Schematics.ReachTimberLimit` is the call for the mining change when it opens the steel-support goal.
+The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
+The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.
+Reading records a settlement milestone used by both building plans. The current mine has no timber-depth limit, so the reveal call belongs to the mine support change.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.

@@ -101,6 +101,7 @@ public static class SimulationChecks {
         HiringChecks.Run(data);
         MedicalLeaveChecks.Run(data);
         WorkerSafetyChecks.Run(data);
+        CokeOvenChecks.Run(data);
         WageChecks.Run(data);
         DeathChecks.Run(data);
         MapChecks.Run(data);

@@ -11,8 +11,8 @@ namespace ChopChopMeow;
 
 /// <summary>Steps for driving a station's page through a recipe's batch with the player's own controls.</summary>
 public partial class Game {
-    /// <summary>Every recipe made at a station, with its id.</summary>
-    private IEnumerable<(string Id, RecipeDef Recipe)> StationRecipes => world.Data.Recipes.Where(p => p.Value.Station != null).Select(p => (p.Key, p.Value));
+    /// <summary>Every recipe on a station’s recipe board, with its id. The Beehive coke oven has Load hatch in its own panel.</summary>
+    private IEnumerable<(string Id, RecipeDef Recipe)> RecipeBoardRecipes => world.Data.Recipes.Where(p => p.Value.Station is not (null or ThingKind.BeehiveCokeOven)).Select(p => (p.Key, p.Value));
 
     /// <summary>
     /// Places a fresh station for a recipe beside an empty-handed player, carrying the recipe's tool if it needs one, and opens its page.
