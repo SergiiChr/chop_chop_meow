@@ -26,6 +26,8 @@ internal sealed class Spook {
     internal Vector2 Way;
     internal float Until;
     internal float Heading, Pace;
+    /// <summary>When it last ran, since a blow or a fall can hold it up on the way.</summary>
+    internal float RanAt;
 
     /// <summary>Turns it toward its way out and changes its pace. False once it has calmed down.</summary>
     internal bool Advance(AnimalRun run, float now, float dt) {

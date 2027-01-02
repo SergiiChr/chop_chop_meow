@@ -31,6 +31,9 @@ internal sealed class TreeEscape(World world) {
     /// <summary>How long an animal runs on once it is clear of the tree.</summary>
     internal const float SpookedSeconds = 4;
 
+    /// <summary>Longer than any animal goes between two steps of its run, so one that did not run for that long sets off afresh.</summary>
+    private const float HeldUpSeconds = .3f;
+
     /// <summary>Longer than any animal takes to slow down.</summary>
     private const float CalmsWithin = 2;
 
@@ -67,7 +70,8 @@ internal sealed class TreeEscape(World world) {
         if (!spooked.TryGetValue(animal, out var spook)) {
             if (away is not { } way) return false;
             spooked[animal] = spook = new Spook { Way = way, Heading = heading, Pace = pace };
-        }
+        } else if (world.Time - spook.RanAt > HeldUpSeconds) (spook.Heading, spook.Pace) = (heading, pace);
+        spook.RanAt = world.Time;
         if (away is { } clear) {
             spook.Until = world.Time + SpookedSeconds;
             // It keeps to the way it has found while that leads out from under the tree.

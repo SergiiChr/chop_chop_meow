@@ -83,8 +83,10 @@ public sealed class Carts(World world) {
             if (order.Buying && order.Back) world.UnloadPurchase(order, box.Inventory, box.Pos);
             else box.Inventory.Add(Inventory.Coins, (int)order.Value);
         }
-        box.Inventory.Slots = box.Inventory.UsedSlots + 1;
-        world.SayToAll("A falling tree killed a courier. What was on the cart is in a box beside them.");
+        bool empty = box.Inventory.UsedSlots == 0;
+        if (empty) world.S.Things.Remove(box);
+        else box.Inventory.Slots = box.Inventory.UsedSlots + 1;
+        world.SayToAll(empty ? "A falling tree killed a courier." : "A falling tree killed a courier. What was on the cart is in a box beside them.");
     }
 
     /// <summary>About how many seconds until an order's cart is home.</summary>

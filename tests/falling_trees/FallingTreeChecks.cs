@@ -40,6 +40,14 @@ public static class FallingTreeChecks {
         Test(CheckATreeRollingOffABuildingCrushes, data);
         Test(CheckTheTrunkCannotBeCutUntilItLies, data);
         Test(CheckAFallComesBackFromASave, data);
+        Test(CheckATreeHurtsNobodyAgainAfterALoad, data);
+        Test(CheckATentShieldsEveryoneUnderItsRoof, data);
+        Test(CheckATreeNeverTurnsBackOntoItsFeller, data);
+        Test(CheckAWolfAtADoorIsKnockedDownToo, data);
+        Test(CheckAShotStopsARunningBoar, data);
+        Test(CheckTheGeologistRunsOutThroughTheTentsOpening, data);
+        Test(CheckAnEmptyCartLeavesNoBox, data);
+        Test(CheckUpdatesLeaveOutTheCratesOnACart, data);
     }
 
     /// <summary>A sprout has no height yet, so nothing of it is left in the air.</summary>
@@ -628,5 +636,114 @@ public static class FallingTreeChecks {
         Require(world.TreeFalls.Falling.Count == 1 && !world.Dead, "a save should keep the tree on its way down");
         UntilDown(world);
         Require(world.Dead, "the tree should go on falling after a load");
+    }
+
+    private static void CheckATreeHurtsNobodyAgainAfterALoad(GameData data) {
+        var world = Clearing(data, out var tree);
+        // The thin trunk of a young tree hurts someone close to its foot some time before it lies still.
+        tree.TreeStage = 5;
+        var under = Under(tree, 1);
+        var worker = AddWorker(world, under);
+        FellUnheard(world, tree);
+        for (float t = 0; t < 8 && world.TreeFalls.Falling.Count > 0 && worker.Health == Worker.FullHealth; t += .02f) { worker.Pos = under; SafeTick(world, .02f, .02f); }
+        Require(world.TreeFalls.Falling.Count == 1, "the trunk should reach a worker before the tree lies still");
+        world.Deserialize(world.Serialize());
+        worker = world.Workers.Single();
+        KeepAt(world, under, worker);
+        Near(worker.Health, Worker.FullHealth * (1 - TreeFalls.CrownDamage), .01f, "one tree should hurt a worker once, with a load in between too");
+    }
+
+    private static void CheckATentShieldsEveryoneUnderItsRoof(GameData data) {
+        // In the tree's way, and just beside it with its roof under the crown.
+        foreach (bool beside in (ReadOnlySpan<bool>)[false, true]) {
+            var world = Clearing(data, out var tree);
+            var body = new FallingBody(tree, 0, 0);
+            var tent = world.Add(ThingKind.Tent, Under(tree, body.Length * .6f) + Vector2.Down * (beside ? Tent.HalfSize + body.TrunkRadius + .25f : 0));
+            var worker = AddWorker(world, tent.Pos);
+            var corner = tent.Pos + new Vector2(-1, -1) * (Tent.HalfSize - .1f);
+            FellUnheard(world, tree);
+            Require(world.TreeFalls.Falling.Single().Building == (beside ? 0 : tent.Id), "only a tent in its way should stop a tree");
+            KeepAt(world, corner, worker);
+            Require(world.Workers.Contains(worker) && worker.Health == Worker.FullHealth, $"a worker at the corner of a tent {(beside ? "beside" : "under")} the tree should be safe");
+        }
+        // A tree that only meets a corner of the roof.
+        var open = Clearing(data, out var leaning);
+        var way = new Vector2(1, 1).Normalized();
+        var cornered = open.Add(ThingKind.Tent, new FallingBody(leaning, way.Angle(), 0).Foot + way * 4 + way.Orthogonal() * 2.5f);
+        FellAlong(open, leaning, way);
+        Require(open.TreeFalls.Falling.Single().Building == cornered.Id, "the corner of a tent's roof should stop a tree");
+    }
+
+    private static void CheckATreeNeverTurnsBackOntoItsFeller(GameData data) {
+        var world = Clearing(data, out var tree);
+        var spot = FallenTrunk.SpotFor(world, tree, 0, way => Math.Abs(way) > FallenTrunk.FarthestTurn + .01f);
+        Near(spot.Rotation, 0, .001f, "a tree with every other way blocked should still fall away from its feller");
+    }
+
+    private static void CheckAWolfAtADoorIsKnockedDownToo(GameData data) {
+        var (world, hut, _) = DoorCheckSteps.ShelteredNight(data, locked: true);
+        var wolf = DoorCheckSteps.ScratchingWolf(world, hut);
+        world.HurtByCrown(wolf, Vector2.Right, TreeFalls.CrownDamage);
+        var at = wolf.Pos;
+        SafeTick(world, 1);
+        Require(wolf.Toppled && wolf.Pos == at, "a wolf at a cabin's door should lie where the crown knocked it down");
+        SafeTick(world, 1);
+        Require(!wolf.Toppled && world.Wolves.Contains(wolf), "a wolf knocked down at a door should get up again");
+    }
+
+    private static void CheckAShotStopsARunningBoar(GameData data) {
+        const int index = 2;
+        var world = EmptyWorld(data);
+        ShutDens(world);
+        var tree = PlantTree(world, BadlandsWildlife.At(index, world.Time + 1).Position, tall: true);
+        tree.Pos -= InCrown(tree) - tree.Pos;
+        FellEast(world, tree);
+        SafeTick(world, 3, until: () => world.BadlandsAnimalAt(index).Mode == BoarMode.Fleeing);
+        var boar = world.BadlandsBoars.Find(index)!;
+        Require(boar.Mode == BoarMode.Fleeing, "the yell should set the boar running");
+        world.BadlandsBoars.Hit(boar, 1, boar.Pos + Vector2.Left);
+        var at = boar.Pos;
+        SafeTick(world, .2f, .05f);
+        Require(boar.Mode == BoarMode.Reeling && boar.Pos == at, $"a blow should stop a running boar, not leave it {boar.Mode}");
+        SafeTick(world, 3, until: () => boar.Mode != BoarMode.Reeling);
+        Require(boar.Mode != BoarMode.Reeling, "the boar should go on once it has steadied itself");
+    }
+
+    private static void CheckTheGeologistRunsOutThroughTheTentsOpening(GameData data) {
+        var world = EmptyWorld(data);
+        GeologicalSurveySteps.OrderGeologicalSurvey(world);
+        RunUntilDawn(world);
+        ShutDens(world);
+        SafeTick(world, 1);
+        var surveys = world.GeologicalSurveys;
+        var geologist = surveys.Outside!;
+        var tent = surveys.Tent!.Value;
+        var tree = PlantTree(world, tent, tall: true);
+        // The trunk comes down a little above the middle of the tent, so the nearest way out of its reach is not the side wall.
+        tree.Pos = tent + Vector2.Up * .2f - (Under(tree, 5) - tree.Pos);
+        geologist.Pos = tent;
+        FellAlong(world, tree, Vector2.Right);
+        SafeTick(world, 3, until: () => !surveys.InTent(geologist.Pos));
+        Require(!surveys.InTent(geologist.Pos), "the geologist should leave the tent at the yell");
+        Require(geologist.Pos.Y > tent.Y && Math.Abs(geologist.Pos.X - tent.X) < GeologistVisit.TentHalfWidth, $"the geologist should leave through the opening, not at {geologist.Pos - tent}");
+    }
+
+    private static void CheckAnEmptyCartLeavesNoBox(GameData data) {
+        var world = Clearing(data, out _);
+        var order = PlaceOrder(world, new TradeOrder { Goods = new() { ["wood"] = 5 }, Back = true });
+        var told = Told(world);
+        world.Carts.Crush(order, Vector2.Right);
+        Require(!world.ThingsOf(ThingKind.Grave).Any() && told.Contains("A falling tree killed a courier."), "a courier with an empty cart should leave no box and promise none");
+    }
+
+    private static void CheckUpdatesLeaveOutTheCratesOnACart(GameData data) {
+        var world = Clearing(data, out _);
+        var cargo = new Inventory { Slots = 2 };
+        cargo.Add(world.Pack(world.NewCrate()));
+        var order = PlaceOrder(world, new TradeOrder { Goods = new() { ["wood"] = 5 }, Value = 21, Cargo = cargo });
+        world.TreeFalls.Remember(StruckAnimalKind.BadlandsDeer, 0);
+        var update = new WorldUpdates().Capture(world);
+        Require(WorldUpdates.Read<TradeOrder>(update[new EntryKey(EntryKey.Order, order.Id)]) is { Cargo: null, Value: 21 } && order.Cargo == cargo, "an update should leave the crates on a cart to the server");
+        Require(WorldUpdates.Read<StruckAnimal[]>(update[new EntryKey(EntryKey.StruckAnimals, 0)]) is [{ Health: 1 }], "the animals trees have hurt should have an entry of their own");
     }
 }

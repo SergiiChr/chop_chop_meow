@@ -151,6 +151,8 @@ public sealed class GeologicalSurveys(World world) {
         SetEscape(new GeologistEscape(way != Vector2.Zero));
         if (way == Vector2.Zero) return true;
         var from = visitor.Pos;
+        // Anyone caught inside the tent has to run out through its opening first.
+        if (InTent(from) && Tent is Vector2 tent) way = (tent + Vector2.Down * TentDoor - from).Normalized();
         visitor.Pos = world.TreeFalls.Escape.RunGeologist(from, way, RunSpeed, dt);
         Course = (visitor.Pos - from).Normalized();
         return true;

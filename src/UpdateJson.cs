@@ -39,6 +39,7 @@ namespace ChopChopMeow;
 [JsonSerializable(typeof(CampfireMusicState))]
 [JsonSerializable(typeof(CrossingRange))]
 [JsonSerializable(typeof(List<LogSplit>))]
+[JsonSerializable(typeof(List<StruckAnimal>))]
 internal partial class UpdateJson : JsonSerializerContext;
 
 /// <summary>Every inventory that is not fresh, written as <see cref="UpdateJson"/> writes the rest.</summary>

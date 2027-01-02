@@ -812,6 +812,12 @@ public partial class Net : Node {
             s.LogSplits.Clear();
             s.LogSplits.AddRange(WorldUpdates.Read<List<LogSplit>>(splitData));
         } else if (!entries.ContainsKey(splitKey)) s.LogSplits.Clear();
+        var struckKey = new EntryKey(EntryKey.StruckAnimals, 0);
+        if (Changed(entries, struckKey) is byte[] struckData) {
+            var struck = WorldUpdates.Read<List<StruckAnimal>>(struckData);
+            if (!TreeFalls.ValidStruck(struck, s.Time)) throw new JsonException("Invalid animals under falling trees.");
+            s.StruckAnimals = struck;
+        } else if (!entries.ContainsKey(struckKey)) s.StruckAnimals.Clear();
         var iceKey = new EntryKey(EntryKey.LakeIce, 0);
         var refreezingKey = new EntryKey(EntryKey.LakeIce, 1);
         if (Changed(entries, iceKey) is byte[] ice) s.LakeIceHoles = WorldUpdates.Read<HashSet<int>>(ice);

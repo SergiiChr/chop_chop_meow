@@ -49,7 +49,7 @@ public sealed class TreeFalls(World world) {
         if (building != null) {
             lies = WayBeside(tree, heading, building);
             if (axe) {
-                trunk = FallenTrunk.SpotFor(world, tree, lies, way => BuildingUnder(tree, way, out _) == null);
+                trunk = FallenTrunk.SpotFor(world, tree, lies, way => Math.Abs(Mathf.AngleDifference(heading, way)) <= FallenTrunk.FarthestTurn + .001f && BuildingUnder(tree, way, out _) == null);
                 lies = trunk.Value.Rotation;
             }
         }
@@ -100,10 +100,31 @@ public sealed class TreeFalls(World world) {
     private static float? Meets(FallingBody body, Thing building, float heading, float reach) {
         var along = Vector2.FromAngle(heading);
         var to = building.Pos - body.Foot;
+        if (building.Kind == ThingKind.Tent) return MeetsRoof(body, to, along);
         float down = to.Dot(along), across = Math.Abs(to.Dot(along.Orthogonal())), room = reach + body.TrunkRadius + BesideRoom;
         if (across >= room) return null;
         float half = MathF.Sqrt(room * room - across * across);
         return down + half <= 0 || down - half >= body.Length ? null : Math.Max(0, down - half);
+    }
+
+    /// <summary>The same for a Tent, whose square roof reaches further at its corners than along its sides.</summary>
+    private static float? MeetsRoof(FallingBody body, Vector2 to, Vector2 along) {
+        var aside = along.Orthogonal();
+        float room = body.TrunkRadius + BesideRoom, near = float.MaxValue, far = float.MinValue;
+        ReadOnlySpan<Vector2> corners = [new(-Tent.HalfSize, -Tent.HalfSize), new(Tent.HalfSize, -Tent.HalfSize), new(Tent.HalfSize, Tent.HalfSize), new(-Tent.HalfSize, Tent.HalfSize)];
+        for (int i = 0; i < corners.Length; i++) {
+            Vector2 from = to + corners[i], side = to + corners[(i + 1) % corners.Length] - from;
+            float off = from.Dot(aside), drift = side.Dot(aside), first = 0, last = 1;
+            // The part of this side of the roof that is under the trunk.
+            if (Math.Abs(drift) > .0001f) {
+                float one = (-room - off) / drift, other = (room - off) / drift;
+                (first, last) = (Math.Max(first, Math.Min(one, other)), Math.Min(last, Math.Max(one, other)));
+            } else if (Math.Abs(off) > room) continue;
+            if (first > last) continue;
+            float start = (from + side * first).Dot(along), end = (from + side * last).Dot(along);
+            (near, far) = (Math.Min(near, Math.Min(start, end)), Math.Max(far, Math.Max(start, end)));
+        }
+        return far <= 0 || near >= body.Length ? null : Math.Max(0, near);
     }
 
     private bool Stops(Thing thing, out float reach, out float height) {
@@ -122,14 +143,15 @@ public sealed class TreeFalls(World world) {
         var body = BodyOf(tree, heading);
         Stops(struck, out float reach, out _);
         float? besideStruck = null;
-        for (int degrees = 3; degrees <= 150; degrees += 3)
+        for (int degrees = 3; Mathf.DegToRad(degrees) <= FallenTrunk.FarthestTurn; degrees += 3)
             for (int side = -1; side <= 1; side += 2) {
                 float way = heading + Mathf.DegToRad(degrees * side);
                 if (Meets(body, struck, way, reach) != null) continue;
                 besideStruck ??= way;
                 if (BuildingUnder(tree, way, out _) == null) return way;
             }
-        return besideStruck ?? heading + MathF.PI;
+        // A tree that stands against the building is never clear of it, so it rolls as far aside as it can.
+        return besideStruck ?? heading + FallenTrunk.FarthestTurn;
     }
 
     /// <summary>Brings every felled tree further down and strikes whoever is under it.</summary>
@@ -143,6 +165,8 @@ public sealed class TreeFalls(World world) {
         }
         var struck = world.S.StruckAnimals;
         for (int i = struck.Count - 1; i >= 0; i--) if (Gone(struck[i])) struck.RemoveAt(i);
+        // Whoever a tree strikes is known by their id.
+        if (Falling.Count > 0) world.NumberWolvesAndOrders();
         for (int i = Falling.Count - 1; i >= 0; i--) {
             var tree = Falling[i];
             var body = BodyOf(tree);
@@ -156,9 +180,11 @@ public sealed class TreeFalls(World world) {
         Escape.Tick(dt);
     }
 
-    /// <summary>Whether the building a tree came down on shields a spot inside it.</summary>
-    private bool Shielded(FallingTree tree, Vector2 at) =>
-        tree.Building != 0 && world.Find(tree.Building) is Thing building && Stops(building, out float reach, out _) && at.DistanceTo(building.Pos) < reach;
+    /// <summary>Whether a Tent's roof, or the building a tree came down on, shields a spot inside it.</summary>
+    private bool Shielded(FallingTree tree, Vector2 at) {
+        foreach (var tent in world.ThingsOf(ThingKind.Tent)) if (Tent.Covers(tent, at)) return true;
+        return tree.Building != 0 && world.Find(tree.Building) is Thing building && Stops(building, out float reach, out _) && at.DistanceTo(building.Pos) < reach;
+    }
 
     internal bool Underground(Vector2 at) => world.Mines.PassageAt(at) != null || world.Tunnel.HasRoofAt(at);
 
@@ -172,7 +198,7 @@ public sealed class TreeFalls(World world) {
             var at = world.BodyOf(player);
             switch (Touch(tree, body, at, CaveMap.BodyRadius, world.Footing.Of(player) + Swings.TopOf(player))) {
                 case TreeTouch.Trunk: world.Crush(player, way); break;
-                case TreeTouch.Crown when tree.Struck.Add(player): world.HurtByCrown(player, Outward(body, at), CrownDamage); break;
+                case TreeTouch.Crown when tree.Struck.Add(new(TreeVictimKind.Player, player.Id)): world.HurtByCrown(player, Outward(body, at), CrownDamage); break;
             }
         }
         var workers = world.S.Workers;
@@ -187,14 +213,14 @@ public sealed class TreeFalls(World world) {
             if (order.Passage is not (Passage.None or Passage.ToLanding)) continue;
             switch (Touch(tree, body, order.Pos, CaveMap.BodyRadius, world.WalkingHeight(order.Pos) + Swings.StandingTop)) {
                 case TreeTouch.Trunk: world.Carts.Crush(order, way); break;
-                case TreeTouch.Crown when tree.Struck.Add(order): world.Carts.HurtByCrown(order, Outward(body, order.Pos), CrownDamage); break;
+                case TreeTouch.Crown when tree.Struck.Add(new(TreeVictimKind.Courier, order.Id)): world.Carts.HurtByCrown(order, Outward(body, order.Pos), CrownDamage); break;
             }
         }
 
         void Strike(Worker worker) {
             switch (Touch(tree, body, worker.Pos, CaveMap.BodyRadius, world.Footing.Of(worker) + Swings.TopOf(worker))) {
                 case TreeTouch.Trunk: world.Crush(worker, way); break;
-                case TreeTouch.Crown when tree.Struck.Add(worker): world.HurtByCrown(worker, Outward(body, worker.Pos), CrownDamage); break;
+                case TreeTouch.Crown when tree.Struck.Add(new(TreeVictimKind.Worker, worker.Id)): world.HurtByCrown(worker, Outward(body, worker.Pos), CrownDamage); break;
             }
         }
     }
@@ -217,7 +243,7 @@ public sealed class TreeFalls(World world) {
                 if (met > touch) touch = met;
             }
             if (touch == TreeTouch.Trunk) world.Crush(wolf);
-            else if (touch == TreeTouch.Crown && tree.Struck.Add(wolf)) world.HurtByCrown(wolf, Outward(body, wolf.Pos), CrownDamage);
+            else if (touch == TreeTouch.Crown && tree.Struck.Add(new(TreeVictimKind.Wolf, wolf.Id))) world.HurtByCrown(wolf, Outward(body, wolf.Pos), CrownDamage);
         }
         foreach (var deer in world.Deer.Herd) {
             if (deer.Activity == DeerActivity.Downed) continue;
@@ -225,7 +251,7 @@ public sealed class TreeFalls(World world) {
             if (touch == TreeTouch.Trunk) {
                 world.Deer.Strike(deer, ValleyDeer.FullHealth, deer.Pos - way);
                 deer.Crushed = true;
-            } else if (touch == TreeTouch.Crown && tree.Struck.Add(deer)) world.Deer.Strike(deer, CrownDamage * ValleyDeer.FullHealth, deer.Pos - Outward(body, deer.Pos), topples: true);
+            } else if (touch == TreeTouch.Crown && tree.Struck.Add(new(TreeVictimKind.ValleyDeer, deer.Id))) world.Deer.Strike(deer, CrownDamage * ValleyDeer.FullHealth, deer.Pos - Outward(body, deer.Pos), topples: true);
         }
         if (BadlandsTerrain.Contains(tree.Pos)) StrikeBadlands(tree, body, way);
         foreach (var home in world.RatBurrows.Burrows) {
@@ -257,7 +283,7 @@ public sealed class TreeFalls(World world) {
                 var known = world.BadlandsBoars.Remember(i);
                 world.BadlandsBoars.Hit(known, BadlandsBoars.FullHealth, animal.Position - way);
                 known.Crushed = true;
-            } else if (touch == TreeTouch.Crown && tree.Struck.Add(world.BadlandsBoars.Remember(i)))
+            } else if (touch == TreeTouch.Crown && tree.Struck.Add(new(TreeVictimKind.Boar, i)))
                 world.BadlandsBoars.Hit(world.BadlandsBoars.Remember(i), CrownDamage * BadlandsBoars.FullHealth, animal.Position - Outward(body, animal.Position), topples: true);
         }
     }
@@ -267,7 +293,7 @@ public sealed class TreeFalls(World world) {
     /// The trunk flattens it, and the crown hurts it once and knocks it down.
     /// </summary>
     private bool Kills(FallingTree tree, StruckAnimalKind kind, int animal, TreeTouch touch, Vector2 at, float heading) {
-        if (touch == TreeTouch.None || touch == TreeTouch.Crown && (!tree.StruckAnimals.Add((kind, animal)) || !HurtByCrown(kind, animal))) return false;
+        if (touch == TreeTouch.None || touch == TreeTouch.Crown && (!tree.Struck.Add(TreeVictim.Of(kind, animal)) || !HurtByCrown(kind, animal))) return false;
         world.S.CrushedAnimals.Add(new(world.S.NextId++, kind, at.X, at.Y, heading, world.Time,
             kind == StruckAnimalKind.BadlandsDeer ? animal : 0, Whole: touch == TreeTouch.Crown));
         return true;
@@ -328,7 +354,15 @@ public sealed class TreeFalls(World world) {
         return at;
     }
 
+    /// <summary>A player who joins under another id is still the one a tree struck.</summary>
+    internal void Renumber(int player, int id) {
+        if (player == id) return;
+        foreach (var tree in Falling) if (tree.Struck.Remove(new(TreeVictimKind.Player, player))) tree.Struck.Add(new(TreeVictimKind.Player, id));
+    }
+
     internal static bool Valid(SaveState save) => save is { FallingTrees: not null, CrushedAnimals: not null, StruckAnimals: not null }
         && save.FallingTrees.TrueForAll(tree => tree?.Valid(save.Time) == true) && save.CrushedAnimals.TrueForAll(animal => animal.Valid(save.Time))
-        && save.StruckAnimals.TrueForAll(animal => animal is { Sound: true } && animal.DownAt <= save.Time);
+        && ValidStruck(save.StruckAnimals, save.Time);
+
+    internal static bool ValidStruck(List<StruckAnimal> struck, float now) => struck.TrueForAll(animal => animal is { Sound: true } && animal.DownAt <= now);
 }

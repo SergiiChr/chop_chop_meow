@@ -398,10 +398,11 @@ public sealed class WolfPatrols(World world) {
     internal static void GoHome(Wolf wolf) {
         Calm(wolf); wolf.Mode = WolfMode.Home;
     }
-    /// <summary>Clears everything a wolf was doing to the player it hunted.</summary>
+    /// <summary>Clears everything a wolf was doing to the player it hunted. One knocked off its feet stays down until it can get up.</summary>
     private static void Calm(Wolf wolf) {
         wolf.Target = wolf.Round = 0; wolf.Follow = FollowStage.None;
-        wolf.Howl = wolf.HowlIn = wolf.Flee = wolf.Stagger = 0; wolf.Galloping = false;
+        if (!wolf.Toppled) wolf.Stagger = 0;
+        wolf.Howl = wolf.HowlIn = wolf.Flee = 0; wolf.Galloping = false;
         wolf.Leap = wolf.Snap = wolf.Recover = wolf.Skid = wolf.Attack = 0;
         wolf.Threaten = wolf.Circle = 0; WolfCounter.Clear(wolf);
         wolf.Feeding = wolf.Pinning = wolf.Tugging = wolf.Growled = wolf.Sprinted = false; wolf.LungeFrom = Vector2.Zero; wolf.Route.Clear();

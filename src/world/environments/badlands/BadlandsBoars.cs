@@ -79,7 +79,7 @@ internal sealed class BadlandsBoars(World world) {
             var known = Find(index);
             if (known?.Mode == BoarMode.Dead) continue;
             var animal = AnimalAt(index, world.Time, known);
-            if (animal.Mode != BoarMode.Toppled && RunSpooked(known, index, animal, dt)) continue;
+            if (animal.Mode is not (BoarMode.Toppled or BoarMode.Reeling) && RunSpooked(known, index, animal, dt)) continue;
             if (animal.Mode is BoarMode.Roaming or BoarMode.SeekingAcorns or BoarMode.Foraging or BoarMode.Returning or BoarMode.SeekingCrop or BoarMode.Rooting) {
                 if (NearestPlayer(animal.Position) is { } player) {
                     var boar = known ?? Remember(index);

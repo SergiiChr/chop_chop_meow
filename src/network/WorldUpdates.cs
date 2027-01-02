@@ -28,6 +28,7 @@ public readonly record struct EntryKey(byte Prefix, int Id) {
     public const byte Surveys = (byte)'S';
     public const byte Geologist = (byte)'G';
     public const byte PipeRepairs = (byte)'R';
+    public const byte StruckAnimals = (byte)'T';
     /// <summary>A changed entry that carries only its changed fields is named with this in front.</summary>
     public const byte Patched = (byte)'~';
     /// <summary>Longest name: a patch mark, a prefix, a colon and an int.</summary>
@@ -66,7 +67,7 @@ public sealed class WorldUpdates {
     private static readonly JsonSerializerOptions Compact = new(GameData.Json) { WriteIndented = false };
     // Entries shared separately from the state, the fog each machine works out, the wolves inside the dens, which no window shows, and the server's saltpeter site history.
     // The clock has a small entry of its own: a guest copies a changed entry whole, and the clock changes on every update.
-    public static readonly HashSet<string> OutsideStateEntry = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.ValleyDeer), nameof(SaveState.DeerHoofprints), nameof(SaveState.Boars), nameof(SaveState.RatBurrows), nameof(SaveState.Owls), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.FishNets), nameof(SaveState.Explored), nameof(SaveState.BadlandsExplored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.PipeRepairs), nameof(SaveState.FishSchoolRelocations), nameof(SaveState.UsedSaltpeterSites), nameof(SaveState.GeologicalSurveyOrders), nameof(SaveState.LakeIceHoles), nameof(SaveState.GeologistVisit), nameof(SaveState.RefreezingIce), nameof(SaveState.IceCracks) }.ToHashSet();
+    public static readonly HashSet<string> OutsideStateEntry = new[] { nameof(SaveState.Time), nameof(SaveState.PlaySeconds), nameof(SaveState.Things), nameof(SaveState.Workers), nameof(SaveState.Wolves), nameof(SaveState.DenWolves), nameof(SaveState.ValleyDeer), nameof(SaveState.DeerHoofprints), nameof(SaveState.Boars), nameof(SaveState.StruckAnimals), nameof(SaveState.RatBurrows), nameof(SaveState.Owls), nameof(SaveState.Orders), nameof(SaveState.Ferries), nameof(SaveState.FishNets), nameof(SaveState.Explored), nameof(SaveState.BadlandsExplored), nameof(SaveState.Remembered), nameof(SaveState.Party), nameof(SaveState.Owner), nameof(SaveState.GravelPaths), nameof(SaveState.StrippedSand), nameof(SaveState.SteelPipes), nameof(SaveState.PipeWater), nameof(SaveState.PipeJam), nameof(SaveState.PipeRepairs), nameof(SaveState.FishSchoolRelocations), nameof(SaveState.UsedSaltpeterSites), nameof(SaveState.GeologicalSurveyOrders), nameof(SaveState.LakeIceHoles), nameof(SaveState.GeologistVisit), nameof(SaveState.RefreezingIce), nameof(SaveState.IceCracks) }.ToHashSet();
     // Other shared fields travel together in the state entry.
     private static readonly JsonSerializerOptions Rest = new(Compact) {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver {
@@ -170,7 +171,14 @@ public sealed class WorldUpdates {
             Write(snapshot, new EntryKey(EntryKey.DeerHoofprints, marks.Bush), marks, UpdateJson.Default.DeerHoofprints);
         if (s.Boars.Count > 0 && HasBadlandsPlayer(s))
             foreach (var boar in s.Boars) Write(snapshot, new EntryKey(EntryKey.Boar, boar.Id), boar, UpdateJson.Default.BadlandsBoar);
-        foreach (var o in s.Orders) Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder);
+        foreach (var o in s.Orders) {
+            // The crates on a cart only matter to the server, which leaves them in a box when the courier is killed.
+            var cargo = o.Cargo;
+            o.Cargo = null;
+            try { Write(snapshot, new EntryKey(EntryKey.Order, o.Id), o, UpdateJson.Default.TradeOrder); } finally { o.Cargo = cargo; }
+        }
+        // A deer that runs from a tree changes on every update.
+        if (s.StruckAnimals.Count > 0) Write(snapshot, new EntryKey(EntryKey.StruckAnimals, 0), s.StruckAnimals, UpdateJson.Default.ListStruckAnimal);
         foreach (var f in s.Ferries) Write(snapshot, new EntryKey(EntryKey.Ferry, f.Id), f, UpdateJson.Default.FerryState);
         foreach (var p in s.Players) {
             // Backpack and temperature have their own entries. Exposure clocks and saved oven links stay on the server.

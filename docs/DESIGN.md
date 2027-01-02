@@ -1300,33 +1300,35 @@ The trunk that stays is cut out of the tree's own model (`TrunkShape`), as thick
 It is cut in the background while the tree falls, rides down inside the tree, and sinks from where the tree came to rest to where it lies as the crown fades (`FallenTrunkProp.Sink`).
 The sinking is only drawn: for the game the trunk lies there from the moment the tree lands.
 The server works out the same fall (`TreeFalls`, `FallingBody`) and the view draws it from the same record (`FallingTree`), which is saved, so a tree half way down on loading finishes its fall.
+A tree already falling when it comes into view, after a load or for a guest who has just joined, is drawn from that record where it has got to (`WorldView.MidFall`).
+The fall never turns aside by more than `FallenTrunk.FarthestTurn`, so it cannot come down on whoever felled it.
 
 Until the tree lies still, what its moving wood touches is struck once:
 
 - The trunk of an adult tree at least 4 metres long (`FallingBody.Crushes`) crushes what it lands on to death. The body is pressed flat across the trunk (`CrushedBody`) and its blood spreads for 8 seconds.
 - The branches take 15% of full health (`TreeFalls.CrownDamage`) and knock everyone down for `Shove.KnockdownSeconds`, whoever or whatever they are.
-  Only someone already held, such as a player pinned by a wolf or that wolf, is hurt without falling.
+  Someone already held, such as a player pinned by a wolf or that wolf, is hurt without falling. So are people in a boat and a worker up on a cabin's ladder or roof.
   The geologist then walks back to the tent and joins the next round (`GeologicalSurveys.LeaveRound`). A courier's cart waits for them (`TradeOrder.Shove`).
   Wolves (`Wolf.Toppled`), valley deer and boars keep their own health. Rats, owls, firebugs and Badlands deer have none, so what the branches did to them is kept in `SaveState.StruckAnimals` for as long as they live.
   A Badlands deer follows the clock, and stays behind on its route by the time it lay down or ran (`StruckAnimal.Clock`).
 - The trunk of a younger or smaller tree does what branches do. A sprout planted the same day has no height (`FallingBody.Falls`) and does nothing.
 - A trunk at rest is harmless. It cannot be cut before then, so a woodcutter waits.
 
-A building in the way holds the tree up at the angle its wood meets it. The tree then swings aside to the clearer side in `TreeFall.RollSeconds`, turning about its own length, and drops beside it. People inside are safe and the building is not damaged.
+A building in the way holds the tree up at the angle its wood meets it. The tree then swings aside to the clearer side in `TreeFall.RollSeconds`, turning about its own length, and drops beside it. People inside are safe and the building is not damaged. A Tent shields everyone under its square roof, also from a tree that lands beside it (`TreeFalls.Shielded`).
 
 A tree felled with an axe is warned of (`FallingTree.Warned`): `timber` sounds at the feller, and after about half a second everyone in its way but the players runs sideways out of it (`TreeEscape`). People wait there until it lands. Animals are spooked and run on for `TreeEscape.SpookedSeconds` after they are clear of it. Explosives warn nobody.
 A spooked animal sets off the way it faces, turns in a curve as it gathers speed, looks ahead for open ground, and slows down before it goes back to what it does (`Spook`).
 Each kind has its own top pace and speed of turning (`AnimalRun`).
 
 - Workers leave their load. They and couriers, who keep hold of their cart, go at twice their usual pace (`TreeEscape.Hurry`).
-- The geologist runs as from a wolf, then walks back to the tent and joins the next round.
+- The geologist runs as from a wolf, out of the tent through its opening, then walks back to the tent and joins the next round.
 - Wolves give up a hunt, a meal or a cabin's door for it and patrol on from where they end up. One in the air, pinning or tugging somebody, or already through the door stays.
 - Valley deer and rats run on. Owls give up their hunt and climb away, and firebugs fly off.
 - Boars leave what they were doing (`BoarMode.Fleeing`) and return to their route afterwards, as after a charge: they turn on the spot, walk back and turn the way the route goes (`TreeEscape.WalkHome`). They and Badlands deer run only where they can walk straight back.
 - Badlands deer follow the clock, so one that runs is kept beside its route (`StruckAnimal.Aside`), walks back to where it left it and goes on from there, that much later.
 
 The order of a courier a tree kills ends (`Carts.Crush`, `Carts.HurtByCrown`). What the cart carried waits in a recovery box: crates on their way to sell, the coins of a purchase not yet made, or what was being brought home.
-An order saved before couriers could be crushed has no crates on record, so its box holds their price in coins.
+An order saved before couriers could be crushed has no crates on record, so its box holds their price in coins. An empty cart leaves no box.
 A dug out stump or bush is thrown straight up and comes back down in `Thrown.DugOutSeconds` under gravity, tumbling steadily over about its middle (`Thrown.DugOut`), and no part of it goes lower than it stood as it came out.
 A chip knocked off rock flies in an arc under gravity, spinning steadily round its middle, lands where it lies and skids and turns to a stop over `WorldModels.ChipSettle`.
 While it is dug at, a stump or bush leans further over with `Thing.Progress` (`DugProp`).

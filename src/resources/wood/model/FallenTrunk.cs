@@ -11,8 +11,10 @@ internal static class FallenTrunk {
     /// <summary>How far from its tree's spot the trunk's near end lies.</summary>
     private const float FromTree = .24f;
     private static HeavyLoad LogLoad => HeavyLoad.Of(ThingKind.Log)!.Value;
+    /// <summary>The furthest a falling tree turns aside. Beyond it the tree would come down on whoever felled it.</summary>
+    internal const float FarthestTurn = 3 * Mathf.Pi / 4;
     private static readonly float[] Turns = [0, Mathf.Pi / 8, -Mathf.Pi / 8, Mathf.Pi / 4, -Mathf.Pi / 4, 3 * Mathf.Pi / 8, -3 * Mathf.Pi / 8,
-        Mathf.Pi / 2, -Mathf.Pi / 2, 3 * Mathf.Pi / 4, -3 * Mathf.Pi / 4, Mathf.Pi];
+        Mathf.Pi / 2, -Mathf.Pi / 2, FarthestTurn, -FarthestTurn];
 
     internal static int LogCount(int wood) => wood > World.TreeWood / 2 ? 2 : 1;
     internal static float Length(int wood) => LogCount(wood) * LogLoad.Length;

@@ -373,6 +373,7 @@ public partial class Game {
             await RunCabinUIChecks();
             await RunStrawBedUIChecks();
             await TestClean(CheckChangesOutOfSightDoNotReplayWhenSeenAgain);
+            await TestClean(CheckATreeAlreadyFallingIsDrawnFalling);
             await TestClean(CheckFelledTreeBreaksThenCrashesAsItLands);
             await RunTradeUIChecks();
             await RunHiringUIChecks();

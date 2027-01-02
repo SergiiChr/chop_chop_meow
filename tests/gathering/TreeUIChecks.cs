@@ -118,6 +118,7 @@ public partial class Game {
         await Until(() => view.PropOf(tree.Id) is { Look.Live: false }, "the view drawing the tree as last seen once the player is at the cliff", 3);
         var stump = Fell(Hosted, tree); chest.Inventory.Add("wood", 5);
         var chip = Hosted.Add(ThingKind.LooseStone, rock.Pos + new Vector2(1.2f, 0), 1);
+        await Until(() => Hosted.TreeFalls.Falling.Count == 0, "the tree coming down while nobody is there", 8);
         // The changes must reach the window while the player is still away.
         Settle();
         await WarpAndWait(home);

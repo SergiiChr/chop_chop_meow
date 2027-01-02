@@ -2676,6 +2676,8 @@ public partial class WorldView : Node3D {
             if (prop.Look.Live && Departs(prop)) departed.Add(id); else Show(prop, false);
         }
         foreach (int id in departed) { leaving.Add(props[id]); props.Remove(id); }
+        foreach (var felled in World.TreeFalls.Falling)
+            if ((everything || DrawsAt(felled.Pos)) && !Toppling(felled.Id)) leaving.Add(MidFall(felled));
         for (int i = leaving.Count - 1; i >= 0; i--) {
             if (Depart(leaving[i], dt)) continue;
             leaving[i].Root.QueueFree(); leaving.RemoveAt(i);
@@ -2967,20 +2969,10 @@ public partial class WorldView : Node3D {
             case TreeProp tree:
                 // The wood gives as the tree starts to go: the tearing of a tall tree lasts about as long as its fall.
                 if (tree.Falling == null) {
-                    tree.MangroveRoots?.Hide(); // The rooted stump takes over at the cut.
-                    var felled = World.TreeFalls.Find(tree.Id);
-                    float angle = felled?.Heading ?? FellToward(tree), swing = felled?.Swing ?? 0;
-                    foreach (var trunk in World.ThingsOf(ThingKind.FallenTrunk)) {
-                        if (trunk.OfTree != tree.Id) continue;
-                        tree.FallenTrunk = PropFor(trunk) as FallenTrunkProp;
-                        tree.FallenTrunk?.Place(World, trunk);
-                        break;
-                    }
-                    tree.Falling = WorldModels.Topple(tree.Id, tree.Scale, tree.MangroveRoots != null, angle,
-                        felled is { Building: not 0 } ? felled.Rests : float.PositiveInfinity, swing);
+                    StartFall(tree);
                     Sounds?.Play(tree.Tall >= TearsFrom ? "tree_bend" : "tree_crack", prop.Look.Pos, pitch: TreePitch(tree.Tall));
                 }
-                var fall = tree.Falling;
+                var fall = tree.Falling!;
                 bool clear = !fall.OnBuilding, landed = fall.Advance(dt);
                 if (clear && fall.OnBuilding) Sounds?.Play("chop_tree", prop.Look.Pos, pitch: RoofThudPitch);
                 if (landed) {
@@ -3012,6 +3004,37 @@ public partial class WorldView : Node3D {
                 return dug.Out < Thrown.DugOutSeconds;
             default: return false;
         }
+    }
+
+    private bool Toppling(int tree) {
+        foreach (var prop in leaving) if (prop is TreeProp { Falling: not null } falling && falling.Id == tree) return true;
+        return false;
+    }
+
+    /// <summary>The model of a tree that was already on its way down when it came into view, such as after a load, where it has got to.</summary>
+    private TreeProp MidFall(FallingTree felled) {
+        var tree = (TreeProp)PropFor(new Thing { Id = felled.Id, Kind = ThingKind.Tree, TreeStage = felled.Stage, Pos = felled.Pos });
+        props.Remove(felled.Id);
+        Show(tree, true);
+        tree.Look = tree.Look with { Pos = felled.Pos };
+        StartFall(tree);
+        if (tree.Falling!.Advance(World.Time - felled.StartedAt)) tree.Lying = 0;
+        return tree;
+    }
+
+    /// <summary>Takes a felled tree off its stump and sets it falling the way the game has it fall, with its trunk inside it.</summary>
+    private void StartFall(TreeProp tree) {
+        tree.MangroveRoots?.Hide(); // The rooted stump takes over at the cut.
+        var felled = World.TreeFalls.Find(tree.Id);
+        float angle = felled?.Heading ?? FellToward(tree), swing = felled?.Swing ?? 0;
+        foreach (var trunk in World.ThingsOf(ThingKind.FallenTrunk)) {
+            if (trunk.OfTree != tree.Id) continue;
+            tree.FallenTrunk = PropFor(trunk) as FallenTrunkProp;
+            tree.FallenTrunk?.Place(World, trunk);
+            break;
+        }
+        tree.Falling = WorldModels.Topple(tree.Id, tree.Scale, tree.MangroveRoots != null, angle,
+            felled is { Building: not 0 } ? felled.Rests : float.PositiveInfinity, swing);
     }
 
     /// <summary>The opened breech of the shotgun whose reload threw these casings out: that of the reloading player nearest them.</summary>
