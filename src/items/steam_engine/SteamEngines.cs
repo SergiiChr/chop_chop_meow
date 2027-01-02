@@ -55,6 +55,7 @@ internal sealed class SteamEngines(World world) {
     internal void ResetOperators() => players.Clear();
 
     internal void Tick(float dt) {
+        if (dt <= 0) return;
         foreach (var (id, player) in players) {
             if (world.Find(id) is not Thing workshop || !Active(workshop) || world.PlayerById(player.Id) != player) {
                 players.Remove(id);

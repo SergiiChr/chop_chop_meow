@@ -153,6 +153,8 @@ internal static class SteamEngineChecks {
             && !World.HasDuty(faster, workshop.Id, JobKind.AssembleSteamEngine)
             && World.HasDuty(faster, workshop.Id, JobKind.Haul), "Only hauling is appropriate for ordinary Workshop workers.");
         world.SteamEngines.Toggle(workshop);
+        world.Tick(0);
+        Require(workshop.Inventory["steel_sheet"] == 2, "Refreshing the scene before time advances should leave the sheets on the shelf.");
         SafeTick(world, 1);
         world.SteamEngines.Toggle(workshop);
         float progress = workshop.WorkshopWork!.Progress;
