@@ -2166,7 +2166,7 @@ Changing recipes returns incompatible spare fuel to the player within reach. An 
 - The fuel slot holds one kind at a time. `World.FuelOf` identifies compatible stock for the current recipe.
 - `World.FuelFits` takes what the station's recipe burns, or with no recipe what any of its recipes burns.
 - `World.BatchCost` lists materials only.
-- Haulers keep the burner topped up with what it holds, fill an empty one with the first listed fuel storage gives out, and carry a fuel the recipe cannot burn back to storage (`Worker.Fueling`).
+- Haulers bring fuel only while a batch is under way or its inputs are ready, as stocked fuel burns even at an idle station. They keep the burner topped up with what it holds, fill an empty one with the first listed fuel storage gives out, and carry a fuel the recipe cannot burn back to storage (`Worker.Fueling`).
 
 The canning station (`cannery`) seals meat stew or jam and a `tin_can` into a canned good over fuel.
 

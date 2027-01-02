@@ -485,6 +485,7 @@ A flame marks the fuel slot below the progress bar. Beside it, a smaller bar cou
 The slot shows how much fuel is waiting. The small icons show which fuels the recipe accepts.
 At the Stone furnace, Reinforced furnace, Cooking table and Canning station, fuel lights as soon as you stock it.
 Wood burns for 5 seconds, Charcoal for 10 and Coal for 15. The fire keeps burning while idle and between batches, even without pumping.
+Haulers bring fuel only once the station has the ingredients for a batch.
 If the fire goes out, the batch keeps its materials and progress until you add fuel.
 Craft loads enough whole pieces for each batch from a cold start. For example, a 12-second stew loads three Wood, two Charcoal or one Coal, even if the fire is already lit.
 Fuel the recipe cannot burn shows in brick; workers carry it back to storage and bring a fuel it burns.
