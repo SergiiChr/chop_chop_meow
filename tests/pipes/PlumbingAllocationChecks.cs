@@ -7,13 +7,11 @@ using static WorldSteps;
 
 public static class PlumbingAllocationChecks {
     public static void CheckSteamPumpingStaysWithinAllocationBudget(GameData data) {
-        var (world, pump, tank) = PumpAndBarrel(data);
-        world.Player = pump.Pos + Vector2.Down;
+        var (world, pump, tank) = LakePumpAndBarrel(data);
         Give(world, SteamEngines.Item, 1);
         Give(world, SteamEngineSlot.Coal, 2);
         Require(world.SlotTool(pump, SteamEngines.Item), "The Water pump should take the engine for the allocation check.");
         world.Transfer(world.Backpack, pump.Inventory, SteamEngineSlot.Coal, 2);
-        world.Transfer(world.Backpack, pump.Inventory, GiveWater(world), 1);
         // The receiving tank makes its inventory and filters on the first delivery.
         SafeTick(world, 8, step: 1 / 60f, until: () => tank.Inventory[Water.Liquid] > 0);
         Require(tank.Inventory[Water.Liquid] > 0, "The tank should have received its first liter before the allocation check.");

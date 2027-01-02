@@ -2938,7 +2938,7 @@ public sealed partial class World {
         ThingKind.Tunnel => Tunnel.Need(t, PoursInto(t, t.Inventory, item, unit)?.Liquid ?? item) > 0
             ? HoldRefusal.None : HoldRefusal.TunnelSupplyOnly,
         ThingKind.Hut when Barrel.Is(item) && Barrel.LiquidOf(unit) == Water.Liquid || PoursInto(t, t.Inventory, item, unit) != null => HoldRefusal.None,
-        ThingKind.Pump => WaterPumps.TakesSupply(Data, item, unit) ? HoldRefusal.None : HoldRefusal.PumpSuppliesOnly,
+        ThingKind.Pump => item == SteamEngineSlot.Coal ? HoldRefusal.None : HoldRefusal.PumpSuppliesOnly,
         // A station's output slot takes back the barrels it makes; nothing else but a pile holds one.
         _ when Barrel.Is(item) && !(IsStation(t.Kind) && SlotsTake(t, item)) && (t.Kind != ThingKind.Pile || t.Compost) => HoldRefusal.Barrel,
         ThingKind.Barrel when Barrels.Accepts(Data, t, item, unit) => HoldRefusal.None,
@@ -2977,7 +2977,7 @@ public sealed partial class World {
         HoldRefusal.PackerOnly => t.Packs == "" ? "Choose what to pack first." : $"The packing station takes {Data.Name(t.Packs).ToLowerInvariant()} and empty crates.",
         HoldRefusal.SellOnly => "Town only takes packed crates.",
         HoldRefusal.WoodOnly => "The campfire burns only wood.",
-        HoldRefusal.PumpSuppliesOnly => "The Water pump takes Coal and water for its Steam engine.",
+        HoldRefusal.PumpSuppliesOnly => "The Water pump takes Coal for its Steam engine.",
         HoldRefusal.FarmOnly => $"A farm plot takes {string.Join(" and ", Farms.Crop(t).Sow.Keys.Select(Data.Name)).ToLowerInvariant()}, and water.",
         _ => null
     };
@@ -3901,6 +3901,8 @@ public sealed partial class World {
             }
             if (!S.Remembered.TryGetValue(t.Id, out var memory)) S.Remembered[t.Id] = memory = new Thing { Id = t.Id, Kind = t.Kind, Rotation = t.Rotation, BedBuiltAt = t.BedBuiltAt };
             memory.RememberedPlumbing = t.PlumbingInstalled;
+            if (t.Kind == ThingKind.Pump)
+                memory.PumpEngine = t.PumpEngine is { Installed: true } ? memory.PumpEngine ?? new SteamEngineSlot(installed: true) : null;
             if (t.Kind == ThingKind.MountainStairs) {
                 memory.MountainStairBaseHeight = t.MountainStairBaseHeight;
                 memory.MountainStairBend = t.MountainStairBend;

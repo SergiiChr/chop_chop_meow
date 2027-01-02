@@ -191,8 +191,8 @@ public static class ModelKit {
         Add(parent, Cached($"box{size}", () => new BoxMesh { Size = size }), material, position, rotationDegrees);
 
     /// <summary>A cylinder or cone centered on <paramref name="center"/>.</summary>
-    public static MeshInstance3D Cylinder(Node3D parent, float bottom, float top, float height, Vector3 center, Material material, Vector3? rotationDegrees = null, int sides = 10) {
-        var mesh = Cached($"cyl{bottom}|{top}|{height}|{sides}", () => new CylinderMesh { BottomRadius = bottom, TopRadius = top, Height = height, RadialSegments = sides, Rings = 1 });
+    public static MeshInstance3D Cylinder(Node3D parent, float bottom, float top, float height, Vector3 center, Material material, Vector3? rotationDegrees = null, int sides = 10, int rings = 1) {
+        var mesh = Cached($"cyl{bottom}|{top}|{height}|{sides}|{rings}", () => new CylinderMesh { BottomRadius = bottom, TopRadius = top, Height = height, RadialSegments = sides, Rings = rings });
         return Add(parent, mesh, material, center, rotationDegrees);
     }
 

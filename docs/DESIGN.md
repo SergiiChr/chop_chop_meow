@@ -2418,9 +2418,9 @@ Space or Pump on a selected water pump walks the player to the bank-side handle 
 The pump's intake supplies water below the ice without any open ice holes.
 A worker finishes a round at the end of each pump stroke, then checks whether a higher-priority job is ready.
 A pump stroke holds pressure while the handle moves.
-The fitted Steam engine builds pressure by ten percentage points per second while it has manually loaded Coal and water, with one Coal lasting sixteen seconds and one liter of water lasting eight seconds.
-The Water pump's inventory holds these supplies and `Thing.PumpEngine` keeps the unused fractions of the charges when the engine stops or is removed.
-The lake supplies the pipe outlet. The steam supply is filled from the player's vessels or by moving water from storage.
+The fitted Steam engine builds pressure by ten percentage points per second while it has Coal and a lake intake. It burns one Coal every sixteen seconds and draws one liter of water every eight seconds from the same intake that supplies the pipe outlet.
+The pump's inventory holds Coal, and `Thing.PumpEngine` keeps the unused fraction when the engine stops or is removed.
+The fitted engine appears on a platform beside the pump. Its flywheel spins under steam, and explored ground remembers whether the engine was fitted when last seen.
 Once the engine and handle stop, pressure falls by ten percentage points per second.
 The simulation integrates flow as pressure rises, holds and falls, including reaching full pressure or running out of supplies partway through a tick.
 The pressure dial shows the pump's flow from 0 to 5 L/s, with half-liter ticks.
@@ -3073,7 +3073,7 @@ A refused handoff leaves the assembly available to retry.
 
 The Steam engine project fits the base, cylinder, flywheel and fittings before checkout. The manual Anvil makes the Steel parts and Steel sheets, and the Industrial coke furnace casts the Steam cylinder and Steam flywheel. Both small castings use the current refill, pour, cooling and mold lever cycle and enter the furnace inventory after tipping.
 The player or a Skilled worker assembles the engine after the settlement reads the Steam technology book. The shared assembly page shows the whole build and the receiving shelf. Checkout records the first build for the schematic goal. The progression task connects the book's reveal.
-The final engine is a pickup at the end of the apron. A machine with a `SteamEngineSlot` installs or removes the engine from an inventory. It supplies Coal and water when it calls `SteamEngineSlot.Run` on the host. The returned powered time ends when either supply runs out. The slot retains fractional Coal and water charges across ticks and saves.
+The final engine is a pickup at the end of the apron. A machine with a `SteamEngineSlot` installs or removes the engine from an inventory. When the machine calls `SteamEngineSlot.Run` on the host, the powered time is limited by its Coal and the water available from its inventory or intake. The slot retains fractional stored charges across ticks and saves.
 The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
 
 ### Sea net fishing

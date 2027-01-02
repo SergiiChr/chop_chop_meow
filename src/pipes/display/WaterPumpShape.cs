@@ -101,6 +101,12 @@ internal sealed class WaterPumpShape {
 
     public void SetPressure(float pressure) => needle.RotationDegrees = new Vector3(0, 0, WorldModels.Gauge(pressure));
 
+    private static MeshInstance3D Cylinder(Node3D parent, float bottom, float top, float height, Vector3 center, Material material, Vector3 rotation, int sides) =>
+        ModelKit.Cylinder(parent, bottom, top, height, center, material, rotation, sides, rings: 0);
+
+    private static void Post(Node3D parent, float bottom, float top, float height, Vector3 foot, Material material, int sides) =>
+        Cylinder(parent, bottom, top, height, foot + Vector3.Up * (height / 2), material, Vector3.Zero, sides);
+
     private static void Bar(Node3D parent, Vector3 from, Vector3 to, float width, float depth, Material material) {
         var span = to - from;
         Box(parent, new Vector3(span.Length() + width * .3f, width, depth), (from + to) / 2, material,

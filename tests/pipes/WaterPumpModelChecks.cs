@@ -10,6 +10,7 @@ public static class WaterPumpModelChecks {
         Test(CheckPumpingHandsFollowTheDrawnTorso);
         Test(CheckAHitKeepsBothHandsOnThePumpHandle);
         Test(CheckInterruptedStrokeReturnsGradually);
+        Test(CheckFittedEngineSpinsOnlyUnderSteam);
     }
 
     private static void CheckPistonSlidesAndRockerStaysPinned() {
@@ -148,6 +149,27 @@ public static class WaterPumpModelChecks {
             float raised = prop.Pump.Lever.Rotation.Z;
             Require(bottom < halfway && halfway < raised && Mathf.IsEqualApprox(raised, -Mathf.DegToRad(2)),
                 "An interrupted stroke must return through an intermediate pose and settle at the top.");
+        } finally { prop.Root.Free(); }
+    }
+
+    private static void CheckFittedEngineSpinsOnlyUnderSteam() {
+        var prop = new WaterPumpProp();
+        try {
+            var wheel = (Node3D)prop.EngineMount.FindChild("Flywheel", true, false);
+            var initial = wheel.Transform;
+            Require(!prop.EngineMount.Visible, "The engine should be hidden before fitting.");
+            prop.ShowEngine(true, false, .1f);
+            Require(prop.EngineMount.Visible && wheel.Transform.IsEqualApprox(initial), "A fitted engine should be visible and stationary when idle.");
+            int count = ModelSteps.Triangles(prop.Root);
+            Require(count < 2500, $"The fitted pump and engine must fit the building triangle ceiling. It has {count} triangles.");
+            prop.ShowEngine(true, true, .1f);
+            var turning = wheel.Transform;
+            Require(!turning.Basis.IsEqualApprox(initial.Basis) && turning.Origin.IsEqualApprox(initial.Origin),
+                "The flywheel should spin on its axle while under steam.");
+            prop.ShowEngine(true, false, .1f);
+            Require(wheel.Transform.IsEqualApprox(turning), "The flywheel should stop in place when the engine stops.");
+            prop.ShowEngine(false, false, .1f);
+            Require(!prop.EngineMount.Visible, "The engine should disappear when removed.");
         } finally { prop.Root.Free(); }
     }
 }

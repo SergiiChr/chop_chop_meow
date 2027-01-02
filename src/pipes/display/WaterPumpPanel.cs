@@ -55,14 +55,9 @@ public partial class WaterPumpPanel(PageTools tools, Thing subject) : ThingPage(
                 (installed ? "LMB: return engine to backpack" : "LMB: fit a Steam engine from the backpack") + $" · {RecipeMap.AltClickHint}");
         });
 
-        foreach (string supply in new[] { SteamEngineSlot.Coal, Water.Liquid }) {
-            var slot = stationSlots.Slot(thing.Inventory, supply, true, 44,
-                takes: held => held.Stack is { Box: 0 } stack && (supply == SteamEngineSlot.Coal
-                    ? stack.Item == supply : Barrels.CanPourWater(world.Data, stack.Item, world.S.Backpack.Object(stack.Item))),
-                status: count => supply == Water.Liquid ? $"{count} L in reserve" : $"{count} in reserve",
-                controls: supply == Water.Liquid ? "Put a filled vessel here to pour water" : StationSlots.SlotHint);
-            controls.AddChild(StationSlots.Labelled(slot, world.Data.Name(supply)));
-        }
+        var coal = stationSlots.Slot(thing.Inventory, SteamEngineSlot.Coal, true, 44,
+            takes: held => held.Stack is { Box: 0, Item: SteamEngineSlot.Coal }, status: count => $"{count} in reserve", controls: StationSlots.SlotHint);
+        controls.AddChild(StationSlots.Labelled(coal, world.Data.Name(SteamEngineSlot.Coal)));
         var status = Style.Text("", 14, Style.Beige);
         status.Name = "pump_steam_status";
         AddChild(status);
@@ -70,11 +65,8 @@ public partial class WaterPumpPanel(PageTools tools, Thing subject) : ThingPage(
     }
 
     private string SteamStatus() {
-        if (thing.PumpEngine is not { Installed: true } engine) return "";
-        bool coal = engine.CoalLeft > 0 || thing.Inventory.Free(SteamEngineSlot.Coal) > 0;
-        bool water = engine.WaterLeft > 0 || thing.Inventory.Free(Water.Liquid) > 0;
-        if (coal && water) return "Running under steam";
-        if (!coal && !water) return "Steam engine needs Coal and water";
-        return coal ? "Steam engine needs water" : "Steam engine needs Coal";
+        if (thing.PumpEngine is not { Installed: true }) return "";
+        if (!WaterPumps.HasIntake(thing)) return "Steam engine needs a lake intake";
+        return WaterPumps.UnderSteam(thing) ? "Running under steam · Draws water from the lake" : "Steam engine needs Coal";
     }
 }

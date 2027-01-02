@@ -1418,9 +1418,8 @@ Each short tick is half a liter per second, the gain from one stroke.
 Ten consecutive strokes reach full pressure.
 After the last stroke finishes, pressure falls to zero over 10 seconds from full.
 
-To pump under steam, put a Steam engine in the **Steam engine slot**, load Coal and pour water from a filled bottle or bucket into the Water slot.
-The engine starts and builds pressure whenever it has both supplies. The panel shows when it is running or which supply has run out.
-When the engine runs out of Coal or water, pressure drains away as it does after a hand stroke. Refill the supply to start it again.
+To pump under steam, fit a Steam engine in the **Steam engine slot** and load Coal. The fitted engine sits beside the pump and draws water from the lake intake automatically.
+The flywheel turns and pressure builds while the engine runs. When Coal runs out, pressure drains away as it does after a hand stroke. Add Coal to start the engine again.
 Select the fitted engine in its slot to return it to the backpack. **Pump**, **Space** and the worker's **Pump** job still work by hand.
 The same intake supplies the pipes under steam or by hand, with solid ice or an open hole above it. Insulate the pipe run to keep it working in winter.
 

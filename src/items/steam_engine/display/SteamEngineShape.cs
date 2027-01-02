@@ -17,7 +17,7 @@ internal sealed class SteamEngineShape {
 
     internal Node3D Root { get; }
 
-    internal SteamEngineShape(Node3D? mount = null) {
+    internal SteamEngineShape(Node3D? mount = null, bool lightFlywheel = false) {
         Root = new Node3D();
         mount?.AddChild(Root);
         bed = Pivot(Root, Vector3.Zero);
@@ -34,7 +34,8 @@ internal sealed class SteamEngineShape {
         Root.AddChild(cylinder);
         cylinder.Position = SteamEngines.CylinderAt;
         flywheel = Pivot(Root, SteamEngines.FlywheelAt + Vector3.Up * WheelRadius);
-        Add(flywheel, WheelMesh, metal, Vector3.Zero, across);
+        flywheel.Name = "Flywheel";
+        Add(flywheel, lightFlywheel ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Zero, across);
 
         fittings = Pivot(Root, Vector3.Zero);
         Add(fittings, stack ??= Chimney(), metal, new(0, .445f, -.582f));

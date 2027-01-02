@@ -987,9 +987,9 @@ public partial class WorldView : Node3D {
     }
 
     /// <summary>Picks the moving hardware with three pixels of clearance around narrow rods and pins.</summary>
-    private bool RayPump(Vector3 origin, Vector3 direction, Thing pump, WaterPumpShape model, out float distance) {
+    private bool RayPump(Vector3 origin, Vector3 direction, Thing pump, WaterPumpProp model, out float distance) {
         distance = float.MaxValue;
-        // A pump and its fully extended lever fit inside this cylinder at every turn and stroke.
+        // The pump, extended lever and fitted engine fit inside this cylinder at every turn and stroke.
         if (!RayCylinder(origin, direction, pump.Pos, new Hit(2.5f, -.3f, 2.1f), out _)) return false;
         float ppu = PixelsPerUnit;
         if (FirstPerson) {
@@ -997,9 +997,14 @@ public partial class WorldView : Node3D {
             ppu = GetViewport().GetVisibleRect().Size.Y / (2 * halfDepth);
         }
         float clearance = 3 / ppu;
-        foreach (var (part, bounds) in model.Picking) {
+        foreach (var (part, bounds) in model.Pump.Picking) {
             var into = part.GlobalTransform.AffineInverse();
             if (RayBox(into * origin, into.Basis * direction, bounds.Grow(clearance), out float hit))
+                distance = Math.Min(distance, hit);
+        }
+        if (model.EngineMount.Visible) {
+            var into = model.EngineMount.GlobalTransform.AffineInverse();
+            if (RayBox(into * origin, into.Basis * direction, WaterPumpProp.EnginePickBox.Grow(clearance), out float hit))
                 distance = Math.Min(distance, hit);
         }
         return distance < float.MaxValue;
@@ -1148,7 +1153,7 @@ public partial class WorldView : Node3D {
             }
             bool hit = t.Kind == ThingKind.Farm ? RayFarm(origin, direction, drawn, out float d)
                 : t.Kind == ThingKind.Pump && PropOf(drawn.Id) is WaterPumpProp pump
-                    ? RayPump(origin, direction, drawn, pump.Pump, out d)
+                    ? RayPump(origin, direction, drawn, pump, out d)
                     : drawn is { Kind: ThingKind.MountainStairs, MountainStairStage: MountainStairStage.Built }
                         ? MountainStairProp.PickSteps(drawn, origin, direction, out d)
                     : t.Kind == ThingKind.Pier ? RayPier(origin, direction, drawn, out d)
@@ -2622,7 +2627,7 @@ public partial class WorldView : Node3D {
             int crop = t.Kind == ThingKind.Farm ? World.Farms.CropLook(t) : 0;
             var look = (t.Pos, t.Remaining, progress, t.MineStage, MinePassage.Length(t), t.MineTimberSupports, t.MineSteelSupports,
                 MineCaveIns.DaysSinceIncident(t, World.Day), t.PierStage, crop,
-                t.Compost, t.Kind == ThingKind.Hut && dark, live);
+                t.Compost, t.PumpEngine is { Installed: true }, t.Kind == ThingKind.Hut && dark, live);
             // Hoofprints can fade with the clock even when the crop is drawn as last seen.
             if (prop is FarmProp farm) {
                 var marks = firstPerson && !InSight(t) ? World.Remembered(t.Id) : t;
@@ -3240,6 +3245,8 @@ public partial class WorldView : Node3D {
                 break;
             case WaterPumpProp pump:
                 pump.ShowStroke(pumping.TryGetValue(t.Id, out float stroke) ? stroke : null, dt);
+                var seenPump = !live && SurfaceFirstPerson ? World.Remembered(t.Id) : t;
+                pump.ShowEngine(seenPump?.PumpEngine is { Installed: true }, live && WaterPumps.UnderSteam(t), dt);
                 if (live) pump.Pump.SetPressure(t.Pressure / 100);
                 break;
             case ForgeProp forge:

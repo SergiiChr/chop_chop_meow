@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, float MineOpenLength, int MineTimberSupports, int MineSteelSupports, int MineIncidentDays, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, float MineOpenLength, int MineTimberSupports, int MineSteelSupports, int MineIncidentDays, PierStage Pier, int Crop, bool Compost, bool EngineFitted, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -308,6 +308,7 @@ public static class WorldModels {
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
+                if (prop is WaterPumpProp pump) pump.ShowEngine(true, false, 0);
                 if (prop is IndustrialCokeFurnaceProp casting) {
                     casting.PanBars.Show(); casting.PanCoke.Show(); casting.Defective.Show(); casting.Glow.Show();
                     casting.FilledMold.Show(); casting.Pool.Show(); casting.TapFlow.Show(); casting.WasteOnGround.Show();
@@ -550,7 +551,11 @@ public static class WorldModels {
             case ThingKind.IndustrialCokeFurnace: prop = new IndustrialCokeFurnaceProp(); break;
             case ThingKind.BeehiveCokeOven: prop = new BeehiveCokeOvenProp(); break;
             case ThingKind.Reinforced: prop = DrumForge(); break;
-            case ThingKind.Pump: prop = new WaterPumpProp(); break;
+            case ThingKind.Pump:
+                var pump = new WaterPumpProp();
+                pump.ShowEngine(t.PumpEngine is { Installed: true }, false, 0);
+                prop = pump;
+                break;
             case ThingKind.InsulatedPipe: prop = new Prop(); SteelPipeShape.Build(prop.Body, insulated: true); break;
             case ThingKind.SteelPiping: prop = new Prop(); SteelPipeShape.Build(prop.Body); break;
             case ThingKind.Hut: prop = CabinModel.Build(); break;

@@ -9,8 +9,9 @@ internal static class WaterPumps {
     private const float StrokePressure = 10, LossPerSecond = 10;
     private const float SteamPressurePerSecond = 10, CoalPerSecond = 1f / 16, WaterPerSecond = 1f / 8;
 
-    internal static bool TakesSupply(GameData data, string item, Item? unit) =>
-        item is SteamEngineSlot.Coal or Water.Liquid || Barrels.CanPourWater(data, item, unit);
+    internal static bool HasIntake(Thing pump) => Terrain.InLake(pump.Pos);
+    internal static bool UnderSteam(Thing pump) => pump.PumpEngine is { Installed: true } engine
+        && (engine.CoalLeft > 0 || pump.Inventory.Free(SteamEngineSlot.Coal) > 0) && HasIntake(pump);
 
     internal static bool ValidEngine(Thing thing) => thing.PumpEngine is not { } engine || thing.Kind == ThingKind.Pump && engine.Valid();
 
@@ -60,7 +61,8 @@ internal static class WaterPumps {
             pump.PumpStrokeLeft = 0;
             pump.Rounds++;
         }
-        float powered = pump.PumpEngine?.Run(pump.Inventory, dt, CoalPerSecond, WaterPerSecond) ?? 0;
+        float powered = UnderSteam(pump)
+            ? pump.PumpEngine!.Run(pump.Inventory, dt, CoalPerSecond, WaterPerSecond, waterFromIntake: true) : 0;
         float rising = Math.Min(powered, (100 - pump.Pressure) / SteamPressurePerSecond);
         float startRate = pump.FlowRate;
         pump.Pressure = Math.Min(100, pump.Pressure + powered * SteamPressurePerSecond);

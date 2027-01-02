@@ -10,6 +10,22 @@ internal static class PlumbingSteps {
     public static readonly Vector2I JunctionTile = new(81, 80);
     public static readonly Vector2I EastTankTile = new(83, 80);
     public static readonly Vector2I SouthTankTile = new(81, 82);
+    public static Vector2I LakeIntake => Terrain.TileAt(Terrain.WaterPoint(Terrain.Lake + Vector2.Up) + Vector2.Down * 1.1f);
+
+    /// <summary>Builds a working lake intake and connects it to a barrel on the bank.</summary>
+    public static (World World, Thing Pump, Thing Barrel) LakePumpAndBarrel(GameData data) {
+        var world = EmptyWorld(data);
+        var intake = LakeIntake;
+        world.Player = (Vector2)intake + World.BellowsStand;
+        Give(world, data.Buildings[ThingKind.Pump].Cost);
+        var pump = world.Construction.Build(ThingKind.Pump, intake);
+        Require(pump != null, "The Water pump should build with a lake intake and a dry handle approach.");
+        var barrel = world.Add(ThingKind.Barrel, intake + Vector2I.Up * 3);
+        InstallPlumbing(world, barrel);
+        for (int i = 0; i <= 3; i++) LayPipe(world, intake + Vector2I.Up * i, Mathf.Pi / 2);
+        world.Player = pump.ToWorld(World.BellowsStand);
+        return (world, pump, barrel);
+    }
 
     /// <summary>Lays a line from a pump to a barrel and returns both buildings.</summary>
     public static (World World, Thing Pump, Thing Barrel) PumpAndBarrel(GameData data, bool installed = true) {
