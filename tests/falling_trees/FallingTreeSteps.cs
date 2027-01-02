@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using ChopChopMeow;
 using Godot;
@@ -50,8 +51,24 @@ internal static class FallingTreeSteps {
         }
     }
 
+    /// <summary>Fells a tree with a yell and requires whoever is under its crown to get away from its trunk before it lands.</summary>
+    public static void Runs(World world, Thing tree, Func<Vector2> at, string who, bool animal = true) {
+        float start = Math.Abs(at().Y - tree.Pos.Y), farthest = start;
+        FellEast(world, tree);
+        SafeTick(world, 4, until: () => {
+            farthest = Math.Max(farthest, Math.Abs(at().Y - tree.Pos.Y));
+            return world.TreeFalls.Falling.Count == 0;
+        });
+        if (animal) {
+            var landed = at();
+            SafeTick(world, 1);
+            Require(at().DistanceTo(landed) > 1, $"{who} should keep running once the tree is down, not go only {at().DistanceTo(landed):0.00} m in a second");
+        }
+        Require(farthest > start + .6f, $"{who} should run from the yell, but got only {farthest - start:0.00} m further from the trunk");
+    }
+
     /// <summary>Requires a value within <paramref name="room"/> of the one wanted.</summary>
-    public static void Near(float value, float wanted, float room, string message) => Require(System.Math.Abs(value - wanted) <= room, $"{message}, but got {value} for {wanted}");
+    public static void Near(float value, float wanted, float room, string message) => Require(Math.Abs(value - wanted) <= room, $"{message}, but got {value} for {wanted}");
 
     /// <summary>About how long a tall tree takes to come down.</summary>
     public static float FallSeconds(World world) {

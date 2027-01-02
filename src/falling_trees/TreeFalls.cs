@@ -153,7 +153,7 @@ public sealed class TreeFalls(World world) {
             }
             if (body.Motion.Landed) Falling.RemoveAt(i);
         }
-        Escape.TickBadlandsDeer(dt);
+        Escape.Tick(dt);
     }
 
     /// <summary>Whether the building a tree came down on shields a spot inside it.</summary>
@@ -222,7 +222,10 @@ public sealed class TreeFalls(World world) {
         foreach (var deer in world.Deer.Herd) {
             if (deer.Activity == DeerActivity.Downed) continue;
             var touch = Touch(tree, body, deer.Pos, DeerRadius, world.WalkingHeight(deer.Pos) + DeerTop);
-            if (touch == TreeTouch.Trunk) { world.Deer.Strike(deer, ValleyDeer.FullHealth, deer.Pos - way); deer.Crushed = true; } else if (touch == TreeTouch.Crown && tree.Struck.Add(deer)) world.Deer.Strike(deer, CrownDamage * ValleyDeer.FullHealth, deer.Pos - Outward(body, deer.Pos), topples: true);
+            if (touch == TreeTouch.Trunk) {
+                world.Deer.Strike(deer, ValleyDeer.FullHealth, deer.Pos - way);
+                deer.Crushed = true;
+            } else if (touch == TreeTouch.Crown && tree.Struck.Add(deer)) world.Deer.Strike(deer, CrownDamage * ValleyDeer.FullHealth, deer.Pos - Outward(body, deer.Pos), topples: true);
         }
         if (BadlandsTerrain.Contains(tree.Pos)) StrikeBadlands(tree, body, way);
         foreach (var home in world.RatBurrows.Burrows) {

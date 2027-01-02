@@ -194,13 +194,17 @@ internal sealed class TreeEscape(World world) {
         return true;
     }
 
+    /// <summary>Forgets the animals that died or left while spooked, which are never asked about again, and runs those that follow the clock.</summary>
+    internal void Tick(float dt) {
+        if (spooked.Count > 0) foreach (var (animal, spook) in spooked) if (world.Time >= spook.Until + CalmsWithin) spooked.Remove(animal);
+        TickBadlandsDeer(dt);
+    }
+
     /// <summary>
     /// Runs the deer of the Badlands out of the way. They follow the clock along their routes, so one that runs stands still on its route
     /// while it is <see cref="StruckAnimal.Aside"/> from it, walks back there once it has calmed down and goes on.
     /// </summary>
-    internal void TickBadlandsDeer(float dt) {
-        // Animals that died or left while spooked are never asked about again.
-        if (spooked.Count > 0) foreach (var (animal, spook) in spooked) if (world.Time >= spook.Until + CalmsWithin) spooked.Remove(animal);
+    private void TickBadlandsDeer(float dt) {
         bool warned = false;
         foreach (var tree in world.TreeFalls.Falling) warned |= tree.Warned && BadlandsTerrain.Contains(tree.Pos);
         for (int i = 0; i < BadlandsWildlife.Count; i++) {

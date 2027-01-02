@@ -14,6 +14,7 @@ public static class FallingTreeChecks {
         Test(CheckOnlyABigAdultTreeCrushes, data);
         Test(CheckEveryTrunkIsCutFromItsOwnTree);
         Test(CheckASpookedAnimalRunsSmoothly, data);
+        Test(CheckASpookedRatRunsNoFasterThanARat, data);
         Test(CheckTheTrunkKillsAPlayerAndLeavesThemCrushed, data);
         Test(CheckTheCrownHurtsAPlayerAndKnocksThemDown, data);
         Test(CheckNobodyBesideOrBehindTheTreeIsTouched, data);
@@ -52,7 +53,6 @@ public static class FallingTreeChecks {
         Require(worker.Health == Worker.FullHealth, "a felled sprout should hurt nobody");
     }
 
-    /// <summary>A young tree of a metre or two is as dangerous as a grown one to whoever it reaches.</summary>
     /// <summary>Only an adult tree of four metres or more is heavy enough to crush. The trunk of any other hurts like a crown.</summary>
     private static void CheckOnlyABigAdultTreeCrushes(GameData data) {
         var world = Clearing(data, out var tall);
@@ -207,12 +207,14 @@ public static class FallingTreeChecks {
         var worker = AddWorker(world, InCrown(tree));
         world.DamageWorker(worker, Worker.FullHealth * .9f, worker.Pos, blood: false, Wound.None);
         var order = PlaceOrder(world, new TradeOrder { Goods = new() { ["wood"] = 5 }, Buying = true, Value = 21, Health = Worker.FullHealth * .1f });
+        var told = Told(world);
         world.TreeFalls.Fell(tree, tree.Pos + Vector2.Left, axe: false);
         for (float t = 0; t < 8 && world.TreeFalls.Falling.Count > 0; t += Step) {
             worker.Pos = order.Pos = InCrown(tree);
             SafeTick(world, Step);
         }
         Require(!world.Workers.Contains(worker) && !world.Orders.Contains(order), "the crown should kill a worker and a courier with little health left");
+        Require(told.Any(line => line.Contains(worker.Name) && line.Contains("struck down")), $"everyone should be told who the crown killed: {string.Join(" | ", told)}");
         Require(world.ThingsOf(ThingKind.HumanCorpse).All(body => body.HumanCorpse is { Wound: Wound.None }), "the crown should flatten nobody");
         Require(world.ThingsOf(ThingKind.Grave).Any(box => box.Inventory[Inventory.Coins] == 21), "the courier's coins should be left");
     }
@@ -482,22 +484,6 @@ public static class FallingTreeChecks {
         Require(world.GeologicalSurveys.Visit is { Escape: null, Geologist.Health: > 0 }, "the geologist should take up their round again");
     }
 
-    /// <summary>Fells a tree with a yell and requires whoever is under its crown to get away from its trunk before it lands.</summary>
-    private static void Runs(World world, Thing tree, Func<Vector2> at, string who, bool animal = true) {
-        float start = Math.Abs(at().Y - tree.Pos.Y), farthest = start;
-        FellEast(world, tree);
-        SafeTick(world, 4, until: () => {
-            farthest = Math.Max(farthest, Math.Abs(at().Y - tree.Pos.Y));
-            return world.TreeFalls.Falling.Count == 0;
-        });
-        if (animal) {
-            var landed = at();
-            SafeTick(world, 1);
-            Require(at().DistanceTo(landed) > 1, $"{who} should keep running once the tree is down, not go only {at().DistanceTo(landed):0.00} m in a second");
-        }
-        Require(farthest > start + .6f, $"{who} should run from the yell, but got only {farthest - start:0.00} m further from the trunk");
-    }
-
     private static void CheckEveryTrunkIsCutFromItsOwnTree() {
         for (int look = 0; look < WorldModels.TreeLooks + NatureShape.Variants; look++) {
             bool mangrove = look >= WorldModels.TreeLooks;
@@ -549,6 +535,22 @@ public static class FallingTreeChecks {
                 moved = next;
             }
         }
+    }
+
+    /// <summary>A rat moves in steps of .15 seconds, so its speed is taken over several of them.</summary>
+    private static void CheckASpookedRatRunsNoFasterThanARat(GameData data) {
+        var world = Clearing(data, out var tree, night: true);
+        var rat = PlaceRatAndOwl(world, tree.Pos + Vector2.Right * 12).Burrow.Rat!;
+        (rat.Pos, rat.Activity) = (InCrown(tree), RatActivity.Searching);
+        FellEast(world, tree);
+        const float window = 1.5f;
+        float fastest = 0;
+        for (float t = 0; t < 4; t += window) {
+            var last = rat.Pos;
+            SafeTick(world, window);
+            fastest = Math.Max(fastest, rat.Pos.DistanceTo(last) / window);
+        }
+        Require(fastest is > 2 and < 4, $"a spooked rat should run at about 3.6 m a second, not {fastest:0.0}");
     }
 
     private static void CheckBadlandsAnimalsRunFromTheYellAndGoBack(GameData data) {

@@ -2244,11 +2244,19 @@ public sealed partial class World {
         KnockOver(victim, victim.Pos - away, away, knockdown: true);
     }
 
-    internal void Crush(Worker worker, Vector2 way) => DamageWorker(worker, Worker.FullHealth, worker.Pos - way, blood: true, Wound.Crushed);
+    internal void Crush(Worker worker, Vector2 way) => HurtByTree(worker, Worker.FullHealth, way, Wound.Crushed);
+
+    /// <summary>Damages a worker or the geologist under a tree and tells everyone of a worker it killed.</summary>
+    private void HurtByTree(Worker worker, float damage, Vector2 away, Wound wound) {
+        bool crew = worker != GeologicalSurveys.Visit.Geologist;
+        DamageWorker(worker, damage, worker.Pos - away, blood: true, wound);
+        // The failed survey already tells of the geologist's death.
+        if (crew && worker.Health <= 0) SayToAll($"{worker.Name} was {(wound == Wound.Crushed ? "crushed" : "struck down")} by a falling tree.");
+    }
 
     /// <summary>A falling crown takes a share of a worker's or the geologist's full health and knocks them over.</summary>
     internal void HurtByCrown(Worker worker, Vector2 away, float share) {
-        DamageWorker(worker, Worker.FullHealth * share, worker.Pos - away, blood: true, Wound.None);
+        HurtByTree(worker, Worker.FullHealth * share, away, Wound.None);
         if (worker.Health <= 0 || worker.Shove.HasValue || worker.FishingTrip != null || BarrelHaul.IsOffGround(this, worker)
             || worker == GeologicalSurveys.Visit.Geologist && !GeologicalSurveys.LeaveRound()) return;
         worker.SurfaceCrossing = default;
@@ -2962,7 +2970,6 @@ public sealed partial class World {
         if (w.Health > 0) return;
         var corpse = CombatCorpses.Leave(w, FallAway(from, w.Pos), wound);
         if (GeologicalSurveys.Visit.Geologist == w) { GeologicalSurveys.Died(w); return; }
-        if (wound == Wound.Crushed) SayToAll(Phrase(w.Name, " was crushed by a falling tree."));
         RemoveWorker(w, leavesItems: true, corpseId: corpse.Id, boxAt: wound == Wound.Crushed ? TreeFalls.BoxSpot(w.Pos, w.Pos - from) : null);
         ToolsChanged();
     }
