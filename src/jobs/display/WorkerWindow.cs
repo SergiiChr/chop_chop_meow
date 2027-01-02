@@ -19,8 +19,8 @@ public partial class WorkerWindow : MovableWindow {
     // Whether the window has its place for the page that fills it.
     private bool placed;
     private (JobKind Job, ScrollContainer Scroll, VBoxContainer Rows, LineEdit Search)? workerList;
-    // A redraw keeps the scroll position and text editing while the same job's list is open.
-    private (JobKind Job, int Offset, int? Caret, (int From, int To) Selection)? listPlace;
+    // A redraw keeps the list's height, scroll position and text editing while the same job's list is open.
+    private (JobKind Job, float Height, int Offset, int? Caret, (int From, int To) Selection)? listPlace;
 
     /// <summary>The column the page fills.</summary>
     public VBoxContainer Content { get; }
@@ -57,6 +57,8 @@ public partial class WorkerWindow : MovableWindow {
     internal void ShowWorkerList(JobKind job, ScrollContainer scroll, VBoxContainer rows, LineEdit search) {
         workerList = (job, scroll, rows, search);
         if (listPlace is not { } place || place.Job != job) return;
+        // Fit sizes the list only on the next frame, and a click before then would miss the rows of a list with no height.
+        scroll.CustomMinimumSize = new Vector2(0, place.Height);
         panel.RestoreScroll(scroll, place.Offset);
         if (place.Caret is not int caret) return;
         search.Edit();
@@ -71,7 +73,7 @@ public partial class WorkerWindow : MovableWindow {
             var search = list.Search;
             bool editing = search.IsEditing();
             var selection = editing && search.HasSelection() ? (search.GetSelectionFromColumn(), search.GetSelectionToColumn()) : default;
-            listPlace = (list.Job, list.Scroll.ScrollVertical, editing ? search.CaretColumn : null, selection);
+            listPlace = (list.Job, list.Scroll.CustomMinimumSize.Y, list.Scroll.ScrollVertical, editing ? search.CaretColumn : null, selection);
         }
         workerList = null;
         foreach (var child in Content.GetChildren()) { Content.RemoveChild(child); child.QueueFree(); }

@@ -105,7 +105,7 @@ public sealed partial class World {
     private static readonly JobDef[] JobDefs = ByKind(
         new(JobKind.Saw, "Saw", "Works one end of the joint saw. A second operator is needed at the other end.", false, true, [],
             static (world, w, _, place, dt) => world.SawingStation.Work(w, place!, dt)),
-        new(JobKind.OperateCokeFurnace, "Work", "Refills the furnace, pours the mold and remelts defective castings.", true, true, [],
+        new(JobKind.OperateCokeFurnace, "Work", "Refills the furnace, pours, tips the mold and remelts defective castings.", true, true, [],
             static (world, w, _, place, dt) => world.CokeFurnace.Work(w, place!, dt)),
         new(JobKind.LoadCokeOven, "Work", "Loads Coal through the hatch. The oven then runs on its own.", true, true, [],
             static (world, w, _, place, dt) => world.CokeOven.Work(w, place!, dt)),

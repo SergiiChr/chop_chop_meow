@@ -11,6 +11,7 @@ internal static class BeehiveCokeOvenShape {
     internal static readonly StandardMaterial3D Coke = Vertex(Surface.Stone, .94f);
     internal static readonly Mesh Bed = new CylinderMesh { TopRadius = .68f, BottomRadius = .68f, Height = .025f, RadialSegments = 16, Rings = 0, CapBottom = false };
     private static ArrayMesh? masonry, coke, embers;
+    internal static readonly Mesh Piece = BuildCoke(single: true);
     internal static Mesh Masonry => masonry ??= BuildMasonry();
     internal static Mesh Embers => embers ??= BuildEmbers();
     internal static Mesh CokePieces => coke ??= BuildCoke();
@@ -51,6 +52,8 @@ internal static class BeehiveCokeOvenShape {
             for (int i = 0; i < count; i++) {
                 float start = (i + offset) * span;
                 float end = (i + offset + 1) * span;
+                // Cut the bottom window through the courses between its stone jambs.
+                if (row is >= 1 and <= 6 && !BesideWindow(ref start, ref end)) continue;
                 int seed = row * 31 + i;
                 float relief = (row == 0 ? .014f : .006f) * Mathf.Sin(seed * 13.74f);
                 var color = colors[(i * 7 + row * 3 + i / 4) % colors.Length];
@@ -71,6 +74,7 @@ internal static class BeehiveCokeOvenShape {
             var (next, top, _) = courses[row];
             for (int i = 0; i < 16; i++) {
                 float a = i * Mathf.Tau / 16, b = (i + 1) * Mathf.Tau / 16;
+                if (height < .625f && !BesideWindow(ref a, ref b)) continue;
                 Quad(s, Polar(radius - .026f, height, a), Polar(radius - .026f, height, b),
                     Polar(next - .026f, top, b), Polar(next - .026f, top, a), Polar(1, 0, (a + b) / 2), Mortar);
             }
@@ -86,6 +90,16 @@ internal static class BeehiveCokeOvenShape {
         }
         DoorArch(s);
         return s.Commit();
+    }
+
+    private static bool BesideWindow(ref float start, ref float end) {
+        const float edge = .274f;
+        float middle = Mathf.Round((start + end) / (2 * Mathf.Tau)) * Mathf.Tau;
+        if (end <= middle - edge || start >= middle + edge) return true;
+        if (start < middle - edge) end = middle - edge;
+        else if (end > middle + edge) start = middle + edge;
+        else return false;
+        return true;
     }
 
     private static void BrickFace(SurfaceTool s, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color) {
@@ -146,12 +160,12 @@ internal static class BeehiveCokeOvenShape {
         return s.Commit();
     }
 
-    private static ArrayMesh BuildCoke() {
+    private static ArrayMesh BuildCoke(bool single = false) {
         var s = new SurfaceTool(); s.Begin(Mesh.PrimitiveType.Triangles);
         Vector3[] centers = [new(-.09f, .055f, .04f), new(.067f, .061f, .055f), new(.01f, .067f, -.078f)];
         Color[] shades = [new("56555a"), new("38363b"), new("686565"), new("49474a"), new("302e32")];
-        for (int lump = 0; lump < centers.Length; lump++) {
-            var center = centers[lump];
+        for (int lump = 0; lump < (single ? 1 : centers.Length); lump++) {
+            var center = single ? Vector3.Zero : centers[lump];
             for (int i = 0; i < 7; i++) {
                 float a = i * Mathf.Tau / 7 + lump, b = (i + 1) * Mathf.Tau / 7 + lump;
                 Vector3 lo = center + Polar(.07f, -.04f, a), hi = center + Polar(.07f, -.04f, b);

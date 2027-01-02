@@ -380,7 +380,7 @@ UI and input:
 | `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
 | `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
-| `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, and the loading, firing and fall presentation |
+| `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, the bottom window and the loading, firing, raking and fall animations |
 | `src/buildings/industrial_coke_furnace/` | The furnace charge, molds, spills, worker jobs, controls and animation |
 | `src/showcase/IndustrialCokeFurnaceReview.cs` | Exported-game fixtures that operate the furnace and show each outcome |
 | `src/showcase/CokeOvenReview.cs` | Beehive coke oven review fixtures for the player, an ordinary or Skilled loader, and a fatal slip |
@@ -2171,9 +2171,14 @@ A smith stays with a running batch and fetches the next load once it is done.
 The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the steps is the recipe input and the oven has no separate fuel slot.
 **Load hatch** walks the player to the loading stand if needed and starts their load. **Work** brings a worker to the same stand. **Haul** stocks the input and takes finished Coke.
 Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
-Haulers bring Coal, collect Coke and return loads beside the rotated loading stand. They can share the steps with a waiting operator if the short path to the stock is clear.
+Haulers bring Coal to the steps. They collect or return Coke at the bottom window on the next side of the oven.
+Choosing the Coke slot walks the player to the same window. A secondary press takes half, rounded up.
+One operator opens the iron door, draws the Coke out with a rake and closes the door in three seconds.
+The output stays in the oven until the stroke finishes. Walking away or interrupting the haul leaves the stock in place.
+The saved and networked `CokeOvenRaking` tracks the operator, amount and progress separately from the batch.
+A returning player can finish the stroke on a new peer unless someone else has claimed the window in their absence.
 The saved and networked `CokeOvenLoading` tracks progress and identifies the loader for animation.
-Placement reserves a radius of 2.24 m for the dome, door and steps. The loading stand lies 2.47 m from the center.
+Placement reserves a radius of 2.24 m for the dome, door and steps. The loading stand lies 2.47 m from the center. The operator at the bottom window stands clear of the door swing.
 The loader lifts the pan from the second step, climbs six steps with both hands on the grips, tips it over the hatch and backs down.
 The whole action takes six seconds at normal work speed. The 24-second batch starts at the pour.
 Four pieces of Coal slide off in turn. Each tumbles into the oven even if the loader leaves after the pour.
@@ -2188,25 +2193,35 @@ A fall loses the worker and that load. The worker drops the pan, catches the rim
 A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
+The Industrial coke furnace shows the molds on the shared recipe board. A mold's card and details count steel in the backpack, input slot, falling load and pot.
+The refill icon above the input loads the pot independently of the mold. The Craft button walks to the tap and leaves it closed until the player holds Space.
+The progress bar covers pouring and tipping. The fuel row shows Coke and the remaining fire time. The reinforced furnace dial shows the pot temperature without the bellows' working ranges.
 The Industrial coke furnace takes any number of Steel bars up to the pot's capacity of 18.
-The operator loads six whole ingots at most per lift. Stock beyond the pot's capacity waits in the slot.
+The operator loads up to six whole ingots per lift. Each drops directly from the loading pan into the open pot.
+The first ingot over the rim commits that lift. The bars leave stock and finish falling even if the operator leaves. Extra stock waits in the slot.
 The pot heats over 14 seconds to the steel line, then takes 2 seconds to melt a load. Each Coke supplies 60 seconds of fire.
 The fire takes another Coke only while the pot holds steel or a casting needs remelting. If the fire dies, the pot cools over 14 seconds and the steel needs reheating.
 
-Players and workers approach the loading pan and tap separately. Both ends of the mold stay accessible to carriers.
+Players and workers approach the loading pan and tap separately. Both ends of the tray stay accessible to carriers.
 The server keeps the pot's contents, heat, remaining fire and melt time between pours. It sends those values and the current `CastingRun` with the furnace.
 Holding Space opens the tap. The server measures when the player lets go. A release before the flow starts cancels the pour.
 An operator who leaves closes the tap. Steel already released finishes falling. The green zone in `PourGauge` marks a complete fill.
-A short pour traps only the bars that left the pot. An overpour fills the mold first, spoils the full casting and spends one surplus bar on Steel waste.
+A short pour traps only the bars that left the pot. An overpour leaves the full casting intact and spends one surplus bar on Steel waste.
 `SteelFlow` times the gate, the channel, the fall into the mold and the overflow. The gate finishes the current bar as it slides shut.
-A spill reports nearby burns through `WorkerSafety.Report` when it hits the ground. A pot with just enough steel cannot overflow.
+A spill reports nearby burns through `WorkerSafety.Report` when it hits the ground. The operator flinches but stays braced at the tap. A pot with just enough steel cannot overflow.
 Ordinary workers can stop early or late. Skilled workers stop in the green zone and avoid refill burns.
-Remelting returns the bars in the defective casting. Unpoured steel remains available for further casts.
+After the pour cools, the same operator takes the mold lever and tips the casting onto the tray.
+If interrupted before the casting slides free, the lever waits for an operator. Once the casting starts sliding it finishes the trip.
+The saved stroke and casting travel together in `CastingRun` and the furnace progress. Only a short pour needs remelting.
+`CastingReturn` pauses progress while the player or worker walks around the mold. Each trip takes one broken piece to the loading pan.
+The first piece stays on the pan while the operator goes back for the second. An interrupted carry saves the pickup spot in `CastingRun`.
+The operator tips both pieces back into the pot with the same pan used for whole ingots.
+The pour sounds while steel flows. The overflow sounds at the rim. A splash and sizzle accompany the burn at ground level.
 
 A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
-A mold with a heavy part emits one world object at the mold, using `HeavyLoad.Of` for its load and dimensions.
+A mold with a heavy part emits one world object on the tray in front of the mold, using `HeavyLoad.Of` for its load and dimensions.
 A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
-The Steel beam mold must be clear before another charge is poured.
+The Steel beam mold and tray must be clear before another charge is poured.
 
 Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
 The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.

@@ -12,7 +12,8 @@ internal sealed class BeehiveCokeOven(World world) {
     internal const float BatchSeconds = 24, LoadingSeconds = 6, PourAt = .56f;
     internal const float Footprint = 2.24f, HatchHeight = 1.62f;
     internal static readonly Vector2 LoadingStand = new(0, 2.47f);
-    private const float StandReach = .2f;
+    internal const float StandReach = .2f;
+    internal readonly CokeOvenWindow Window = new(world);
     private const int FallOdds = 500;
     private readonly WalkSearch transfers = new(world);
 
@@ -41,7 +42,7 @@ internal sealed class BeehiveCokeOven(World world) {
         if (oven.Kind != ThingKind.BeehiveCokeOven || !PlayerAtStand(oven) || world.Busy()) return;
         if (world.Forwarded(Verb.LoadCokeOven, oven.Id)) return;
         if (oven.CokeOvenLoading is { OperatorId: > 0 }) { world.Say("Someone is loading the hatch."); return; }
-        if (world.S.Actor.LoadingCokeOvenId != 0) return;
+        if (world.S.Actor.LoadingCokeOvenId != 0 || world.S.Actor.RakingCokeOvenId != 0) return;
         if (!Ready(oven)) { world.Say(Status(oven)); return; }
         CancelLoad(oven);
         world.S.Actor.LoadingCokeOvenId = oven.Id;
@@ -66,9 +67,11 @@ internal sealed class BeehiveCokeOven(World world) {
     }
 
     internal string Status(Thing oven) {
+        if (oven.CokeOvenRaking is { OperatorId: > 0 }) return "Raking out Coke at the bottom window";
         if (oven.Processing) return "Making Coke";
         if (oven.CokeOvenLoading is { OperatorId: 0 }) return "Waiting for the loader to return";
         if (oven.CokeOvenLoading != null) return "Loading the hatch";
+        if (oven.Inventory[Coke] > 0) return "Coke ready at the bottom window";
         if (oven.Inventory[Coal] < CoalPerBatch) return "Needs Coal at the loading steps";
         return Ready(oven) ? "Ready to load" : "Clear the Coke output slot";
     }
@@ -76,6 +79,7 @@ internal sealed class BeehiveCokeOven(World world) {
     /// <summary>Completes each load after the crew and players have acted. Leaving before the pour keeps the Coal at the steps.</summary>
     internal void TickLoading(float dt) {
         foreach (var oven in world.ThingsOf(ThingKind.BeehiveCokeOven)) {
+            if (oven.CokeOvenRaking is { } rake) Window.Tick(oven, rake, dt);
             if (oven.CokeOvenLoading is not { } load) continue;
             bool tipped = load.Progress >= PourAt;
             bool paused = !load.Worker && load.OperatorId == 0;
@@ -96,14 +100,21 @@ internal sealed class BeehiveCokeOven(World world) {
         }
     }
 
-    /// <summary>Leaves a saved player's progress at the hatch while there is no peer to show on the steps.</summary>
+    /// <summary>Keep a saved player's progress while they are away from the hatch or window.</summary>
     internal void PausePlayerLoad(PlayerState player) {
+        if (world.Find(player.RakingCokeOvenId) is { CokeOvenRaking: { Worker: false } rake } window && rake.OperatorId == player.Id)
+            window.CokeOvenRaking = rake with { OperatorId = 0 };
         if (world.Find(player.LoadingCokeOvenId) is { CokeOvenLoading: { Worker: false } load } oven && load.OperatorId == player.Id)
             oven.CokeOvenLoading = load with { OperatorId = 0 };
     }
 
-    /// <summary>Shows the returning saved player on the steps using their current peer ID.</summary>
+    /// <summary>Show a returning operator using their current peer ID.</summary>
     internal void ResumePlayerLoad(PlayerState player) {
+        if (world.Find(player.RakingCokeOvenId) is { CokeOvenRaking: { Worker: false, OperatorId: 0 } rake } window) {
+            using var acting = world.ActAs(player);
+            if (Window.PlayerAtWindow(window)) window.CokeOvenRaking = rake with { OperatorId = player.Id };
+            else Window.Cancel(window);
+        }
         if (world.Find(player.LoadingCokeOvenId) is not { CokeOvenLoading: { Worker: false, OperatorId: 0 } load } oven) return;
         if (PlayerStillLoading(player, oven)) oven.CokeOvenLoading = load with { OperatorId = player.Id };
         else CancelLoad(oven);
@@ -121,17 +132,23 @@ internal sealed class BeehiveCokeOven(World world) {
     /// <summary>Links manual loads to saved players before any of those players receive new peer IDs.</summary>
     internal static bool RestorePlayerLoads(SaveState save) {
         var owners = new Dictionary<int, PlayerState>();
+        var windows = new HashSet<int>();
         foreach (var player in save.Absent.Values) {
-            if (player.LoadingCokeOvenId < 0) return false;
+            if (player.RakingCokeOvenId < 0 || player.LoadingCokeOvenId < 0) return false;
+            if (player.RakingCokeOvenId > 0 && (player.LoadingCokeOvenId != 0 || !windows.Add(player.RakingCokeOvenId))) return false;
             if (player.LoadingCokeOvenId > 0 && !owners.TryAdd(player.LoadingCokeOvenId, player)) return false;
         }
         foreach (var oven in save.Things.Of(ThingKind.BeehiveCokeOven)) {
+            if (oven.CokeOvenRaking is { Worker: false } rake) {
+                if (!windows.Remove(oven.Id)) return false;
+                oven.CokeOvenRaking = rake with { OperatorId = 0 };
+            }
             if (oven.CokeOvenLoading is not { Worker: false } load) continue;
             if (!owners.Remove(oven.Id, out var owner)) {
                 if (load.OperatorId == 0) return false;
                 // Early oven saves held only the peer ID. Reuse it only when it identifies a single player at the steps.
                 foreach (var player in save.Absent.Values) {
-                    if (player.Id != load.OperatorId || player.LoadingCokeOvenId != 0 || player.CaveFloor != null ||
+                    if (player.Id != load.OperatorId || player.RakingCokeOvenId != 0 || player.LoadingCokeOvenId != 0 || player.CaveFloor != null ||
                         player.Sheltered != 0 || player.BoatId != 0 || !AtStand(oven, player.Pos) && !AtOldSteps(oven, player.Pos)) continue;
                     if (owner != null) { owner = null; break; }
                     owner = player;
@@ -140,7 +157,7 @@ internal sealed class BeehiveCokeOven(World world) {
             if (owner != null) owner.LoadingCokeOvenId = oven.Id;
             oven.CokeOvenLoading = owner == null ? null : load with { OperatorId = 0 };
         }
-        return owners.Count == 0;
+        return owners.Count == 0 && windows.Count == 0;
     }
 
     private static bool AtOldSteps(Thing oven, Vector2 at) => at.DistanceTo(oven.ToWorld(new Vector2(0, 1.57f))) <= StandReach;
@@ -205,9 +222,11 @@ internal sealed class BeehiveCokeOven(World world) {
     internal static bool Falls(int id, int attempts) => Thing.Variation(id, attempts) < 1f / FallOdds;
 
     internal static bool Valid(Thing oven) {
-        if (oven.Kind != ThingKind.BeehiveCokeOven) return oven.CokeOvenLoading == null;
+        if (oven.Kind != ThingKind.BeehiveCokeOven) return oven.CokeOvenLoading == null && oven.CokeOvenRaking == null;
         return oven.Keep == Coke && oven.Batches == 0 && oven.BatchNumber >= 0 && oven.Progress is >= 0 and <= BatchSeconds
             && (oven.Processing ? oven.Making == Coke : oven.Making == "" && oven.Progress == 0)
+            && (oven.CokeOvenRaking is not { } rake || rake.OperatorId >= (rake.Worker ? 1 : 0)
+                && rake.Progress is >= 0 and < 1 && rake.Count > 0 && oven.Inventory[Coke] > 0)
             && (oven.CokeOvenLoading is not { } load || load.OperatorId >= (load.Worker ? 1 : 0)
                 && load.Progress is >= 0 and < 1 && oven.Processing == (load.Progress >= PourAt));
     }

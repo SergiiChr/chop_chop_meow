@@ -34,6 +34,7 @@ public sealed partial class World {
         int code = Locate(box);
         if (code == -1 || (uint)slot >= (uint)box.Layout.Count || box.Layout[slot] is not { Item: not "" } cell) return;
         if (Busy() || Forwarded(Verb.Hold, code, count, cell.Item, slot)) return;
+        if (NeedsRake(code, cell.Item)) return;
         if (!InReach(code)) { Say("Walk closer first."); return; }
         if (cell.HeldByOther(S.Actor.Id)) { Say(HeldByAnother); return; }
         Release();

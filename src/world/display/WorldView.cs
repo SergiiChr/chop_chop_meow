@@ -3191,6 +3191,9 @@ public partial class WorldView : Node3D {
                 if (loader?.Root.Visible == true && t.CokeOvenLoading is { } loading) cokeOvens.Load(t, oven, loader, loading.Progress);
                 else if (live && t.Processing && t.Progress < CokeOvenMotion.PourEnds) cokeOvens.FinishPour(t, oven);
                 else if (oven.Pan.Root.Visible) oven.Pan.Root.Hide();
+                if (live && t.CokeOvenRaking is { OperatorId: > 0 } rake && VisibleRig(rake.Worker ? -rake.OperatorId : rake.OperatorId) is { } operatorRig)
+                    cokeOvens.Rake(t, oven, operatorRig, rake);
+                else oven.CloseWindow();
                 break;
             case FurnaceProp furnace:
                 if (live) WorldModels.SyncFuel(furnace, t, World.Data);

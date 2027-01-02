@@ -14,8 +14,8 @@ internal static class IndustrialCokeFurnaceSteps {
         return place!;
     }
 
-    internal static Thing Furnace(World world, CastingOutcome outcome, bool burn = false, bool cleanNext = false) {
-        var furnace = world.Add(ThingKind.IndustrialCokeFurnace, CokeOvenSteps.OvenSite);
+    internal static Thing Furnace(World world, CastingOutcome outcome, bool burn = false, bool cleanNext = false, Vector2? site = null) {
+        var furnace = world.Add(ThingKind.IndustrialCokeFurnace, site ?? CokeOvenSteps.OvenSite);
         // Choose the saved draw so each outcome can be exercised without waiting for random batches.
         furnace.BatchNumber = Enumerable.Range(0, 4000).First(n => IndustrialCokeFurnace.PourOutcome(furnace.Id, n) == outcome
             && IndustrialCokeFurnace.RefillBurn(furnace.Id, n) == burn
@@ -33,10 +33,10 @@ internal static class IndustrialCokeFurnaceSteps {
     }
 
     internal static void Start(World world, Thing furnace, CastingAction action) {
-        world.Player = IndustrialCokeFurnace.Stand(furnace, action);
+        world.Player = world.CokeFurnace.WorkSpot(furnace, action);
         world.CokeFurnace.Operate(furnace, action);
         var expected = action == CastingAction.Pour ? CastingPhase.Pouring
-            : action == CastingAction.Remelt ? CastingPhase.Remelting : CastingPhase.Refilling;
+            : action == CastingAction.Tip ? CastingPhase.Tipping : action == CastingAction.Remelt ? CastingPhase.Remelting : CastingPhase.Refilling;
         Require(furnace.Casting?.Phase == expected, $"The player should start {action} at the work spot.");
     }
 
@@ -48,7 +48,12 @@ internal static class IndustrialCokeFurnaceSteps {
     }
 
     internal static void ReachPour(World world, Thing furnace) {
-        SafeTick(world, 30, until: () => furnace.Casting is { Phase: CastingPhase.Molten });
+        // These simulation checks put the player at each stand. The game window exercises the walks.
+        SafeTick(world, 30, until: () => {
+            if (furnace.Casting is { Phase: CastingPhase.Remelting, Worker: false } && CastingReturn.Walking(furnace.Progress))
+                world.Player = world.CokeFurnace.WorkSpot(furnace, CastingAction.Remelt);
+            return furnace.Casting is { Phase: CastingPhase.Molten };
+        });
         Require(furnace.Casting is { Phase: CastingPhase.Molten }, "The charge should become ready to pour.");
     }
 
@@ -57,7 +62,7 @@ internal static class IndustrialCokeFurnaceSteps {
             SafeTick(world, hold, 1f / 60);
             world.CokeFurnace.Operate(furnace, CastingAction.Stop);
         }
-        SafeTick(world, 6, until: () => furnace.Casting is not { Phase: CastingPhase.Pouring });
-        Require(furnace.Casting is not { Phase: CastingPhase.Pouring }, "The pour should finish.");
+        SafeTick(world, 7, until: () => furnace.Casting is not { Phase: CastingPhase.Pouring or CastingPhase.Tipping });
+        Require(furnace.Casting is not { Phase: CastingPhase.Pouring or CastingPhase.Tipping }, "The pour should finish.");
     }
 }

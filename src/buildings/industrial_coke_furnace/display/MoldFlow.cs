@@ -16,6 +16,7 @@ internal sealed class MoldFlow {
     internal ReadOnlySpan<Vector3> Jet => vertices.AsSpan(0, (JetSteps + 1) * 3);
     internal ReadOnlySpan<Vector3> Overflow => vertices.AsSpan(Jet.Length);
     internal bool HitMold { get; private set; }
+    internal bool OverRim { get; private set; }
     internal bool HitGround { get; private set; }
 
     // The excess runs along the full top flange, around the last clamp and across the steel rim.
@@ -70,6 +71,7 @@ internal sealed class MoldFlow {
         float duration = Flight(height);
         float last = close + ChannelTime;
         HitMold = time >= Impact;
+        OverRim = spill && time >= Filled;
         HitGround = spill && time >= Ground;
         Steel.Visible = time > FirstDrop && time < last + duration + (spill ? Rim[^1].Time + Fall : 0);
         if (Steel.Visible) {
@@ -80,7 +82,7 @@ internal sealed class MoldFlow {
                 float width = .048f * Width(time - age, FirstDrop, last) / Mathf.Sqrt(1 + 6 * age);
                 Ring(i, at, Vector3.Right * width, Vector3.Back * width);
             }
-            if (spill && time >= Filled) RunOff(time, last + duration);
+            if (OverRim) RunOff(time, last + duration);
             else vertices.AsSpan(Jet.Length).Clear();
             mesh.SurfaceUpdateVertexRegion(0, 0, MemoryMarshal.AsBytes(vertices.AsSpan()));
         }
