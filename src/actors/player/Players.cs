@@ -300,12 +300,12 @@ public sealed partial class World {
     public const int BoxCodes = 10;
     /// <summary>What <see cref="Locate"/> takes the number of a packed crate in the backpack from, to name its contents.</summary>
     private const int CrateCode = -2;
-    internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.Tools, t.Wages, t.Burner, t.PlumbingSlot, t.WeaponService?.Input, t.WeaponService?.Output, t.WeaponService?.Working, t.SteamPress?.Supplies];
+    internal static Inventory?[] Boxes(Thing t) => [t.Inventory, t.Output, t.ToolInventory, t.Wages, t.Burner, t.PlumbingSlot, t.WeaponService?.Input, t.WeaponService?.Output, t.WeaponService?.Working, t.SteamPress?.Supplies];
     /// <summary>One of a thing's boxes that can be used directly, looked up without building the array, as ticks do.</summary>
     private static Inventory? Box(Thing t, int index) => index switch {
         0 => t.Kind == ThingKind.HumanCorpse ? null : t.Inventory,
         1 => t.Output,
-        2 => t.Tools,
+        2 => t.ToolInventory,
         3 => t.Wages,
         4 => t.Burner,
         5 => t.PlumbingSlot,

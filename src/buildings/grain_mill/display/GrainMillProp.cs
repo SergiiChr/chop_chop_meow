@@ -5,7 +5,7 @@ using static ChopChopMeow.ModelKit;
 namespace ChopChopMeow;
 
 /// <summary>An open hopper feeds the millstones, with a discharge spout on one side and the Steam engine driving them from the other.</summary>
-internal sealed class GrainMillProp : Prop {
+internal sealed class GrainMillProp : HearthProp {
     private static readonly StandardMaterial3D Oak = Wood("9a704a", .88f), DarkOak = Wood("614d38", .88f);
     private static readonly StandardMaterial3D Cast = Metal("435b57", .72f, .32f), Brass = Metal("b39661", .58f, .38f);
     private static readonly StandardMaterial3D Stonework = Stone("9c9385", .91f);
@@ -15,6 +15,7 @@ internal sealed class GrainMillProp : Prop {
     private readonly SteamEngineShape engine;
     private readonly Node3D shaft;
     private readonly MeshInstance3D wheat, flour;
+    private float heardAt;
     private const float MillX = -.56f;
     internal const float Height = 1.59f;
 
@@ -44,6 +45,7 @@ internal sealed class GrainMillProp : Prop {
         Box(Body, new(.83f, .10f, 1.58f), new(.52f, .17f, .02f), DarkOak);
         engine = new SteamEngineShape(Body);
         engine.Root.Position = new(.52f, .22f, .02f);
+        Vent = engine.Root.Position + SteamEngineShape.Exhaust;
 
         // A keyed coupling drives the gears beside the millstones from the center of the flywheel.
         var axle = engine.Root.Position + SteamEngineShape.FlywheelCenter;
@@ -99,6 +101,17 @@ internal sealed class GrainMillProp : Prop {
         float turn = poweredSeconds * Mathf.Tau;
         engine.TurnFlywheel(turn);
         shaft.Rotation = new(turn, 0, 0);
+    }
+
+    /// <summary>One metal knock and one exhaust puff per turn, timed from the same powered seconds as the crank.</summary>
+    internal void PlayEngine(Sounds? sounds, Vector2 at, float power, bool running) {
+        float before = heardAt;
+        heardAt = power;
+        if (!running || before < 0 || power <= before || power - before >= 1) return;
+        if (PassedStroke(.14f)) sounds?.Play("rail_clink", at, pitch: .84f);
+        if (PassedStroke(.53f)) sounds?.Play("bellows_pump", at, pitch: 1.14f);
+
+        bool PassedStroke(float stroke) => MathF.Floor(before - stroke) != MathF.Floor(power - stroke);
     }
 
     internal void Warm() => SetContents(installed: true, GrainMill.BatchSize, 1, 0);

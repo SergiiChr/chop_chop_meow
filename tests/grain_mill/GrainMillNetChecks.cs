@@ -31,6 +31,8 @@ public partial class Game {
         Require(mill.Inventory["flour"] == 16 && !mill.Processing,
             $"Expected one batch after the refill. Progress {mill.Progress:R}, CoalLeft {mill.GrainMillEngine!.CoalLeft:R}, WaterLeft {mill.GrainMillEngine.WaterLeft:R}, Coal {mill.Inventory["coal"]}, water {mill.Inventory[Water.Liquid]}, Flour {mill.Inventory["flour"]}.");
         await Signaled("grain-mill-flour-seen");
+        Require(mill.GrainMillEngine is { Installed: false } && guest.Backpack[SteamEngines.Item] == 1, "The guest should take the fitted engine back through its tool slot.");
+        Drop(guest, SteamEngines.Item);
         Drop(guest, Bucket.Item, 2);
         RemoveThings(Hosted, t => t == mill);
         Warp(guest, home);
@@ -42,7 +44,7 @@ public partial class Game {
         var mill = (await Until(() => world.Find(int.Parse(start[0])),
             t => t != null && world.Reaches(t) && world.Backpack[SteamEngines.Item] == 1 && world.Backpack[start[1]] == 1,
             "the Grain mill and its supplies reaching the guest", 20))!;
-        world.GrainMills.SetEngine(mill, fit: true);
+        world.SlotTool(mill, SteamEngines.Item);
         world.LoadInput(mill, "wheat", 16);
         world.LoadInput(mill, "coal", 4);
         world.LoadInput(mill, start[1], 1);
@@ -55,6 +57,9 @@ public partial class Game {
         world.LoadInput(mill, water, 1);
         await Until(() => mill.Inventory["flour"] == 16 && !mill.Processing && mill.Inventory["coal"] == 0 && mill.Inventory[Water.Liquid] == 0,
             "the guest seeing one full batch with the supplies used", 50);
+        world.Transfer(mill.ToolInventory!, world.Backpack, SteamEngines.Item, 1);
+        await Until(() => mill.GrainMillEngine is { Installed: false } && world.Backpack[SteamEngines.Item] == 1,
+            "the engine returning to the guest from its tool slot", 20);
         Signal("grain-mill-flour-seen");
         var home = GD.StrToVar(await Signaled("grain-mill-return")).AsVector2();
         await Until(() => world.Find(mill.Id) == null && world.Player.DistanceTo(home) < .05f,

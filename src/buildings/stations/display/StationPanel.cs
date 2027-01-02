@@ -28,9 +28,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
     public override void _ExitTree() => world.RecipePickRefused -= RecipePickRefused;
 
     protected override void Body() {
-        // A station's own tool slots sit in the Tools window beside the page: what is slotted sets which recipes workers can run and how fast.
         var slotted = world.SlotRules(thing.Kind);
-        if (slotted.Length > 0) ToolSlots(slotted);
         var steamPress = thing.SteamPress;
         if (steamPress != null) SteamPressControls(steamPress);
         if (thing.Kind == ThingKind.Bench) headingIcon.TooltipText = $"Works {world.Data.BenchSpeed:0.#}× as fast as by hand, at the speed of the slotted tool, or of the one you carry while you work it. Someone has to work it.";
@@ -192,46 +190,6 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
             if (now.Item is string item) ItemTooltip.Set(cell, world, item, box.Object(item), controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
             else TooltipTemplate.Set(cell, input ? "Service input" : "Service output", status: "Empty",
                 details: input ? "Put a weapon here to service it." : "Take the weapon here once it is serviced.");
-        });
-        return cell;
-    }
-
-    /// <summary>The station's tool slots in the Tools window left of the page, each named with the tool it holds.</summary>
-    private void ToolSlots(ToolSlotRule[] slots) {
-        var window = panel.ShowTools(190);
-        window.AddChild(Style.Heading("Available tools", 19));
-        var column = new VBoxContainer(); column.AddThemeConstantOverride("separation", 10); window.AddChild(Style.InWell(column));
-        foreach (var slot in slots) {
-            string tool = slot.Tool;
-            var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8); column.AddChild(row);
-            row.AddChild(ToolSlot(slot));
-            var words = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center }; words.AddThemeConstantOverride("separation", 0); row.AddChild(words);
-            words.AddChild(Style.Text($"{char.ToUpperInvariant(tool[0])}{tool[1..]} slot", 12, Style.Tan));
-            var held = Style.Text("", 13, Style.Ink, wrap: true); held.Name = $"tool_name_{tool}"; words.AddChild(held);
-            live.Watch(() => world.BenchTool(thing, tool), now => held.Text = now != null ? world.Data.Name(now) : "Empty");
-        }
-    }
-
-    /// <summary>
-    /// A station's slot for one tool kind; while empty it shows a faint picture of the plainest tool it takes.
-    /// </summary>
-    private ItemSlot ToolSlot(ToolSlotRule slot) {
-        string tool = slot.Tool;
-        var (cell, _) = ItemSlot.Create($"tool_{tool}");
-        cell.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        string plainest = world.Data.PlainestTool(tool, slot.Tier, thing.Kind);
-        // A slot that asks for a better tool than the plainest of its kind names it.
-        string emptyControls = slot.Item != null ? $"Put one {world.Data.Name(slot.Item).ToLowerInvariant()} here · {RecipeMap.AltClickHint}"
-            : slot.Tier > 0 ? RecipeMap.AltClickHint : $"Put a {tool} here from your backpack · {RecipeMap.AltClickHint}";
-        string? HeldTool() => world.BenchTool(thing, tool);
-        moves.TakeCell(cell, thing.Tools!, HeldTool, thing,
-            held => held.Stack is { Box: 0 } stack && world.Data.Items.GetValueOrDefault(stack.Item) is ItemDef def && slot.Takes(stack.Item, def),
-            (item, _) => world.SlotTool(thing, item), shown: () => HeldTool() ?? plainest);
-        live.Watch(HeldTool, held => {
-            cell.Icon = Icons.Of(held ?? plainest);
-            cell.AddThemeColorOverride(ItemSlot.IconNormal, held != null ? Colors.White : Style.Ghost);
-            if (held != null) ItemTooltip.Set(cell, world, held, status: $"{world.Data.Items[held].Speed:0.#}× speed", controls: $"{StationSlots.SlotHint} · {RecipeMap.AltClickHint}");
-            else ItemTooltip.SetPreview(cell, world.Data, plainest, status: $"Empty {tool} slot", controls: emptyControls);
         });
         return cell;
     }

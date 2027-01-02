@@ -2079,7 +2079,7 @@ Its list scrolls by itself: the board hands it to `SidePanel.ShowPageRows`, and 
 The panel keeps the list's place while the page draws again after selecting a recipe.
 A card shows only its product and name, its picture faded while `World.HasToolFor` or the backpack falls short; `RecipePopup` shows the recipe name, lists what a batch takes, one line each, and says where the tool is.
 Each row grows to fit its tallest card, including a wrapped name, with the text and icons centered vertically.
-A station's tool slots are drawn in the Tools window, which follows the panel (`StationPanel.ToolSlots`).
+A station's tool slots are drawn in the Tools window, which follows the panel (`ThingPage.ToolSlots`).
 `ToolsWindow` stands level with the page under the panel's title and opens rolled up: a roll of the blue board with an
 arrow and "Tools" written up its side.
 A click on the roll unrolls it (`ToolsWindow.Unrolled`): the roll moves left and the board appears behind it, with the
@@ -3081,9 +3081,11 @@ The Workshop showcase uses the original mine cart to demonstrate the chassis, ho
 
 The Grain mill plan shares the Workshop's Steam technology read milestone. The Grain mill showcase starts with that milestone recorded. The progression task connects the book's reveal.
 The fixed recipe `grain_mill_flour` is an alternate Flour route on the Recipe map and points to the nearest built Grain mill once the plan is known. The Cooking table or hand recipe remains the primary route.
+The engine goes in the mill's Tools window. Its one-item fitting uses the station tool slot controls and saves as the engine's installed state.
 The mill uses the ordinary batch start and finish methods, stock transfers and wheat and Flour hauling. Coal and water are operating supplies in the station inventory.
 The host starts a batch with a fitted engine, 16 free wheat, room for Flour, and both supplies. It spends the wheat once and calls `SteamEngineSlot.Run` to move the batch forward.
 The mill keeps its powered seconds at the same precision as the engine's Coal and water charges and shows them on the usual progress bar. The batch and fitted engine save and travel with the world. Refilling the missing supply resumes the same batch automatically.
+The piston, flywheel, crank knock and exhaust sounds follow the same powered time. The chimney emits smoke while the engine has a batch and both supplies.
 
 ### Sea net fishing
 

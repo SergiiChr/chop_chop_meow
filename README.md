@@ -2029,8 +2029,8 @@ Progress and any fuel already charged are held while the operator leaves or a su
 ### Grain mill
 
 The Grain mill plan appears once the settlement has read the **Steam technology book**. Build it with 12 Stone bricks, 8 Wood planks and 4 Steel parts.
-Select the mill, choose **Fit Steam engine**, then fill the wheat and Coal slots and pour water from a filled vessel into the water slot.
-With both supplies available, the mill takes 16 wheat from the hopper and grinds it into 16 Flour in 32 seconds of powered work. The flywheel turns while the mill grinds.
+Select the mill and put a Steam engine in the engine slot in the **Tools** window. Fill the wheat and Coal slots and pour water from a filled vessel into the water slot.
+With both supplies available, the mill takes 16 wheat from the hopper and grinds it into 16 Flour in 32 seconds of powered work. The flywheel turns, the piston drives its crank, and the engine chuffs and sends smoke up the chimney.
 You can leave after loading. If the mill runs out of Coal or water, top up the empty supply to continue from the same point.
 Take the finished Flour from the output slot. A hauler can bring wheat and take Flour away. Fill the Coal and water slots yourself.
 

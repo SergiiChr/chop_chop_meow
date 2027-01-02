@@ -46,8 +46,9 @@ public partial class Game {
 
     private Button? Named(string name) => OnPage(name) as Button;
 
-    /// <summary>A control of the open page, its Worker assignment window or a recipe's details by name, such as a job's row or grip, or null.</summary>
-    private Control? OnPage(string name) => (panel.FindChild(name, true, false) ?? panel.Workers.FindChild(name, true, false) ?? panel.Details.FindChild(name, true, false)) as Control;
+    /// <summary>A named control of the open page, its Tools or Worker assignment window, or a recipe's details.</summary>
+    private Control? OnPage(string name) => (panel.FindChild(name, true, false) ?? panel.ToolsWindow.FindChild(name, true, false)
+        ?? panel.Workers.FindChild(name, true, false) ?? panel.Details.FindChild(name, true, false)) as Control;
 
     /// <summary>Picks what the place of the open Worker assignment window produces, by its name in the Currently producing dropdown.</summary>
     private async Task ChooseProducing(string name) {

@@ -3217,6 +3217,9 @@ public partial class WorldView : Node3D {
                 float grain = live ? t.Inventory[GrainMill.Wheat] : 0;
                 if (live && t.Processing) grain += GrainMill.BatchSize * (1 - t.Progress / GrainMill.BatchSeconds);
                 mill.SetContents(live && t.GrainMillEngine is { Installed: true }, grain, live ? t.Inventory[GrainMill.Flour] : 0, live ? t.Progress : 0);
+                bool milling = live && GrainMill.Running(t);
+                Smoke(mill, milling, dt, EngineSmoke);
+                mill.PlayEngine(Sounds, t.Pos, live ? t.Progress : -1, milling && !Paused);
                 break;
             case BeehiveCokeOvenProp oven:
                 float coking = oven.Burning(live && t.Processing, dt);
@@ -3524,6 +3527,7 @@ public partial class WorldView : Node3D {
     private static readonly SmokeStyle FurnaceSmoke = new(.3f, new Color(.58f, .58f, .56f, .42f), .14f, 2.4f);
     private static readonly SmokeStyle CokeOvenSmoke = new(.12f, new Color(.42f, .39f, .35f, .16f), .095f, 3.4f);
     private static readonly SmokeStyle SteamPressVapor = new(.16f, new Color(.83f, .88f, .86f, .46f), .12f, 2.7f);
+    private static readonly SmokeStyle EngineSmoke = new(.27f, new Color(.39f, .38f, .35f, .40f), .10f, 2.75f);
     private static readonly SmokeStyle ForgeSmoke = new(.16f, new Color(.36f, .36f, .36f, .55f), .2f, 2.8f);
 
     private void PoseSteamPress(SteamPressProp prop, Thing press, float dt, bool live) {

@@ -7,14 +7,6 @@ internal sealed partial class GrainMillPanel(PageTools tools, Thing mill) : Thin
     protected override Control? Producing() => null;
 
     protected override void Body() {
-        var engine = kit.Button("", () => world.GrainMills.SetEngine(thing, !thing.GrainMillEngine!.Installed));
-        engine.Name = "grain_mill_engine";
-        engine.Icon = Icons.Of(SteamEngines.Item);
-        engine.AddThemeConstantOverride("icon_max_width", 36);
-        Style.SkinPill(engine, Style.Sage);
-        live.Watch(() => thing.GrainMillEngine!.Installed, fitted => engine.Text = fitted ? "Remove Steam engine" : "Fit Steam engine");
-        AddChild(engine);
-
         var batch = world.Data.Recipes[GrainMill.Recipe];
         string time = LiveText.Of(text => PageText.AppendDuration(text, batch.Seconds));
         var output = stationSlots.Slot(thing.Inventory, GrainMill.Flour, false, controls: StationSlots.SlotHint);
@@ -35,7 +27,7 @@ internal sealed partial class GrainMillPanel(PageTools tools, Thing mill) : Thin
         AddChild(Style.InWell(supplies));
 
         BagGridWithPlumbingSlot(id => {
-            if (id == SteamEngines.Item) world.GrainMills.SetEngine(thing, fit: true);
+            if (id == SteamEngines.Item) world.SlotTool(thing, id);
             else world.LoadInput(thing, id, ItemMoves.Amount(world.S.Backpack, id));
         }, "Shift: fit the engine or load a stack · Ctrl: all of it", wanted: id => id == SteamEngines.Item || world.Takes(thing, id));
         JobButtons();

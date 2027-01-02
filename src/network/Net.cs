@@ -1014,6 +1014,7 @@ public partial class Net : Node {
             if (value is Inventory inventory && property.GetValue(target) is Inventory existing) CopyExcept(existing, inventory, null);
             else if (value is WeaponServiceState service && property.GetValue(target) is WeaponServiceState existingService) CopyExcept(existingService, service, null);
             else if (value is SteamPressState press && property.GetValue(target) is SteamPressState existingPress) CopyExcept(existingPress, press, null);
+            else if (value is SteamEngineSlot engine && property.GetValue(target) is SteamEngineSlot existingEngine) CopyExcept(existingEngine, engine, null);
             else property.SetValue(target, value);
         }
     }

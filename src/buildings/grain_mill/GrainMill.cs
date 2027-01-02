@@ -64,7 +64,7 @@ internal sealed class GrainMill(World world) {
 
     internal static bool Valid(Thing mill) {
         if (mill.Kind != ThingKind.GrainMill) return mill.GrainMillEngine == null && mill.GrainMillPoweredSeconds == 0;
-        if (mill.GrainMillEngine?.Valid() != true || mill.Inventory.Slots != Slots || mill.Keep != Recipe
+        if (mill.GrainMillEngine?.Valid() != true || mill.Tools != null || mill.Inventory.Slots != Slots || mill.Keep != Recipe
             || mill.Asked != "" || mill.Batches != 0 || mill.PickedRecipe != null) return false;
         foreach (var (item, count) in mill.Inventory.Items)
             if ((!Takes(item) && item != Flour) || count > mill.Inventory.StackOf(item)) return false;

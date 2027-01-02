@@ -6,8 +6,17 @@ namespace ChopChopMeow;
 /// <summary>A machine's engine fitting and the unused portions of its last Coal and water charges.</summary>
 internal sealed class SteamEngineSlot {
     internal const string Coal = "coal";
+    internal const string Tool = "engine";
+    internal Inventory Fitting { get; } = new() { Slots = 1, StackSize = 1 };
 
-    public bool Installed { get; private set; }
+    // One interchangeable engine fits here. Saves and snapshots only need to record whether it is present.
+    public bool Installed {
+        get => Fitting[SteamEngines.Item] == 1;
+        private set {
+            if (value == Installed) return;
+            if (value) Fitting.Add(SteamEngines.Item, 1); else Fitting.Clear();
+        }
+    }
     public double CoalLeft { get; private set; }
     public double WaterLeft { get; private set; }
 
@@ -18,17 +27,9 @@ internal sealed class SteamEngineSlot {
         WaterLeft = waterLeft;
     }
 
-    internal bool Install(Inventory source) {
-        if (Installed || source.Remove(SteamEngines.Item, 1) != 1) return false;
-        Installed = true;
-        return true;
-    }
+    internal bool Install(Inventory source) => source.TransferTo(Fitting, SteamEngines.Item, 1) == 1;
 
-    internal bool Remove(Inventory destination) {
-        if (!Installed || destination.Add(SteamEngines.Item, 1) != 1) return false;
-        Installed = false;
-        return true;
-    }
+    internal bool Remove(Inventory destination) => Fitting.TransferTo(destination, SteamEngines.Item, 1) == 1;
 
     /// <summary>
     /// Advances only the time covered by both supplies and returns that powered time.

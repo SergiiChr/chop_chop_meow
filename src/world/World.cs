@@ -51,6 +51,7 @@ public sealed class Thing {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float NextTreeStageAt { get; set; }
     public Inventory Inventory { get; set; }
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] internal SteamEngineSlot? GrainMillEngine { get; set; }
+    internal Inventory? ToolInventory => GrainMillEngine?.Fitting ?? Tools;
     /// <summary>Powered seconds at the Grain mill, kept at the precision of its Coal and water charges.</summary>
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] internal double GrainMillPoweredSeconds { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public WorkshopWork? WorkshopWork { get; set; }
@@ -1006,7 +1007,7 @@ public sealed partial class World {
             t.Inventory.Slots = GrainMill.Slots;
         }
         if (kind == ThingKind.Signpost) { t.Inventory.Slots = MarketSlots; t.Output = new() { Slots = MarketSlots }; t.Wages = NewWageSlot(); }
-        if (SlotRules(kind).Length > 0) t.Tools = new() { Slots = SlotRules(kind).Length, StackSize = 1 };
+        if (SlotRules(kind).Length > 0 && t.ToolInventory == null) t.Tools = new() { Slots = SlotRules(kind).Length, StackSize = 1 };
         if (Burns(kind)) t.Burner = NewBurner();
         if (kind == ThingKind.Crate) t.Inventory = NewCrate();
         if (kind == ThingKind.Barrel) t.Inventory = Barrels.NewTank();
@@ -2321,7 +2322,7 @@ public sealed partial class World {
         box == t.Inventory && t.Kind == ThingKind.MountainStairs ? "Deliver supplies through the mountain stairs panel." :
         box == t.Inventory && t is { Kind: ThingKind.Mine, MineStage: MineStage.Open } ? "Use the mine's Supply slot." :
         box == t.Inventory ? HoldBlock(t, item) :
-        box == t.Tools ? SlotBlock(t, item) :
+        box == t.ToolInventory ? SlotBlock(t, item) :
         box == t.WeaponService?.Output ? "Things only come out of here." :
         box == t.WeaponService?.Input && !IsWeapon(item) ? "The Service input only takes weapons." : null;
     /// <summary>Whether the recipe in production burns this fuel and the fuel slot can hold it alongside what is there.</summary>
@@ -2773,9 +2774,9 @@ public sealed partial class World {
     public ToolSlotRule[] SlotRules(ThingKind kind) => Data.Buildings.TryGetValue(kind, out var building) ? building.ToolSlots : [];
     /// <summary>The tool of a kind slotted in a station, or null when its slot is empty or holds a tool below <paramref name="tier"/>.</summary>
     public string? BenchTool(Thing bench, string tool, int tier = 0, int maxTier = int.MaxValue) {
-        if (bench.Tools == null) return null;
-        return Data.FixedTool(bench.Kind, tool) is string item ? (bench.Tools[item] == 1 ? item : null)
-            : BestTool(tool, bench.Tools, tier, requireFree: false, maxTier);
+        if (bench.ToolInventory is not Inventory tools) return null;
+        return Data.FixedTool(bench.Kind, tool) is string item ? (tools[item] == 1 ? item : null)
+            : BestTool(tool, tools, tier, requireFree: false, maxTier);
     }
     /// <summary>The tool slotted in a station that a recipe can be made with, or null.</summary>
     public string? BenchTool(Thing bench, RecipeDef r) => BenchTool(bench, r.Tool, r.Tier, r.MaxTier);
@@ -2803,17 +2804,17 @@ public sealed partial class World {
     /// </summary>
     public bool SlotTool(Thing bench, string item) {
         if (bench.Kind == ThingKind.Pump && item == SteamEngines.Item) return WaterPumps.InstallEngine(this, bench);
-        if (bench.Tools == null || !Reaches(bench)) { Say($"Walk closer to the {Lower(Data.Name(bench.Kind))}."); return false; }
+        if (bench.ToolInventory is not Inventory tools || !Reaches(bench)) { Say($"Walk closer to the {Lower(Data.Name(bench.Kind))}."); return false; }
         if (Data.Items.GetValueOrDefault(item) is ItemDef def && Array.Exists(SlotRules(bench.Kind), slot => slot.Matches(item, def) && !slot.Takes(item, def))) return false;
         if (SlotBlock(bench, item) is string block) { Say(block); return false; }
         if (Busy() || Forwarded(Verb.SlotTool, bench.Id, item: item)) return false;
-        return S.Backpack.TransferTo(bench.Tools, item, 1) == 1;
+        return S.Backpack.TransferTo(tools, item, 1) == 1;
     }
     public void UnslotTool(Thing bench, string item) {
         if (bench.Kind == ThingKind.Pump && item == SteamEngines.Item) { WaterPumps.RemoveEngine(this, bench); return; }
-        if (bench.Tools == null || !Reaches(bench)) { Say($"Walk closer to the {Data.Name(bench.Kind).ToLowerInvariant()}."); return; }
+        if (bench.ToolInventory is not Inventory tools || !Reaches(bench)) { Say($"Walk closer to the {Data.Name(bench.Kind).ToLowerInvariant()}."); return; }
         if (Busy() || Forwarded(Verb.UnslotTool, bench.Id, item: item)) return;
-        if (bench.Tools.TransferTo(S.Backpack, item, 1) == 0 && bench.Tools[item] > 0) Say("Backpack full.");
+        if (tools.TransferTo(S.Backpack, item, 1) == 0 && tools[item] > 0) Say("Backpack full.");
     }
     public string? FetchBlock(Thing sign) {
         bool assigned = false, available = false, paid = false;
@@ -4046,7 +4047,7 @@ public sealed partial class World {
             if (t.Kind == ThingKind.Hut && (t.Inventory.Slots != 1 || t.Inventory.StackSize != 1 || t.Inventory.Count > 1
                 || t.Inventory.Count == 1 && (Barrel.In(t.Inventory) is not string barrel || Barrel.LiquidOf(t.Inventory.Object(barrel)) != Water.Liquid))) return false;
             // A building has the boxes its kind is made with.
-            if (SlotRules(t.Kind).Length > 0 && t.Tools == null || Burns(t.Kind) && t.Burner == null || t.Kind == ThingKind.Signpost && t.Wages == null
+            if (SlotRules(t.Kind).Length > 0 && t.ToolInventory == null || Burns(t.Kind) && t.Burner == null || t.Kind == ThingKind.Signpost && t.Wages == null
                 || t.Kind is ThingKind.Signpost or ThingKind.Farm or ThingKind.Packer or ThingKind.Mine or ThingKind.SulfurQuarry && t.Output == null) return false;
             if (t.Kind == ThingKind.SulfurQuarry && (t.CaveFloor != null || !ChopChopMeow.SulfurQuarry.OnFloor(t.Pos)
                 || t.Output!.Slots != 1 || t.Output.StackSize != Worker.BagStack || t.Output.Count != t.Output[SulfurDeposit.Item])) return false;

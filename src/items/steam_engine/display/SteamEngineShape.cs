@@ -10,9 +10,12 @@ internal sealed class SteamEngineShape {
     private static readonly StandardMaterial3D metal = Vertex(Surface.Metal, .52f, .39f);
     private static readonly StandardMaterial3D frame = Metal(Iron, .6f, .4f), bright = Metal(Steel, .5f, .44f), brass = Metal(Brass, .5f, .48f);
     private static readonly Vector3 along = new(90, 0, 0), across = new(0, 0, 90);
+    private static readonly Vector3 ChimneyBase = new(0, .445f, -.582f);
+    private const float CrankRadius = .07f, CrankGap = .086f, RodLength = .19f, PistonLength = .21f;
     private static ArrayMesh? boiler, stack, barrel, wheelMesh, shelfWheel;
     private readonly Node3D bed, cylinder, flywheel, fittings;
-    internal static readonly Vector3 Exhaust = new(0, 1.357f, -.582f);
+    internal static readonly Vector3 Exhaust = ChimneyBase + Vector3.Up * .912f;
+    private readonly Node3D crank, crankRod, piston;
     private int shown = 4;
 
     internal Node3D Root { get; }
@@ -28,8 +31,18 @@ internal sealed class SteamEngineShape {
             Box(bed, new(.56f, .255f, .148f), new(0, .166f, z), frame);
         }
         Box(bed, new(.335f, .119f, .39f), new(-.036f, .736f, -.161f), frame);
-        Box(bed, new(.46f, .228f, .14f), new(0, .815f, .324f), frame);
-        Cylinder(bed, .043f, .043f, .69f, new(-.065f, .936f, .324f), bright, across, 6);
+        var axle = new Vector3(SteamEngines.CylinderAt.X, FlywheelCenter.Y, FlywheelCenter.Z);
+        // The two bearings and axle ends leave the rod's entire sweep open between them.
+        AxleEnd(-.41f, axle.X - CrankGap / 2);
+        AxleEnd(axle.X + CrankGap / 2, .28f);
+
+        void AxleEnd(float left, float right) {
+            float middle = (left + right) / 2;
+            Box(bed, new(right - left, .06f, .06f), new(middle, axle.Y, axle.Z), bright);
+            float bearingX = (Mathf.Max(left, -.23f) + Mathf.Min(right, .23f)) / 2;
+            float bearingWidth = Mathf.Min(right, .23f) - Mathf.Max(left, -.23f);
+            Box(bed, new(bearingWidth, .228f, .14f), new(bearingX, .815f, axle.Z), frame);
+        }
 
         cylinder = BuildCylinder();
         Root.AddChild(cylinder);
@@ -39,15 +52,28 @@ internal sealed class SteamEngineShape {
         Add(flywheel, lightFlywheel ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Zero, across);
 
         fittings = Pivot(Root, Vector3.Zero);
-        Add(fittings, stack ??= Chimney(), metal, new(0, .445f, -.582f));
+        Add(fittings, stack ??= Chimney(), metal, ChimneyBase);
         var brace = SteamEngines.Project.PushAt;
         Box(fittings, new(.55f, .045f, .045f), brace, bright);
         foreach (float x in (System.ReadOnlySpan<float>)[-.222f, .222f])
             Box(fittings, new(.037f, .29f, .04f), new(x, brace.Y - .137f, brace.Z + .053f), frame, new(-21, 0, 0));
         Box(fittings, new(.21f, .053f, .054f), new(0, .445f, -.794f), brass, new(0, 0, 18));
-        Box(fittings, new(.053f, .044f, .38f), new(-.04f, .977f, .179f), bright, new(-13, 0, 0));
-        Box(fittings, new(.094f, .134f, .066f), new(-.04f, .986f, .324f), brass);
-        Box(fittings, new(.12f, .075f, .19f), new(-.04f, 1.075f, -.16f), brass);
+        crank = Pivot(fittings, axle);
+        Box(crank, new(CrankGap, CrankRadius + .04f, .045f), Vector3.Up * (CrankRadius / 2), brass);
+        crankRod = Box(fittings, new(.048f, .034f, RodLength + .024f), Vector3.Zero, bright);
+        piston = Pivot(fittings, Vector3.Zero);
+        Cylinder(piston, .023f, .023f, PistonLength, Vector3.Forward * (PistonLength / 2), bright, along, 5);
+        TurnFlywheel(0);
+    }
+
+    /// <summary>The crank shares the flywheel's axle and drives the piston along the cylinder.</summary>
+    internal void TurnFlywheel(float angle) {
+        flywheel.Rotation = crank.Rotation = new Vector3(angle, 0, 0);
+        var pin = crank.Position + (Vector3.Up * CrankRadius).Rotated(Vector3.Right, angle);
+        float rise = pin.Y - crank.Position.Y;
+        piston.Position = new Vector3(pin.X, crank.Position.Y, pin.Z - Mathf.Sqrt(RodLength * RodLength - rise * rise));
+        crankRod.Position = (piston.Position + pin) / 2;
+        crankRod.Basis = Basis.LookingAt(pin - piston.Position, Vector3.Up);
     }
 
     internal void ShowCompletedSteps(int steps) {
@@ -87,7 +113,7 @@ internal sealed class SteamEngineShape {
             (.299f, -.053f, Jacket), (.299f, -.005f, Brass),
             (.299f, .432f, Jacket), (.306f, .441f, Steel), (.299f, .49f, Iron),
             (.299f, .702f, Jacket), (.261f, .748f, Iron), (0, .748f, Black)
-        ], 10);
+        ], 9);
         return s.Commit();
     }
 
@@ -122,7 +148,6 @@ internal sealed class SteamEngineShape {
         return s.Commit();
     }
 
-    internal void TurnFlywheel(float angle) => flywheel.Rotation = new(angle, 0, 0);
 
     internal static Node3D BuildFlywheel(bool light = false) {
         var root = new Node3D();

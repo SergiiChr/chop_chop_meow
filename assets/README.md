@@ -46,7 +46,7 @@ Keep each model under its triangle ceiling, counting everything visible:
 
 Detail past these does not show at the game's camera distance and costs frame time across many instances.
 
-The Grain mill uses the installed Steam engine model with an exposed flywheel and coupling. Its open timber hopper shows the wheat load and a Flour sack appears at the discharge spout.
+The Grain mill uses the installed Steam engine model with an exposed flywheel, crank, reciprocating piston and coupling. Smoke rises from the chimney during milling. Its open timber hopper shows the wheat load and a Flour sack appears at the discharge spout.
 
 ### Station scale and work areas
 
@@ -519,6 +519,8 @@ Both are normalised to -18 LUFS integrated loudness.
 `sounds/` holds the sound effects as 320 kbps MP3, apart from the loops `sting_groan` and `steel_pour` in WAV, converted from the supplied files
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
+
+The Steam engine at the Grain mill uses the rail clink for the crank and the bellows sound for exhaust, timed to each powered turn.
 
 Each ingot landing inside the Industrial coke furnace plays one of three `ingot_clink` variants.
 Each pairs one of the forging strikes below with a Kenney metal clink and the hollow attack of freefire66’s Bucket Hit.
