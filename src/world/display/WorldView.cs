@@ -3006,8 +3006,9 @@ public partial class WorldView : Node3D {
         }
     }
 
+    /// <summary>Whether a felled tree is drawn on its way down already, or is about to be.</summary>
     private bool Toppling(int tree) {
-        foreach (var prop in leaving) if (prop is TreeProp { Falling: not null } falling && falling.Id == tree) return true;
+        foreach (var prop in leaving) if (prop is TreeProp felled && felled.Id == tree) return true;
         return false;
     }
 
