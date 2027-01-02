@@ -255,7 +255,26 @@ internal static class SetupSteps {
     }
 
     /// <summary>Fells a tree at once, away from the player, and returns the stump it leaves: a woodcutter out of the player's sight would take minutes over it.</summary>
-    public static Thing Fell(World world, Thing tree) => world.Fell(tree, world.Player);
+    public static Thing Fell(World world, Thing tree) {
+        world.TreeFalls.Fell(tree, world.Player, axe: false);
+        foreach (var stump in world.ThingsOf(ThingKind.Stump)) if (stump.OfTree == tree.Id) return stump;
+        throw new InvalidOperationException("a felled tree left no stump");
+    }
+
+    /// <summary>Clears the valley of deer and has the next one come now by the given route, which takes days in play.</summary>
+    public static void CallDeer(World world, int route) {
+        world.S.ValleyDeer.Clear();
+        (world.S.NextDeerVisit, world.S.NextDeerRoute) = (world.Time, route);
+    }
+
+    /// <summary>Puts a rat with its burrow and an owl on no hunt into the world: where either turns up in play is left to chance.</summary>
+    public static (RatBurrow Burrow, Owl Owl) PlaceRatAndOwl(World world, Vector2 burrow) {
+        var home = new RatBurrow { Id = world.S.NextId++, X = burrow.X, Y = burrow.Y, Rat = new Rat() };
+        var owl = new Owl { Id = world.S.NextId++ };
+        world.S.RatBurrows.Add(home);
+        world.S.Owls.Add(owl);
+        return (home, owl);
+    }
 
     /// <summary>
     /// Sets a cart beside its trading post with an exact value, which a real sale's changing price would not give.

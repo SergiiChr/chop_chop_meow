@@ -100,6 +100,12 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--hide-ui")) ui.Visible = false;
             return;
         }
+        if (Launch.Value("--falling-tree") is string felled) {
+            new FallingTreeReview().Stage(world, view, felled);
+            panel.Close();
+            if (Launch.Has("--hide-ui")) ui.Visible = false;
+            return;
+        }
         if (Launch.Value("--sawing-station") is string sawing) { SawingStationReview.Show(world, view, panel, sawing); return; }
         if (Launch.Has("--heavy-carry")) {
             HeavyCarryReview.Show(world, view, panel, Launch.Has("--carry-as-player"), Launch.Has("--steel-beam"), Launch.Has("--carry-grounded"));

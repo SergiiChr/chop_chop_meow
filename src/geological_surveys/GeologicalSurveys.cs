@@ -114,7 +114,8 @@ public sealed class GeologicalSurveys(World world) {
         float time = GeologistWalk.Clock(world);
         var entrance = center + Vector2.Down * TentDoor;
         Course = Vector2.Zero;
-        if (Visit.Camp != null && EscapeWolves(geologist, entrance, world.Time - before)) return;
+        if (World.MoveFromShove(geologist, world.Time - before)) return;
+        if (Visit.Camp != null && (EscapeTree(geologist, world.Time - before) || EscapeWolves(geologist, entrance, world.Time - before))) return;
         // A new building or fire can block a later circuit. Choose a clear side before setting out.
         float last = before % world.Data.DaySeconds % GeologistWalk.Period;
         if (Visit.Camp == null || last < 3 && time >= 3 && !world.Dusk) {
@@ -125,6 +126,16 @@ public sealed class GeologicalSurveys(World world) {
         geologist.Pos = world.Dusk ? entrance : entrance + GeologistWalk.At(time, Visit.Camp!.Value.Side).Offset;
     }
 
+    /// <summary>
+    /// Takes the geologist off their timed round after a fall: they walk back to the tent and join the next one.
+    /// False while a wolf holds them down.
+    /// </summary>
+    internal bool LeaveRound() {
+        if (Visit.Camp == null || Visit.Escape?.PinYaw != null) return false;
+        if (Visit.Escape == null) SetEscape(new GeologistEscape(false));
+        return true;
+    }
+
     private bool RoomToWalk(Vector2 entrance, int side) {
         for (int i = 1; i <= 5; i++) {
             var at = entrance + GeologistWalk.At(4 + i * GeologistWalk.Step, side).Offset;
@@ -132,6 +143,21 @@ public sealed class GeologicalSurveys(World world) {
         }
         return true;
     }
+
+    /// <summary>Run clear of a falling tree and wait there. Afterwards they walk back to the tent and join the next round.</summary>
+    private bool EscapeTree(Worker visitor, float dt) {
+        if (Visit.Escape?.PinYaw != null || world.TreeFalls.Escape.WayOut(visitor, visitor.Id, visitor.Pos) is not { } way) return false;
+        visitor.Route.Clear();
+        SetEscape(new GeologistEscape(way != Vector2.Zero));
+        if (way == Vector2.Zero) return true;
+        var from = visitor.Pos;
+        visitor.Pos = world.TreeFalls.Escape.RunGeologist(from, way, RunSpeed, dt);
+        Course = (visitor.Pos - from).Normalized();
+        return true;
+    }
+
+    /// <summary>Whether a spot is inside the geologist's tent.</summary>
+    internal bool InTent(Vector2 at) => Visit.Camp is { } camp && InsideTent(at, new Vector2(camp.X, camp.Y) + Vector2.Down * TentDoor);
 
     /// <summary>Run away from a visible wolf, staying in protective firelight. Walk back when it is gone.</summary>
     private bool EscapeWolves(Worker visitor, Vector2 entrance, float dt) {
@@ -278,6 +304,7 @@ public sealed class GeologicalSurveys(World world) {
                 && (pending == null || pending.Value.OrderedDay == day);
         return pending is { OrderedDay: int ordered } && (long)ordered + 1 == day && visit.OfferedCabin == 0
             && (visit.Cabin == 0 || CabinExists(visit.Cabin)) && geologist.Id > 0 && geologist.Health is > 0 and <= Worker.FullHealth
+            && geologist.Shove is not { Valid: false }
             && float.IsFinite(geologist.X) && float.IsFinite(geologist.Y);
 
         bool CabinExists(int id) => things.Find(id)?.Kind == ThingKind.Hut;

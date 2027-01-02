@@ -114,6 +114,8 @@ public sealed class CarcassProp : Prop {
     public bool Landed;
     /// <summary>The leg a shot from close by took off it, lying apart.</summary>
     internal SeveredLimb? Severed;
+    /// <summary>The flattening and the blood of a wolf a tree fell on, or null.</summary>
+    internal CrushedBody? Crushed;
 }
 
 /// <summary>A chest, crate or dropped backpack, whose lid opens while it is used.</summary>
@@ -483,12 +485,13 @@ public static class WorldModels {
 
     private static ArrayMesh? acorn, plank;
 
-    public static Prop Build(Thing t) {
+    /// <param name="falling">Whether the thing is the trunk of a tree that is still coming down.</param>
+    public static Prop Build(Thing t, bool falling = false) {
         Prop prop;
         bool mangrove = t.Kind is ThingKind.Tree or ThingKind.Stump && IsMangrove(t);
         switch (t.Kind) {
             case ThingKind.Tree: prop = Tree(t, mangrove); break;
-            case ThingKind.FallenTrunk: prop = new FallenTrunkProp(t); break;
+            case ThingKind.FallenTrunk: prop = new FallenTrunkProp(t, falling); break;
             case ThingKind.Log or ThingKind.SteelBeam: prop = new HeavyCarryProp(t.Kind); break;
             case ThingKind.Hole: prop = new Prop(); TreePlantingShape.Hole(prop.Body); break;
             case ThingKind.Stump: prop = Stump(t.OfTree != 0 ? t.OfTree : t.Id, t.TreeStage, mangrove); break;
@@ -716,17 +719,23 @@ public static class WorldModels {
         tree.Hits = TreeHits(tree.Id, stage, tree.MangroveRoots != null);
     }
 
-    /// <summary>The fall of a felled tree toward <paramref name="heading"/>, a way across the world's ground in radians from the x axis toward y, in the frame of its model's turn.</summary>
-    public static TreeFall Topple(TreeProp tree, float heading) {
-        var (species, variant) = TreeLook(tree.Id);
-        var toward = new Vector3(MathF.Cos(heading), 0, MathF.Sin(heading)).Rotated(Vector3.Up, -Mathf.DegToRad(Turn(tree.Id)));
-        float scale = tree.Scale;
-        if (tree.MangroveRoots != null) {
+    /// <summary>The fall of a drawn tree toward <paramref name="heading"/>, with nothing in its way.</summary>
+    public static TreeFall Topple(TreeProp tree, float heading) => Topple(tree.Id, tree.Scale, tree.MangroveRoots != null, heading);
+
+    /// <summary>
+    /// The fall of a felled tree toward <paramref name="heading"/>, a way across the world's ground in radians from the x axis toward y, in the frame of its model's turn.
+    /// It meets a building at <paramref name="rests"/> and swings aside by <paramref name="swing"/> as it rolls off.
+    /// </summary>
+    internal static TreeFall Topple(int id, float scale, bool mangrove, float heading, float rests = float.PositiveInfinity, float swing = 0) {
+        var (species, variant) = TreeLook(id);
+        var toward = new Vector3(MathF.Cos(heading), 0, MathF.Sin(heading)).Rotated(Vector3.Up, -Mathf.DegToRad(Turn(id)));
+        if (mangrove) {
             var (upperWood, crown) = MangroveShape.Outline(variant);
-            return new TreeFall(upperWood, crown, MangroveShape.Foot, scale, toward, MangroveShape.CutHeight, tree.CutHeight);
+            return new TreeFall(upperWood, crown, MangroveShape.Foot, scale, toward, MangroveShape.CutHeight,
+                MangroveShape.CutHeight * MangroveShape.RootsScale(scale).Y, rests, swing);
         }
         var (wood, top) = Tree3DShape.Outline(species, variant);
-        return new TreeFall(wood, top, Tree3DShape.Foot(species, variant), scale, toward);
+        return new TreeFall(wood, top, Tree3DShape.Foot(species, variant), scale, toward, rests: rests, swing: swing);
     }
 
     /// <summary>
@@ -1224,14 +1233,19 @@ public static class WorldModels {
         /// <summary>One crate model per market slot: four on the bed and two stacked on top.</summary>
         public readonly Node3D[] Crates = new Node3D[World.MarketSlots];
         private readonly Node3D[] wheels = new Node3D[2];
+        /// <summary>Where the courier stands at the cart.</summary>
+        public static readonly Vector3 Handle = new(0, 0, .55f);
         public float Distance, Yaw;
         public Vector2 Last;
+        /// <summary>How the courier moves while they are knocked down, and where they stood as it began.</summary>
+        public readonly ActorState Fall = new();
+        public Vector3? FellAt;
         /// <summary>How far toward knee-deep the water the courier pulls the cart through is, eased like a walker's.</summary>
         public float Wading;
 
         public CartModel() {
             Root.AddChild(Courier.Root);
-            Courier.Root.Position = new Vector3(0, 0, .55f);
+            Courier.Root.Position = Handle;
             var cart = Pivot(Root, new Vector3(0, 0, -.45f));
             Add(cart, CartShape.Frame, CartShape.Steel, Vector3.Zero);
             for (int i = 0; i < 2; i++) {
@@ -1258,6 +1272,15 @@ public static class WorldModels {
         public void Load(int crates, bool goods, bool cash) {
             for (int i = 0; i < Crates.Length; i++) Crates[i].Visible = !cash && i < crates;
             Goods.Visible = goods && !cash && crates == 0; Cash.Visible = cash;
+        }
+
+        /// <summary>Puts the courier back at the handle after a fall.</summary>
+        internal void StandCourier() {
+            if (FellAt == null) return;
+            FellAt = null;
+            Fall.Shove?.End();
+            Courier.Root.TopLevel = false;
+            Courier.Root.Transform = new Transform3D(Basis.Identity, Handle);
         }
 
         public void Roll(float distance) {

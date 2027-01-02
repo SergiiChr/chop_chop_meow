@@ -54,6 +54,7 @@ internal static class HeavyCarryChecks {
         var tree = world.Add(ThingKind.Tree, Terrain.Spawn + new Vector2(2, 0), 42);
         HoldGather(world, tree, 18);
         var trunk = world.ThingsOf(ThingKind.FallenTrunk)[0];
+        UntilTreesLie(world);
         for (int i = 0; i < 2; i++) {
             world.Player = trunk.Pos + Vector2.Right;
             world.Gather(trunk, data.GatherSeconds);

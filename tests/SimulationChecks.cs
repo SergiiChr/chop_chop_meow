@@ -31,6 +31,7 @@ public static class SimulationChecks {
         GeologicalSurveyChecks.Run(data);
         SaltpeterChecks.Run(data);
         ExplosiveChecks.Run(data);
+        FallingTreeChecks.Run(data);
         SteelPipeChecks.Run(data);
         SteelPipeModelChecks.Run();
         WaterPumpModelChecks.Run();

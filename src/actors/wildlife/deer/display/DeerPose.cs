@@ -15,6 +15,7 @@ internal readonly record struct DeerPose(float Run = 0, float Pitch = 0, float N
         DeerActivity.Charging => Charge(1) with { Run = 1, StampReach = 1 - Mathf.SmoothStep(0, .18f, DeerDefense.ChargeSeconds - left) },
         DeerActivity.Impaling => Impale(DeerDefense.ImpaleSeconds - left),
         DeerActivity.Downed => new(Fall: Mathf.SmoothStep(0, DeerDefense.FallSeconds, DeerDefense.FallSeconds - left)),
+        DeerActivity.Toppled => new(Fall: KnockedOver.Share(Shove.KnockdownSeconds - left)),
         _ => default,
     };
 

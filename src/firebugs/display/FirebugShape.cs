@@ -60,8 +60,9 @@ public static class FirebugShape {
     /// </summary>
     /// <param name="at">Where the world has it on the ground now, hovering included.</param>
     /// <param name="elapsed">Seconds the view has run, which its bobbing and glow go by.</param>
-    public static void Fly(FirebugProp prop, int id, Vector2 at, float elapsed, float dt) {
-        var target = WorldView.To3(at, Height + Bob * MathF.Sin(elapsed * (1.1f + Thing.Variation(id, 24)) + id));
+    /// <param name="downed">Whether branches have knocked it to the ground.</param>
+    public static void Fly(FirebugProp prop, int id, Vector2 at, float elapsed, float dt, bool downed = false) {
+        var target = WorldView.To3(at, downed ? .03f : Height + Bob * MathF.Sin(elapsed * (1.1f + Thing.Variation(id, 24)) + id));
         // It glides between the world's updates as the bodies there do, so the steps never show and it is never far behind.
         var drawn = prop.Drawn is Vector3 before && before.DistanceTo(target) < Net.MaxStep ? before.Lerp(target, 1 - MathF.Exp(-dt * Net.GlideRate)) : target;
         prop.Drawn = drawn;

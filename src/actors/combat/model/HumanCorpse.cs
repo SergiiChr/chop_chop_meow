@@ -18,5 +18,5 @@ public readonly record struct HumanCorpse(HumanCorpseKind Kind, int Shirt, float
     internal bool ImpalePlaying(float now) => ImpalingStag > 0 && now - DiedAt < DeerDefense.ImpaleSeconds;
 }
 
-public enum HumanCorpseKind { Player, Worker, Geologist }
+public enum HumanCorpseKind { Player, Worker, Geologist, Courier }
 public enum HumanCorpseStart { Standing, Seated, Prone }

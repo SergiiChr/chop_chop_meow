@@ -35,7 +35,8 @@ public sealed class Swings(World world) {
     /// <summary>How many round sections along a wolf's body, from the root of its tail to its nose, a swing is tried against.</summary>
     private const int BodySections = 7;
     /// <summary>Heights of people above their feet as they stand, bend, sit or lie down.</summary>
-    private const float StandingTop = 1.75f, BentTop = 1.3f, SeatedTop = 1.15f, LowTop = .65f;
+    internal const float StandingTop = 1.75f;
+    private const float BentTop = 1.3f, SeatedTop = 1.15f, LowTop = .65f;
 
     /// <summary>How high a player's body stands in the way of a swing or a shot: lying, crawling, bent under a low ceiling or upright.</summary>
     internal static float TopOf(PlayerState player) => player.Prone ? LowTop : Caves.StanceOf(player) switch {

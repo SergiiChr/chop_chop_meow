@@ -70,7 +70,7 @@ Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
 - `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
-- `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
+- `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk, cut out of the felled tree's own model and lying at the ground's slope, with bare wood at the cut and where its branches broke off.
 - `src/resources/wood/sawing_station/display/SawingStationProp.cs` — the timber frame, sliding supports, feed rollers and joint saw. Both pairs of hands guide the Log, then follow the grips on the same moving blade through the lift after the final stroke.
 - `src/buildings/display/BenchShape.cs` — the Crafting bench's split-timber top with bark edges, trimmed legs and wooden pegs. The vise and slotted tools sit on its hewn face.
 - `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
@@ -597,6 +597,10 @@ The tree sounds are cut and mixed with ffmpeg from three recordings supplied for
 - `tree_crash`: each fall from its landing on, the first fall's second thud over the other's settling crown, and both landings mixed at different pitches.
 
 Each variant's loudest tenth of a second is brought toward one level, with a limiter taking at most 4 dB off the peaks, or 6 dB off a crack's.
+
+`timber` is the yell of whoever fells a tree: designerschoice's
+[TOONVox-Blue Snowball Microphone, CU_Yell, Timber_Nicholas Judy_TDC](https://freesound.org/people/designerschoice/sounds/819307/),
+used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is cut with ffmpeg from the page's MP3 preview, mixed to mono, trimmed to 2.75 seconds, faded out and peak-normalised.
 
 The shotgun's sounds are cut with ffmpeg from four recordings supplied for this project, used under the
 [Pixabay Content License](https://pixabay.com/service/license-summary/), each mixed to mono:

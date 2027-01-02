@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
 
 namespace ChopChopMeow;
@@ -117,27 +118,41 @@ internal static class Tree3DShape {
     /// <summary>How far a stem reaches up into the trunk it carries down, so no gap shows between them.</summary>
     private const float StemOverlap = .05f;
 
+    /// <summary>The lowest <paramref name="length"/> of a tree's trunk as it lies cut, in its model's size.</summary>
+    internal static Task<TrunkShape> Trunk(int kind, int variant, float length) => TrunkShape.Cut(Trunk(kind, variant), Foot(kind, variant), 0, Start(kind, variant).Height, length);
+
+    /// <summary>Adds a cut trunk in the bark it stood in.</summary>
+    internal static void AddTrunk(Node3D parent, int kind, int variant, TrunkShape shape) {
+        AddStem(parent, kind, variant);
+        ModelKit.Add(parent, shape.Bark, Bark(kind), Vector3.Zero);
+    }
+
+    private static StandardMaterial3D Bark(int kind) => bark[kind] ??= new StandardMaterial3D {
+        AlbedoTexture = GD.Load<Texture2D>(Folder + (kind == Birch ? "birch_bark.svg" : "bark.svg")),
+        CullMode = BaseMaterial3D.CullModeEnum.Front,
+        Roughness = .95f
+    };
+
     public static MeshInstance3D Add(Node3D parent, int kind, int variant, Node3D? canopy = null) {
-        bark[kind] ??= new StandardMaterial3D {
-            AlbedoTexture = GD.Load<Texture2D>(Folder + (kind == Birch ? "birch_bark.svg" : "bark.svg")),
-            CullMode = BaseMaterial3D.CullModeEnum.Front,
-            Roughness = .95f
-        };
         if (foliage[kind] == null) {
             var material = new ShaderMaterial { Shader = Foliage };
             material.SetShaderParameter("albedo_texture", GD.Load<Texture2D>(Folder + (kind == Spruce ? "needles.svg" : "broadleaf.svg")));
             material.SetShaderParameter("albedo", kind == Birch ? new Color("c5d690") : Colors.White);
             foliage[kind] = material;
         }
-        // A tree's trunk whose model starts above the ground is carried down to it by a stem that widens toward its foot.
+        AddStem(parent, kind, variant);
+        ModelKit.Add(parent, Trunk(kind, variant), Bark(kind), Vector3.Zero);
+        return ModelKit.Add(canopy ?? parent, Leaves(kind, variant), foliage[kind]!, Vector3.Zero);
+    }
+
+    /// <summary>A tree's trunk whose model starts above the ground is carried down to it by a stem that widens toward its foot.</summary>
+    private static void AddStem(Node3D parent, int kind, int variant) {
         var (center, radius, height, foot) = Start(kind, variant);
         if (kind != Bush && height > .03f) {
             // The baked trunks are wound inside out and drawn by their back faces; a built cylinder is not.
-            stemBark[kind] ??= new StandardMaterial3D { AlbedoTexture = bark[kind]!.AlbedoTexture, Roughness = .95f };
+            stemBark[kind] ??= new StandardMaterial3D { AlbedoTexture = Bark(kind).AlbedoTexture, Roughness = .95f };
             ModelKit.Post(parent, foot, radius, height + StemOverlap, new Vector3(center.X, 0, center.Y), stemBark[kind]!, 6);
         }
-        ModelKit.Add(parent, Trunk(kind, variant), bark[kind]!, Vector3.Zero);
-        return ModelKit.Add(canopy ?? parent, Leaves(kind, variant), foliage[kind]!, Vector3.Zero);
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Godot;
 
 namespace ChopChopMeow;
@@ -22,7 +23,7 @@ internal static class MangroveShape {
     private static readonly Shape?[] shapes = new Shape?[NatureShape.Variants];
     private static StandardMaterial3D? bark;
     private static ShaderMaterial? foliage;
-    private static StandardMaterial3D Bark => bark ??= new StandardMaterial3D {
+    internal static StandardMaterial3D Bark => bark ??= new StandardMaterial3D {
         AlbedoTexture = GD.Load<Texture2D>(Folder + "bark.svg"),
         AlbedoColor = new Color("dae0d8"),
         Roughness = .95f,
@@ -55,6 +56,9 @@ internal static class MangroveShape {
 
     /// <summary>The foot of the upper trunk where it meets the roots, in the tree model's frame.</summary>
     public static (Vector2 Center, float Radius) Foot => (Vector2.Zero, CutRadius);
+
+    /// <summary>The lowest <paramref name="length"/> of the upper trunk as it lies cut, in the tree model's size.</summary>
+    internal static Task<TrunkShape> Trunk(int variant, float length) => TrunkShape.Cut(For(variant).Trunk, Foot, CutHeight, CutHeight, length);
 
     /// <summary>The wood that comes down with the crown, and the height of the top of its leaves.</summary>
     public static (Vector3[] Wood, float Top) Outline(int variant) => (For(variant).Wood, For(variant).Top);

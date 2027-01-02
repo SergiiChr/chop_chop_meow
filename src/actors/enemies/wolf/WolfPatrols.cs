@@ -146,6 +146,9 @@ public sealed class WolfPatrols(World world) {
             // A wolf by a blow that has just landed holds still for a moment, as it is drawn: its tick is that much shorter.
             float own = dt - world.HitStopLeft(wolf.Pos);
             if (wolf.Target != 0 || wolf.Jump != null || own <= 0) continue;
+            // Only a tree makes a wolf that hunts nobody gallop.
+            if (wolf.Mode is not (WolfMode.Geologist or WolfMode.HuntDeer)) wolf.Galloping = false;
+            if (wolf.Mode != WolfMode.Geologist && world.TreeFalls.Escape.Run(wolf, own)) continue;
             if (wolf.DoorCheck != DoorCheckStage.None) { world.DoorCheck.Tick(wolf, own); continue; }
             if (wolf.Mode == WolfMode.Geologist) {
                 if (wolf.Pinning || WolfSnap.Active(wolf)) continue;
@@ -411,9 +414,10 @@ public sealed class WolfPatrols(World world) {
     /// cabin's door; returns whether it did.
     /// One that finds them out of its sight first turns to them from the way it <paramref name="went"/>, then howls before it goes after them.
     /// It leaves alone each player it ran from, until it has been out of smell range of that one.
-    /// It leaves alone a pinned player with no spot left round them to feed at.
+    /// It leaves alone a pinned player with no spot left round them to feed at, and everyone while a falling tree has it spooked.
     /// </summary>
     internal bool Smell(Wolf wolf, float within, Vector2 went = default) {
+        if (world.TreeFalls.Escape.IsSpooked(wolf)) return false;
         var (s, data) = (world.S, world.Data);
         for (int i = wolf.Shunned.Count - 1; i >= 0; i--)
             if (!InSmell(wolf, wolf.Shunned[i])) wolf.Shunned.RemoveAt(i);
@@ -451,7 +455,7 @@ public sealed class WolfPatrols(World world) {
         world.Play(answer ? "wolf_howl_group" : "wolf_howl", wolf.Pos);
         s.Howled = true;
         foreach (var other in s.Wolves) {
-            if (other.Target != 0 || other.Mode is WolfMode.Home or WolfMode.EatDeer or WolfMode.Geologist || other.Pos.DistanceTo(wolf.Pos) > data.HowlRadius) continue;
+            if (other.Target != 0 || world.TreeFalls.Escape.IsSpooked(other) || other.Mode is WolfMode.Home or WolfMode.EatDeer or WolfMode.Geologist || other.Pos.DistanceTo(wolf.Pos) > data.HowlRadius) continue;
             if (other.Mode == WolfMode.HuntDeer) {
                 if (WolfSnap.InAir(other)) continue;
                 Patrol(other, other.Heading);

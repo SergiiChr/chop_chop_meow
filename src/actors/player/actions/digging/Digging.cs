@@ -20,14 +20,13 @@ public partial class World {
         }
     }
 
-    /// <summary>Leaves the stump of a felled tree, with its fall pointed away from <paramref name="feller"/>.</summary>
-    internal Thing Fell(Thing tree, Vector2 feller) {
+    /// <summary>Takes a felled tree out of the ground and leaves its stump.</summary>
+    internal Thing LeaveStump(Thing tree) {
         LeafSpots.TreeFelled(tree);
         S.Things.Remove(tree);
         var stump = Add(ThingKind.Stump, tree.Pos, StumpWood);
         stump.OfTree = tree.Id;
         stump.TreeStage = tree.TreeStage;
-        stump.FellToward = (tree.Pos - feller).Angle();
         return stump;
     }
 
@@ -36,8 +35,7 @@ public partial class World {
         tree.Progress += GatherYield(ThingKind.Tree);
         Chip(tree, tool);
         if (tree.Progress < Math.Min(tree.Remaining, TreeWood)) return null;
-        var stump = Fell(tree, feller);
-        return FallenTrunk.Leave(this, tree, stump);
+        return TreeFalls.Fell(tree, feller, axe: true);
     }
 
     /// <summary>Whether enough digging has gone into a stump or a bush to bring it out of the ground.</summary>

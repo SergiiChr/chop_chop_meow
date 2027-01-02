@@ -48,7 +48,7 @@ public partial class Net : Node {
     internal const float SnapshotInterval = 1 / 30f, InputInterval = .05f;
     private const int ServerId = 1;
     /// <summary>Raised whenever the messages change, so mismatched builds refuse each other.</summary>
-    private const int Protocol = 134;
+    private const int Protocol = 135;
     /// <summary>Furthest anything glides; anything further jumps.</summary>
     internal const float MaxStep = 3;
     /// <summary>Updates both sides remember, about six seconds' worth; a player that confirmed none of the last this many gets the whole world again.</summary>
@@ -606,7 +606,7 @@ public partial class Net : Node {
     /// A long way from the last report, after a stall on the line, is still where it stands: the glide jumps there.
     /// </summary>
     private bool Stand(PlayerState p, Vector2 at, int warp) {
-        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.TemperatureCollapsed || p.IceFall.HasValue || p.BoarHit.HasValue || p.HeavyCarryId != 0 || World.Workshops.Building(p) || World.Rescue.PatientOf(p) != null) return false;
+        if (warp != p.Warp || !at.IsFinite() || p.BoatId != 0 || p.PierShed != 0 || p.TemperatureCollapsed || p.IceFall.HasValue || p.Shove.HasValue || p.HeavyCarryId != 0 || World.Workshops.Building(p) || World.Rescue.PatientOf(p) != null) return false;
         walks[p.Id] = (at, warp);
         return true;
     }
@@ -925,12 +925,12 @@ public partial class Net : Node {
         foreach (int id in biteTargets)
             if (World.PlayerById(id) is PlayerState target && target != me && goals.Remove(target, out var at))
                 Place(target, at);
-        if (!joining && me.Warp == own.Warp && !me.TemperatureCollapsed && !me.IceFall.HasValue && me.BoatId == 0 && me.PierShed == 0 && !me.BoarHit.HasValue && me.HeavyCarryId == 0 && !World.Workshops.Building(me) && World.Rescue.PatientOf(me) == null) {
+        if (!joining && me.Warp == own.Warp && !me.TemperatureCollapsed && !me.IceFall.HasValue && me.BoatId == 0 && me.PierShed == 0 && !me.Shove.HasValue && me.HeavyCarryId == 0 && !World.Workshops.Building(me) && World.Rescue.PatientOf(me) == null) {
             me.Pos = own.Pos;
             (me.CaveFloor, me.CaveYaw) = below;
         }
         if (!joining) (me.ActiveHotbar, me.InHand, me.GatherTarget, me.LakeIceGatherOrder, me.Selected, me.Sprinting, me.Step, me.Aim, me.AimPitch) = (own.ActiveHotbar, own.InHand, own.GatherTarget, own.LakeIceGatherOrder, own.Selected, own.Sprinting, own.Step, own.Aim, own.AimPitch);
-        if (me.TemperatureCollapsed || me.IceFall.HasValue || me.BoarHit.HasValue) { me.GatherTarget = 0; me.LakeIceGatherOrder = 0; me.Sprinting = false; me.Step = MoveStep.None; }
+        if (me.TemperatureCollapsed || me.IceFall.HasValue || me.Shove.HasValue) { me.GatherTarget = 0; me.LakeIceGatherOrder = 0; me.Sprinting = false; me.Step = MoveStep.None; }
         gone.Clear();
         foreach (var o in goals.Keys) if (o is Worker w ? w != s.GeologistVisit.Geologist && !s.Workers.Contains(w) : o is Wolf wolf ? !s.Wolves.Contains(wolf) : o is BadlandsBoar boar ? !s.Boars.Contains(boar) : o is TradeOrder cart ? !s.Orders.Contains(cart) : o is PlayerState p && !s.Players.Contains(p)) gone.Add(o);
         foreach (var o in gone) goals.Remove(o);
@@ -957,7 +957,7 @@ public partial class Net : Node {
             if (at < 0) { list.Add(WorldUpdates.Read<T>(json)); continue; }
             var old = list[at];
             var from = Position(old);
-            bool recoveringFromBoar = old is PlayerState { BoarHit: not null };
+            bool recoveringFromShove = old is PlayerState { Shove: not null };
             bool wasRoaming = old is BadlandsBoar { Mode: BoarMode.Roaming };
             var (attacking, recovery, tugging, pinning) = old is Wolf before
                 ? (WolfSnap.Active(before), before.Recover, before.Tugging, before.Pinning) : default;
@@ -966,7 +966,7 @@ public partial class Net : Node {
             if (!SetInPlace(old, key, json)) CopyExcept(old, WorldUpdates.Read<T>(json), apart);
             if (!glide || old == except) continue;
             if (old is BadlandsBoar boar && (wasRoaming || boar.Mode is BoarMode.Roaming or BoarMode.Dead)
-                || recoveringFromBoar || old is PlayerState { BoarHit: not null } or PlayerState { IceFall: not null }) {
+                || recoveringFromShove || old is PlayerState { Shove: not null } or PlayerState { IceFall: not null }) {
                 goals.Remove(old);
                 continue;
             }

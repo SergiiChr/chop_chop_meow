@@ -292,7 +292,7 @@ internal static class ShotgunChecks {
         }
 
         foreach (var wound in Enum.GetValues<Wound>())
-            Require(wounds.Contains(wound) == (wound is not (Wound.None or Wound.BothHands)), $"60 close kills should leave every wound and never none; {wound} came up {wounds.Count(w => w == wound)} times");
+            Require(wounds.Contains(wound) == (wound is not (Wound.None or Wound.BothHands or Wound.Crushed)), $"60 close kills should leave every wound and never none; {wound} came up {wounds.Count(w => w == wound)} times");
         int limbs = wounds.Count(wound => wound.TakesLimb());
         Require(limbs is > 30 and < 54, $"most close kills should take a limb off, and {limbs} of 60 did");
     }

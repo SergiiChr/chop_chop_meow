@@ -16,6 +16,8 @@ public sealed class Carts(World world) {
     internal static readonly Vector2 Stand = Vector2.One;
     /// <summary>Metres from a spot within which a cart is at it, and from its trading post within which it counts as home when it can get no closer.</summary>
     private const float There = .6f, HomeEnough = 2.5f;
+    /// <summary>More cells than any order fills, for a box taking a whole load.</summary>
+    private const int BoxSlots = 1000;
     internal const string NoWay = "A cart cannot get through. Clear a way between the trading post and the ferry.";
 
     /// <summary>Where an order's cart sets out from and comes home to.</summary>
@@ -23,6 +25,12 @@ public sealed class Carts(World world) {
 
     internal void Tick(TradeOrder order, float dt) {
         order.Elapsed += dt;
+        if (order.Shove is { } fall) {
+            float age = fall.Age + dt;
+            order.Shove = age < fall.Duration ? fall with { Age = age } : null;
+            return;
+        }
+        if (world.TreeFalls.Escape.Run(order, dt)) return;
         switch (order.Passage) {
             case Passage.None when order.Back:
                 if (Roll(order, Home(order), dt, HomeEnough)) world.Arrive(order);
@@ -50,6 +58,33 @@ public sealed class Carts(World world) {
         if (stuck && !order.Stuck) world.Say(NoWay);
         order.Stuck = stuck;
         return false;
+    }
+
+    /// <summary>
+    /// A falling tree kills the courier and ends their order. What was on the cart waits in a box beside them:
+    /// the crates on the way to Town, what was bought on the way back, or the coins.
+    /// </summary>
+    internal void Crush(TradeOrder order, Vector2 way) => Die(order, way, Wound.Crushed);
+
+    /// <summary>A falling crown takes a share of a courier's full health and knocks them down beside their cart, which waits for them.</summary>
+    internal void HurtByCrown(TradeOrder order, Vector2 away, float share) {
+        order.Health -= Worker.FullHealth * share;
+        if (order.Health <= 0) Die(order, away, Wound.None);
+        else order.Shove ??= new(order.Pos.X, order.Pos.Y, away.Angle(), 0, Left: (order.Id & 1) == 0, Knockdown: true);
+    }
+
+    private void Die(TradeOrder order, Vector2 way, Wound wound) {
+        var box = world.Add(ThingKind.Grave, world.TreeFalls.BoxSpot(order.Pos, way));
+        world.CombatCorpses.Leave(order, way, wound);
+        world.S.Orders.Remove(order);
+        if (!order.Buying && !order.Back && order.Cargo is Inventory crates) box.Inventory = crates;
+        else {
+            box.Inventory.Slots = BoxSlots;
+            if (order.Buying && order.Back) world.UnloadPurchase(order, box.Inventory, box.Pos);
+            else box.Inventory.Add(Inventory.Coins, (int)order.Value);
+        }
+        box.Inventory.Slots = box.Inventory.UsedSlots + 1;
+        world.SayToAll("A falling tree killed a courier. What was on the cart is in a box beside them.");
     }
 
     /// <summary>About how many seconds until an order's cart is home.</summary>

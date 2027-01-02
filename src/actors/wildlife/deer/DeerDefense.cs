@@ -25,7 +25,7 @@ internal sealed class DeerDefense(World world) {
     internal string Inspect(ValleyDeer deer) => Aggression(deer) == DeerAggression.High ? "Aggression: High · Another deer is nearby."
         : "Aggression: Low · Alone.";
 
-    internal void Strike(ValleyDeer deer, float damage, Vector2 from, bool byWolf) {
+    internal void Strike(ValleyDeer deer, float damage, Vector2 from, bool byWolf, bool topples = false) {
         if (deer.Activity == DeerActivity.Downed) return;
         float before = deer.Health;
         deer.Health = Math.Max(0, before - damage);
@@ -35,7 +35,9 @@ internal sealed class DeerDefense(World world) {
             Start(deer, DeerActivity.Downed, FallSeconds);
             deer.DownedByWolf = byWolf;
             if (!byWolf) world.Say("The deer falls.");
-        } else if (deer.Activity != DeerActivity.Impaling) {
+        } else if (topples && deer.Activity is not (DeerActivity.Impaling or DeerActivity.Toppled)) {
+            Start(deer, DeerActivity.Toppled, Shove.KnockdownSeconds);
+        } else if (deer.Activity is not (DeerActivity.Impaling or DeerActivity.Toppled)) {
             deer.Heading = (deer.Pos - from).Angle();
             Start(deer, DeerActivity.Fleeing, FleeSeconds);
         }
@@ -44,6 +46,19 @@ internal sealed class DeerDefense(World world) {
     /// <summary>True while the deer is reacting to danger, leaving its habitat walk to resume after it gets clear.</summary>
     internal bool Tick(ValleyDeer deer, float dt) {
         float now = world.Time;
+        if (deer.Activity is not (DeerActivity.Downed or DeerActivity.Toppled or DeerActivity.Impaling)) {
+            var (at, heading) = (deer.Pos, deer.Heading);
+            bool was = world.TreeFalls.Escape.IsSpooked(deer);
+            // A ledge slows it as on any other walk.
+            float pace = Mathf.Lerp(1, .2f, DeerHabitat.LedgeBlend(deer.Pos));
+            if (world.TreeFalls.Escape.Run(deer, deer.Id, ref at, ref heading, deer.Activity == DeerActivity.Fleeing ? FleePace : 0, TreeEscape.ValleyDeerRun, dt * pace)) {
+                Start(deer, DeerActivity.Fleeing, FleeSeconds);
+                deer.Distance += at.DistanceTo(deer.Pos);
+                (deer.Pos, deer.Heading) = (at, heading);
+                return true;
+            }
+            if (was) deer.Until = now;
+        }
         var facing = Vector2.FromAngle(deer.Heading);
         switch (deer.Activity) {
             case DeerActivity.Downed:
@@ -67,6 +82,7 @@ internal sealed class DeerDefense(World world) {
             case DeerActivity.Impaling:
                 if (now >= deer.Until) Start(deer, DeerActivity.Recovering, RecoverSeconds);
                 return true;
+            case DeerActivity.Toppled:
             case DeerActivity.Recovering:
                 if (now >= deer.Until) Start(deer, DeerActivity.Fleeing, FleeSeconds);
                 return true;

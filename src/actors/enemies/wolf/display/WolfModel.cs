@@ -707,6 +707,17 @@ public sealed class WolfModel {
         Apply(body);
     }
 
+    /// <summary>Rolls a wolf that <see cref="Fall"/> laid on its side back onto its paws as <paramref name="progress"/> runs 0 to 1.</summary>
+    public void GetUp(float progress, float time) {
+        Fall(1);
+        var body = Blended(shown, Standing(time, false), Mathf.SmoothStep(0, 1, progress));
+        float lowest = float.MaxValue;
+        for (int leg = 0; leg < 4; leg++) lowest = Math.Min(lowest, Lowest(PawFrame(body, leg)));
+        if (lowest < 0) body = body with { Lift = body.Lift - lowest };
+        shown = body;
+        Apply(body);
+    }
+
     /// <summary>The pose a killed wolf's model showed, which its carcass's fall starts from.</summary>
     private WolfPose? fallFrom;
     /// <summary>Starts this carcass's fall from the pose <paramref name="dying"/>, the wolf's model as it was killed, shows.</summary>

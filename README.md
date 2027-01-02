@@ -116,6 +116,7 @@ Play accepts Godot arguments after `--`:
 | `--animation-review --animation-clip "player run"` | Show one clip close up, moving over marked ground at its speed in the world, with the camera following; a felling clip such as `"player steel axe"` plays against a trunk |
 | `--animation-review --animation-clip "wolf leap"` | Show one wolf clip close up; the leap, hit, feed, snap and brace play against a player |
 | `--showcase --sawing-station crew` | Follow two workers as they deliver a Log and use the joint saw. Use `manual` for an empty station and a grounded Log, or `place` to place the plan yourself. Add `--panel` to open the station page after it is built. |
+| `--showcase --falling-tree people` | Fell a tall tree on a worker and a courier, with another worker under its branches. Use `player`, `branches` (the geologist, a courier, a wolf and a deer under the branches only), `small` (a rat, an owl and a firebug under them), `badlands` (a Badlands animal under them, `--badlands-animal 2` for a boar), `animals` (a wolf, a deer, a rat and an owl), `cabin` (a tree that rolls off a cabin) or `timber` (workers running from the yell). Add `--clear-trunk` to take the trunk away afterwards, `--tree-species 1` or `2` for another kind of tree, `--tree-stage 5` for a young one, and `--yell` to let everyone but the player run from it; takes `--zoom`, `--camera-turn` and `--camera-pitch` |
 | `--showcase --heavy-carry` | Show two workers carrying a Log. Add `--steel-beam`, `--carry-as-player`, or `--carry-grounded` to change the load, take one end, or start with the load on the ground |
 | `--animation-review --animation-clip "worker bucket roof"` | Follow a worker carrying a bucket up the ladder to pour and back down, with `"worker bottle roof"` for a bottle and `"player barrel"` or `"worker barrel"` for carrying a barrel |
 | `--animation-pitch 4` | Tilt the review camera down by this many degrees, low for a side view; the game's 30 otherwise |
@@ -1258,6 +1259,19 @@ In a haul group, every carry for a chest or crate ranks with an input short of a
 ### Felling trees
 
 Felling a tree with an axe leaves its fallen trunk and stump. Hold the right mouse button on the fallen trunk to cut it into Logs. An adult tree normally gives two Logs, and smaller trees can give one.
+The trunk can be cut once the tree has come to rest.
+
+**A falling tree kills.** It falls away from whoever lands the last stroke, and until it lies still:
+
+- the trunk of an adult tree at least 4 metres tall crushes anyone under it: players, workers, couriers, the geologist, wolves, deer, boars, rats, owls and firebugs. The body lies flat in its blood under the trunk.
+- its branches knock any of them down and take about 15% of full health, which kills whoever has less than that left. An owl is knocked out of the air. They all get up again after a moment.
+- a tree that meets a building rolls off and lands beside it. The building and anyone inside are unharmed, but anyone beside it is not.
+
+The trunk of a younger or smaller tree crushes nobody. It hurts like the branches do. A mangrove falls from above its roots, so only the part that falls counts. A sprout planted the same day hurts nobody.
+
+Whoever lands the last stroke yells “Timber!”, and workers, who drop a shared load, couriers with their cart and the geologist run out of the way and wait for the tree to land. Animals in the way are spooked and keep running. Players have to run themselves. A wolf with its teeth in somebody stays. A tree brought down by an explosive gives no warning.
+A killed courier's order ends. The goods or coins on the cart stay in a recovery box beside the body, and the next order has a new courier.
+
 The final cut needs enough clear, dry ground for both carriers at each Log. If the ground is blocked, the trunk keeps its cuts and its Wood until there is room.
 One person can hold the same button on a grounded Log with an axe to split it into Wood on the spot. The chopped pieces go into the backpack and fuel campfires or go into the usual Wood recipes. A woodcutter fells trees, cuts their fallen trunks and splits the Logs, hauling the Wood as their hands fill.
 The finishing axe strike breaks the Log into short pieces that scatter across the ground.
@@ -2424,6 +2438,7 @@ Sound effects follow the same actions:
 - hammer blows at the anvil and weapon station land with a short steel clack;
 - a bench crushing rocks rings like a pickaxe on stone in place of its knock;
 - a felled tree cracks as it breaks, a tall one tearing at length, and crashes as it reaches the ground;
+- whoever fells a tree yells “Timber!” as it starts to go;
 - a rake rustles the leaves as its teeth pull them along the ground.
 - a shovel crunches into the soil and throws it aside, and a stump or bush comes out with a heave of earth;
 - picking plants by hand and packing crates rustle, butchering tears, and a mortar grinds;
@@ -2468,6 +2483,9 @@ Sound credits:
 - locontrario23 for [Very angry dog](https://freesound.org/people/locontrario23/sounds/395921/)
 - xpoki for [six_as_growl_female.wav](https://freesound.org/people/xpoki/sounds/432751/)
   ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the wolf's snarl before a bite
+- designerschoice for
+  [TOONVox-Blue Snowball Microphone, CU_Yell, Timber_Nicholas Judy_TDC](https://freesound.org/people/designerschoice/sounds/819307/)
+  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), the “Timber!” yell, trimmed and levelled
 - kokoreli777, thellywellyn, melbeebelbee, soundreality and freesound_community on
   [Pixabay](https://pixabay.com/sound-effects/), for the grass and gravel footsteps, the digging, the stomach growl,
   the shotgun and the intro film's train and office recordings

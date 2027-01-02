@@ -252,9 +252,10 @@ Simulation and data:
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
+| `src/falling_trees/TreeFalls.cs`, `src/falling_trees/TreeEscape.cs`, `src/falling_trees/model/FallingTree.cs`, `src/falling_trees/model/FallingBody.cs`, `src/falling_trees/model/TreeFall.cs`, `src/falling_trees/model/CrushedAnimal.cs`, `src/falling_trees/model/StruckAnimal.cs`, `src/falling_trees/model/Spook.cs` | Felled trees on their way down: how each one falls or rolls off a building, what its trunk and branches strike, and who runs from it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
 | `src/resources/wood/model/HandheldSaw.cs`, `src/resources/wood/display/HandheldSawShape.cs`, `src/resources/wood/display/SawStroke.cs` | Sawing a grounded Log from one end, and the saw, grip and stroke the player shows |
-| `src/resources/wood/display/FallenTrunkProp.cs` | The fallen trunk's tapered bark, branch stubs and axe contact |
+| `src/resources/wood/display/TrunkShape.cs`, `src/resources/wood/display/FallenTrunkProp.cs` | The trunk cut out of a felled tree's own model with its branches broken short, how it comes down with the tree and sinks to the ground, and where the axe meets it |
 | `src/resources/wood/model/LogSplit.cs`, `src/resources/wood/display/LogSplitMotion.cs` | Which cutter finished a Log, and how the axe strike scatters its pieces |
 | `src/resources/Loose.cs` | Loose stones, sticks and the chips a pickaxe knocks off rock |
 | `src/actors/player/actions/digging/Digging.cs` | Stumps and bushes: what a felled tree leaves, the valley's bushes, digging either up and building over them |
@@ -394,7 +395,7 @@ UI and input:
 | `src/actors/enemies/wolf/WolfBodies.cs` | How wolves at a player keep their distance: closing in only to biting reach, and stepping aside from another wolf's body |
 | `src/actors/enemies/wolf/WolfTurns.cs` | How a wolf's body turns, as it is drawn: a calm one turning round where it stands, about its hips, before it walks off |
 | `src/actors/player/model/Knockdown.cs` | Where a player knocked or tugged off their feet is as they go over onto their back: tip, hips and throat |
-| `src/actors/player/model/BoarHit.cs` | The push and recovery a boar charge leaves on the player |
+| `src/actors/combat/model/Shove.cs` | The push and recovery a boar charge or a falling tree's branches leave on a player, worker, courier or the geologist |
 | `src/buildings/sleep/cabins/model/CabinTreads.cs` | How high a cabin's step and floor stand at a spot |
 | `src/buildings/sleep/cabins/model/CabinRoof.cs`, `src/buildings/sleep/cabins/model/CabinLadder.cs` | The plane of a cabin's roof, and its ladder with the way a worker hauling water goes up it and across the roof |
 | `src/actors/enemies/wolf/model/DoorCheckPath.cs` | Where a wolf checking a cabin's door stands at each moment of it |
@@ -497,7 +498,8 @@ Rendering and sound:
 | --- | --- |
 | `src/world/display/WorldView.cs` | The 3D scene, orthographic camera, picking, lighting and world animation |
 | `src/world/seasons/display/SeasonLandscape.cs` | The season's colours, wildflowers, tree canopies and snow |
-| `src/props/display/TreeFall.cs`, `src/props/display/Thrown.cs` | A felled tree going over about its trunk's foot, and a dug out stump or bush or a chip thrown through the air |
+| `src/falling_trees/display/CrushedBody.cs`, `src/falling_trees/display/CrushedAnimalsView.cs`, `src/falling_trees/display/KnockedOver.cs` | A body pressed flat under a trunk with its blood spreading, the small animals a tree killed, and an animal thrown onto its side and getting up |
+| `src/props/display/Thrown.cs` | A dug out stump or bush or a chip thrown through the air |
 | `src/actors/combat/display/CombatReactions.cs`, `src/actors/combat/display/HumanCorpseProp.cs` | Keyed hit recoil and the fall from the last visible living pose |
 | `src/actors/combat/display/LocalCombatWindup.cs` | The attacker’s provisional pose while the server confirms the swing |
 | `src/world/display/WorldScene.cs` | Ground dressing, particles and the animation review |
@@ -552,7 +554,7 @@ Rendering and sound:
 | `src/actors/display/ArmReach.cs` | Putting a hand on a point: the arm's joint angles for it, and a pose with the arm moved there |
 | `src/actors/display/StrikePoints.cs` | Where a blow lands its tool on what is worked: a trunk's side, a rock, a mine's rock face, a work top or a stump's foot |
 | `src/actors/player/display/FallBackView.cs` | A player knocked or tugged off their feet falling onto their back, and their hands at the wolf |
-| `src/actors/player/display/BoarHitView.cs` | The swept boot, stumble, fall and get-up after a boar charge |
+| `src/actors/combat/display/ShoveView.cs` | The swept boot, stumble, fall and get-up after a boar charge or a falling tree's branches |
 | `src/buildings/sleep/cabins/display/DoorwayView.cs`, `src/buildings/sleep/cabins/model/DoorShown.cs` | Players at cabin doors: stepping in and out, following, knocking, standing aside and squeezing past with a palm on the frame |
 | `src/buildings/sleep/cabins/display/CabinModel.cs`, `src/buildings/sleep/cabins/display/CabinShape.cs`, `src/buildings/sleep/cabins/display/HutProp.cs` | Builds the cabin's model, its wall shell, roof and interior, and the cabin as drawn: its door, window and lamp |
 | `src/buildings/sleep/cabins/display/CabinWaterModel.cs` | Exterior ladder, roof walk points and the mounted barrel's feet and fill opening |
@@ -1270,11 +1272,42 @@ A change that did not happen in front of the player is not played when they see 
 A thing that leaves the world in front of the player may play its way out (`WorldView.Departs`): its model is kept until `WorldView.Depart` is done with it.
 A rock or ore deposit mined of its last piece in front of the player breaks into chips with a puff of dust and crumbles away in a fifth of a second (`Prop.Crumbled`), though the depleted thing stays in the world.
 A station's or campfire's fire burns fully while it has work or fuel and through the tick between one batch and the next, and dies down over half a second once they run out (`HearthProp.Burning`).
-A felled tree topples and fades over the stump that took its place, and a stump or bush dug out is thrown up, tumbles and shrinks away; one a building now stands over (`World.Clears`), or a gravel path tile lies on (`GravelPaths.Laid`), just goes.
+A felled tree topples over the stump that took its place, and its crown fades off the trunk it leaves, and a stump or bush dug out is thrown up, tumbles and shrinks away; one a building now stands over (`World.Clears`), or a gravel path tile lies on (`GravelPaths.Laid`), just goes.
 A tree falls away from whoever landed the last blow, player or worker, the way its stump records (`Thing.FellToward`), so it falls the same way on every machine.
 It turns about the foot of its trunk on the side it falls to, as a stiff pole hinged at its foot does (`TreeFall`): slowly at first, then faster, a taller tree taking longer and landing faster.
 It starts upright at the speed a 5° lean would give it, and comes to rest where its trunk or a branch first touches the ground, between about 45° over and lying flat; its leaf cards bear no weight and lie flat on the ground where they reach it.
 The shake of the last blow carries on as it goes over.
+The trunk that stays is cut out of the tree's own model (`TrunkShape`), as thick and as crooked as it stood, with its twigs left off and its branches broken short.
+It is cut in the background while the tree falls, rides down inside the tree, and sinks from where the tree came to rest to where it lies as the crown fades (`FallenTrunkProp.Sink`).
+The sinking is only drawn: for the game the trunk lies there from the moment the tree lands.
+The server works out the same fall (`TreeFalls`, `FallingBody`) and the view draws it from the same record (`FallingTree`), which is saved, so a tree half way down on loading finishes its fall.
+
+Until the tree lies still, what its moving wood touches is struck once:
+
+- The trunk of an adult tree at least 4 metres long (`FallingBody.Crushes`) crushes what it lands on to death. The body is pressed flat across the trunk (`CrushedBody`) and its blood spreads for 8 seconds.
+- The branches take 15% of full health (`TreeFalls.CrownDamage`) and knock everyone down for `Shove.KnockdownSeconds`, whoever or whatever they are.
+  Only someone already held, such as a player pinned by a wolf or that wolf, is hurt without falling.
+  The geologist then walks back to the tent and joins the next round (`GeologicalSurveys.LeaveRound`). A courier's cart waits for them (`TradeOrder.Shove`).
+  Wolves (`Wolf.Toppled`), valley deer and boars keep their own health. Rats, owls, firebugs and Badlands deer have none, so what the branches did to them is kept in `SaveState.StruckAnimals` for as long as they live.
+  A Badlands deer follows the clock, and stays behind on its route by the time it lay down or ran (`StruckAnimal.Clock`).
+- The trunk of a younger or smaller tree does what branches do. A sprout planted the same day has no height (`FallingBody.Falls`) and does nothing.
+- A trunk at rest is harmless. It cannot be cut before then, so a woodcutter waits.
+
+A building in the way holds the tree up at the angle its wood meets it. The tree then swings aside to the clearer side in `TreeFall.RollSeconds`, turning about its own length, and drops beside it. People inside are safe and the building is not damaged.
+
+A tree felled with an axe is warned of (`FallingTree.Warned`): `timber` sounds at the feller, and after about half a second everyone in its way but the players runs sideways out of it (`TreeEscape`). People wait there until it lands. Animals are spooked and run on for `TreeEscape.SpookedSeconds` after they are clear of it. Explosives warn nobody.
+A spooked animal sets off the way it faces, turns in a curve as it gathers speed, looks ahead for open ground, and slows down before it goes back to what it does (`Spook`).
+Each kind has its own top pace and speed of turning (`AnimalRun`).
+
+- Workers leave their load. They and couriers, who keep hold of their cart, go at twice their usual pace (`TreeEscape.Hurry`).
+- The geologist runs as from a wolf, then walks back to the tent and joins the next round.
+- Wolves give up a hunt, a meal or a cabin's door for it and patrol on from where they end up. One in the air, pinning or tugging somebody, or already through the door stays.
+- Valley deer and rats run on. Owls give up their hunt and climb away, and firebugs fly off.
+- Boars leave what they were doing (`BoarMode.Fleeing`) and return to their route afterwards, as after a charge: they turn on the spot, walk back and turn the way the route goes (`TreeEscape.WalkHome`). They and Badlands deer run only where they can walk straight back.
+- Badlands deer follow the clock, so one that runs is kept beside its route (`StruckAnimal.Aside`), walks back to where it left it and goes on from there, that much later.
+
+The order of a courier a tree kills ends (`Carts.Crush`, `Carts.HurtByCrown`). What the cart carried waits in a recovery box: crates on their way to sell, the coins of a purchase not yet made, or what was being brought home.
+An order saved before couriers could be crushed has no crates on record, so its box holds their price in coins.
 A dug out stump or bush is thrown straight up and comes back down in `Thrown.DugOutSeconds` under gravity, tumbling steadily over about its middle (`Thrown.DugOut`), and no part of it goes lower than it stood as it came out.
 A chip knocked off rock flies in an arc under gravity, spinning steadily round its middle, lands where it lies and skids and turns to a stop over `WorldModels.ChipSettle`.
 While it is dug at, a stump or bush leans further over with `Thing.Progress` (`DugProp`).
@@ -1691,7 +1724,7 @@ Leaf spots show a second slot for acorns, and the lake shows a water droplet in 
 - Loose stones and sticks (`loose_stone`, `stick`) sit on the baked scenery spots `Scenery.Loose` picks; `World.ScatterLoose` lays them when a world is made, and the view dresses the remaining spots with plants. Each gives 1 stone or 1 wood and does not come back.
 - `World.Chip` drops a loose piece within `GatherRules.ChipReach` of the target on `GatherRules.ChipChance` of
   successful player or worker hits. A pickaxe chips rock and ore. An axe drops an acorn from a tree.
-- A felled tree is taken out of the world and its stump (`stump`, `World.StumpWood`) put in its place by `World.Fell`, as a thing of its own with a new id that keeps the tree's id in `Thing.OfTree`. A tree felled with an axe also leaves a fallen trunk beyond the stump with the same tree id.
+- A felled tree is taken out of the world and its stump (`stump`, `World.StumpWood`) put in its place by `World.LeaveStump`, as a thing of its own with a new id that keeps the tree's id in `Thing.OfTree`. A tree felled with an axe also leaves a fallen trunk beyond the stump with the same tree id.
 - Plain bushes (`bush`, `World.BushLeaves`) grow on the scenery spots `Scenery.Bush` picks (`World.GrowBushes`), away from the clearing and the mountain feet.
 - A stump or a bush is dug up whole (`GatherShape.Dug`, `Thing.IsDug`): digging adds to `Thing.Progress` at the shovel's speed until `GatherRules.DigSeconds`, then `World.Unearth` moves all it holds to the digger and removes it with a `dig_up` sound. The player's backpack must have room for all of it (`World.GatherBlock`), and a worker's hands are sized for it.
 - Stumps and bushes never block building (`World.BuiltOver`): a new building, yard or crate clears away those on the ground it keeps clear of other resources (`World.ClearGround`).
@@ -3221,12 +3254,14 @@ Sounds come from three places:
 - `Net.Do` gives a player's inventory moves and spending a sound by item kind, sent to that player, when the action made none of its own.
 
 A tree felled in sight takes about 1.7 seconds to come to rest when it is among the shortest and 2.5 when among the tallest, depending on the way it falls, its top landing at 6 to 13 metres a second (`TreeFall`).
-It is heard twice, each sound started by the animation so both land on their moment whatever the tree's height:
+It is heard twice after the yell, each sound started by the animation so both land on their moment whatever the tree's height:
 
 - As it starts to go: `tree_crack`, about a second of cracking or less, or for the tallest three in ten `tree_bend`, 1.8 seconds of wood tearing that lasts about as long as their fall.
 - As the trunk reaches the ground: `tree_crash`, the boom and the crown settling.
 
-Both play lower and slower the taller the tree, from a tenth above their recorded pitch to a tenth below (`Sounds.Play`'s `pitch`).
+A tree that meets a building thuds on it first.
+
+The crack and the crash play lower and slower the taller the tree, from a tenth above their recorded pitch to a tenth below (`Sounds.Play`'s `pitch`).
 
 ### Music
 
@@ -3337,7 +3372,7 @@ A nearby player on a clear stretch of dry ground draws it away from roaming, for
 It turns toward the player, braces, then charges along that line. Its tusks hurt a player they reach, and it pauses before moving again.
 A surviving player stumbles for two-thirds of a second, or falls and gets back up over 1.5 seconds if the hit leaves them
 below half normal health. The host moves them along the charge on dry ground and holds their controls until recovery.
-`BoarHit` carries the struck side, push and recovery into saves and player updates so each window can draw the same steps and fall.
+`Shove` carries the struck side, push and recovery into saves and player updates so each window can draw the same steps and fall.
 Pellets hit the same parts of the boar the aim dot picks. A hit makes it reel, and a fatal hit leaves it where it fell.
 The host saves the location, health and current action of each boar that leaves its route, and sends them when a player is on the Badlands surface.
 The raid's plot and crop spot travel with the boar. The damaged stage and the hoofprints' crop spot, time and direction travel with the farm plot, even when no player is in the Badlands.

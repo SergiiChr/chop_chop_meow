@@ -84,13 +84,13 @@ public sealed class RatBurrows(World world) {
         bool morningReturn = !night && world.DayPhase * world.Data.DaySeconds < TravelLimitSeconds;
         for (int i = s.RatBurrows.Count - 1; i >= 0; i--) {
             var home = s.RatBurrows[i];
-            if (home.Rat is not { AboveGround: true } rat) continue;
+            if (home.Rat is not { AboveGround: true } rat || world.TreeFalls.Downed(StruckAnimalKind.Rat, home.Id) != null) continue;
             if (night || morningReturn && rat.Fed && DryGround(home.Pos)) Roam(home, rat, step);
             else Empty(home, world.Time);
         }
     }
 
-    private static void Empty(RatBurrow home, float at) { home.Rat = null; home.EmptiedAt = at; }
+    internal static void Empty(RatBurrow home, float at) { home.Rat = null; home.EmptiedAt = at; }
 
     private void Spread(RatBurrow home, int night) {
         var random = new Random(unchecked(Seed * night + home.Id));
@@ -122,6 +122,13 @@ public sealed class RatBurrows(World world) {
     }
 
     private void Roam(RatBurrow home, Rat rat, float dt) {
+        var (at, heading) = (rat.Pos, rat.Heading);
+        if (world.TreeFalls.Escape.Run(rat, home.Id, ref at, ref heading, 0, TreeEscape.RatRun, dt)) {
+            // A meal it has started counts as eaten, so it goes home with it afterwards.
+            if (rat.Activity == RatActivity.Eating) rat.Activity = RatActivity.Returning;
+            (rat.Pos, rat.Heading) = (at, heading);
+            return;
+        }
         if (rat.Activity == RatActivity.Eating) {
             if (world.Time < rat.EatUntil) return;
             rat.Activity = RatActivity.Returning;
@@ -164,7 +171,7 @@ public sealed class RatBurrows(World world) {
         Move(rat, home.Pos + Vector2.Right.Rotated(angle) * (6 + 12 * Thing.Variation(home.Id, wander + 1)), dt, (home.Id & 1) == 0);
     }
 
-    private bool DryGround(Vector2 p) => !BadlandsTerrain.Contains(p) && World.Open(p) && world.CanStandDry(p);
+    internal bool DryGround(Vector2 p) => !BadlandsTerrain.Contains(p) && World.Open(p) && world.CanStandDry(p);
 
     private void Move(Rat rat, Vector2 to, float dt, bool leftFirst) {
         var step = rat.Pos.MoveToward(to, Speed * dt) - rat.Pos;

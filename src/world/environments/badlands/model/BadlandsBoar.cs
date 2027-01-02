@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-public enum BoarMode { Roaming, SeekingAcorns, Foraging, Bracing, Charging, Recovering, Reeling, Returning, Dead, SeekingCrop, Rooting }
+public enum BoarMode { Roaming, SeekingAcorns, Foraging, Bracing, Charging, Recovering, Reeling, Returning, Dead, SeekingCrop, Rooting, Toppled, Fleeing }
 
 /// <summary>A Badlands boar's health and its place on or away from its roaming route.</summary>
 public sealed class BadlandsBoar {
@@ -23,12 +23,14 @@ public sealed class BadlandsBoar {
     /// <summary>The chosen crop spot within the target farm, or null for the centre.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int? FarmSpot { get; set; }
     public float NextForageAt { get; set; }
+    /// <summary>Whether a falling tree flattened it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Crushed { get; set; }
 
     [JsonIgnore] public Vector2 Pos { get => new(X, Y); set { X = value.X; Y = value.Y; } }
     [JsonIgnore] internal Vector2 Heading => Vector2.FromAngle(Facing);
 
     internal bool Valid() => BadlandsWildlife.IsBoar(Id) && Enum.IsDefined(Mode)
-        && float.IsFinite(Health) && Health is >= 0 and <= BadlandsBoars.FullHealth && (Health == 0) == (Mode == BoarMode.Dead)
+        && float.IsFinite(Health) && Health is >= 0 and <= BadlandsBoars.FullHealth && (Health == 0) == (Mode == BoarMode.Dead) && (!Crushed || Health == 0)
         && Pos.IsFinite() && BadlandsTerrain.Contains(Pos) && float.IsFinite(Facing)
         && float.IsFinite(Walked) && Walked >= 0 && double.IsFinite(RouteDistance) && RouteDistance >= 0
         && float.IsFinite(RoamSince) && RoamSince >= 0 && float.IsFinite(EndsAt) && EndsAt >= 0

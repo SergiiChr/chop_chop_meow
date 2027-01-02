@@ -71,7 +71,7 @@ public sealed class WolfHunt(World world) {
             // One on a player it pinned or on a body it eats keeps its hold and reels where it stands.
             float into = World.StaggerSeconds - wolf.Stagger;
             float hop = Math.Clamp(into + dt, 0, World.KnockBackSeconds) - Math.Clamp(into, 0, World.KnockBackSeconds);
-            if (hop > 0 && !wolf.Pinning && !wolf.Feeding) wolf.Pos = world.Slide(wolf.Pos, -Vector2.FromAngle(wolf.Heading) * (World.KnockBackDistance * hop / World.KnockBackSeconds));
+            if (hop > 0 && !wolf.Toppled && !wolf.Pinning && !wolf.Feeding) wolf.Pos = world.Slide(wolf.Pos, -Vector2.FromAngle(wolf.Heading) * (World.KnockBackDistance * hop / World.KnockBackSeconds));
             wolf.Stagger = Math.Max(0, wolf.Stagger - dt); wolf.Galloping = false;
             if (wolf.Stagger == 0 && wolf.Threaten > 0) {
                 wolf.Growled = wolf.Sprinted = true;
@@ -230,6 +230,7 @@ public sealed class WolfHunt(World world) {
         }
         if (RecoverFromHit(wolf, dt)) return;
         if (world.DoorCheck.WalkOut(wolf, dt)) return;
+        if (world.TreeFalls.Escape.Run(wolf, dt)) return;
         if (wolf.HowlIn > 0) {
             wolf.HowlIn = Math.Max(0, wolf.HowlIn - dt);
             if (wolf.HowlIn == 0) world.WolfPatrols.Howl(wolf);
@@ -363,6 +364,7 @@ public sealed class WolfHunt(World world) {
             world.Say("You are pinned and can't move.");
         } else {
             world.GeologicalSurveys.NextMaulingImpact = 0;
+            world.GeologicalSurveys.Visit.Geologist!.Shove = null;
             world.GeologicalSurveys.SetEscape(new GeologistEscape(false, toward.Angle()));
         }
         wolf.PinFrom = wolf.Pos;
@@ -409,7 +411,7 @@ public sealed class WolfHunt(World world) {
     internal Vector2 AwayFromPlayer(Wolf wolf) => AwayFrom(wolf, world.Player);
 
     /// <summary>Gives a wolf room to back off even when standing right on its prey.</summary>
-    private static Vector2 AwayFrom(Wolf wolf, Vector2 prey) => wolf.Pos == prey ? Vector2.Right : (wolf.Pos - prey).Normalized();
+    internal static Vector2 AwayFrom(Wolf wolf, Vector2 prey) => wolf.Pos == prey ? Vector2.Right : (wolf.Pos - prey).Normalized();
     private static bool AnyLeaping(List<Wolf> wolves) {
         foreach (var w in wolves) if (w.Leap > 0) return true;
         return false;

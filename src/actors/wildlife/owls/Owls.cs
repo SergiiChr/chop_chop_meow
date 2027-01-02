@@ -8,7 +8,7 @@ public sealed class Owls(World world) {
     internal const float ForestRadius = 14;
     internal const int ForestTrees = 8;
     private const float LaunchClearance = 4, Spacing = 23, HuntSpeed = 8, ClimbSpeed = 5;
-    private const float ScanSeconds = .65f, ContactHeight = .3f, LeaveHeight = 11;
+    private const float ScanSeconds = .65f, ContactHeight = .3f, LeaveHeight = 11, DropSpeed = 5, LyingHeight = .12f;
 
     public ListView<Owl> Flights => new(world.S.Owls);
 
@@ -16,6 +16,13 @@ public sealed class Owls(World world) {
         var flights = world.S.Owls;
         for (int i = flights.Count - 1; i >= 0; i--) {
             var owl = flights[i];
+            if (world.TreeFalls.Downed(StruckAnimalKind.Owl, owl.Id) != null) { Drop(owl, dt); continue; }
+            var (at, heading) = (owl.Pos, owl.Heading);
+            if (world.TreeFalls.Escape.Run(owl, owl.Id, ref at, ref heading, 0, TreeEscape.OwlRun, dt)) {
+                // It climbs away as it does from any hunt, the way it turns to.
+                owl.TargetBurrow = 0;
+                owl.Heading = heading;
+            }
             if (owl.Hunting) {
                 if (world.Night && Prey(owl) is Rat prey) { Hunt(owl, prey, dt); continue; }
                 owl.TargetBurrow = 0;
@@ -79,6 +86,13 @@ public sealed class Owls(World world) {
         if (next != to) return;
         world.RatBurrows.TryHunt(owl.TargetBurrow);
         owl.TargetBurrow = 0;
+    }
+
+    /// <summary>An owl knocked out of the air gives up its hunt and drops to the ground.</summary>
+    private static void Drop(Owl owl, float dt) {
+        owl.TargetBurrow = 0;
+        owl.Height = Mathf.MoveToward(owl.Height, Ground(owl.Pos) + LyingHeight, DropSpeed * dt);
+        owl.Pitch = Mathf.MoveToward(owl.Pitch, 0, 3.2f * dt);
     }
 
     private static void Climb(Owl owl, float dt) {

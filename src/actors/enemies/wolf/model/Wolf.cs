@@ -91,6 +91,9 @@ public sealed class Wolf : IWalker {
     public float Flee { get; set; }
     /// <summary>Seconds left reeling from a hit, knocked back and holding still before it runs or attacks again.</summary>
     public float Stagger { get; set; }
+    /// <summary>Whether the blow it reels from threw it onto its side, where it lies until it gets up.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Toppled { get => toppled && Stagger > 0; set => toppled = value; }
+    private bool toppled;
     /// <summary>Whether a player has landed a blow and the wolf now runs whenever it moves in the open.</summary>
     public bool Aggressive { get; set; }
     /// <summary>Whether this wolf has turned on its prey and no longer backs off from a torch or campfire.</summary>

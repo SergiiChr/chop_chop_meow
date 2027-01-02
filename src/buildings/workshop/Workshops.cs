@@ -55,7 +55,7 @@ internal sealed class Workshops(World world) {
         position.DistanceSquaredTo(BuilderStand(workshop)) <= .25f * .25f;
 
     internal bool Work(Thing workshop, PlayerState player, float seconds) {
-        if (player.Id <= 0 || world.PlayerById(player.Id) != player || player.Health <= 0 || player.RespawnIn > 0 || player.BoarHit.HasValue || player.Mauled || player.CaveFloor != null
+        if (player.Id <= 0 || world.PlayerById(player.Id) != player || player.Health <= 0 || player.RespawnIn > 0 || player.Shove.HasValue || player.Mauled || player.CaveFloor != null
             || player.Sheltered != 0 || player.SleepingAt != 0 || player.BoatId != 0 || player.PierShed != 0 || player.HeavyCarryId != 0
             || !Advance(workshop, player.Id, player.Pos, seconds)) return false;
         player.Pos = BuilderStand(workshop);

@@ -8,8 +8,17 @@ using static WorkerSteps;
 
 /// <summary>Gathering in checks: holding a gather for a set time, and the clearings and thickets workers gather in.</summary>
 internal static class GatheringSteps {
+    /// <summary>Waits where the player stands until every felled tree is on the ground.</summary>
+    public static void UntilTreesLie(World world) {
+        for (float waited = 0; world.TreeFalls.Falling.Count > 0; waited += Step) {
+            Require(waited < 10, "a felled tree should be down within ten seconds");
+            SafeTick(world, Step);
+        }
+    }
+
     /// <summary>Holds a gather on a thing from beside it, for a time or until it is gone.</summary>
     public static void HoldGather(World world, Thing thing, float seconds) {
+        UntilTreesLie(world);
         world.Player = thing.Pos + new Vector2(1, 0);
         for (; seconds > 0 && world.Find(thing.Id) != null; seconds -= Step) {
             world.Gather(thing, Step);

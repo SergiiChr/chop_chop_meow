@@ -8,6 +8,8 @@ namespace ChopChopMeow;
 /// A body's <see cref="Thing.Progress"/> is the seconds wolves have spent eating it (<see cref="WolfMeals"/>).
 /// </summary>
 internal sealed class CombatCorpses(World world) {
+    /// <summary>How far up from the feet of a crushed body, past where it falls to, the trunk lies across it.</summary>
+    private const float PinnedAt = Knockdown.FallHips - Knockdown.KnockDownSlide + .25f;
     internal Thing Leave(PlayerState victim, Vector2 at, Vector2 fallToward, float visibleAfter = 0,
         HumanCorpseStart start = HumanCorpseStart.Standing, Wound wound = Wound.None, int impalingStag = 0) =>
         Leave(at, victim.CaveFloor,
@@ -24,7 +26,15 @@ internal sealed class CombatCorpses(World world) {
             new HumanCorpse(kind, 0, fallToward.Angle(), world.Time, Start: start, ActorId: victim.Id, Wound: wound));
     }
 
+    /// <summary>Leaves the courier of a cart a tree killed.</summary>
+    internal Thing Leave(TradeOrder order, Vector2 fallToward, Wound wound) =>
+        Leave(order.Pos, null, new HumanCorpse(HumanCorpseKind.Courier, 0, fallToward.Angle(), world.Time, Wound: wound));
+
+    private static Vector3 Flat(Vector2 at) => new(at.X, 0, at.Y);
+
     private Thing Leave(Vector2 at, float? floor, HumanCorpse body) {
+        // A body under a trunk lies across it, so its head and legs show on either side.
+        if (body.Wound == Wound.Crushed) body = body with { FallYaw = body.FallYaw + MathF.PI / 2 };
         var corpse = world.Add(ThingKind.HumanCorpse, at);
         corpse.HumanCorpse = body;
         corpse.CaveFloor = floor;
@@ -37,6 +47,8 @@ internal sealed class CombatCorpses(World world) {
     /// The wolves that eat it stand round it there (<see cref="WolfFeeding"/>), and the view draws it there.
     /// </summary>
     internal Vector3 Landing(Thing corpse, float fallYaw) {
+        // A trunk pins the body by the middle where it stood.
+        if (corpse.HumanCorpse is { Wound: Wound.Crushed }) return Flat(-Vector2.FromAngle(fallYaw) * PinnedAt);
         if (corpse.HumanCorpse is { Kind: HumanCorpseKind.Geologist, Start: HumanCorpseStart.Prone }) return Vector3.Zero;
         float floor = corpse.CaveFloor ?? world.WalkingHeight(corpse.Pos);
         var away = Vector2.FromAngle(fallYaw);
@@ -106,7 +118,7 @@ internal sealed class CombatCorpses(World world) {
             body.Kind != HumanCorpseKind.Player || thing.CaveFloor != null || body.VisibleAfter != 0 || body.Wound != Wound.None)) return false;
         return body.Kind switch {
             HumanCorpseKind.Player => body.Shirt is >= 0 and < 4,
-            HumanCorpseKind.Worker or HumanCorpseKind.Geologist => body.Shirt == 0 && body.VisibleAfter == 0 && thing.CaveFloor == null && body.Wound != Wound.BothHands,
+            HumanCorpseKind.Worker or HumanCorpseKind.Geologist or HumanCorpseKind.Courier => body.Shirt == 0 && body.VisibleAfter == 0 && thing.CaveFloor == null && body.Wound != Wound.BothHands,
             _ => false
         };
     }

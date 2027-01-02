@@ -677,7 +677,7 @@ public partial class WorldView : Node3D {
                     tree.Fade = 0; SetFade(tree.SwayParts, 0);
                 }
             }
-            if (belowShown || World.Me.BoarHit.HasValue) {
+            if (belowShown || World.Me.Shove.HasValue) {
                 firstPerson.Frame(camera, playerRig.EyePosition);
                 return;
             }
@@ -1332,6 +1332,7 @@ public partial class WorldView : Node3D {
         if (moved) {
             ratBurrowView.Sync(World, scene, dt, worldReplaced, drawsAt ??= DrawsAt);
             owlView.Sync(World, scene, dt, worldReplaced, drawsAt);
+            crushedAnimals.Sync(World, scene, drawsAt);
         }
         if (moved) { ShowRescueCarry(dt); ShowHeavyCarryHands(dt); ShowJointSawHands(dt); }
         if (World.Me.BoatId != 0 || FirstPerson) SyncCamera();
@@ -1527,13 +1528,13 @@ public partial class WorldView : Node3D {
         var patient = World.Rescue.PatientOf(World.Me);
         if (patient != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; target = StateOf(patient.Id)?.RescueCarry?.PickupAt ?? at; subject = null; }
         action = WorkPose(action, subject);
-        if (World.Me.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; pulseRemaining = 0; }
-        if (heavy == null && patient == null && !World.Me.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
-        var saw = heavy == null && door == null && !World.Downed && !World.Me.BoarHit.HasValue ? JointSawOf(World.Me.Id, at) : null;
+        if (World.Me.Shove.HasValue) { action = ActorAction.Idle; subject = null; pulseRemaining = 0; }
+        if (heavy == null && patient == null && !World.Me.Shove.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(World.Me) is Vector2 fishing) target = fishing;
+        var saw = heavy == null && door == null && !World.Downed && !World.Me.Shove.HasValue ? JointSawOf(World.Me.Id, at) : null;
         if (saw != null) { action = ActorAction.SawAtStation; target = saw.Pos; subject = null; }
         bool aims = heavy == null && patient == null && AimsShotgun(World.Me, action, player, door != null);
         if (aims) { action = ActorAction.Aim; target = at + Vector2.FromAngle(World.Me.Aim); subject = null; }
-        var split = heavy == null && door == null && !World.Downed && !World.Me.BoarHit.HasValue
+        var split = heavy == null && door == null && !World.Downed && !World.Me.Shove.HasValue
             ? FinishLogSwing(World.Me.Id, at, ref action, ref target, ref subject) : null;
         at = split?.StandAt(at) ?? at;
         bool stopped = HitStopped(World.Player);
@@ -1597,6 +1598,14 @@ public partial class WorldView : Node3D {
                 entry.Rig.Headlamp?.Light(false);
                 continue;
             }
+            if (worker.Shove is { } shove) {
+                state.Surface = default;
+                entry.Quarry.Hide(); entry.Tunnel.Reset();
+                (state.Shove ??= new()).Show(entry.Rig, state, World, shove, lit: false, dt);
+                entry.Rig.Root.Visible = DrawsWorker(worker);
+                continue;
+            }
+            state.Shove?.End();
             entry.Rig.NetHandling?.Hide();
             // Someone standing on a ferry's deck is carried along without taking a step.
             var deck = ferries.Stand(World, worker, out float hop);
@@ -1907,12 +1916,12 @@ public partial class WorldView : Node3D {
             var patient = World.Rescue.PatientOf(p);
             if (patient != null) { action = moving ? ActorAction.Walk : ActorAction.Idle; facing = StateOf(patient.Id)?.RescueCarry?.PickupAt ?? at; subject = null; }
             action = WorkPose(action, subject);
-            if (p.BoarHit.HasValue) { action = ActorAction.Idle; subject = null; other.PulseRemaining = 0; }
-            var saw = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.BoarHit.HasValue ? JointSawOf(p.Id, at) : null;
+            if (p.Shove.HasValue) { action = ActorAction.Idle; subject = null; other.PulseRemaining = 0; }
+            var saw = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.Shove.HasValue ? JointSawOf(p.Id, at) : null;
             if (saw != null) { action = ActorAction.SawAtStation; facing = saw.Pos; subject = null; }
             state.Wade(WadingAt(p), dt);
             action = ActorAnimation.InWater(action, state.Wading);
-            if (heavy == null && patient == null && !p.BoarHit.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(p) is Vector2 fishing) facing = fishing;
+            if (heavy == null && patient == null && !p.Shove.HasValue && action == ActorAction.Idle && FishingRodView.TargetOnFoot(p) is Vector2 fishing) facing = fishing;
             bool steered = p.CaveFloor != null && action is ActorAction.Idle or ActorAction.Walk or ActorAction.Jog or ActorAction.Run or ActorAction.Kindle;
             if (steered) {
                 if (action is ActorAction.Jog or ActorAction.Run && Caves.StanceOf(p) != CaveStance.Standing) action = ActorAction.Walk;
@@ -1920,7 +1929,7 @@ public partial class WorldView : Node3D {
             }
             bool aims = heavy == null && patient == null && AimsShotgun(p, action, state, door != null);
             if (aims) { action = ActorAction.Aim; facing = at + Vector2.FromAngle(p.Aim); subject = null; }
-            var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.BoarHit.HasValue
+            var split = heavy == null && door == null && !p.Mauled && p.RespawnIn <= 0 && !p.TemperatureCollapsed && !p.Shove.HasValue
                 ? FinishLogSwing(p.Id, at, ref action, ref facing, ref subject) : null;
             at = split?.StandAt(at) ?? at;
             bool stopped = HitStopped(p.Pos);
@@ -1969,6 +1978,13 @@ public partial class WorldView : Node3D {
         rig.Root.Visible = DrawsWorker(visitor);
         var visit = World.GeologicalSurveys.Visit;
         var reaction = combatReactions.At(CombatantKind.Worker, visitor.Id, Elapsed);
+        if (visitor.Shove is { } shove) {
+            rig.Fieldwork!.Hide();
+            state.Surface = default;
+            (state.Shove ??= new()).Show(rig, state, World, shove, lit: false, dt);
+            return;
+        }
+        state.Shove?.End();
         if (visit.Escape is not GeologistEscape escape) {
             rig.Root.Position = StandsAt(visitor.Pos);
             rig.Fieldwork!.Show(rig, GeologistWalk.Clock(World), visit.Camp?.Side ?? 0, World.Dusk, reaction);
@@ -2047,13 +2063,13 @@ public partial class WorldView : Node3D {
             shotguns.Hide(who.Id);
             return;
         }
-        if (who.BoarHit is { } hit && downed == 0) {
-            (state.BoarHit ??= new()).Show(rig, state, World, who, hit);
+        if (who.Shove is { } hit && downed == 0) {
+            (state.Shove ??= new()).Show(rig, state, World, hit, who.TorchLit && !who.TorchStowed, dt);
             rig.Lanterns?.Sync(World, who, equipped, false, ActorRig.TorchLightEnergy(night), state);
             shotguns.Hide(who.Id);
             return;
         }
-        state.BoarHit?.End();
+        state.Shove?.End();
         bool holdLantern = false;
         ShotgunView.Hold? gun = null;
         float ground = who.CaveFloor ?? 0;
@@ -2418,13 +2434,18 @@ public partial class WorldView : Node3D {
     private const float ShakeFades = 2.5f;
     /// <summary>A tree's turn as it shakes from a blow, a share <paramref name="shake"/> of the full shake.</summary>
     private Basis TreeShake(float shake) => Basis.FromEuler(new Vector3(Mathf.DegToRad(shake * MathF.Sin(Elapsed * 34) * 3), 0, Mathf.DegToRad(shake * 2 * MathF.Cos(Elapsed * 29))));
-    /// <summary>Seconds a felled tree lies where it landed before it starts to fade, and seconds its trunk and crown then take to fade away over the stump.</summary>
-    private const float TreeLiesSeconds = .1f, TreeFadeSeconds = .5f;
+    /// <summary>
+    /// Seconds a felled tree lies where it landed before its crown starts to fade, and seconds the crown takes to fade away.
+    /// An axed tree's trunk stays, and sinks to the ground meanwhile.
+    /// </summary>
+    private const float TreeLiesSeconds = .15f, TreeFadeSeconds = .9f, TreeSinkSeconds = .7f;
     private static float TreeFallFade(TreeProp tree) => Math.Clamp((tree.Lying - TreeLiesSeconds) / TreeFadeSeconds, 0, 1);
     /// <summary>How small a rock or deposit has grown as it is mined down to its last piece, and the seconds it then takes to crumble away.</summary>
     private const float MinedSize = .55f, CrumbleSeconds = .2f;
     /// <summary>How tall a tree stands (<see cref="TreePlanting.Tallness"/>) before it tears at length as it goes over rather than cracks.</summary>
     private const float TearsFrom = .7f;
+    /// <summary>How much lower a trunk thuds on a building than an axe on wood.</summary>
+    private const float RoofThudPitch = .55f;
     /// <summary>How much lower and slower a tree's sounds play the taller it stands.</summary>
     private static float TreePitch(float tall) => 1.1f - .2f * tall;
     private readonly HashSet<int> seen = new();
@@ -2485,6 +2506,7 @@ public partial class WorldView : Node3D {
 
     private readonly RatBurrowView ratBurrowView = new();
     private readonly OwlView owlView = new();
+    private readonly CrushedAnimalsView crushedAnimals = new();
 
     private void SyncThings(float dt) {
         // Every model is built while a world loads, hidden until the player first sees it, so exploring builds nothing mid-game.
@@ -2529,10 +2551,10 @@ public partial class WorldView : Node3D {
                     farm.ShowHoofprints(true, marks.BoarHoofprintsFacing - t.Rotation, at);
                 } else farm.ShowHoofprints(false, 0);
             }
-            if (!live && prop.Seen && prop.Look == look) continue;
+            if (!live && prop.Seen && prop.Look == look && prop is not FallenTrunkProp { Awaited: true }) continue;
             Show(prop, true);
             if (prop is HeavyCarryProp carried) carried.Place(World, t, live, dt);
-            else if (prop is FallenTrunkProp trunk && (!prop.Seen || prop.Look.Pos != t.Pos)) trunk.Place(World, t);
+            else if (prop is FallenTrunkProp trunk && (!prop.Seen || trunk.Awaited || prop.Look.Pos != t.Pos)) trunk.Place(World, t);
             else if (prop is not BoatProp && prop.Look.Pos != t.Pos) prop.Root.Position = RestsAt(t);
             // A change plays out only where the player was already watching, not on a thing first seen or seen again this frame.
             bool watched = live && prop.Seen && prop.Look.Live;
@@ -2597,7 +2619,7 @@ public partial class WorldView : Node3D {
             if (PropOf(station.Id) is not SawingStationProp { Shown: true } saw) continue;
             for (int end = 0; end < 2; end++) {
                 int id = saw.Operator(end);
-                if (id == 0 || CarryingAnotherPlayer(id) || id > 0 && World.PlayerById(id) is not { Health: > 0, RespawnIn: <= 0, Mauled: false, TemperatureCollapsed: false, BoarHit: null, HeavyCarryId: 0 }) continue;
+                if (id == 0 || CarryingAnotherPlayer(id) || id > 0 && World.PlayerById(id) is not { Health: > 0, RespawnIn: <= 0, Mauled: false, TemperatureCollapsed: false, Shove: null, HeavyCarryId: 0 }) continue;
                 if (id == World.Me.Id) saw.Grip(playerRig, player, end, World, dt);
                 else if (id < 0 && crew.TryGetValue(-id, out var worker)) saw.Grip(worker.Rig, worker.State, end, World, dt);
                 else if (id > 0 && others.TryGetValue(id, out var other)) saw.Grip(other.Rig, other.State, end, World, dt);
@@ -2686,7 +2708,7 @@ public partial class WorldView : Node3D {
         bool appeared = Watched(t.Pos);
         if (prop == null && appeared && (t.Kind is ThingKind.Crate or ThingKind.Barrel or ThingKind.Lantern or ThingKind.ExplosiveCharge || World.Data.Buildings.ContainsKey(t.Kind))) Plop(t.Pos, World.Footprint(t.Kind));
         if (prop != null) prop.Root.QueueFree();
-        prop = WorldModels.Build(t);
+        prop = WorldModels.Build(t, falling: t.Kind == ThingKind.FallenTrunk && World.TreeFalls.Find(t.OfTree) != null);
         if (!filming && prop is TreeProp tree) ShowSeason(tree, World.Season);
         // What lies in the caves stays in view when the valley is hidden.
         if (t.CaveFloor != null || t.Kind is ThingKind.Mine or ThingKind.Tunnel or ThingKind.TunnelSpot or ThingKind.TunnelFuse || InTunnelPassage(t.Pos))
@@ -2696,7 +2718,7 @@ public partial class WorldView : Node3D {
         prop.Root.Position = RestsAt(t);
         if (prop is HumanCorpseProp body && t.HumanCorpse is { VisibleAfter: 0 } corpse) {
             body.LandAt(World.CombatCorpses.Landing(t, corpse.FallYaw));
-            if (corpseStarts.Remove(CorpseActor(corpse), out var start)) body.StartFrom(start.Pose, prop.Root.Position);
+            if (corpse.Kind != HumanCorpseKind.Courier && corpseStarts.Remove(CorpseActor(corpse), out var start)) body.StartFrom(start.Pose, prop.Root.Position);
         }
         // A fresh carcass keeps the heading of the wolf model it replaces.
         // It also waits for the killing blow to land, and is thrown back from where the wolf stood.
@@ -2706,7 +2728,8 @@ public partial class WorldView : Node3D {
             carcass.Wolf.FallFrom(dying);
         }
         if (prop is CarcassProp shot && t.Wound != Wound.None) {
-            shot.Wolf.ShowWound(t.Wound);
+            if (t.Wound == Wound.Crushed) { shot.Crushed = new CrushedBody(shot.Body, .9f, t.Id); shot.HitIn = 0; shot.Pool.Visible = false; }
+            shot.Wolf.ShowWound(t.Wound == Wound.Crushed ? Wound.Torso : t.Wound);
             if (t.Wound.TakesLimb()) {
                 // The leg flies on the way the shot threw the wolf, or lies to a side its id picks when nobody saw it fall.
                 var back = new Vector2(shot.From.X, shot.From.Z);
@@ -2853,30 +2876,36 @@ public partial class WorldView : Node3D {
                 // The wood gives as the tree starts to go: the tearing of a tall tree lasts about as long as its fall.
                 if (tree.Falling == null) {
                     tree.MangroveRoots?.Hide(); // The rooted stump takes over at the cut.
-                    float angle = FellToward(tree);
+                    var felled = World.TreeFalls.Find(tree.Id);
+                    float angle = felled?.Heading ?? FellToward(tree), swing = felled?.Swing ?? 0;
                     foreach (var trunk in World.ThingsOf(ThingKind.FallenTrunk)) {
                         if (trunk.OfTree != tree.Id) continue;
-                        angle = trunk.Rotation;
                         tree.FallenTrunk = PropFor(trunk) as FallenTrunkProp;
-                        tree.FallenTrunk?.Body.Hide();
+                        tree.FallenTrunk?.Place(World, trunk);
                         break;
                     }
-                    tree.Falling = WorldModels.Topple(tree, angle);
+                    tree.Falling = WorldModels.Topple(tree.Id, tree.Scale, tree.MangroveRoots != null, angle,
+                        felled is { Building: not 0 } ? felled.Rests : float.PositiveInfinity, swing);
                     Sounds?.Play(tree.Tall >= TearsFrom ? "tree_bend" : "tree_crack", prop.Look.Pos, pitch: TreePitch(tree.Tall));
                 }
                 var fall = tree.Falling;
-                if (fall.Advance(dt)) {
+                bool clear = !fall.OnBuilding, landed = fall.Advance(dt);
+                if (clear && fall.OnBuilding) Sounds?.Play("chop_tree", prop.Look.Pos, pitch: RoofThudPitch);
+                if (landed) {
                     tree.Lying = 0;
                     Burst(tree.Sway.GlobalTransform * new Vector3(0, 3.5f, 0) + Vector3.Up * .3f, FallDust, 8, 1.2f, 1.1f, -.2f, .3f, 1.5f);
                     Sounds?.Play("tree_crash", prop.Look.Pos, pitch: TreePitch(tree.Tall));
                 } else if (tree.Lying >= 0) tree.Lying += dt;
                 // The last blow's shake carries on as it goes over.
                 prop.Shake = Math.Max(0, prop.Shake - dt * ShakeFades);
-                tree.Sway.Transform = fall.Turn * tree.Swayed(TreeShake(prop.Shake));
+                var fallen = GodotObject.IsInstanceValid(tree.FallenTrunk?.Root) ? tree.FallenTrunk : null;
+                if (tree.Lying > 0 && fallen != null) tree.Sway.GlobalTransform = fallen.Sink(Mathf.SmoothStep(0, TreeSinkSeconds, tree.Lying));
+                else {
+                    tree.Sway.Transform = fall.Turn * tree.Swayed(TreeShake(prop.Shake));
+                    fallen?.Ride(tree.Sway.GlobalTransform);
+                }
                 SetFade(tree.SwayParts, TreeFallFade(tree));
-                if (tree.Lying < TreeLiesSeconds + TreeFadeSeconds) return true;
-                if (GodotObject.IsInstanceValid(tree.FallenTrunk?.Body)) tree.FallenTrunk!.Body.Show();
-                return false;
+                return tree.Lying < TreeLiesSeconds + TreeFadeSeconds;
             case DugProp dug:
                 if (dug.Out < 0) {
                     dug.Out = 0; dug.Launch = prop.Body.Transform;
@@ -2982,7 +3011,7 @@ public partial class WorldView : Node3D {
                     tree.Sway.Transform = tree.Swayed(TreeShake(prop.Shake));
                 break;
             case FirebugProp bug:
-                FirebugShape.Fly(bug, t.Id, World.Firebugs.At(t), Elapsed, dt);
+                FirebugShape.Fly(bug, t.Id, World.Firebugs.At(t), Elapsed, dt, World.TreeFalls.Downed(StruckAnimalKind.Firebug, t.Id) != null);
                 break;
             case DugProp dug:
                 float worked = t.Progress;
@@ -3084,10 +3113,11 @@ public partial class WorldView : Node3D {
                 // The killing blow thuds as it lands, heard only where the player saw the wolf fall.
                 if (!carcass.Landed && since >= 0) { carcass.Landed = true; if (watched) Sounds?.Play("wolf_hit", t.Pos); }
                 carcass.Body.Position = carcass.From * (1 - thrown);
-                carcass.Wolf.Fall(dying);
+                carcass.Wolf.Fall(carcass.Crushed == null ? dying : Math.Min(1, dying * 2));
                 if (watched || carcass.Landed) carcass.Severed?.Show(Math.Max(0, since));
                 // Butchering flattens the carcass while the blood pool spreads out from under it.
-                carcass.Wolf.Root.Scale = new Vector3(1, .6f + .4f * WorldModels.Fullness(t), 1);
+                carcass.Wolf.Root.Scale = new Vector3(1, .6f + .4f * WorldModels.Fullness(t), 1) * (carcass.Crushed == null ? Vector3.One : CrushedBody.Squash(since));
+                carcass.Crushed?.Show(since);
                 carcass.Wolf.Root.Position = new Vector3(wobble * .03f, 0, 0);
                 carcass.Pool.Scale = Vector3.One * (.2f + .8f * Ease(dying)) * (1.25f - .25f * WorldModels.Fullness(t));
                 break;
@@ -3479,6 +3509,7 @@ public partial class WorldView : Node3D {
             if (wolf.Tugging && tugs.ShowTugging(wolf, model, Elapsed, dt)) continue;
             if (wolf.Side != 0 && tugs.ShowHolding(wolf, model, RigOf(wolf.Target), Elapsed, dt)) continue;
             model.Steps = null;
+            if (wolf.Toppled) { ShowWolfToppled(wolf, model); continue; }
             if (wolf.Jump is { RunUp: WolfRunUp.None } jump) { ShowWolfJump(wolf, model, jump, dt); continue; }
             if (WolfCounter.Active(wolf)) { ShowWolfCounter(wolf, model, hunted, moved, dt); continue; }
             model.CounterStage = WolfCounterStage.None; model.CounterHitIn = 0;
@@ -3587,6 +3618,23 @@ public partial class WorldView : Node3D {
         }
         foreach (var (wolf, model) in wolves)
             if (!World.Wolves.Contains(wolf)) { model.Root.QueueFree(); wolves.Remove(wolf); }
+    }
+
+    /// <summary>Shows a wolf thrown onto its side by falling branches, and getting back to its feet.</summary>
+    private void ShowWolfToppled(Wolf wolf, WolfModel model) {
+        float since = Shove.KnockdownSeconds - wolf.Stagger;
+        if (wolf.Stagger > model.Stagger) {
+            model.FallFrom(model);
+            FurAndEmbers(To3(wolf.Pos, .6f));
+        }
+        model.StandPlaced(wolf.Stagger);
+        model.Root.Visible = DrawsAt(wolf.Pos);
+        model.Root.Position = To3(wolf.Pos, World.WalkingHeight(wolf.Pos));
+        model.Yaw = ActorAnimation.Yaw(Vector2.FromAngle(wolf.Facing), model.Yaw);
+        model.Turning.Hold(model.Yaw); model.Glance = 0;
+        model.Root.Rotation = new Vector3(0, model.Yaw, 0);
+        if (since < Shove.GetUp) model.Fall(since / WolfModel.FallSeconds);
+        else model.GetUp((since - Shove.GetUp) / (Shove.KnockdownSeconds - Shove.GetUp), Elapsed + wolf.Id % 7);
     }
 
     /// <summary>Shows a wolf jumping a ledge at the world's own time into the jump, where the game has it.</summary>
@@ -3724,7 +3772,7 @@ public partial class WorldView : Node3D {
     private void SyncCarts(float dt) {
         // Carts whose trip ended go back to the pool first, so an order starting the same frame finds one.
         foreach (var (order, cart) in carts)
-            if (!World.Orders.Contains(order)) { cart.Root.Visible = false; carts.Remove(order); idleCarts.Push(cart); }
+            if (!World.Orders.Contains(order)) { cart.Root.Visible = false; cart.StandCourier(); carts.Remove(order); idleCarts.Push(cart); }
         foreach (var order in World.Orders) {
             if (!carts.TryGetValue(order, out var cart)) {
                 // An order beyond Town's carts, such as an edited save's, gets a new one.
@@ -3749,13 +3797,30 @@ public partial class WorldView : Node3D {
             cart.Roll(cart.Distance);
             // The courier walks with arms trailing back to the cart handle, and wades where the water is deep.
             cart.Wading = Mathf.MoveToward(cart.Wading, deck == null ? Wading.Share(World.WaterDepth(order.Pos)) : 0, dt * 2.5f);
+            ShowCourierFall(order, cart, dt);
             var walk = moved > .0005f ? ActorAnimation.PoseAt(ActorAction.Walk, ActorAnimation.Advance(ActorAction.Walk, 0, cart.Distance), true)
                 : ActorAnimation.PoseAt(ActorAction.Idle, 0, false);
             var stride = ActorAnimation.Waded(walk, ActorAction.Carry, cart.Wading) with { RaiseL = -22, RaiseR = -22, OutL = 12, OutR = 12, ElbowL = 8, ElbowR = 8, Lean = 10 };
-            cart.Courier.Show(stride, null, false);
+            if (cart.FellAt == null) cart.Courier.Show(stride, null, false);
             // A sale leaves with its crates and returns with the payment; a purchase leaves with the payment and returns with the goods.
             cart.Load(order.Buying == order.Back ? order.Crates : 0, order.Buying && order.Back, order.Buying != order.Back);
         }
+    }
+
+    /// <summary>Knocks a cart's courier down and brings them back to its handle as they get up.</summary>
+    private void ShowCourierFall(TradeOrder order, WorldModels.CartModel cart, float dt) {
+        var courier = cart.Courier.Root;
+        if (order.Shove is not { } shove) {
+            cart.StandCourier();
+            return;
+        }
+        if (cart.FellAt is not Vector3 stood) {
+            cart.FellAt = stood = cart.Root.Transform * WorldModels.CartModel.Handle;
+            cart.Fall.Yaw = cart.Yaw;
+            // The fall is placed in the world, clear of the cart it was part of.
+            courier.TopLevel = true;
+        }
+        (cart.Fall.Shove ??= new()).Show(cart.Courier, cart.Fall, World, shove with { X = stood.X, Y = stood.Z }, lit: false, dt);
     }
 
     private WorldModels.CartModel NewCart() {

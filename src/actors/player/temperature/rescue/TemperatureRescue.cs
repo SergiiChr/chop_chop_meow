@@ -22,7 +22,7 @@ public sealed class TemperatureRescue(World world) {
     }
 
     internal static bool CanBeLifted(PlayerState p) =>
-        p is { TemperatureCollapsed: true, Health: > 0, RespawnIn: 0, Mauled: false, BoarHit: null, Sheltered: 0, Door: Doorway.None, BoatId: 0, CaveFloor: null };
+        p is { TemperatureCollapsed: true, Health: > 0, RespawnIn: 0, Mauled: false, Shove: null, Sheltered: 0, Door: Doorway.None, BoatId: 0, CaveFloor: null };
 
     internal PlayerState? PatientOf(PlayerState carrier) {
         foreach (var p in world.Players) if (p.RescueCarrier == carrier.Id && carrier.Id > 0) return p;
@@ -130,11 +130,11 @@ public sealed class TemperatureRescue(World world) {
     }
 
     private static bool PlayerAvailable(PlayerState carrier) => carrier is {
-        Health: > 0, RespawnIn: 0, Mauled: false, BoarHit: null, TemperatureCollapsed: false, HeavyCarryId: 0, Sheltered: 0,
+        Health: > 0, RespawnIn: 0, Mauled: false, Shove: null, TemperatureCollapsed: false, HeavyCarryId: 0, Sheltered: 0,
         Door: Doorway.None, BoatId: 0, CaveFloor: null, PierShed: 0, SleepingAt: 0
     } && carrier.SurfaceCrossing.Crossing == null && Barrel.In(carrier.Backpack) == null;
 
-    private bool WorkerAvailable(Worker w) => w.MedicalDuty && w.Health > 0 && world.OnDuty(w) && w.Passage == Passage.None &&
+    private bool WorkerAvailable(Worker w) => w.Shove == null && !world.TreeFalls.Escape.Threatens(w) && w.MedicalDuty && w.Health > 0 && world.OnDuty(w) && w.Passage == Passage.None &&
         w.Errand == PriceErrand.None && w.WageDebt <= 0 && w.FishingTrip == null && w.HeavyCarryId == 0 && w.Bag.Count == 0 &&
         w.WaterAction == WorkerWaterAction.None && w.WorkState != WorkerWorkState.Boatbuilding && world.Mines.PassageAt(w.Pos) == null;
 

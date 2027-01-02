@@ -13,7 +13,7 @@ internal sealed class BadlandsBoars(World world) {
     private const float FarmStandLimit = Farms.HalfSize - .65f;
     private readonly record struct Section(float Along, float Radius, float Top);
     private static readonly Section[] sections = [new(-.37f, .20f, .75f), new(-.10f, .22f, .86f),
-        new(.17f, .23f, .91f), new(.43f, .18f, .78f), new(.67f, .15f, .66f)];
+        new(.17f, .23f, BackHeight), new(.43f, .18f, .78f), new(.67f, .15f, .66f)];
     private readonly BadlandsBoar?[] spare = new BadlandsBoar?[BadlandsWildlife.Count];
 
     internal void Reset() {
@@ -22,6 +22,8 @@ internal sealed class BadlandsBoars(World world) {
         foreach (int index in BadlandsWildlife.BoarIndices) spare[index] = new BadlandsBoar { Id = index };
     }
 
+    /// <summary>How high a boar's back is off the ground.</summary>
+    internal const float BackHeight = .91f;
     internal static int Sections => sections.Length;
     internal static (Vector2 At, float Radius, float Top) Body(BadlandsAnimal animal, int section) {
         var (along, radius, top) = sections[section];
@@ -33,7 +35,12 @@ internal sealed class BadlandsBoars(World world) {
         return null;
     }
 
-    internal BadlandsAnimal AnimalAt(int index, float time) => AnimalAt(index, time, Find(index));
+    internal BadlandsAnimal AnimalAt(int index, float time) =>
+        world.TreeFalls.CrushedDeer(index) is CrushedAnimal crushed
+            ? (world.TreeFalls.Find(StruckAnimalKind.BadlandsDeer, index)?.Place(crushed.At) ?? BadlandsWildlife.At(index, crushed.At)) with { Mode = BoarMode.Dead, EndsAt = crushed.At + FallSeconds }
+            : world.TreeFalls.Find(StruckAnimalKind.BadlandsDeer, index) is { } struck
+                ? struck.Down(time) ? struck.Place(time) with { Mode = BoarMode.Toppled, EndsAt = struck.DownAt + Shove.KnockdownSeconds } : struck.Place(time)
+                : AnimalAt(index, time, Find(index));
 
     private static BadlandsAnimal AnimalAt(int index, float time, BadlandsBoar? boar) {
         if (boar == null) return BadlandsWildlife.At(index, time);
@@ -54,14 +61,16 @@ internal sealed class BadlandsBoars(World world) {
         return boar;
     }
 
-    internal void Hit(BadlandsBoar boar, float damage, Vector2 from) {
+    /// <summary>Hurts a boar, which reels, or falls over and gets up again when the blow <paramref name="topples"/> it.</summary>
+    internal void Hit(BadlandsBoar boar, float damage, Vector2 from, bool topples = false) {
         if (boar.Mode == BoarMode.Dead) return;
         if (boar.Mode == BoarMode.Roaming) LeaveRoute(boar, AnimalAt(boar.Id, world.Time));
         float before = boar.Health;
         boar.Health = Math.Max(0, before - damage);
         world.ReportCombatImpact(CombatantKind.Boar, boar.Id, boar.Pos, .57f, null, from, before, boar.Health);
-        if (boar.Health > 0) Change(boar, BoarMode.Reeling, ReelSeconds);
-        else { Change(boar, BoarMode.Dead, FallSeconds); world.Say("The boar falls."); }
+        if (boar.Health > 0) {
+            if (boar.Mode != BoarMode.Toppled) Change(boar, topples ? BoarMode.Toppled : BoarMode.Reeling, topples ? Shove.KnockdownSeconds : ReelSeconds);
+        } else { Change(boar, BoarMode.Dead, FallSeconds); world.Say("The boar falls."); }
     }
 
     internal void Tick(float dt, float before) {
@@ -70,6 +79,7 @@ internal sealed class BadlandsBoars(World world) {
             var known = Find(index);
             if (known?.Mode == BoarMode.Dead) continue;
             var animal = AnimalAt(index, world.Time, known);
+            if (animal.Mode != BoarMode.Toppled && RunSpooked(known, index, animal, dt)) continue;
             if (animal.Mode is BoarMode.Roaming or BoarMode.SeekingAcorns or BoarMode.Foraging or BoarMode.Returning or BoarMode.SeekingCrop or BoarMode.Rooting) {
                 if (NearestPlayer(animal.Position) is { } player) {
                     var boar = known ?? Remember(index);
@@ -114,8 +124,12 @@ internal sealed class BadlandsBoars(World world) {
                 Charge(boar, Math.Min(dt, boar.EndsAt - before));
                 if (boar.Mode == BoarMode.Charging && world.Time >= boar.EndsAt) Change(boar, BoarMode.Recovering, ChargeRecovery);
                 break;
+            case BoarMode.Fleeing:
+                Change(boar, BoarMode.Returning);
+                break;
             case BoarMode.Recovering:
             case BoarMode.Reeling:
+            case BoarMode.Toppled:
                 if (world.Time >= boar.EndsAt) Change(boar, BoarMode.Returning);
                 break;
             case BoarMode.Returning:
@@ -124,19 +138,39 @@ internal sealed class BadlandsBoars(World world) {
         }
     }
 
+    /// <summary>Runs a boar spooked by a falling tree, whatever it was doing. False for one that is calm.</summary>
+    private bool RunSpooked(BadlandsBoar? known, int index, BadlandsAnimal animal, float dt) {
+        bool roaming = animal.Mode == BoarMode.Roaming;
+        var (at, heading) = (animal.Position, animal.Heading.Angle());
+        var home = roaming ? at : BadlandsWildlife.Along(index, known!.RouteDistance).Position;
+        if (!world.TreeFalls.Escape.Run(known ?? spare[index]!, index, ref at, ref heading, animal.Mode == BoarMode.Charging ? ChargeSpeed : 0, TreeEscape.BoarRun, dt, home)) return false;
+        var boar = known ?? Remember(index);
+        if (roaming) LeaveRoute(boar, animal);
+        if (boar.Mode != BoarMode.Fleeing) Change(boar, BoarMode.Fleeing);
+        boar.Facing = heading;
+        Move(boar, at);
+        return true;
+    }
+
     private void ReturnToRoute(BadlandsBoar boar, float dt) {
         if (world.Time < boar.EndsAt) return;
-        var home = BadlandsWildlife.Along(boar.Id, boar.RouteDistance).Position;
-        if (!WalkTo(boar, home, dt)) {
+        var route = BadlandsWildlife.Along(boar.Id, boar.RouteDistance);
+        var (at, heading) = (boar.Pos, boar.Facing);
+        bool home = TreeEscape.WalkHome(ref at, ref heading, route.Position, route.Heading.Angle(), WalkSpeed, dt);
+        if (!Clear(boar.Pos, at)) {
             // The direct way back can cross an obstruction when a boar charged from a leaf spot.
             for (int offset = 2; offset <= 14; offset += 2) {
                 if (RejoinAt(boar.RouteDistance + offset) || RejoinAt(boar.RouteDistance - offset)) return;
             }
             boar.EndsAt = world.Time + 1;
-        } else if (boar.Pos == home) {
-            Change(boar, BoarMode.Roaming);
-            boar.RoamSince = world.Time;
+            return;
         }
+        boar.Walked += TreeEscape.TurnSteps(boar.Facing, heading, at - boar.Pos);
+        boar.Facing = heading;
+        Move(boar, at);
+        if (!home) return;
+        Change(boar, BoarMode.Roaming);
+        boar.RoamSince = world.Time;
 
         bool RejoinAt(double distance) {
             if (distance < 0 || !Clear(boar.Pos, BadlandsWildlife.Along(boar.Id, distance).Position)) return false;

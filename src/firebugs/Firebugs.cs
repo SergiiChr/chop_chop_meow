@@ -92,7 +92,7 @@ public sealed class Firebugs(World world) {
     internal void Reset() { flights.Clear(); swerves = new Random(Seed); nextExpiry = world.Time; }
 
     /// <summary>Where a firebug is now: its place and how far its hovering has carried it from there.</summary>
-    public Vector2 At(Thing bug) => bug.Pos + Hover(bug.Id, world.Time);
+    public Vector2 At(Thing bug) => bug.Pos + Hover(bug.Id, world.TreeFalls.Downed(StruckAnimalKind.Firebug, bug.Id)?.DownAt ?? world.Time);
 
     /// <summary>
     /// How far a hovering firebug is from its place at a time on the world's clock, within <see cref="HoverRadius"/>:
@@ -153,7 +153,14 @@ public sealed class Firebugs(World world) {
     }
 
     private void Fly(Thing bug, float dt) {
+        if (world.TreeFalls.Downed(StruckAnimalKind.Firebug, bug.Id) != null) return;
         var flight = FlightOf(bug);
+        var (at, heading) = (At(bug), flight.Heading.Angle());
+        if (world.TreeFalls.Escape.Run(bug, bug.Id, ref at, ref heading, flight.Dart > 0 ? DartSpeed : 0, TreeEscape.FirebugRun, dt)) {
+            bug.Pos += at - At(bug);
+            (flight.Heading, flight.Dart, flight.Rest) = (Vector2.FromAngle(heading), 0, RestSeconds);
+            return;
+        }
         if (flight.Dart > 0) {
             var step = flight.Heading * DartSpeed * Math.Min(dt, flight.Dart);
             // It turns back from water, cliffs and the valley's edge.

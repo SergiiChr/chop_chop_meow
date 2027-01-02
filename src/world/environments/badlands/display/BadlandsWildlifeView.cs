@@ -9,6 +9,8 @@ internal sealed class BadlandsWildlifeView {
     private readonly Node3D group = new();
     private readonly AnimalModel[] models = new AnimalModel[BadlandsWildlife.Count];
 
+    private readonly CrushedBody?[] crushed = new CrushedBody?[BadlandsWildlife.Count];
+
     public BadlandsWildlifeView(Node3D scene) {
         scene.AddChild(group);
         for (int i = 0; i < models.Length; i++) {
@@ -38,11 +40,19 @@ internal sealed class BadlandsWildlifeView {
             float? plotHeight = animal.Mode == BoarMode.Rooting && world.BadlandsBoars.Find(i) is { } boar && world.Find(boar.FarmId) is { } farm
                 ? BadlandsTerrain.Height(farm.Pos) : null;
             model.Show(i, animal, time, dt, plotHeight);
+            if (animal.Mode == BoarMode.Dead && (world.TreeFalls.CrushedDeer(i) is { Whole: false } || world.BadlandsBoars.Find(i)?.Crushed == true)) {
+                float ground = BadlandsTerrain.Height(animal.Position), since = time - (animal.EndsAt - BadlandsBoars.FallSeconds);
+                var body = crushed[i] ??= new CrushedBody(group, 1, i);
+                body.Visible = true;
+                body.Position = WorldView.To3(animal.Position, ground);
+                body.Show(since);
+                CrushedBody.Flatten(model.Root, ground, since);
+            } else if (crushed[i] is { } cleared) cleared.Visible = false;
         }
     }
 
     private sealed class AnimalModel {
-        private const float Duty = .63f;
+        private const float Duty = .63f, Flank = .23f;
         private readonly record struct Leg(Vector3 Hip, float Upper, float Shin, MeshInstance3D Thigh,
             MeshInstance3D Shank, MeshInstance3D Pastern, Node3D Hoof);
 
@@ -110,8 +120,8 @@ internal sealed class BadlandsWildlifeView {
 
         public void Show(int index, BadlandsAnimal animal, float time, float dt, float? plotHeight) {
             bool roaming = animal.Mode == BoarMode.Roaming;
-            bool running = animal.Mode == BoarMode.Charging;
-            bool stepping = animal.Mode is BoarMode.SeekingAcorns or BoarMode.SeekingCrop or BoarMode.Returning or BoarMode.Charging;
+            bool running = animal.Mode is BoarMode.Charging or BoarMode.Fleeing;
+            bool stepping = animal.Mode is BoarMode.SeekingAcorns or BoarMode.SeekingCrop or BoarMode.Returning || running;
             bool foraging = animal.Mode == BoarMode.Foraging;
             bool rooting = animal.Mode == BoarMode.Rooting;
             var dig = rooting ? RootingPose.At(animal.EndsAt - time) : default;
@@ -153,12 +163,8 @@ internal sealed class BadlandsWildlifeView {
             for (int i = 0; i < legs.Length; i++) PlaceLeg(index, i, animal, distance, toAnimal, gait, stepping, running);
             if (animal.Mode == BoarMode.Dead) {
                 float fall = 1 - Mathf.Clamp((animal.EndsAt - time) / BadlandsBoars.FallSeconds, 0, 1);
-                float angle = Mathf.Pi * .5f * fall * fall;
-                var root = Root.Transform;
-                root.Basis *= new Basis(Vector3.Back, angle);
-                root.Origin += Vector3.Up * (.23f * MathF.Sin(angle));
-                Root.Transform = root;
-            }
+                KnockedOver.Tip(Root, fall * fall, Flank);
+            } else if (animal.Mode == BoarMode.Toppled) KnockedOver.Tip(Root, KnockedOver.Share(Shove.KnockdownSeconds - (animal.EndsAt - time)), Flank);
         }
 
         private void ShowRootingSoil(bool rooting, RootingPose dig, float? plotHeight) {

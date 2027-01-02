@@ -33,6 +33,9 @@ internal sealed class BarrelHaul : PlaceHaul {
 
     private static Vector2 Flat(Vector3 at) => new(at.X, at.Z);
 
+    /// <summary>Whether a worker is up a cabin's ladder or on its roof.</summary>
+    internal static bool IsOffGround(World world, Worker w) => world.Find(w.WaterTarget) is { } target && OnLadderOrRoof(w, target);
+
     public static bool OnLadderOrRoof(Worker w, Thing target) => target.Kind == ThingKind.Hut && w.WaterTarget == target.Id
         && w.WaterAction is WorkerWaterAction.ClimbUp or WorkerWaterAction.Pour or WorkerWaterAction.ClimbDown;
 
@@ -223,7 +226,7 @@ internal sealed class BarrelHaul : PlaceHaul {
         return false;
     }
 
-    private static void StopWater(Worker w) {
+    internal static void StopWater(Worker w) {
         w.WaterAction = WorkerWaterAction.None;
         w.WaterTarget = 0;
         w.WaterProgress = 0;

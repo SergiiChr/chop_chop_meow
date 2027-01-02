@@ -11,7 +11,7 @@ public partial class Game {
     /// <summary>Cuts the fallen trunk of a small tree and waits for its single grounded Log.</summary>
     private async Task<Thing> CutSmallFallenTrunk(int tree) {
         var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single(t => t.OfTree == tree);
-        await Until(() => view.PropOf(trunk.Id) is FallenTrunkProp { Shown: true, Body.Visible: true },
+        await Until(() => view.PropOf(trunk.Id) is FallenTrunkProp { Shown: true, AtRest: true },
             "the fallen trunk lying on the ground where the tree landed", 5);
         var held = RightPress(trunk.Pos, .23f);
         await Until(() => view.PlayerAnimation == ActorAction.CutGroundedWood, "the player reaching the side of the trunk and swinging the axe", 6);

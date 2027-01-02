@@ -118,7 +118,7 @@ public sealed class DeerHabitat(World world) {
     }
 
     /// <summary>Applies a combat hit to a living deer. A fatal hit leaves that same deer downed in the herd.</summary>
-    internal void Strike(ValleyDeer deer, float damage, Vector2 from, bool byWolf = false) => defense.Strike(deer, damage, from, byWolf);
+    internal void Strike(ValleyDeer deer, float damage, Vector2 from, bool byWolf = false, bool topples = false) => defense.Strike(deer, damage, from, byWolf, topples);
 
     internal static int RouteCount => Routes.Length;
     internal static bool ValidRoute(int route) => (uint)route < Routes.Length;
@@ -214,7 +214,7 @@ public sealed class DeerHabitat(World world) {
             deer.Arrived = world.Time;
             deer.Until = 0;
             deer.Health = ValleyDeer.FullHealth;
-            deer.DownedByWolf = false;
+            deer.DownedByWolf = deer.Crushed = false;
             deer.MeatRemoved = deer.MeatDepletedDay = 0;
             state.ValleyDeer.Add(deer);
             state.NextDeerRoute = (route + 1) % Routes.Length;

@@ -240,7 +240,7 @@ public sealed class Explosives(World world) {
                 case ThingKind.HumanCorpse:
                     break;
                 case ThingKind.Tree:
-                    if (TreePlanting.IsYoung(thing)) { world.LeafSpots.TreeFelled(thing); world.S.Things.Remove(thing); } else world.Fell(thing, charge.Pos);
+                    if (TreePlanting.IsYoung(thing)) { world.LeafSpots.TreeFelled(thing); world.S.Things.Remove(thing); } else world.TreeFalls.Fell(thing, charge.Pos, axe: false);
                     break;
                 case ThingKind.Stone or ThingKind.Iron or ThingKind.Coal or ThingKind.Tin or ThingKind.Saltpeter:
                     Shatter(thing, blast);

@@ -30,6 +30,7 @@ public partial class Sounds : Node {
         ["tree_crack"] = -5,
         ["tree_bend"] = -6,
         ["tree_crash"] = -5,
+        ["timber"] = -4,
         ["bench_work"] = -3.5f,
         ["rail_clink"] = -13,
         ["anvil_work"] = -2,

@@ -543,7 +543,7 @@ public static class GatheringChecks {
 
     private static void CheckFelledTreeFallsAwayFromWhoeverLandedTheLastBlow(GameData data) {
         var world = EmptyWorld(data);
-        var tree = world.Add(ThingKind.Tree, new Vector2(10, 10), 4);
+        var tree = world.Add(ThingKind.Tree, Terrain.Spawn, 4);
         Give(world, "steel_axe");
         HoldGather(world, tree, 10);
         var felled = world.Things.Single(t => t.Kind == ThingKind.Stump);
@@ -712,6 +712,7 @@ public static class GatheringChecks {
         FedPlayersTick(world, data.GatherSeconds * 2 + .5f);
         var trunk = world.ThingsOf(ThingKind.FallenTrunk).Single();
         Require(guest.Backpack["wood"] == 0 && world.ThingsOf(ThingKind.Log).Count == 0, "the guest felling a tree should leave a trunk in the shared world");
+        UntilTreesLie(world);
         world.As(guest, () => world.MoveTo(trunk.Pos + new Vector2(.8f, 0)));
         guest.GatherTarget = trunk.Id;
         FedPlayersTick(world, data.GatherSeconds * 2 + .5f);

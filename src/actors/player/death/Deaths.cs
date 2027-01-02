@@ -28,11 +28,11 @@ public sealed class Deaths(World world) {
         bool throughIce = S.Actor.IceFall.HasValue;
         S.Actor.IceFall = null;
         bool blown = cause == DeathCause.Blast;
-        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer;
+        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer or DeathCause.FallingTree;
         bool overheated = cause == DeathCause.Temperature && S.Actor.TemperatureCollapse == TemperatureCollapseCause.Heat;
         bool prone = S.Actor.Prone || S.Actor.FatalWolfBlow?.Prone == true
-            || S.Actor.BoarHit is { Knockdown: true, Age: >= BoarHit.Land and < BoarHit.GetUp };
-        S.Actor.BoarHit = null;
+            || S.Actor.Shove is { Knockdown: true, Age: >= Shove.Land and < Shove.GetUp };
+        S.Actor.Shove = null;
         if (combat) S.Mauled = false;
         bool aboard = S.Actor.BoatId != 0;
         if (aboard) world.Boats.FellOverboard(S.Actor);
@@ -60,7 +60,8 @@ public sealed class Deaths(World world) {
             // Keep the pack with the thrown body until it lands, even if the player disconnects.
             if (corpse?.HumanCorpse is { ImpalingStag: > 0 }) corpse.Inventory = pack;
             else {
-                var box = RecoveryBox(throughIce ? world.LakeIce.RecoverySpot(world.Player) : world.Player + downed * 1.5f);
+                var box = RecoveryBox(throughIce ? world.LakeIce.RecoverySpot(world.Player)
+                    : wound == Wound.Crushed ? world.TreeFalls.BoxSpot(world.Player, fallAway) : world.Player + downed * 1.5f);
                 box.Inventory = pack;
                 box.HumanCorpseId = corpse?.Id ?? 0;
             }
@@ -91,7 +92,8 @@ public sealed class Deaths(World world) {
         }
         if (overheated) { world.Say("You died from overheating."); return; }
         string location = throughIce ? "on safe ground" : aboard ? "where you boarded the boat" : "where you fell";
-        string causeText = throughIce ? "You fell through the ice and drowned." : cause == DeathCause.Drowning ? "The boat overturned and you drowned." : "You collapsed.";
+        string causeText = throughIce ? "You fell through the ice and drowned." : cause == DeathCause.Drowning ? "The boat overturned and you drowned."
+            : cause == DeathCause.FallingTree ? wound == Wound.Crushed ? "A falling tree crushed you." : "A falling tree struck you down." : "You collapsed.";
         world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
     }
 

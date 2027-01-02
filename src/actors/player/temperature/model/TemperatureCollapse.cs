@@ -43,7 +43,7 @@ public sealed class TemperatureCollapse {
             player.UninterruptedTemperatureExposure += exposedSeconds;
             return Change.None;
         }
-        if (player.Mauled || player.BoarHit.HasValue) return Change.None;
+        if (player.Mauled || player.Shove.HasValue) return Change.None;
         player.UninterruptedTemperatureExposure = 0;
         player.TemperatureCollapse = exposure == TemperatureExposure.Hot ? TemperatureCollapseCause.Heat : TemperatureCollapseCause.Cold;
         double secondsAfterCollapse = dt - Math.Clamp(remaining / rate, 0, dt);
@@ -99,7 +99,7 @@ public sealed class TemperatureCollapse {
 
     /// <summary>Moves a temperature-collapsed player during rescue, using the same exposure at the new position on the next world tick.</summary>
     public bool TryMove(int playerId, Vector2 at, int cabinId = 0, bool carried = false) {
-        if (world.Remote || world.PlayerById(playerId) is not { TemperatureCollapsed: true, Health: > 0, Mauled: false, BoarHit: null, RespawnIn: 0, BoatId: 0, CaveFloor: null } player) return false;
+        if (world.Remote || world.PlayerById(playerId) is not { TemperatureCollapsed: true, Health: > 0, Mauled: false, Shove: null, RespawnIn: 0, BoatId: 0, CaveFloor: null } player) return false;
         if (cabinId != 0) {
             if (world.Find(cabinId) is not { Kind: ThingKind.Hut, Locked: false } cabin || !world.Doorways.HasPlace(cabinId, player)) return false;
             at = world.Doorways.Doorstep(cabin);

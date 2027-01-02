@@ -83,7 +83,7 @@ public sealed class TreePlanting(World world) {
 
     internal static bool ValidStage(Thing thing) => thing.TreeStage == 0 || thing.Kind switch {
         ThingKind.Tree => thing.TreeStage >= 1,
-        ThingKind.Stump => thing.TreeStage >= 2,
+        ThingKind.Stump or ThingKind.FallenTrunk => thing.TreeStage >= 2,
         ThingKind.LeafSpot => thing.TreeStage > AdultDays && thing.OfTree > 0,
         _ => false
     };

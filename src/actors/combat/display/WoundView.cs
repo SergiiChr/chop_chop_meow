@@ -9,13 +9,13 @@ namespace ChopChopMeow;
 /// </summary>
 internal static class WoundView {
     public static readonly StandardMaterial3D Flesh = Mat("8e2a26", .8f), Gore = Mat("4f1211", .9f),
-        Pool = Flat(new Color(.36f, .05f, .05f, .75f), true), Fur = Mat("8b7f64", .95f), PaleFur = Mat("cbc5b0", .95f);
+        Pool = Flat(new Color(.36f, .05f, .05f, .75f), true), Puddle = Flat(new Color(.34f, .012f, .012f, .94f), true), Fur = Mat("8b7f64", .95f), PaleFur = Mat("cbc5b0", .95f);
     /// <summary>Seconds a limb is in the air.</summary>
     public const float FlightSeconds = .55f;
 
     /// <summary>Builds the wounds' materials in the first frames, behind the ground, so the first close kill stalls nothing.</summary>
     public static void Warm(Node3D stage) {
-        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Flesh, Gore, Pool, Fur, PaleFur])
+        foreach (var material in (ReadOnlySpan<StandardMaterial3D>)[Flesh, Gore, Pool, Puddle, Fur, PaleFur])
             Sphere(stage, .05f, Vector3.Zero, material, null, 4);
     }
 

@@ -39,7 +39,7 @@ public sealed class HeavyCarry(World world) {
     /// <summary>Whether a worker may set out for a load right now. A worker who is using their hands finishes that task first.</summary>
     private bool CanJoin(Worker w) => w.Health > 0 && w.HeavyCarryId == 0 && !world.Rescue.IsRescuing(w) && w.SurfaceCrossing.Crossing == null && StillAvailable(w);
 
-    private bool StillAvailable(Worker w) => world.OnDuty(w) && w.Passage == Passage.None &&
+    private bool StillAvailable(Worker w) => w.Shove == null && !world.TreeFalls.Escape.Threatens(w) && world.OnDuty(w) && w.Passage == Passage.None &&
         w.Errand == PriceErrand.None && w.WageDebt <= 0 && w.Bag.Count == 0 && w.WaterAction == WorkerWaterAction.None &&
         w.FishingTrip == null && w.WorkState != WorkerWorkState.Boatbuilding && world.Mines.PassageAt(w.Pos) == null;
 
@@ -164,7 +164,7 @@ public sealed class HeavyCarry(World world) {
     private bool Valid(Carry carry) => world.Find(carry.Thing.Id) == carry.Thing &&
         (carry.Station == null || world.Find(carry.Station.Id) == carry.Station) &&
         Valid(carry.Second) && (carry.First == null || Valid(carry.First)) &&
-        (carry.Player == null || (carry.Player.Health > 0 && !carry.Player.BoarHit.HasValue && carry.Player.RespawnIn <= 0 && !carry.Player.Mauled && carry.Player.CaveFloor == null));
+        (carry.Player == null || (carry.Player.Health > 0 && !carry.Player.Shove.HasValue && carry.Player.RespawnIn <= 0 && !carry.Player.Mauled && carry.Player.CaveFloor == null));
 
     private bool Valid(Worker worker) => world.Workers.Contains(worker) && worker.Health > 0 && StillAvailable(worker);
 

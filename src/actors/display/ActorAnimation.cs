@@ -1679,6 +1679,7 @@ public static class ActorAnimation {
             case WorkerWaterAction.ClimbUp or WorkerWaterAction.ClimbDown: return ActorAction.ClimbLadder;
             case WorkerWaterAction.Pour: return ActorAction.PourWater;
         }
+        if (moving && worker.WorkState == WorkerWorkState.Fleeing && worker.Bag.Count == 0) return ActorAction.Jog;
         // The sign hides any load in the worker's bag, which stays there until the strike ends.
         if (worker.WageDebt > 0 && !moving) return ActorAction.Protest;
         if (!moving && worker.WorkState is WorkerWorkState.Resting or WorkerWorkState.Perching)

@@ -9,6 +9,7 @@ internal sealed class RatBurrowView {
     private readonly Dictionary<int, Model> models = new();
     private readonly List<int> gone = new();
     private int revision;
+    private const float RatFlank = .05f;
 
     private sealed class Model(RatBurrow burrow) {
         public readonly Node3D Entrance = RatBurrowModel.Build();
@@ -80,6 +81,7 @@ internal sealed class RatBurrowView {
             root.Position = WorldView.To3(at, world.WalkingHeight(at) - .18f * (1 - model.Emerged));
             root.Rotation = new Vector3(0, Mathf.LerpAngle(root.Rotation.Y, yaw, blend), 0);
             model.Rat.Pose(at.DistanceTo(model.Pos), rat.Activity == RatActivity.Eating, dt);
+            if (world.TreeFalls.Downed(StruckAnimalKind.Rat, burrow.Id) is { } struck) KnockedOver.Tip(root, KnockedOver.Share(world.Time - struck.DownAt), RatFlank);
             model.Pos = at;
         }
 

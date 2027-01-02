@@ -88,10 +88,15 @@ internal sealed class HumanCorpseProp : Prop {
     private readonly SeveredLimb? severed;
     /// <summary>The limb a close shot took off, lying apart, or null.</summary>
     internal SeveredLimb? Severed => severed;
+    /// <summary>The flattening and the blood of a body a tree fell on, or null.</summary>
+    private readonly CrushedBody? crushed;
+    /// <summary>How much faster a body goes down under a trunk than it falls by itself.</summary>
+    private const float CrushedFall = 3.5f;
     private Handoff? handoff;
     internal readonly record struct Handoff(Pose Pose, Transform3D Frame);
     private float posed = -1;
-    internal bool Settled => posed >= 1;
+    internal bool Settled => posed >= 1 && (crushed == null || lastAge > CrushedBody.StillSeconds);
+    private float lastAge;
     internal ActorRig Rig => rig;
 
     /// <summary>Where the drawn body has its feet, and the way from there to its throat, for wolves eating it.</summary>
@@ -108,6 +113,7 @@ internal sealed class HumanCorpseProp : Prop {
         var skin = corpse?.Kind switch {
             HumanCorpseKind.Player => ActorSkin.Player,
             HumanCorpseKind.Geologist => ActorSkin.Geologist,
+            HumanCorpseKind.Courier => ActorSkin.Courier,
             _ => ActorSkin.Worker
         };
         lostHands = corpse?.Wound == Wound.BothHands;
@@ -125,7 +131,10 @@ internal sealed class HumanCorpseProp : Prop {
             spot.Stance != CaveStance.Standing)
             lowStart = CavePoses.PoseAt(0, 0, 1, spot.Stance == CaveStance.Crawling ? 1 : 0, false, false, 0, 0);
         if (lostHands) rig.ShowWristCuts(WoundView.Flesh);
-        else if (corpse is { Wound: not Wound.None } wounded) {
+        else if (corpse is { Wound: Wound.Crushed }) {
+            WoundView.Mark(rig, rig, Wound.Torso);
+            crushed = new CrushedBody(Body, .95f, thing.Id);
+        } else if (corpse is { Wound: not Wound.None } wounded) {
             var spare = new ActorRig(skin, shirt);
             // The limb leaves the joint it hung from as the body stood, and flies the way the shot threw the body.
             bool arm = wounded.Wound is Wound.LeftArm or Wound.RightArm, left = wounded.Wound is Wound.LeftArm or Wound.LeftLeg;
@@ -150,6 +159,12 @@ internal sealed class HumanCorpseProp : Prop {
         if (Body.Visible != visible) Body.Visible = visible;
         severed?.Show(visibleAfter > 0 ? WoundView.FlightSeconds : age);
         if (!visible) return;
+        lastAge = age;
+        if (crushed != null) {
+            crushed.Show(age);
+            Body.Scale = CrushedBody.Squash(age);
+            age *= CrushedFall;
+        }
         float progress = visibleAfter > 0 ? 1 : Math.Clamp(age / (impaled ? DeerDefense.ImpaleSeconds : FallSeconds), 0, 1);
         if (progress == posed && !impaled) return;
         posed = progress;
@@ -166,7 +181,7 @@ internal sealed class HumanCorpseProp : Prop {
         float takeoff = startsProne ? 0 : AtFrame(8), landing = AtFrame(startsProne ? 18 : LandingFrame);
         float air = impaled ? 1 : Math.Clamp((progress - takeoff) / (landing - takeoff), 0, 1);
         float flight = (landing - takeoff) * FallSeconds;
-        float lift = landingOffset != Vector3.Zero ? Movement.Rise(air * flight, flight) : 0;
+        float lift = landingOffset != Vector3.Zero && crushed == null ? Movement.Rise(air * flight, flight) : 0;
         float roll = startsProne && landingOffset != Vector3.Zero ? 13 * Mathf.Sin(Mathf.Pi * air) : 0;
         float facing = yaw;
         if (!impaled && !startsProne && handoff is Handoff initial) {

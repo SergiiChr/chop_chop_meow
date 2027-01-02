@@ -268,7 +268,7 @@ public sealed class QueueJson : JsonConverter<List<Queued>> {
         writer.WriteEndArray();
     }
 }
-public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing, QuarryCollecting, Sawing }
+public enum WorkerWorkState { Idle, Gathering, Pumping, Hammering, Blocked, Resting, Digging, Perching, Blowing, Boatbuilding, TunnelShoveling, TunnelPicking, TunnelStepping, Repairing, QuarryCollecting, Sawing, Fleeing }
 
 public sealed class Worker : ITraveller {
     internal CrossingMotion SurfaceCrossing;
@@ -285,6 +285,8 @@ public sealed class Worker : ITraveller {
     /// <summary>Health lost to injuries. Omitted from saves and updates at full health.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float HealthLost { get; set; }
     [JsonIgnore] public float Health => FullHealth - HealthLost;
+    /// <summary>A blow knocking the worker off their feet, or null while they stand.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Shove? Shove { get; set; }
     /// <summary>The day they can take the ferry back from medical leave, or zero while not on leave.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MedicalLeaveReturnDay { get; set; }
     [JsonIgnore] public bool OnMedicalLeave => MedicalLeaveReturnDay != 0;
@@ -415,10 +417,16 @@ public sealed class TradeOrder : ITraveller {
     [JsonIgnore] public Vector2 RouteTarget { get; set; } = new(-100, -100);
     [JsonIgnore] public float RouteRetry { get; set; }
     bool ITraveller.TownBound(bool night) => !Back;
-    bool ITraveller.ArriveInTown(bool night) { Back = true; return false; }
+    bool ITraveller.ArriveInTown(bool night) { Back = true; Cargo = null; return false; }
     public int Signpost { get; set; }
     /// <summary>Crates on the cart: sold crates on the way out, bought boxes on the way back.</summary>
     public int Crates { get; set; }
+    /// <summary>The sold crates themselves until the cart reaches Town, so they can be picked up again if it never does.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Inventory? Cargo { get; set; }
+    /// <summary>The health of the courier who pulls the cart.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Health { get; set; } = Worker.FullHealth;
+    /// <summary>The courier's fall under a tree's branches, which holds the cart up.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Shove? Shove { get; set; }
     /// <summary>Tells carts apart for other machines; zero until <see cref="World.NumberWolvesAndOrders"/>.</summary>
     public int Id { get; set; }
 }
@@ -475,6 +483,12 @@ public sealed class SaveState {
     public List<BadlandsBoar> Boars { get; set; } = new();
     /// <summary>The explosions of the last few seconds, which every window shows once.</summary>
     public List<Blast> Blasts { get; set; } = new();
+    /// <summary>Felled trees still coming down.</summary>
+    public List<FallingTree> FallingTrees { get; set; } = new();
+    /// <summary>Small and Badlands animals a tree killed within the last day.</summary>
+    public List<CrushedAnimal> CrushedAnimals { get; set; } = new();
+    /// <summary>Animals with no health of their own that a tree's branches have hurt.</summary>
+    public List<StruckAnimal> StruckAnimals { get; set; } = new();
     internal readonly List<LogSplit> LogSplits = new();
     /// <summary>One bit for each of <see cref="WolfPatrols.Dens"/> that has used its own departure slot today.</summary>
     public int DensOut { get; set; }
@@ -604,7 +618,7 @@ public sealed partial class World {
         WolfPatrols = new WolfPatrols(this); WolfHunt = new WolfHunt(this); WolfSnap = new WolfSnap(this);
         WolfCounter = new WolfCounter(this); WolfFollow = new WolfFollow(this); WolfMeals = new WolfMeals(this); WolfDeer = new WolfDeer(this); Swings = new Swings(this); Shotguns = new Shotguns(this); WeaponService = new WeaponService(this);
         CombatCorpses = new CombatCorpses(this); Footing = new Footing(this);
-        Caves = new Caves(this); Deaths = new Deaths(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this);
+        Caves = new Caves(this); Deaths = new Deaths(this); CaveDens = new CaveDens(this); Explosives = new Explosives(this); TreeFalls = new TreeFalls(this); Replaced += TreeFalls.Escape.Reset;
         Bats = new BatColonies(this);
         Construction = new Construction(this); GravelPaths = new GravelPaths(this); Mines = new Mines(this); Piers = new Piers(this); Workshops = new Workshops(this); Tunnel = new TunnelProject(this);
         SulfurQuarry = new SulfurQuarry(this);
@@ -667,6 +681,7 @@ public sealed partial class World {
     public SawingStation SawingStation { get; }
     public TemperatureRescue Rescue { get; }
     public Explosives Explosives { get; }
+    public TreeFalls TreeFalls { get; }
     internal CombatCorpses CombatCorpses { get; }
     /// <summary>Wolves eating the bodies left by combat.</summary>
     internal WolfMeals WolfMeals { get; }
@@ -814,7 +829,7 @@ public sealed partial class World {
     /// <summary>Whether the acting player is taken up by something else, downed or at a cabin door, so they can do nothing else.</summary>
     /// <summary>What the acting player is doing at a cabin's door.</summary>
     public Doorway Door => S.Actor.Door;
-    public bool Occupied => S.Actor.HeavyCarryId != 0 || Rescue.PatientOf(S.Actor) != null || S.Actor.BoatId != 0 || Downed || S.Actor.BoarHit.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0 || Workshops.Building(S.Actor);
+    public bool Occupied => S.Actor.HeavyCarryId != 0 || Rescue.PatientOf(S.Actor) != null || S.Actor.BoatId != 0 || Downed || S.Actor.Shove.HasValue || S.Actor.Door != Doorway.None || Sleep.SleepingAt != 0 || S.Actor.DiaryFinding != DiaryFind.None || S.Actor.PierShed != 0 || Workshops.Building(S.Actor);
     public bool Sees(Vector2 p) => !Caves.Underground && p.DistanceTo(Player) <= Data.SightRadius;
     /// <summary>Whether no player in the valley can see a spot.</summary>
     internal bool Unseen(Vector2 p) {
@@ -1253,6 +1268,7 @@ public sealed partial class World {
             if (!LakeIce.Open(site)) return "Collect water through an open ice hole.";
         }
         if (t.Kind == ThingKind.Water && !worker && Water.FindBottle(S.Backpack) == null && Vessels.Count(S.Backpack, Water.Empty, Water.Liquid, Water.Capacity) > 0 && !Water.HasBucketRoom(S.Backpack)) return "Your bottles are filled.";
+        if (t.Kind == ThingKind.FallenTrunk && TreeFalls.Find(t.OfTree) != null) return "Wait for the tree to fall.";
         if (t.Kind == ThingKind.MountainStairs) return MountainStairs.BuildBlock(t);
         if (t.Kind == ThingKind.Mine) return Mines.WorkBlock(t);
         if (t.Kind == ThingKind.Tunnel) return t.TunnelStage != TunnelStage.UtilityTunnel ? "The utility tunnel is already dug."
@@ -1984,11 +2000,13 @@ public sealed partial class World {
     /// <summary>
     /// Applies a blow, interrupts the wolf's attack and starts its reaction, or drops it if the blow kills it.
     /// </summary>
-    internal void Strike(Wolf wolf, float damage, bool burnt = false, Wound wound = Wound.None) {
+    internal void Strike(Wolf wolf, float damage, bool burnt = false, Wound wound = Wound.None, Vector2? from = null) {
         float health = wolf.Health;
         wolf.Health -= damage;
         ReportCombatImpact(CombatantKind.Wolf, wolf.Id, wolf.Pos, Math.Max(.22f, WolfBodies.Top(wolf) - .18f),
-            wolf.CaveFloor, Player, health, wolf.Health, wound: wound);
+            wolf.CaveFloor, from ?? Player, health, wolf.Health, wound: wound);
+        // One lying on the ground is already off its feet.
+        if (wolf.Toppled && wolf.Health > 0) { Play("wolf_hit", wolf.Pos); return; }
         // A den's guard fighting in the caves reels where it stands, and keeps to its fight.
         if (wolf.DenHunt != null) {
             wolf.Stagger = CaveDens.StaggerSeconds;
@@ -2003,16 +2021,37 @@ public sealed partial class World {
             Play("wolf_hit", wolf.Pos);
             return;
         }
-        KnockBack(wolf);
+        KnockBack(wolf, from ?? Player);
         if (wolf.Health <= 0) KillWolf(wolf, wound);
     }
-    /// <summary>Throws a wolf back from the acting player and leaves it reeling, which stops a snap it had begun.</summary>
-    private void KnockBack(Wolf wolf) {
-        var away = WolfHunt.AwayFromPlayer(wolf);
+    /// <summary>A falling trunk kills a wolf and leaves it flattened where it was.</summary>
+    internal void Crush(Wolf wolf) {
+        ReportCombatImpact(CombatantKind.Wolf, wolf.Id, wolf.Pos, .22f, wolf.CaveFloor, wolf.Pos, wolf.Health, 0, wound: Wound.Crushed);
+        wolf.Health = 0;
+        KillWolf(wolf, Wound.Crushed);
+    }
+    /// <summary>A falling crown takes a share of a wolf's full health and knocks it down. One with its jaws in somebody keeps its hold.</summary>
+    internal void HurtByCrown(Wolf wolf, Vector2 away, float share) {
+        float health = wolf.Health;
+        wolf.Health -= Data.WolfHealth * share;
+        ReportCombatImpact(CombatantKind.Wolf, wolf.Id, wolf.Pos, Math.Max(.22f, WolfBodies.Top(wolf) - .18f), wolf.CaveFloor, wolf.Pos - away, health, wolf.Health);
+        if (wolf.Health <= 0) { KillWolf(wolf, Wound.None); return; }
+        Play("wolf_hit", wolf.Pos);
+        if (wolf.Toppled || wolf.Pinning || wolf.Tugging || wolf.Side != 0) return;
+        wolf.Jump = null;
+        wolf.Snap = wolf.Leap = wolf.Recover = wolf.Skid = wolf.Threaten = wolf.Circle = wolf.Howl = wolf.HowlIn = 0;
+        wolf.Route.Clear(); WolfCounter.Clear(wolf);
+        wolf.Toppled = true;
+        wolf.Stagger = ChopChopMeow.Shove.KnockdownSeconds;
+    }
+    /// <summary>Throws a wolf back from a blow struck at <paramref name="from"/> and leaves it reeling, which stops a snap it had begun.</summary>
+    private void KnockBack(Wolf wolf, Vector2 from) {
+        var away = WolfHunt.AwayFrom(wolf, from);
         // A killed wolf falls where the blow throws it; a living one hops there as it reels.
         if (wolf.Health <= 0) wolf.Pos = Slide(wolf.Pos, away * KnockBackDistance);
         wolf.Heading = (-away).Angle();
         wolf.Stagger = StaggerSeconds;
+        wolf.Toppled = false;
     }
     /// <summary>Leaves a carcass where a struck wolf fell, with the wound a shot from close by left.</summary>
     private void KillWolf(Wolf wolf, Wound wound) {
@@ -2116,6 +2155,30 @@ public sealed partial class World {
     internal void HurtByDeer(PlayerState victim, Vector2 from, float damage, int impalingStag = 0) =>
         HurtInCombat(victim, from, damage, cause: DeathCause.Deer, contact: BodyOf(victim), impalingStag: impalingStag);
 
+    /// <summary>A falling trunk kills a player outright and leaves their body flattened under it.</summary>
+    internal void Crush(PlayerState victim, Vector2 way) =>
+        HurtInCombat(victim, BodyOf(victim) - way, victim.Health + victim.BonusHealth + FoodEffects.NormalLimit, Wound.Crushed, cause: DeathCause.FallingTree);
+
+    /// <summary>A falling crown takes a share of a player's full health and knocks them over.</summary>
+    internal void HurtByCrown(PlayerState victim, Vector2 away, float share) {
+        HurtInCombat(victim, BodyOf(victim) - away, FoodEffects.NormalLimit * share, cause: DeathCause.FallingTree);
+        if (victim.Health <= 0 || victim.RespawnIn > 0 || victim.BoatId != 0 || victim.CaveFloor != null || victim.Mauled || victim.TemperatureCollapsed || victim.RescueCarrier != 0
+            || victim.Sheltered != 0 || victim.PierShed != 0 || victim.Door != Doorway.None || victim.IceFall.HasValue) return;
+        KnockOver(victim, victim.Pos - away, away, knockdown: true);
+    }
+
+    internal void Crush(Worker worker, Vector2 way) => DamageWorker(worker, Worker.FullHealth, worker.Pos - way, blood: true, Wound.Crushed);
+
+    /// <summary>A falling crown takes a share of a worker's or the geologist's full health and knocks them over.</summary>
+    internal void HurtByCrown(Worker worker, Vector2 away, float share) {
+        DamageWorker(worker, Worker.FullHealth * share, worker.Pos - away, blood: true, Wound.None);
+        if (worker.Health <= 0 || worker.Shove.HasValue || worker.FishingTrip != null || BarrelHaul.IsOffGround(this, worker)
+            || worker == GeologicalSurveys.Visit.Geologist && !GeologicalSurveys.LeaveRound()) return;
+        worker.SurfaceCrossing = default;
+        worker.Shove = new(worker.Pos.X, worker.Pos.Y, away.Angle(), ShoveRoom(worker.Pos, away, ChopChopMeow.Shove.MaxTravel), Left: (worker.Id & 1) == 0, Knockdown: true);
+        worker.Route.Clear();
+    }
+
     /// <summary>Damages a player, bringing them down with their belongings intact on a killing blow.</summary>
     internal void HurtInCombat(PlayerState victim, Vector2 from, float damage, Wound wound = Wound.None,
         Vector2? boarHeading = null, DeathCause cause = DeathCause.FriendlyFire, Vector2? contact = null, int impalingStag = 0) {
@@ -2128,24 +2191,16 @@ public sealed partial class World {
         if (S.Health <= 0) Deaths.Die(boarHeading.HasValue ? DeathCause.BoarCharge : cause, FallAway(from, at), wound, impalingStag);
         else {
             if (Sleep.SleepingAt != 0) Sleep.WakeActor("A hit wakes you.");
-            if (boarHeading is Vector2 away && S.Health < health) StumbleFromBoar(victim, from, away);
+            if (boarHeading is Vector2 away && S.Health < health) KnockOver(victim, from, away, knockdown: victim.Health < FoodEffects.NormalLimit * .5f);
         }
     }
 
-    private void StumbleFromBoar(PlayerState victim, Vector2 from, Vector2 away) {
-        bool knockdown = victim.Health < FoodEffects.NormalLimit * .5f;
-        if (victim.BoarHit is { } active && (active.Knockdown || !knockdown)) return;
+    /// <summary>Pushes a player off balance from <paramref name="from"/>, or off their feet with a <paramref name="knockdown"/>.</summary>
+    private void KnockOver(PlayerState victim, Vector2 from, Vector2 away, bool knockdown) {
+        if (victim.Shove is { } active && (active.Knockdown || !knockdown)) return;
         var at = victim.Pos;
-        float max = knockdown ? BoarHit.MaxTravel : .54f, travel = 0;
-        // A charge pushes along dry ground. The body stops at the first ledge, obstacle or water.
-        const int probes = 8;
-        for (int i = 1; i <= probes; i++) {
-            float distance = max * i / probes;
-            var next = at + away * distance;
-            if (!BadlandsTerrain.Contains(next) || !CanStandDry(next)) break;
-            travel = distance;
-        }
-        victim.BoarHit = new(at.X, at.Y, away.Angle(), travel, BodySide.Of(at, -away, from) == BodySide.Left, knockdown);
+        float travel = ShoveRoom(at, away, knockdown ? Shove.MaxTravel : .54f);
+        victim.Shove = new(at.X, at.Y, away.Angle(), travel, BodySide.Of(at, -away, from) == BodySide.Left, knockdown);
         victim.Warp++;
         victim.SurfaceCrossing = default;
         victim.Swing = null;
@@ -2158,13 +2213,36 @@ public sealed partial class World {
         BucketPouring.Clear(victim);
     }
 
-    private void MoveFromBoarHit(float dt) {
+    /// <summary>How far a push carries a body along dry ground, up to <paramref name="max"/>: it stops at the first ledge, obstacle or water.</summary>
+    private float ShoveRoom(Vector2 at, Vector2 away, float max) {
+        const int probes = 8;
+        bool badlands = BadlandsTerrain.Contains(at);
+        float travel = 0;
+        for (int i = 1; i <= probes; i++) {
+            float distance = max * i / probes;
+            var next = at + away * distance;
+            if (BadlandsTerrain.Contains(next) != badlands || !CanStandDry(next)) break;
+            travel = distance;
+        }
+        return travel;
+    }
+
+    /// <summary>Carries a worker through a knockdown and back to their feet, and returns whether they were in one.</summary>
+    internal static bool MoveFromShove(Worker worker, float dt) {
+        if (worker.Shove is not { } hit) return false;
+        float age = hit.Age + dt;
+        worker.Pos = hit.At(age);
+        worker.Shove = age < hit.Duration ? hit with { Age = age } : null;
+        return true;
+    }
+
+    private void MoveFromShove(float dt) {
         var victim = S.Actor;
-        if (victim.BoarHit is not { } hit) return;
+        if (victim.Shove is not { } hit) return;
         float age = hit.Age + dt;
         Player = hit.At(age);
-        if (age < hit.Duration) victim.BoarHit = hit with { Age = age };
-        else { victim.BoarHit = null; victim.Warp++; }
+        if (age < hit.Duration) victim.Shove = hit with { Age = age };
+        else { victim.Shove = null; victim.Warp++; }
     }
 
     /// <summary>A wolf's bite damages the acting player and records the hit at the body, including on a doorstep.</summary>
@@ -2304,9 +2382,11 @@ public sealed partial class World {
         // The whole sale is paid at the pre-sale price, so selling in bulk loses nothing; demand drops after it.
         float price = SaleValue(goods, crates.Count, item => UnitPrice(item, false));
         foreach (var (item, quantity) in goods) if (TownBuys(item)) S.Demand[item] = Math.Max(.25f, Demand(item) - quantity * DemandStep(item));
-        foreach (var crate in crates) sign.Inventory.TakeObject(crate);
+        var cargo = new Inventory { Slots = crates.Count + Math.Min(empty, 1) };
+        if (empty > 0) cargo.Add(Crate, empty);
+        foreach (var crate in crates) if (sign.Inventory.TakeObject(crate) is Item sold) cargo.Add(sold);
         // Coins are whole: sales round down and purchases round up, so a round trip never profits.
-        S.Orders.Add(new TradeOrder { Goods = goods, Value = MathF.Floor(price), Signpost = sign.Id, Crates = crates.Count + empty, Pos = sign.Pos + Carts.Stand });
+        S.Orders.Add(new TradeOrder { Goods = goods, Value = MathF.Floor(price), Signpost = sign.Id, Crates = crates.Count + empty, Cargo = cargo, Pos = sign.Pos + Carts.Stand });
         Say($"Goods sent: {string.Join(", ", GoodsByKind(goods).Select(p => $"{Data.Name(p.Key)} x {p.Value}"))}."); return true;
     }
     internal string Goods(IEnumerable<KeyValuePair<string, int>> goods) => string.Join(", ", GoodsByKind(goods).Select(p => $"{p.Value} {Data.Name(p.Key)}"));
@@ -2436,7 +2516,7 @@ public sealed partial class World {
         return crate;
     }
     /// <summary>A new packed crate holding these goods, for a box to take.</summary>
-    private Item Pack(Inventory contents) => new() { Kind = Crate, Id = S.NextId++, Contents = contents };
+    internal Item Pack(Inventory contents) => new() { Kind = Crate, Id = S.NextId++, Contents = contents };
     /// <summary>An item's name, with what a packed crate holds.</summary>
     /// <param name="box">The box holding it, where an object such as a crate or a lantern keeps what it says of itself.</param>
     public string Describe(string item, Inventory? box = null) => Describe(item, box?.Object(item));
@@ -2641,7 +2721,7 @@ public sealed partial class World {
     /// <summary>The hand recipe being made, else the first waiting, or null.</summary>
     private RecipeDef? NextCraft => S.Making != "" ? Data.Recipes[S.Making] : S.Crafting.Count > 0 ? Data.Recipes[S.Crafting[0].Recipe] : null;
     /// <summary>How fast hand crafting progresses: the carried tool's speed, or zero while its tool is missing or nothing is queued.</summary>
-    public float CraftRate => NextCraft is not RecipeDef r || S.Actor.HeavyCarryId != 0 || Rescue.PatientOf(S.Actor) != null || SawingStation.HoldingEnd(S.Actor) || Downed || S.Actor.BoarHit.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 || Workshops.Building(S.Actor) ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
+    public float CraftRate => NextCraft is not RecipeDef r || S.Actor.HeavyCarryId != 0 || Rescue.PatientOf(S.Actor) != null || SawingStation.HoldingEnd(S.Actor) || Downed || S.Actor.Shove.HasValue || Sleep.SleepingAt != 0 || S.Actor.PierShed != 0 || S.Actor.BoatId != 0 || Workshops.Building(S.Actor) ? 0 : r.Tool != "" ? BestTool(r) is string held ? Speed(held) : 0 : 1;
     /// <summary>Seconds a player stands still before hand crafting goes on, so walking never crafts between steps.</summary>
     public const float CraftSettle = .25f;
     private void CraftTick(float dt) {
@@ -2794,11 +2874,12 @@ public sealed partial class World {
         if (w.Health > 0) return;
         var corpse = CombatCorpses.Leave(w, FallAway(from, w.Pos), wound);
         if (GeologicalSurveys.Visit.Geologist == w) { GeologicalSurveys.Died(w); return; }
-        RemoveWorker(w, leavesItems: true, corpseId: corpse.Id);
+        if (wound == Wound.Crushed) SayToAll(Phrase(w.Name, " was crushed by a falling tree."));
+        RemoveWorker(w, leavesItems: true, corpseId: corpse.Id, boxAt: wound == Wound.Crushed ? TreeFalls.BoxSpot(w.Pos, w.Pos - from) : null);
         ToolsChanged();
     }
 
-    private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0) {
+    private void RemoveWorker(Worker w, bool leavesItems, int corpseId = 0, Vector2? boxAt = null) {
         Rescue.Release(w);
         BoatFishing.StopBoat(w);
         ReleaseIn(w.Bag); ReleaseIn(w.ToolSlot);
@@ -2806,7 +2887,7 @@ public sealed partial class World {
             // What a dismissed worker in Town, aboard a ferry or wading to one carried is left by the nearest trading post
             // instead of out at sea. A killed worker's box stays with the body.
             bool atSea = corpseId == 0 && (w.Passage == Passage.Town || !CanStand(w.Pos));
-            var box = Add(ThingKind.Grave, atSea ? Nearest(ThingKind.Signpost, Player)?.Pos + Vector2.One ?? Terrain.Spawn : w.Pos);
+            var box = Add(ThingKind.Grave, atSea ? Nearest(ThingKind.Signpost, Player)?.Pos + Vector2.One ?? Terrain.Spawn : boxAt ?? w.Pos);
             box.TunnelStone = w.TunnelStone;
             box.HumanCorpseId = corpseId;
             box.Inventory = w.Bag;
@@ -3112,6 +3193,7 @@ public sealed partial class World {
 
     private void WorkerTick(Worker w, float dt) {
         w.JobsBlocked = false;
+        if (MoveFromShove(w, dt)) { w.WorkState = WorkerWorkState.Idle; return; }
         if (w.HeavyCarryId != 0 || Rescue.IsRescuing(w)) return;
         w.WorkState = WorkerWorkState.Idle;
         w.RepairPipeIndex = null;
@@ -3122,6 +3204,7 @@ public sealed partial class World {
                 movingOn: w.SurfaceCrossing.MovingOn);
             return;
         }
+        if (TreeFalls.Escape.Run(w, dt)) return;
         if (barrelHaul.FinishAction(w, dt)) return;
         if (TownTrip(w, dt)) return;
         if (w.WageDebt > 0) { w.Status = "On strike · wages owed"; w.JobsBlocked = w.Jobs.Count > 0; return; }
@@ -3382,25 +3465,24 @@ public sealed partial class World {
     private readonly List<Wolf> hunting = new();
     private readonly List<TradeOrder> arriving = new();
     private readonly List<string> demanded = new();
-    /// <summary>Unloads a cart back from Town; kept apart from the tick loop, whose carts on the road must not allocate.</summary>
-    internal void Arrive(TradeOrder order) {
-        // The cart unloads into the market output; whatever does not fit waits in a box beside the signpost.
-        var sign = Find(order.Signpost);
-        var output = sign?.Output ?? S.Backpack;
-        var goods = order.Buying ? order.Goods : new() { [Inventory.Coins] = (int)order.Value - (sign?.Wages?.Add(Inventory.Coins, (int)order.Value) ?? 0) };
+    /// <summary>Puts what a cart bought into <paramref name="output"/>, and what does not fit into boxes at <paramref name="beside"/>.</summary>
+    internal void UnloadPurchase(TradeOrder order, Inventory output, Vector2 beside) {
         // Boxed goods come back as packed crates of one purchase each.
-        if (order.Buying && order.Crates > 0) {
+        if (order.Crates > 0) {
             foreach (var (item, quantity) in order.Goods) for (int i = 0; i < order.Crates; i++) {
                 var box = NewCrate(); box.Add(item, quantity / order.Crates);
                 var crate = Pack(box);
                 if (output.Add(crate)) continue;
-                var delivery = Add(ThingKind.Grave, sign?.Pos + Vector2.One ?? Terrain.Spawn);
+                var delivery = Add(ThingKind.Grave, beside);
                 delivery.Inventory.Slots = 1;
                 delivery.Inventory.Add(crate);
             }
-            goods = NoCost;
+            return;
         }
-        if (order.Buying) foreach (string item in order.Goods.Keys) Got(item);
+        UnloadGoods(order.Goods, output, beside);
+    }
+
+    private void UnloadGoods(Dictionary<string, int> goods, Inventory output, Vector2 beside) {
         foreach (var (item, quantity) in goods) {
             string? liquid = Data.Items.GetValueOrDefault(item)?.FullOf;
             var full = liquid == null ? null : Data.VesselFor(liquid);
@@ -3410,7 +3492,7 @@ public sealed partial class World {
                 for (int i = 0; i < quantity; i++) {
                     var unit = full == null ? Item.Empty(item, S.NextId++) : Vessels.Holding(full.Empty, S.NextId++, full.Capacity, liquid!, full.Capacity);
                     if (output.Add(unit)) continue;
-                    spare ??= Add(ThingKind.Grave, sign?.Pos + Vector2.One ?? Terrain.Spawn);
+                    spare ??= Add(ThingKind.Grave, beside);
                     spare.Inventory.Slots = spare.Inventory.UsedSlots + 1;
                     spare.Inventory.Add(unit);
                 }
@@ -3418,10 +3500,21 @@ public sealed partial class World {
             }
             int overflow = quantity - output.Add(item, quantity);
             if (overflow <= 0) continue;
-            var delivery = Add(ThingKind.Grave, sign?.Pos + Vector2.One ?? Terrain.Spawn);
+            var delivery = Add(ThingKind.Grave, beside);
             delivery.Inventory.Slots = overflow / delivery.Inventory.StackOf(item) + 1;
             delivery.Inventory.Add(item, overflow);
         }
+    }
+
+    /// <summary>Unloads a cart back from Town; kept apart from the tick loop, whose carts on the road must not allocate.</summary>
+    internal void Arrive(TradeOrder order) {
+        // The cart unloads into the market output; whatever does not fit waits in a box beside the signpost.
+        var sign = Find(order.Signpost);
+        var output = sign?.Output ?? S.Backpack;
+        var beside = sign?.Pos + Vector2.One ?? Terrain.Spawn;
+        if (order.Buying) UnloadPurchase(order, output, beside);
+        else UnloadGoods(new() { [Inventory.Coins] = (int)order.Value - (sign?.Wages?.Add(Inventory.Coins, (int)order.Value) ?? 0) }, output, beside);
+        if (order.Buying) foreach (string item in order.Goods.Keys) Got(item);
         if (!order.Buying) {
             if (order.Goods.Keys.Any(TownBuys)) S.Milestones.Add("sold");
             int payment = (int)order.Value;
@@ -3476,6 +3569,8 @@ public sealed partial class World {
         Boats.Tick(dt);
         if (!sleeping && !Sleep.AdvancingTime && dt > 0) FishSchools.Tick();
         Explosives.Tick(dt);
+        // Before anyone moves, so a body under the trunk is struck where every window last saw it.
+        TreeFalls.Tick(dt);
         if (!Remote) GeologicalSurveys.Tick(before);
         int day = Day;
         bool dawn = day > S.WageDay;
@@ -3681,7 +3776,7 @@ public sealed partial class World {
     private void NeedsTick(float dt) {
         if (S.Actor.IceFall.HasValue) return;
         attackClock = Math.Max(0, attackClock - dt);
-        MoveFromBoarHit(dt);
+        MoveFromShove(dt);
         Lanterns.KeepInHand(S.Actor);
         Swings.Tick(dt);
         Shotguns.Tick(dt);
@@ -3812,6 +3907,7 @@ public sealed partial class World {
     // ---------- Validation of saves and guests ----------
     /// <summary>Whether the order holds known goods, with individually delivered purchases named by kind and unboxed.</summary>
     private bool ValidOrder(TradeOrder order) {
+        if (order.Shove is { Valid: false } || order.Health is not (> 0 and <= Worker.FullHealth)) return false;
         foreach (var (item, count) in order.Goods) {
             if (count <= 0) return false;
             if (order.Buying && (Item.IsObject(item) || Data.Items.GetValueOrDefault(item)?.FullOf != null)) {
@@ -3871,7 +3967,7 @@ public sealed partial class World {
         if (p.CaveFloor is float floor && !Caves.Holds(p.Pos, floor) || !float.IsFinite(p.CaveYaw) || p.CaveBurns < 0) return false;
         if (!float.IsFinite(p.DoorTime) || p.DoorTime < 0 || !p.DoorFrom.IsFinite()
             || !p.DoorBody.IsFinite()) return false;
-        if (p.BoarHit is { } hit && (!hit.Valid || p.Health <= 0 || p.CaveFloor.HasValue || p.BoatId != 0)) return false;
+        if (p.Shove is { } hit && (!hit.Valid || p.Health <= 0 || p.CaveFloor.HasValue || p.BoatId != 0)) return false;
         // A player who left while dead comes back still waiting to respawn.
         return p.TemperatureReading.Valid && TemperatureCollapse.Valid(p) && FoodEffects.Valid(p) && (p.Health > 0 || p.Health <= 0 && p.RespawnIn > 0) && p.Thirst is >= 0 and <= 100
             && p.Torch >= 0 && p.Torch <= Data.CampfireSeconds && p.RespawnIn >= 0 && p.RespawnIn <= Data.RespawnSeconds;
@@ -3883,7 +3979,7 @@ public sealed partial class World {
     private bool ValidSettlement(SaveState save) {
         int day = DayAt(save.Time);
         if (!WolfPatrols.Valid(save, day) || !Explosives.Valid(save) || !Tunnel.Valid(save) || !Saltpeter.Valid(save)
-            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save, day)) return false;
+            || !FishSchools.ValidRelocations(save.FishSchoolRelocations, save.Time) || !BatColonies.Valid(save.BatPopulations) || !DeerHabitat.Valid(save, day) || !TreeFalls.Valid(save)) return false;
         foreach (var t in save.Things) {
             if (t?.Inventory == null || !StrawBed.Valid(t, save.Time) || !CombatCorpses.Valid(t, save.Time, Data.DaySeconds, Data.HourSeconds)
                 || !float.IsFinite(t.RainDousesAt) || t.RainDousesAt < 0 || t.Kind != ThingKind.Campfire && t.RainDousesAt != 0
@@ -3922,8 +4018,8 @@ public sealed partial class World {
                 || w.DrainingLiquid is string liquid && Data.VesselFor(liquid) == null || w.CanningHaulTarget < 0
                 || w.FarmWaterStop < 0 || w.FarmWaterStop >= BarrelHaul.FarmStops || !TunnelJobs.ValidWorker(w, Tunnel.PileLimit)
                 || !ValidJobs(w.Jobs) || !ValidToolSlot(w.ToolSlot) || !ValidInventory(w.Bag, true)
-                || !w.Bag.ValidFor(Inventory.Carrier.Worker)) return false;
-        foreach (var order in save.Orders) if (order?.Goods == null || !ValidOrder(order)) return false;
+                || !w.Bag.ValidFor(Inventory.Carrier.Worker) || w.Shove is { Valid: false }) return false;
+        foreach (var order in save.Orders) if (order?.Goods == null || !ValidOrder(order) || order.Cargo != null && !ValidInventory(order.Cargo, true)) return false;
         return true;
     }
     /// <summary>Whether a worker's tool slot from a save is one slot holding nothing or one tool.</summary>
@@ -3943,6 +4039,7 @@ public sealed partial class World {
     private static void RebuildAllStacks(SaveState save) {
         foreach (var player in save.Players.Concat(save.Absent.Values)) player?.Backpack?.RebuildStacks();
         foreach (var worker in save.Workers) { worker?.Bag?.RebuildStacks(); worker?.ToolSlot?.RebuildStacks(); }
+        foreach (var order in save.Orders) order?.Cargo?.RebuildStacks();
         foreach (var thing in save.Things) RebuildThing(thing);
         foreach (var thing in save.Remembered?.Values ?? Enumerable.Empty<Thing>()) RebuildThing(thing);
         static void RebuildThing(Thing? thing) {

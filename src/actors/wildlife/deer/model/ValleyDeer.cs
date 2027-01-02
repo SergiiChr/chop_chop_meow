@@ -4,7 +4,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-public enum DeerActivity { Entering, Foraging, Browsing, Returning, Leaving, Watching, Fleeing, Kick, KickFollowThrough, ChargeWarning, Charging, Recovering, Downed, Impaling }
+public enum DeerActivity { Entering, Foraging, Browsing, Returning, Leaving, Watching, Fleeing, Kick, KickFollowThrough, ChargeWarning, Charging, Recovering, Downed, Impaling, Toppled }
 
 /// <summary>One valley deer's identity and current movement, shared with every player.</summary>
 public sealed class ValleyDeer {
@@ -27,6 +27,8 @@ public sealed class ValleyDeer {
     public float Until { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Health { get; set; } = FullHealth;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool DownedByWolf { get; set; }
+    /// <summary>Whether a falling tree flattened it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Crushed { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float MeatRemoved { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int MeatDepletedDay { get; set; }
     [JsonIgnore] public int MeatLeft => Activity == DeerActivity.Downed ? CarcassMeat - (int)MeatRemoved : 0;
@@ -37,6 +39,6 @@ public sealed class ValleyDeer {
         float.IsFinite(Until) && Until >= 0 && (Activity != DeerActivity.Browsing || Bush != 0) &&
         float.IsFinite(Health) && Health is >= 0 and <= FullHealth && (Health == 0) == (Activity == DeerActivity.Downed) &&
         MeatRemoved is >= 0 and <= CarcassMeat && MeatDepletedDay >= 0 && (MeatDepletedDay > 0) == (MeatRemoved == CarcassMeat) &&
-        (Activity == DeerActivity.Downed || !DownedByWolf && MeatRemoved == 0) &&
+        (Activity == DeerActivity.Downed || !DownedByWolf && !Crushed && MeatRemoved == 0) &&
         (Antlers || Activity is not (DeerActivity.ChargeWarning or DeerActivity.Charging or DeerActivity.Impaling));
 }

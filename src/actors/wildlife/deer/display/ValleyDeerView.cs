@@ -127,6 +127,7 @@ internal sealed class ValleyDeerView {
         private float ground, heading, walking;
         private float left, run, pitch, neck, head;
         private DeerActivity activity;
+        private CrushedBody? crushed;
         public bool Seen { get; set; }
 
         public DeerModel(Node3D scene) {
@@ -139,6 +140,7 @@ internal sealed class ValleyDeerView {
 
         public void Reset() {
             id = 0;
+            if (crushed != null) crushed.Visible = false;
             hind.Root.Visible = stag.Root.Visible = false;
         }
 
@@ -181,6 +183,7 @@ internal sealed class ValleyDeerView {
             var model = deer.Antlers ? stag : hind;
             (deer.Antlers ? hind : stag).Root.Visible = false;
             model.Root.Visible = firstPerson || world.Sees(pos);
+            if (crushed != null) crushed.Visible = model.Root.Visible && deer.Crushed;
             if (!model.Root.Visible) return;
             float progress = browse ? Math.Clamp(1 - (deer.Until - world.Time) / DeerHabitat.BrowseSeconds, 0, 1) : -1;
             var pose = DeerPose.At(activity, left);
@@ -190,6 +193,12 @@ internal sealed class ValleyDeerView {
             head = Mathf.MoveToward(head, pose.Head, dt * 3.6f);
             model.Show(pos, Vector2.Right.Rotated(heading), strideDistance, walking, progress, StrideScale(pos),
                 pose with { Run = run, Pitch = pitch, Neck = neck, Head = head });
+            if (!deer.Crushed) return;
+            float since = DeerDefense.FallSeconds - left;
+            crushed ??= new CrushedBody(model.Root.GetParentNode3D(), 1.1f, deer.Id);
+            crushed.Position = WorldView.To3(pos, ground);
+            crushed.Show(since);
+            CrushedBody.Flatten(model.Root, ground, since);
         }
 
         private static float StrideScale(Vector2 at) => 1 - .29f * DeerHabitat.LedgeBlend(at);

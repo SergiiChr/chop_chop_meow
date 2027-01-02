@@ -20,6 +20,10 @@ internal class Gathering {
             if (duty.Kind is not ThingKind gone || !world.NextSpot(w, duty.Thing, gone, spot?.Pos ?? w.Pos)) return false;
             spot = world.Find(duty.Thing)!;
         }
+        if (spot.Kind == ThingKind.FallenTrunk && world.TreeFalls.Find(spot.OfTree) != null) {
+            w.Status = "Waiting for the tree to fall";
+            return true;
+        }
         string? blocked = world.GatherBlock(spot, true);
         if (blocked != null) { w.Status = blocked; return false; }
         string item = World.ResourceItem(spot);

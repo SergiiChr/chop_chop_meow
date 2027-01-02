@@ -89,7 +89,7 @@ public sealed class PlayerState {
     public bool Mauled { get; set; }
     /// <summary>A player who collapses in a boat stays in their seat.</summary>
     internal bool Prone => Mauled || SleepingAt != 0 || TemperatureCollapsed && BoatId == 0;
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BoarHit? BoarHit { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Shove? Shove { get; set; }
     /// <summary>
     /// The way a pinned player faced as they went over backward (<see cref="Knockdown"/>): toward the wolf that leapt at
     /// them, or into the cabin they were tugged out of.

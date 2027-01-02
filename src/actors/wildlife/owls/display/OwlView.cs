@@ -40,8 +40,10 @@ internal sealed class OwlView {
             root.Position = root.Position.Lerp(owl.FlightPosition, blend);
             root.Rotation = new Vector3(Mathf.Lerp(root.Rotation.X, owl.Pitch, blend),
                 Mathf.LerpAngle(root.Rotation.Y, MathF.PI / 2 - owl.Heading, blend), 0);
-            flight.Age += dt;
-            flight.Climbing = Mathf.MoveToward(flight.Climbing, owl.Hunting ? 0 : 1, 6 * dt);
+            // Branches bring one down flat with its wings spread.
+            bool downed = world.TreeFalls.Downed(StruckAnimalKind.Owl, owl.Id) != null;
+            if (!downed) flight.Age += dt;
+            flight.Climbing = Mathf.MoveToward(flight.Climbing, owl.Hunting || downed ? 0 : 1, 6 * dt);
             flight.Model.Pose(flight.Age, root.Position.Y - world.WalkingHeight(new Vector2(root.Position.X, root.Position.Z)), flight.Climbing);
         }
 

@@ -1,13 +1,15 @@
+using System;
 using Godot;
 
 namespace ChopChopMeow;
 
 /// <summary>The trunk left after axing a tree, and the Logs cut from it in place.</summary>
 internal static class FallenTrunk {
-    internal const float Height = .52f;
     internal const int CutStrokes = 3;
     internal const float WorkReach = .25f;
     private const float CutGap = .34f;
+    /// <summary>How far from its tree's spot the trunk's near end lies.</summary>
+    private const float FromTree = .24f;
     private static HeavyLoad LogLoad => HeavyLoad.Of(ThingKind.Log)!.Value;
     private static readonly float[] Turns = [0, Mathf.Pi / 8, -Mathf.Pi / 8, Mathf.Pi / 4, -Mathf.Pi / 4, 3 * Mathf.Pi / 8, -3 * Mathf.Pi / 8,
         Mathf.Pi / 2, -Mathf.Pi / 2, 3 * Mathf.Pi / 4, -3 * Mathf.Pi / 4, Mathf.Pi];
@@ -15,16 +17,23 @@ internal static class FallenTrunk {
     internal static int LogCount(int wood) => wood > World.TreeWood / 2 ? 2 : 1;
     internal static float Length(int wood) => LogCount(wood) * LogLoad.Length;
 
-    internal static Thing Leave(World world, Thing tree, Thing stump) {
-        float rotation = stump.FellToward;
+    /// <summary>Where a trunk comes to lie, and the way it points.</summary>
+    internal readonly record struct Spot(Vector2 Center, float Rotation);
+
+    /// <summary>
+    /// Where the trunk of a tree that falls toward <paramref name="heading"/> comes to lie.
+    /// The fall direction is tried first, then the nearest ones in which the trunk is clear and <paramref name="open"/> allows it.
+    /// </summary>
+    internal static Spot SpotFor(World world, Thing tree, float heading, Func<float, bool>? open = null) {
+        float rotation = heading;
         Vector2 center = tree.Pos;
-        float half = Length(tree.Remaining) * .5f + .24f;
+        float half = Length(tree.Remaining) * .5f + FromTree;
         bool two = LogCount(tree.Remaining) == 2;
         var clearance = new CarryClearance(world, LogLoad, indexTrees: false);
         bool foundGround = false;
-        // Try the fall direction first. Where a bank or building is in the way, lay it along the nearest clear direction.
         foreach (float turn in Turns) {
-            float angle = stump.FellToward + turn;
+            float angle = heading + turn;
+            if (open?.Invoke(angle) == false) continue;
             Vector2 candidate = tree.Pos + Vector2.FromAngle(angle) * half;
             if (!world.CanStand(candidate)) continue;
             if (Fits(clearance, candidate, angle, two)) {
@@ -33,10 +42,21 @@ internal static class FallenTrunk {
             }
             if (!foundGround) (center, rotation, foundGround) = (candidate, angle, true);
         }
-        var trunk = world.Add(ThingKind.FallenTrunk, center, tree.Remaining, rotation);
-        trunk.OfTree = tree.Id;
+        return new(center, rotation);
+    }
+
+    internal static Thing Leave(World world, Thing tree, Spot spot) {
+        var trunk = world.Add(ThingKind.FallenTrunk, spot.Center, tree.Remaining, spot.Rotation);
+        (trunk.OfTree, trunk.TreeStage) = (tree.Id, tree.TreeStage);
         return trunk;
     }
+
+    /// <summary>Whether the trunk is of a mangrove, which grows where high tide reached its tree.</summary>
+    internal static bool OfMangrove(Thing trunk) => trunk.OfTree != 0 && WorldModels.IsMangrove(new Thing {
+        Id = trunk.OfTree,
+        Kind = ThingKind.Tree,
+        Pos = trunk.Pos - Vector2.FromAngle(trunk.Rotation) * (Length(trunk.Remaining) * .5f + FromTree)
+    });
 
     private static float LogOffset => (LogLoad.Length + CutGap) * .5f;
 
