@@ -37,7 +37,9 @@ internal partial class ItemTree(UiKit kit, string item, Action back, Action clos
         uses.AddThemeConstantOverride("separation", 20); diagram.AddChild(uses);
         uses.ItemRectChanged += diagram.QueueRedraw;
         var data = kit.World.Data;
-        if (data.TryBuilding(item, out var kind)) {
+        if (item == ThingKind.IndustrialCokeFurnace.Id()) {
+            AddBranch("Molds", data.Castings.Keys.Select(output => Card(output, "Molds")));
+        } else if (data.TryBuilding(item, out var kind)) {
             AddBranch("Recipes", data.Recipes.Values.Where(recipe => recipe.Station == kind)
                 .SelectMany(recipe => recipe.Products).Select(data.MapEntryOf).Distinct().Select(output => Card(output, "Recipes")));
         } else {

@@ -107,6 +107,11 @@ by the reinforced furnace, and still earns several times its pay.
 
 The Beehive coke oven spends four Coal per load and finishes three Coke in 24 seconds. Coke has no Town price. The Metalworking book has a base price of 60 coins and costs 75 from Town.
 
+The Industrial coke furnace holds up to 18 Steel bars. A Steel beam uses six.
+One Coke heats a cold pot in 14 seconds and burns for 60 seconds in total. Melting a load takes 2 seconds at working temperature.
+The fire takes another Coke while there is steel in the pot or a defective casting to remelt. Without fuel, the pot cools in 14 seconds.
+Remelting recovers the steel in the defective casting. An overflow also spends one bar on Steel waste. Steel beams and Steel waste have no Town price.
+
 ## 3. Demand
 
 Each good Town takes has `Daily`, `Steady` and `Drop` in its `Sells` entry in `Market.Goods`:

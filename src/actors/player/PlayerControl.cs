@@ -51,6 +51,7 @@ public sealed class PlayerControl {
     private int digPress, digAttempt, pourPress, pourAttempt;
     /// <summary>The farm plot or sapling this hold pours into, or null for open ground.</summary>
     private Thing? pourInto;
+    private int heldTap;
     /// <summary>The ground spot this hold pours onto, or the place of what it pours into, locked until it ends.</summary>
     private Vector2? pouringAt;
     private bool digDismissed;
@@ -144,6 +145,50 @@ public sealed class PlayerControl {
             world.CokeOven.Load, "No clear path to the oven’s loading steps.");
     }
 
+    /// <summary>A press walks to the selected furnace. A release closes only the tap that press opened.</summary>
+    internal bool HoldTap(bool down) {
+        if (!down) {
+            if (heldTap == 0) return false;
+            int id = heldTap;
+            heldTap = 0;
+            if (world.Find(id) is Thing furnace) world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+            return true;
+        }
+        if (panel.Page != Page.Inspect || world.Find(panel.Selection.Thing) is not { Kind: ThingKind.IndustrialCokeFurnace } selected) return false;
+        if (world.CokeFurnace.NextAction(selected) == CastingAction.Pour && world.CokeFurnace.Blocked(selected, CastingAction.Pour) == null) {
+            heldTap = selected.Id;
+            OperateCokeFurnace(selected, CastingAction.Pour);
+        }
+        return true;
+    }
+
+    /// <summary>Walks to the loading pan or tap and only starts pouring if Space is still down.</summary>
+    internal void OperateCokeFurnace(Thing furnace, CastingAction action) {
+        if (kit.Paused || action == CastingAction.None) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(furnace, world.CokeFurnace.WorkSpot(furnace, action), world.CokeFurnace.AtStand(furnace, action),
+            station => {
+                if (action != CastingAction.Pour || heldTap == station.Id) world.CokeFurnace.Operate(station, action);
+            }, "No clear path to the furnace work spot.");
+    }
+
+    private bool ReturnCasting(bool busy) {
+        foreach (var furnace in world.ThingsOf(ThingKind.IndustrialCokeFurnace)) {
+            if (furnace.Casting is not { Phase: CastingPhase.Remelting, Worker: false } run || run.OperatorId != world.Me.Id
+                || !busy && !CastingReturn.Walking(furnace.Progress)) continue;
+            var spot = world.CokeFurnace.WorkSpot(furnace, CastingAction.Remelt);
+            if (busy || interactionApproach.Unreached == spot) {
+                interactionApproach.Cancel();
+                interactionApproach.ForgetUnreached();
+                world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+            } else {
+                interactionApproach.Start(furnace, spot, false, static _ => { }, "No clear path to return the casting.", anySelection: true, slow: true);
+            }
+            return true;
+        }
+        return false;
+    }
+
     /// <summary>Walks around the dome before opening the bottom window.</summary>
     internal void RakeCoke(Thing oven, int count) {
         if (kit.Paused || count == 0) return;
@@ -214,6 +259,8 @@ public sealed class PlayerControl {
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel, bool editingText) {
+        if (heldTap != 0 && (kit.Paused || panel.Map.Visible || panel.Page != Page.Inspect || panel.Selection.Thing != heldTap))
+            HoldTap(false);
         followingTunnelFace = false;
         world.Me.Selected = hotbar.ActiveItem() ?? "";
         world.Me.CarryDirection = Vector2.Zero;
@@ -262,8 +309,10 @@ public sealed class PlayerControl {
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         var heldDirection = editingText ? Vector2.Zero : HeldDirection();
         bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || heldDirection != Vector2.Zero;
-        StepOntoBlowStand(busy, dt);
-        workSpotPull.Tick(busy, dt);
+        if (!ReturnCasting(busy)) {
+            StepOntoBlowStand(busy, dt);
+            workSpotPull.Tick(busy, dt);
+        }
         var own = world.Door == Doorway.None ? heldDirection : Vector2.Zero;
         var direction = cabinApproach.Active ? cabinApproach.Direction() : interactionApproach.Direction(own, panel.Selection.Thing);
         direction = Gather(direction, right, dt, out var sawStand);

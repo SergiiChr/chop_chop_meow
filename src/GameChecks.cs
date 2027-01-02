@@ -414,6 +414,7 @@ public partial class Game {
             await TestClean(CheckTentRainCoverUsesTheCraterFloor);
             await RunWorkerSafetyUIChecks();
             await RunCokeOvenUIChecks();
+            await RunCokeFurnaceUIChecks();
             await TestClean(CheckIntroFilmCoversTheStartMenuUntilEsc);
             GD.Print("UI-TEST PASS"); Quit();
         } catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }

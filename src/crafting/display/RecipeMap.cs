@@ -305,7 +305,9 @@ public partial class RecipeMap : Control {
             }
         }
         var costs = building?.Materials ?? recipe?.Inputs;
-        var needs = costs != null
+        var needs = data.Castings.TryGetValue(item, out var mold)
+            ? new[] { (IndustrialCokeFurnace.SteelBar, $"{mold.SteelBars} "), (BeehiveCokeOven.Coke, "") }
+            : costs != null
             ? costs.Select(p => (p.Key, $"{p.Value} "))
             : data.Sources[item].From.Concat(data.Sources[item].Also).Select(input => (input, ""));
         var requires = Fact(details, building == null ? "Requires" : "Build cost");
@@ -326,10 +328,12 @@ public partial class RecipeMap : Control {
             : data.UsedFor(item, includeMapForms: true).Concat(buildings[item].Select(product => product.Id)))
             .Select(data.MapEntryOf).Where(use => use != item).Distinct().ToList();
         bool sawingStation = building?.Kind == ThingKind.SawingStation;
+        bool cokeFurnace = building?.Kind == ThingKind.IndustrialCokeFurnace;
         if (sawingStation) uses.Add(HandheldSaw.Planks);
-        var used = Flow(Fact(details, building == null ? "Used for" : "Recipes")); used.Name = "detail_uses";
+        if (cokeFurnace) uses.AddRange(data.Castings.Keys);
+        var used = Flow(Fact(details, building == null ? "Used for" : cokeFurnace ? "Molds" : "Recipes")); used.Name = "detail_uses";
         foreach (string use in uses) {
-            var icon = DetailItem(use, 28, $"use_{use}", showDetails: sawingStation);
+            var icon = DetailItem(use, 28, $"use_{use}", showDetails: sawingStation || cokeFurnace);
             used.AddChild(icon);
             if (uses.Count != 1) continue;
             void AddName() => used.AddChild(Style.Text(data.NameOnMap(use), 15, Style.Ink));

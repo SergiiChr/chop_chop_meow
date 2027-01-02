@@ -26,6 +26,8 @@ public sealed class Construction(World world) {
         [ThingKind.Hut] = [(BarrelHaul.LadderApproach, "Leave dry, open ground at the cabin's ladder.")],
         [ThingKind.Reinforced] = [(World.BellowsStand, "Leave dry, open ground at the furnace's bellows."), (GlassBlowing.BlowStand, "Leave dry, open ground in front of the furnace for the glass blower.")],
         [ThingKind.Packer] = [(World.PackStand, "Leave dry, open ground where the packer stands.")],
+        [ThingKind.IndustrialCokeFurnace] = [(IndustrialCokeFurnace.RefillStand, "Leave dry, open ground at the loading pan."),
+            (IndustrialCokeFurnace.PourStand, "Leave dry, open ground at the tap.")],
         [ThingKind.BeehiveCokeOven] = [
             (BeehiveCokeOven.LoadingStand, "Leave dry, open ground at the oven’s loading steps."),
             (CokeOvenWindow.Stand, "Leave dry, open ground at the oven’s bottom window.")
@@ -177,6 +179,7 @@ public sealed class Construction(World world) {
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
+        if (kind == ThingKind.IndustrialCokeFurnace && !DryCastingGround(p, rotation)) return "Leave dry, open ground under the furnace and around the mold for the carriers.";
         if (kind == ThingKind.BeehiveCokeOven && !DryFootprint(p, BeehiveCokeOven.Footprint)) return "Leave dry, open ground for the whole oven.";
         if (!below && kind == ThingKind.Reinforced && !DryFootprint(p + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius))
             return "Leave dry, open ground under the furnace's bellows.";
@@ -368,6 +371,16 @@ public sealed class Construction(World world) {
         return (bellows.Abs() - half).Max(Vector2.Zero).LengthSquared() < World.BellowsFootprintRadius * World.BellowsFootprintRadius;
     }
 
+    private bool DryCastingGround(Vector2 center, float rotation) {
+        if (!DryFootprint(center, IndustrialCokeFurnace.Footprint)) return false;
+        var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
+        var output = center + IndustrialCokeFurnace.OutputCenter.Rotated(rotation);
+        var end = Vector2.Right.Rotated(rotation) * load.CarrierDistance;
+        var outOfMold = Vector2.Down.Rotated(rotation) * IndustrialCokeFurnace.CarryOutDistance;
+        return DryOpen(output - end) && DryOpen(output + end)
+            && DryOpen(output - end + outOfMold) && DryOpen(output + end + outOfMold);
+    }
+
     private bool DryFootprint(Vector2 center, float radius) {
         if (!DryOpen(center)) return false;
         for (int i = 0; i < 8; i++)
@@ -477,6 +490,7 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
         if (t.CokeOvenRaking is { OperatorId: > 0 }) return "Wait until the bottom window is clear.";
         if (t.CokeOvenLoading is { OperatorId: > 0 }) return "Wait until the hatch is clear.";
+        if (t.Casting != null) return "Finish the casting before taking down the furnace.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
         if (world.GeologicalSurveys.Visit.Cabin == t.Id) return "The geologist is staying here until morning.";

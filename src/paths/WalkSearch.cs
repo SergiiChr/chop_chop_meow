@@ -35,6 +35,7 @@ internal sealed class WalkSearch(World world) {
     private static readonly byte[] fixedGround = new byte[Width * (FixedGroundBelow - Corner.Y)];
 
     private readonly record struct Obstacle(Thing Thing, Vector2 Center, float Radius);
+    private Thing? approachedFurnace;
     private readonly Queue<Vector2I> queue = new();
     private readonly Dictionary<Vector2I, List<Obstacle>> obstacles = new();
     private readonly Stack<List<Obstacle>> spare = new();
@@ -62,7 +63,7 @@ internal sealed class WalkSearch(World world) {
         this.exact = exact;
         this.wholeWalk = wholeWalk;
         this.ledges = ledges;
-        ReadObstacles(rememberLayout: wholeWalk);
+        ReadObstacles(rememberLayout: wholeWalk, approaching: exact);
         if (exact && !Open(destination)) return Result.Blocked;
         bool canStart = Open(from);
         if (wholeWalk) {
@@ -143,8 +144,9 @@ internal sealed class WalkSearch(World world) {
         return i != layout.Count;
     }
 
-    private void ReadObstacles(bool rememberLayout) {
+    private void ReadObstacles(bool rememberLayout, bool approaching = false) {
         layout.Clear();
+        approachedFurnace = null;
         hasWorkshops = world.ThingsOf(ThingKind.Workshop).Count > 0;
         foreach (var list in obstacles.Values) { list.Clear(); spare.Push(list); }
         obstacles.Clear();
@@ -165,6 +167,11 @@ internal sealed class WalkSearch(World world) {
                     foreach (var rock in SulfurQuarry.RockCenters) AddObstacle(thing, thing.ToWorld(rock), SulfurQuarry.RockRadius);
                     foreach (var rail in SulfurQuarry.RailCenters) AddObstacle(thing, thing.ToWorld(rail), SulfurQuarry.RailRadius);
                     AddObstacle(thing, thing.ToWorld(SulfurQuarry.Pallet), SulfurQuarry.PalletRadius);
+                    continue;
+                }
+                if (approaching && kind == ThingKind.IndustrialCokeFurnace && IndustrialCokeFurnace.Approach(thing, from, destination)) {
+                    approachedFurnace = thing;
+                    AddObstacle(thing, thing.Pos, IndustrialCokeFurnace.ApproachRadius);
                     continue;
                 }
                 AddObstacle(thing, thing.Pos, radius);
@@ -218,10 +225,14 @@ internal sealed class WalkSearch(World world) {
                     if (WorkshopSite.Blocks(obstacle.Thing, at)) return false;
                 } else if (obstacle.Thing.Kind == ThingKind.SawingStation) {
                     if (SawingStation.Blocks(obstacle.Thing, at, null)) return false;
-                } else if (at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at)) return false;
+                } else if (BlockedAt(obstacle, at)) return false;
             }
         return true;
     }
+
+    private bool BlockedAt(Obstacle obstacle, Vector2 at) => obstacle.Thing.Kind == ThingKind.IndustrialCokeFurnace
+        ? IndustrialCokeFurnace.Blocks(obstacle.Thing, at, obstacle.Thing == approachedFurnace)
+        : at.DistanceTo(obstacle.Center) < obstacle.Radius && !world.WalkingSurfaces.BelongsTo(obstacle.Thing, at);
 
     private bool OpenSegment(Vector2 from, Vector2 to) {
         if (!world.GroundOpen(from) || !world.GroundOpen(to)) return false;
@@ -255,6 +266,8 @@ internal sealed class WalkSearch(World world) {
         float along = (obstacle.Center - from).Dot(heading);
         var nearest = from + heading * Math.Clamp(along, 0, length);
         if (nearest.DistanceSquaredTo(obstacle.Center) >= obstacle.Radius * obstacle.Radius) return true;
+        if (obstacle.Thing.Kind == ThingKind.IndustrialCokeFurnace)
+            return !IndustrialCokeFurnace.Blocks(obstacle.Thing, from, from + heading * length, obstacle.Thing == approachedFurnace);
         if (!world.WalkingSurfaces.BelongsTo(obstacle.Thing, nearest)) return false;
         // If the nearest point is on the object's surface, check the rest of the overlap for its solid parts.
         float across = (obstacle.Center - from).Dot(heading.Orthogonal());

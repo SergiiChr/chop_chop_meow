@@ -156,7 +156,7 @@ public sealed partial class World {
 
     /// <summary>Brings the worker within transfer reach, using the loading steps at an oven.</summary>
     internal bool WalkToCarrySlot(Worker worker, Thing place, float dt) => place.Kind == ThingKind.BeehiveCokeOven
-        ? CokeOven.WalkToStand(worker, place, dt) : Walk(worker, place.Pos, dt);
+        ? CokeOven.WalkToCarrySlot(worker, place, dt) : Walk(worker, place.Pos, dt);
 
     /// <summary>Empty hands end the round.</summary>
     internal static void Emptied(Worker w) { w.Fueling = false; w.InHand = null; w.DrainingLiquid = null; w.CanningHaulTarget = 0; }
@@ -217,7 +217,7 @@ public sealed partial class World {
     /// </summary>
     private int InputRoom(Thing t, string item, Item? unit) {
         string lands = PoursInto(t, t.Inventory, item, unit)?.Liquid ?? item;
-        if (Data.VesselFor(lands) != null && lands == item || !BatchCost(t).ContainsKey(lands)) return 0;
+        if (Data.VesselFor(lands) != null && lands == item || !(t.Kind == ThingKind.IndustrialCokeFurnace ? IndustrialCokeFurnace.Takes(lands) : BatchCost(t).ContainsKey(lands))) return 0;
         return Math.Max(0, t.Inventory.SlotRoom(lands));
     }
 

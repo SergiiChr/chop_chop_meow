@@ -239,6 +239,8 @@ public sealed partial class World {
             case Verb.BoardBoat: Boats.Board(t); break;
             case Verb.Pump: Pump(t); break;
             case Verb.LoadCokeOven: CokeOven.Load(t); break;
+            case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
+            case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
             case Verb.Unqueue: Unqueue(t, c.Item, c.Count); break;
@@ -513,6 +515,7 @@ public sealed partial class World {
         HeavyCarry.Release(p);
         SawingStation.Leave(p);
         Rescue.Release(p);
+        CokeFurnace.ReleasePlayer(id);
         Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
@@ -527,7 +530,11 @@ public sealed partial class World {
     /// <summary>Server: everyone leaves a world it has just made or loaded, to come back as each one joins.</summary>
     public void Vacate() {
         LocalId = 0;
-        foreach (var p in S.Players) { CokeOven.PausePlayerLoad(p); S.Absent[p.Key] = p; }
+        foreach (var p in S.Players) {
+            CokeOven.PausePlayerLoad(p);
+            CokeFurnace.ReleasePlayer(p.Id);
+            S.Absent[p.Key] = p;
+        }
         S.Players.Clear(); S.Actor = new PlayerState();
     }
 

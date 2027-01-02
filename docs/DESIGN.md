@@ -64,6 +64,7 @@ These came from the user; change them only after asking.
   Backpack tooltips omit the standard pickup hints. A stack's count stays on the slot badge. Item descriptions also show in the Recipe map details.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
 - **Beehive coke oven:** a player or worker tips in Coal through the top hatch. The batch finishes alone. Skilled operators eliminate the worker’s risk of a fatal fall.
+- **Industrial coke furnace:** the Metalworking book teaches the plan. Coke melts Steel bars for large parts. The player or a worker tips in the charge and pours into the mold. Skilled workers eliminate refill burns, defective castings and spills. A spill can burn anyone close to the mold and leaves Steel waste.
 - **Fuel:** iron and tin smelt over coal or charcoal; wood only cooks food and makes charcoal. Charcoal cannot substitute for coal in steel.
 - **Steel:** needs iron, coal, a reinforced furnace and active bellows heat. Two assigned workers divide bellows and hauling.
 - **Glass jars:** need 5 sand, coal fuel, one steel pipe fitted to the reinforced furnace, and two operators.
@@ -379,6 +380,8 @@ UI and input:
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
 | `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
 | `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, the bottom window and the loading, firing, raking and fall animations |
+| `src/buildings/industrial_coke_furnace/` | The furnace charge, molds, spills, worker jobs, controls and animation |
+| `src/showcase/IndustrialCokeFurnaceReview.cs` | Exported-game fixtures that operate the furnace and show each outcome |
 | `src/showcase/CokeOvenReview.cs` | Beehive coke oven review fixtures for the player, an ordinary or Skilled loader, and a fatal slip |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
@@ -2188,6 +2191,36 @@ A fall loses the worker and that load. The worker drops the pan, catches the rim
 A Skilled worker skips the risk, and the player can load safely.
 
 `Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
+The Industrial coke furnace shows the molds on the shared recipe board. A mold's card and details count steel in the backpack, input slot, falling load and pot.
+The refill icon above the input loads the pot independently of the mold. The Craft button walks to the tap and leaves it closed until the player holds Space.
+The progress bar covers pouring and tipping. The fuel row shows Coke and the remaining fire time. The reinforced furnace dial shows the pot temperature without the bellows' working ranges.
+The Industrial coke furnace takes any number of Steel bars up to the pot's capacity of 18.
+The operator loads up to six whole ingots per lift. Each drops directly from the loading pan into the open pot.
+The first ingot over the rim commits that lift. The bars leave stock and finish falling even if the operator leaves. Extra stock waits in the slot.
+The pot heats over 14 seconds to the steel line, then takes 2 seconds to melt a load. Each Coke supplies 60 seconds of fire.
+The fire takes another Coke only while the pot holds steel or a casting needs remelting. If the fire dies, the pot cools over 14 seconds and the steel needs reheating.
+
+Players and workers approach the loading pan and tap separately. Both ends of the tray stay accessible to carriers.
+The server keeps the pot's contents, heat, remaining fire and melt time between pours. It sends those values and the current `CastingRun` with the furnace.
+Holding Space opens the tap. The server measures when the player lets go. A release before the flow starts cancels the pour.
+An operator who leaves closes the tap. Steel already released finishes falling. The green zone in `PourGauge` marks a complete fill.
+A short pour traps only the bars that left the pot. An overpour leaves the full casting intact and spends one surplus bar on Steel waste.
+`SteelFlow` times the gate, the channel, the fall into the mold and the overflow. The gate finishes the current bar as it slides shut.
+A spill reports nearby burns through `WorkerSafety.Report` when it hits the ground. The operator flinches but stays braced at the tap. A pot with just enough steel cannot overflow.
+Ordinary workers can stop early or late. Skilled workers stop in the green zone and avoid refill burns.
+After the pour cools, the same operator takes the mold lever and tips the casting onto the tray.
+If interrupted before the casting slides free, the lever waits for an operator. Once the casting starts sliding it finishes the trip.
+The saved stroke and casting travel together in `CastingRun` and the furnace progress. Only a short pour needs remelting.
+`CastingReturn` pauses progress while the player or worker walks around the mold. Each trip takes one broken piece to the loading pan.
+The first piece stays on the pan while the operator goes back for the second. An interrupted carry saves the pickup spot in `CastingRun`.
+The operator tips both pieces back into the pot with the same pan used for whole ingots.
+The pour sounds while steel flows. The overflow sounds at the rim. A splash and sizzle accompany the burn at ground level.
+
+A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
+A mold with a heavy part emits one world object on the tray in front of the mold, using `HeavyLoad.Of` for its load and dimensions.
+A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
+The Steel beam mold and tray must be clear before another charge is poured.
+
 Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
 The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
 The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.

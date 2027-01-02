@@ -14,7 +14,7 @@ internal static class CokeOvenChecks {
         Test(CheckTheDoorAndRakeStayInTheOperatorsHands);
         Test(CheckFourPiecesDropThroughTheHatchInSuccession);
         Test(CheckTheWorkerBracesOnTheRimBeforeFallingThrough);
-        Test(CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksThePlan, data);
+        Test(CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksBothPlans, data);
         Test(CheckOvenPlanNeedsItsSchematicAndLeavesRoomAtAllFourRotations, data);
         Test(CheckTheOvenLeavesEveryoneAndTheArrivalPointClear, data);
         Test(CheckTheOvenUsesTheSettlementsOwnedLand, data);
@@ -159,7 +159,7 @@ internal static class CokeOvenChecks {
         } finally { rig.Root.Free(); }
     }
 
-    private static void CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksThePlan(GameData data) {
+    private static void CheckTheTimberLimitRevealsARealTownOrderAndOneReadUnlocksBothPlans(GameData data) {
         const string book = Schematics.MetalworkingBook;
         var world = FundedWorld(data);
         var post = world.Add(ThingKind.Signpost, ByTheSea);
@@ -170,24 +170,31 @@ internal static class CokeOvenChecks {
         var mine = MineOreSteps.OpenIronMine(world);
         Give(world, "steel_pick");
         world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        MineOreSteps.ExcavateAndCollectStone(world, mine, 67);
+        Require(MineSupports.Length(mine) == 19.75f && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Hidden
+            && world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden, "Both goals should stay hidden just before the timber limit.");
         MineOreSteps.ExcavateAndCollectStone(world, mine, 68);
         world.Player = post.Pos;
-        Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.MetalworkingOrdered,
-            "Reaching the timber limit should reveal Buy the book.");
+        Require(MineSupports.Length(mine) == 20 && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active
+            && world.Goals.Status(GoalId.Metalworking) == GoalStatus.Active && !world.Schematics.MetalworkingOrdered,
+            "The 20 m excavation should reveal Steel supports and Buy the book together.");
         Require(world.Buy(post, book, 1) && world.Schematics.MetalworkingOrdered && !world.Schematics.MetalworkingDelivered,
             "Buying the book should place a Town order without delivering it or granting the plan.");
         world.Deserialize(world.Serialize());
         post = world.Find(post.Id)!;
         UntilCartsReturn(world);
         Require(world.Schematics.MetalworkingDelivered && post.Output![book] == 1 && !world.Schematics.CanRead(book)
-            && !world.Construction.PlanKnown(ThingKind.BeehiveCokeOven), "The delivered book must wait in the mailbox until carried and read.");
+            && !world.Construction.PlanKnown(ThingKind.BeehiveCokeOven) && !world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace),
+            "The delivered book must wait in the mailbox until carried and read.");
         Require(world.Transfer(post.Output!, world.Backpack, book, 1) == 1 && world.Schematics.CanRead(book),
             "The delivered book should become readable when carried.");
         world.Schematics.Read(book);
-        Require(world.Schematics.HasRead(book) && !world.Schematics.CanRead(book) && world.Construction.PlanKnown(ThingKind.BeehiveCokeOven),
-            "A single read must unlock the plan permanently.");
+        Require(world.Schematics.HasRead(book) && !world.Schematics.CanRead(book) && world.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
+            && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace),
+            "A single read must teach the settlement both plans permanently.");
         world.Deserialize(world.Serialize());
-        Require(world.Construction.PlanKnown(ThingKind.BeehiveCokeOven), "The learned plan must survive a reload.");
+        Require(world.Construction.PlanKnown(ThingKind.BeehiveCokeOven) && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace),
+            "Both learned plans must survive a reload.");
         Oven(world);
         Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Completed, "Building the oven must complete the goal.");
     }

@@ -6,7 +6,8 @@ namespace ChopChopMeow;
 /// <summary>How an actor, a player or worker, is drawn: where, facing which way, doing what and how far into it.</summary>
 public sealed class ActorState {
     internal AimGait? HeavyCarryFeet;
-    internal int CarriedLog;
+    internal int CarriedLog, CarriedBeam;
+    internal Vector3 BeamStep;
     internal bool FarEnd;
     internal RescueCarryView? RescueCarry;
     public Vector2 Position;
