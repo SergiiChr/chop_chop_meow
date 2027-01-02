@@ -58,6 +58,24 @@ internal sealed class SteamEngineShape {
         fittings.Visible = steps >= 4;
     }
 
+    // At storage scale keep the banded boiler and open wheel, leaving off the small fittings.
+    internal static Node3D Piled() {
+        var root = new Node3D();
+        var jacket = Metal(Jacket, .52f, .39f);
+        Cylinder(root, .3f, .3f, 1.5f, new(0, .445f, 0), jacket, along, 6);
+        Cylinder(root, .31f, .31f, .32f, new(0, .445f, -.61f), frame, along, 6);
+        Cylinder(root, .32f, .32f, .055f, new(0, .445f, -.03f), brass, along, 6);
+        Cylinder(root, .09f, .08f, .7f, new(0, 1, -.582f), frame, sides: 6);
+        foreach (float z in (System.ReadOnlySpan<float>)[-.47f, .47f])
+            Box(root, new(.58f, .3f, .16f), new(0, .15f, z), frame);
+        Box(root, new(.48f, .26f, .68f), new(0, .794f, .08f), frame);
+        Cylinder(root, .16f, .16f, .42f, SteamEngines.CylinderAt + Vector3.Up * .16f, brass, along, 6);
+        var wheel = BuildFlywheel(light: true);
+        root.AddChild(wheel);
+        wheel.Position = SteamEngines.FlywheelAt;
+        return root;
+    }
+
     private static ArrayMesh Boiler() {
         using var s = new SurfaceTool();
         s.Begin(Mesh.PrimitiveType.Triangles);

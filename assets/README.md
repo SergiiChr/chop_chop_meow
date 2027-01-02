@@ -265,6 +265,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 - `src/buildings/workshop/display/MineCartShape.cs` — the wheeled chassis and open hopper of the original mine cart for the Workshop showcase and its `mine_cart.png` recipe and output icon.
 - `src/items/steam_engine/display/SteamEngineShape.cs` builds the banded horizontal boiler on two saddles, the flanged Steam cylinder, raised Steam flywheel, chimney, rear handhold and steel fittings.
   The finished pieces appear on the assembly as the builder fits them. The engine keeps the same heading when it leaves the bay.
+  Piles and packing stations use a lighter model with the same raised flywheel and chimney.
   `MetalShape` turns the stepped metal profiles of the boiler, chimney, flywheel, cylinder and furnace.
 
 - `src/piers/display/PierProp.cs` — individual timber planks, stone brick footings and a staggered low shed wall, with three mooring cleats and
