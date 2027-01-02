@@ -24,13 +24,13 @@ public static class PageText {
     /// <summary>The firebugs' average life left on a line of its own, or nothing for a negative number, which stands for no firebugs.</summary>
     internal static string FirebugLifeLine(int minutes) => minutes < 0 ? "" : "\n" + FirebugLife(minutes);
 
-    /// <summary>Each input with how many the backpack holds of how many are needed, a liquid in liters across its vessels.</summary>
-    public static void AppendNeeds(World world, StringBuilder text, Dictionary<string, int> cost) {
+    /// <summary>Each input with how many are available of how many are needed, a liquid in liters across its vessels.</summary>
+    public static void AppendNeeds(World world, StringBuilder text, Dictionary<string, int> cost, Func<string, int>? available = null) {
         bool first = true;
         foreach (var (item, amount) in cost) {
             if (!first) text.Append("  ·  ");
             first = false;
-            text.Append($"{world.Data.Name(item)} {world.Carried(item)}/{amount}");
+            text.Append($"{world.Data.Name(item)} {available?.Invoke(item) ?? world.Carried(item)}/{amount}");
         }
     }
 

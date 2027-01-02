@@ -63,6 +63,8 @@ These came from the user; change them only after asking.
   present. Mouse shortcuts show the relevant button on the shared mouse icon, with modifiers and the action as text.
   Backpack tooltips omit the standard pickup hints. A stack's count stays on the slot badge. Item descriptions also show in the Recipe map details.
 - **Mining:** coal, iron and tin deposits need a carried pickaxe; loose pieces need no tool. A pickaxe hit on rock or ore chips a loose piece off one time in twenty, so loose iron exists only from mining.
+- **Beehive coke oven:** a player or worker tips in Coal through the top hatch. The batch finishes alone. Skilled operators eliminate the worker’s risk of a fatal fall.
+- **Industrial coke furnace:** the Metalworking book teaches the plan. Coke melts Steel bars for large parts. The player or a worker tips in the charge and pours into the mold. Skilled workers eliminate refill burns, defective castings and spills. A spill can burn anyone close to the mold and leaves Steel waste.
 - **Fuel:** iron and tin smelt over coal or charcoal; wood only cooks food and makes charcoal. Charcoal cannot substitute for coal in steel.
 - **Steel:** needs iron, coal, a reinforced furnace and active bellows heat. Two assigned workers divide bellows and hauling.
 - **Glass jars:** need 5 sand, coal fuel, one steel pipe fitted to the reinforced furnace, and two operators.
@@ -252,6 +254,8 @@ Simulation and data:
 | `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
 | `src/mines/model/Cliff.cs`, `src/mines/model/MineStage.cs` | `Cliff`, the valley's ore cliffs and the mine spot at each, and `MineStage`, how far its frame is built |
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
+| `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Timber support points, safety settings and the collapse chance for a new section |
+| `src/mines/MineCaveIns.cs` | Cave-in rolls, closed passage, worker deaths and the incident date |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
 | `src/resources/wood/model/HandheldSaw.cs`, `src/resources/wood/display/HandheldSawShape.cs`, `src/resources/wood/display/SawStroke.cs` | Sawing a grounded Log from one end, and the saw, grip and stroke the player shows |
@@ -376,6 +380,11 @@ UI and input:
 | `src/actors/workers/display/CrewWorkerWindow.cs` | The worker page opened beside the crew overview |
 | `src/actors/workers/model/WorkerTier.cs` | Base, Motivated and Skilled, a worker's tier from hiring onward |
 | `src/actors/workers/safety/` | Station warnings and workplace incidents, with their effects on workers |
+| `src/trade/schematics/` | Metalworking book orders, reading and the settlement’s knowledge of schematic plans |
+| `src/buildings/coke_oven/` | The Beehive coke oven, its loading steps and hatch, the bottom window and the loading, firing, raking and fall animations |
+| `src/buildings/industrial_coke_furnace/` | The furnace charge, molds, spills, worker jobs, controls and animation |
+| `src/showcase/IndustrialCokeFurnaceReview.cs` | Exported-game fixtures that operate the furnace and show each outcome |
+| `src/showcase/CokeOvenReview.cs` | Beehive coke oven review fixtures for the player, an ordinary or Skilled loader, and a fatal slip |
 | `src/jobs/display/JobList.cs` | A worker's jobs as rows in order, with haul groups, dragged by their grips to another place |
 | `src/StageTrack.cs` | Stages on a line, for a farm plot and a mine |
 | `src/farms/display/FarmPanel.cs`, `src/farms/display/FarmValveHandle.cs` | A farm plot's stages and cleanup view, input column, harvest row, soil water bar and quarter-turn irrigation valve |
@@ -566,7 +575,8 @@ Rendering and sound:
 | `src/farms/display/CottonShape.cs` | Cotton shoots, leafy plants and ripe plants with open bolls |
 | `src/farms/display/FarmSoil.cs` | Damp soil and standing puddles |
 | `src/mines/display/MineModel.cs`, `src/mines/display/MineShape.cs`, `src/mines/display/MineRockShape.cs`, `src/mines/display/MineProp.cs` | Builds a mine's model and the outcrop at every cliff, and the mine portal and outcrop |
-| `src/mines/display/MinePassageView.cs` | The walkable mine, its moving rock face and the overhead cutaway |
+| `src/mines/display/MinePassageView.cs` | The mine cutaway, excavated face, falling supports and rubble |
+| `src/mines/display/MineCaveInView.cs` | Falling stones, hard hat impacts and the advancing rubble that buries workers |
 | `src/actors/enemies/wolf/display/DoorCheckView.cs` | A wolf at a cabin's door: its scratching paw, prying snout, steps, launch, and how far it has levered and pushed the door open |
 | `src/actors/enemies/wolf/display/TugView.cs` | A wolf tugging a player out of a doorway, wolves reared up onto the player's arms, and the lunge onto them as they fall |
 | `src/actors/enemies/wolf/display/FeedingSpots.cs` | Where a pinning wolf's forepaws stand on the chest |
@@ -2163,6 +2173,66 @@ A smith stays with a running batch and fetches the next load once it is done.
 
 #### Furnaces, steel and glass
 
+The Beehive coke oven (`beehive_coke_oven`) has a fixed recipe. Coal at the steps is the recipe input and the oven has no separate fuel slot.
+**Load hatch** walks the player to the loading stand if needed and starts their load. **Work** brings a worker to the same stand. **Haul** stocks the input and takes finished Coke.
+Each completed load spends four Coal and starts an ordinary station batch for three Coke in 24 seconds.
+Haulers bring Coal to the steps. They collect or return Coke at the bottom window on the next side of the oven.
+Choosing the Coke slot walks the player to the same window. A secondary press takes half, rounded up.
+One operator opens the iron door, draws the Coke out with a rake and closes the door in three seconds.
+The output stays in the oven until the stroke finishes. Walking away or interrupting the haul leaves the stock in place.
+The saved and networked `CokeOvenRaking` tracks the operator, amount and progress separately from the batch.
+A returning player can finish the stroke on a new peer unless someone else has claimed the window in their absence.
+The saved and networked `CokeOvenLoading` tracks progress and identifies the loader for animation.
+Placement reserves a radius of 2.24 m for the dome, door and steps. The loading stand lies 2.47 m from the center. The operator at the bottom window stands clear of the door swing.
+The loader lifts the pan from the second step, climbs six steps with both hands on the grips, tips it over the hatch and backs down.
+The whole action takes six seconds at normal work speed. The 24-second batch starts at the pour.
+Four pieces of Coal slide off in turn. Each tumbles into the oven even if the loader leaves after the pour.
+A manual load belongs to the saved player who started it, even when they return with a new network peer ID.
+When an earlier oven save puts a loader inside the enlarged dome, the loader resumes at the new steps if clear.
+Other walkers inside the dome move to open ground at its edge. Loading a save leaves nearby buildings in place.
+The first loading tick can include the guest's arrival at the steps. Movement after that interrupts the load.
+Before the pour, an absent loader's progress waits for them. Starting a fresh load from the steps clears the paused attempt.
+Leaving before the pour leaves the Coal at the steps. Once tipped in, the batch no longer needs an operator.
+An ordinary worker has about a 1 in 500 chance per load. The draw is keyed to the oven and batch attempt, so a reload preserves it.
+A fall loses the worker and that load. The worker drops the pan, catches the rim and pitches through the hatch as sparks flare.
+A Skilled worker skips the risk, and the player can load safely.
+
+`Construction.PlanKnown` keeps the plan off the Plans page and refuses direct placement until the schematic progression grants it.
+The Industrial coke furnace shows the molds on the shared recipe board. A mold's card and details count steel in the backpack, input slot, falling load and pot.
+The refill icon above the input loads the pot independently of the mold. The Craft button walks to the tap and leaves it closed until the player holds Space.
+The progress bar covers pouring and tipping. The fuel row shows Coke and the remaining fire time. The reinforced furnace dial shows the pot temperature without the bellows' working ranges.
+The Industrial coke furnace takes any number of Steel bars up to the pot's capacity of 18.
+The operator loads up to six whole ingots per lift. Each drops directly from the loading pan into the open pot.
+The first ingot over the rim commits that lift. The bars leave stock and finish falling even if the operator leaves. Extra stock waits in the slot.
+The pot heats over 14 seconds to the steel line, then takes 2 seconds to melt a load. Each Coke supplies 60 seconds of fire.
+The fire takes another Coke only while the pot holds steel or a casting needs remelting. If the fire dies, the pot cools over 14 seconds and the steel needs reheating.
+
+Players and workers approach the loading pan and tap separately. Both ends of the tray stay accessible to carriers.
+The server keeps the pot's contents, heat, remaining fire and melt time between pours. It sends those values and the current `CastingRun` with the furnace.
+Holding Space opens the tap. The server measures when the player lets go. A release before the flow starts cancels the pour.
+An operator who leaves closes the tap. Steel already released finishes falling. The green zone in `PourGauge` marks a complete fill.
+A short pour traps only the bars that left the pot. An overpour leaves the full casting intact and spends one surplus bar on Steel waste.
+`SteelFlow` times the gate, the channel, the fall into the mold and the overflow. The gate finishes the current bar as it slides shut.
+A spill reports nearby burns through `WorkerSafety.Report` when it hits the ground. The operator flinches but stays braced at the tap. A pot with just enough steel cannot overflow.
+Ordinary workers can stop early or late. Skilled workers stop in the green zone and avoid refill burns.
+After the pour cools, the same operator takes the mold lever and tips the casting onto the tray.
+If interrupted before the casting slides free, the lever waits for an operator. Once the casting starts sliding it finishes the trip.
+The saved stroke and casting travel together in `CastingRun` and the furnace progress. Only a short pour needs remelting.
+`CastingReturn` pauses progress while the player or worker walks around the mold. Each trip takes one broken piece to the loading pan.
+The first piece stays on the pan while the operator goes back for the second. An interrupted carry saves the pickup spot in `CastingRun`.
+The operator tips both pieces back into the pot with the same pan used for whole ingots.
+The pour sounds while steel flows. The overflow sounds at the rim. A splash and sizzle accompany the burn at ground level.
+
+A `CastingPattern` in `GameData.Castings` describes the Steel bars required for one mold and the part it produces.
+A mold with a heavy part emits one world object on the tray in front of the mold, using `HeavyLoad.Of` for its load and dimensions.
+A mold with an inventory part puts one unit of the pattern's item in the furnace's output slots.
+The Steel beam mold and tray must be clear before another charge is poured.
+
+Both coke buildings use the Metalworking book as their schematic. `Mines` calls `Schematics.ReachTimberLimit` when the face reaches 20 m or a loaded mine has already reached that depth.
+The Metalworking listing uses `TradeDef.SchematicGoal` and delivers the book through the regular Town order and mailbox.
+The Goal Log keeps Buy the book visible, adds Read the book once the cart unloads and shows the oven build after any member reads the carried copy.
+Reading records a settlement milestone used by both building plans.
+
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.
 Its walking footprint extends 1.75 m behind the chamber center to cover the bellows.
@@ -2360,7 +2430,7 @@ A cabin blocks the ground above its pipes, so workers open the ground next to it
 The excavation follows the ends that match on neighboring tiles. It shows adjoining pipes entering the soil even where a burst has stopped flow between them.
 Backfilling completes the repair and restores connections, provided the joined lines can share their liquid. Taking up the pipe also removes its Repair duties.
 The save includes insulation and unfinished repairs. A version 58 build could read those saves under its older schema and drop the new fields on its next save.
-To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `68` on a disposable copy.
+To prepare a version 58 slot after merging, back it up and change only the top-level `Version` to `73` on a disposable copy.
 Leave `SteelPipes`, `PipeWater`, `PipeJam`, `LakeIceHoles` and worker jobs as saved. The new fields default to intact, uninsulated pipes and no pipe Repair duties.
 Verify the copy on a headless server before replacing the slot and keep the original backup.
 `World.PipeReading` reports a tile's standing liquid and the highest available flow rate in L/s from connected pumps or barrels.
@@ -2792,7 +2862,7 @@ The rock walls have cave-like recesses outside the walkable floor. Excavation re
 The passage uses the same daylight through the mouth as the utility tunnel. Stepping outside restores the valley view.
 
 Players and up to `Mine.Workers` assigned miners work the same face with pickaxes.
-`Mines.Excavate` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output.
+`Mines.AdvanceFace` advances it by `MinePassage.AdvancePerStone` per piece, up to the rock limit, and puts that stone into the mine output when excavating fresh rock.
 `MineOre` gives each cliff a fixed total of 1,200 units, with two 64-unit surface deposits and eight 134-unit deposits inside the mine.
 In each inland iron or coal mine, the two deepest deposits hold the other ore. The first cliffs of each ore keep all eight deposits of their surface ore.
 The nearer iron cliff supplies the bars for the first mine frame, reinforced furnace, anvil and steel batch through the existing smelting recipes.
@@ -2807,6 +2877,38 @@ Spent deposits keep their records. A fully excavated passage with no ore left is
 Workers use different places across the face, visibly step forward as it recedes, then walk out through the mouth when carrying stone.
 The mine stops advancing when stone output is full and reports once if there is nowhere to take it.
 The fitted frame drops Build duties and keeps Haul and Mine. `MinePanel` lights the hard hats for workers at the face.
+
+The open mine uses its former frame-material inventory for Supply. A miner takes Wood at the doorway,
+carries it in their normal load slot, and pauses to seat the timber post. The view matches the miner's hands to the post as it turns upright. The mine spends the Wood and stores one bit per installed support when fitting finishes.
+The Timber support building plan snaps to exposed support points in the player's mine. The player walks to the same fitting stand as a miner and seats the post with the same animation.
+The host saves and sends the player's fitting progress. It checks the stand and materials before spending one Wood from the backpack and setting the support bit at the end of the motion. The crew waits while a player is fitting the support it needs.
+The passage is safe for the first 5 m. Work safely stops before opening a section at 5, 10 or 15 m until its support is fitted,
+and stops at 20 m for steel. Missing earlier timber must be fitted when returning from Dig without supports.
+When work advances the face to 20 m, `Mines.AdvanceFace` calls `Schematics.ReachTimberLimit` to reveal Steel supports and unlock the Metalworking book.
+
+Dig past the timber limit still requires timber, including at 20 and 25 m. Dig without supports skips fitting timber.
+`Mines.SectionOpened` fires on the host when the first piece of rock is taken from a new 5 m section.
+It supplies the mine, the section's starting depth, the chance from `MineSupports.CollapseChance` and the miner if a worker opened it.
+An unsupported section has a 30% chance, while a timber-supported section at or beyond 20 m has a 5% chance.
+`MineCaveIns` rolls this chance on the host. A cave-in closes the new section and destroys the nearest installed support.
+The new rubble face lies halfway between the destroyed support and the next intact support or the portal.
+With no installed supports it lies halfway from the start of the new section to the portal.
+`MinePassage.Length` subtracts `Thing.MineRubble` from the deepest excavated ground. Ore records keep their IDs and amounts while covered, including spent deposits.
+The fall moves players off the closed floor, including players signed out in the passage.
+`WorkerSafety.Report` kills every worker on that floor regardless of duty and sends the positional impact cue.
+`MineCaveIns.Buried` hides bodies and recovery boxes and blocks access until the crew clears their spot.
+The `mine_cave_in` sound starts with loose gravel. `MineCaveInView` uses the preceding fatal hits to show workers bracing where they stood.
+Stones strike their hard hats and the workers fall. The overhead camera follows the advancing rubble back to the player's new position.
+`MinePassageView` keeps the rock face at the excavated depth. The roof breaks up in sections and the closest support tips as the rock comes down.
+Small stones fall first, followed by larger blocks that settle in layers along the closed passage.
+Each block keeps its place until a shovel clears that layer. A second collapse adds to the pile and loading a save shows the same settled rocks.
+The mine returns to Work safely at once. `Thing.MineLastIncidentDay` drives the entrance board and its text in the mine panel.
+The shovel clears one quarter-metre layer at a time without mining the same stone twice. Clearing uses the same support gates and `Mines.SectionOpened` risk as excavation.
+Progress saved within either kind of section does not emit the signal again. Reopening a section that has since collapsed can emit it again.
+
+An open mine saves and sends its safety setting, installed supports, rubble and last incident day. A worker carries the risky-wage flag through the day,
+even after leaving the mine or returning it to Work safely. Any worker inside while either unsafe setting is active earns double
+their full wage, accounted for in dawn payment or strike debt and the previous day's profit.
 
 ### The ferry to Town
 
@@ -2974,7 +3076,7 @@ Taking the duty away or ending the worker's shift sends them back with any catch
 Dismissal is available once the worker steps ashore. If a worker dies at sea and the hull survives, it stops where it is.
 The trip and its catch are saved and sent to guests. The server recalculates the course as needed after loading or when a route is blocked.
 Save version 48 protects a trip in progress after its duty was removed. If an unfinished return uses version 45, a version 45 build can load the file and silently lose the return trip, leaving the boat offshore.
-To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `68` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
+To bring a save from versions 45 through 58 forward, back it up, set the copy's top-level `Version` to `73` and take the removed `planks` recipe out of crafting queues and benches. Workers in a save from before version 48 start without an active fishing trip.
 
 School depletion and replenishment are open. Setting a net checks the current school location. Whether a catch takes fish out of a school, whether other nets or rods share that supply, and when a school can yield another catch depend on that decision.
 
@@ -3059,8 +3161,8 @@ The ground dressing clears meadow plants across the square.
 `Farm` in `GameTables` defines the seeds and yield for each crop and the growth and harvest times they share.
 `Thing.FarmCrop` selects Wheat or Cotton. The server accepts a change from a nearby player on a fallow plot after the old crop and its seeds have been removed.
 Fertilizer, water, Grass and Organic waste can stay. Farm workers stock the selected seed, including seeds from the plot's own harvest.
-The crop travels with the plot in saves, remembered views and network updates. Save version 68 prevents an older build from turning cotton back into wheat.
-To upgrade a version 67 save, back it up and change only the top-level `Version` to `68` on a copy. Existing plots default to Wheat. Verify the copy before replacing a slot.
+The crop travels with the plot in saves, remembered views and network updates. Save version 73 prevents an older build from turning cotton back into wheat.
+To upgrade a version 67 save, back it up and change only the top-level `Version` to `73` on a copy. Existing plots default to Wheat. Verify the copy before replacing a slot.
 
 `Thing.FarmStage` is `Fallow`, `Growing`, `Ripe`, `Dead`, `Spoiled` or `Uprooted`.
 A fallow plot sows itself from its own inventory outside winter. A plot cleared during winter can hold the next sowing until spring.
@@ -3201,7 +3303,7 @@ tool outside this project turns them into `assets/intro.ogv` (see the `intro-fil
 Sound effects are one-shot MP3s in `assets/sounds`, apart from a held sound's looping WAV (below); `x_1.mp3`, `x_2.mp3`
 and so on are variants of one sound `x`.
 Each play picks a variant other than the previous one, with small random changes in volume and usually pitch.
-Anvil strikes, the wolves' howls, the mortar and the two goal popup chimes keep their pitch (`Sounds.KeepsPitch`).
+Anvil strikes, mine cave-ins, the wolves' howls, the mortar and the two goal popup chimes keep their pitch (`Sounds.KeepsPitch`).
 
 A held sound loops for as long as its source holds it again each frame (`Sounds.Hold`), one sound a source.
 It starts at a random moment of its recording and fades in and out over 0.15 seconds, so it neither clicks on nor cuts
@@ -3221,7 +3323,7 @@ It plays at full volume at the player and fades with the square of the distance 
 Its reach (`Sounds.ReachOf`) is:
 
 - 16 metres for most sounds;
-- `HowlRadius` for an explosion and for a shot;
+- `HowlRadius` for an explosion, a mine cave-in or a shot
 - twice `WolfSightRange` for the growl of a wolf breaking into its sprint, so it plays at a quarter from where the sprint starts;
 - `HowlRadius` for a howl.
 

@@ -74,7 +74,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --owls forest` | Watch owls hunt rats beside an exposed berry pile, or use `clearing` to see the same starting burrows and food with the trees cleared. `--owl-nights 4` runs four nights and logs the rat and berry counts. `--owl-seconds` starts the camera partway into the first night. |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --berry-planting growing` | Show a controlled planting fixture. Use `hole`, `first-fruit`, `harvest`, `regrown`, `worker`, `delivery`, `deer`, `hoofprints`, `winter` or `winter-first-fruit` to see the other stages |
-| `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
+| `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, Wood in Supply with `--mine-supply`, an exterior view with `--mine-exterior`, or a nearby Trading post with `--mine-trade`. Add `--mine-cave-in --panel` to start with two supports fitted and the crew waiting at 15 m. The first two unsupported sections opened in this fixture collapse. Use `--mine-cave-in impact` to start the first fall, `waiting` to show the relief crew waiting for Wood at 10 m, `resupply` to deliver three Wood, or `repeat` to trigger a second fall during clearing. |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
@@ -103,6 +103,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
+| `--showcase --industrial-coke-furnace success` | Watch an operator load the pot, pour and tip the cooled beam onto the tray. Choose `production` to follow Coke from the oven to a Steel beam, `player` to work the furnace yourself, or `carry-player` to lift the cast beam with a worker. Choose `defect`, `remelt`, `spill`, `refill-burn`, `skilled` or `carry` to see the other outcomes. Add `--panel` for the furnace page or set `--camera-turn` and `--camera-pitch` for another view. |
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
@@ -247,6 +248,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
+| Hold Space with the Industrial coke furnace selected | Pour molten steel and release in the green zone |
 | Space otherwise | Swing an axe or fist along the held movement keys, the way your character faces with none held, or where you look in first person |
 | Shotgun selected | You face the pointer, which becomes a red dot, with the barrels on the spot under it, and walk any way with the movement keys. Right mouse button anywhere in the world shoots at that spot, R reloads, Space hits with the butt toward the pointer, and sprinting lowers the gun |
 | Fishing rod selected | Right mouse button casts the loaded lure or reels in. R restrings a rod with a snapped line. |
@@ -274,7 +276,7 @@ The hotbar starts with an axe, pickaxe, chest, campfire, furnace, anvil, craftin
 Open **Options** from the start or pause menu and switch on **First-person preview**. Each launch starts overhead.
 Move with WASD or the arrow keys relative to where you look. Move the mouse to look around.
 Left and right click act on nearby things under the centre dot.
-Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
+Space swings where you look, or walks into position and pumps once if a reinforced furnace or water pump is selected. With an Industrial coke furnace selected, hold Space to pour and release in green.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
 On a worker's page, **Gather…** opens the resource list with the pointer free. Its **Pick manually** closes the page so you can aim at a resource with the centre dot.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
@@ -501,6 +503,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | --- | --- |
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
+| Beehive coke oven, Industrial coke furnace | Work, Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
@@ -820,6 +823,8 @@ The overhead camera lifts the roof while you stand under it so you can see and s
 | Tool station | 8 planks, 4 stone |
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
+| Beehive coke oven | 24 stone bricks, 4 iron bars |
+| Industrial coke furnace | 36 stone bricks, 8 steel bars, 4 steel sheets |
 | Anvil | 4 iron bars, 6 stone |
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
@@ -1031,6 +1036,54 @@ After four seconds of work at the station, by you or a worker with the Produce j
 Servicing resets a shotgun's condition without changing the shells or casings inside. It uses no new ingredients. Choose a recipe card to return to crafting.
 
 ## Furnaces, steel and glass
+
+### Beehive coke oven
+
+The brick dome is 3.5 m across. Leave dry, open ground at the foot of the steps and in front of the bottom window.
+Bring four Coal to the input slot and use **Load hatch**. The player walks to the steps if needed.
+Climbing the six steps, tipping the pan and coming back down takes about six seconds. Walking away before the pour leaves the Coal at the steps.
+Once the Coal is in the hatch, the oven makes three Coke on its own in 24 seconds.
+
+Select the Coke output slot to walk to the bottom window, open the iron door and rake the Coke into your backpack.
+The stroke takes about three seconds. Walking away before the door closes leaves the Coke in the oven.
+Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps, rake out finished Coke and take it to storage.
+If you leave the game before tipping the Coal, your progress waits for you at the hatch. Another player can choose **Start new load** to begin from the start.
+The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
+Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
+
+Reaching a mine’s 20 m timber limit reveals **Steel supports** and **Metalworking**.
+Once revealed, follow the goal to **Schematics** at the Trading post. Order the book from Town and take it from the mailbox when the cart returns.
+Choose **Read Metalworking book** in the Goal Log. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans.
+A schematic building’s name and build cost appear in the Recipe map after the settlement learns its plan.
+
+### Industrial coke furnace
+
+The Industrial coke furnace holds up to 18 Steel bars in one melting pot.
+Choose a mold on the recipe board. The number below the Steel bars shows how many one casting takes.
+Stock Steel bars in the input slot and Coke in the fuel row below the progress bar.
+Use the **Refill furnace** icon above the Steel bars. The operator tips up to six whole ingots at a time straight into the open pot until it is full or the supplied bars run out.
+If you walk away once the bars start falling, that lift finishes and the remaining stock waits.
+A cold pot takes 14 seconds to heat. At working temperature the ingots soften and sink into the rising steel over 2 seconds.
+
+The dial shows the pot temperature. The fuel row shows how long the current fire has left.
+Each Coke burns for 60 seconds. The fire takes another Coke while there is steel in the pot or a defective casting to remelt.
+Once empty, the furnace finishes the burning Coke and cools. Without fuel the pot cools over 14 seconds. Add Coke to heat the steel again.
+
+The Steel beam mold holds six bars. Select the furnace and hold **Space** to walk to the tap and pour. The **Craft** button lets you walk there first.
+Release **Space** when the bar reaches the green zone. Releasing before steel flows cancels the pour.
+Once the casting cools, the operator takes the mold lever and tips the casting onto the tray as part of the same job.
+If the operator leaves before the casting slides out, choose **Resume tipping** or let a worker finish.
+Two ordinary carriers can lift the finished Steel beam. Leave both ends clear and move it off the tray before the next pour.
+
+- Release early and a short casting remains. The unused steel stays in the pot.
+- Hold too long with spare steel and the full mold overflows. The beam stays intact. The spill turns one extra bar into Steel waste and can burn the operator and bystanders. With just enough steel for a beam there is no surplus to spill.
+- Choose **Remelt casting** after a short pour. The operator lifts each piece with both hands, carries it around the mold and sets it on the loading pan. The pan tips both pieces back into the pot. If interrupted, the next operator picks up where the last one stopped.
+
+Assign **Work** to refill, pour and remelt, or **Haul** to stock the furnace and collect Steel waste.
+Players and ordinary workers risk burns while refilling. Ordinary workers can also close the tap too early or too late.
+A Skilled worker times the pour correctly and avoids these incidents.
+
+### Other furnaces
 
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.
@@ -1846,6 +1899,30 @@ When the stone output fills, or the miners reach the end, they carry loads out t
 The mine reports when they have nowhere to put it. You can take stone from the mine panel.
 An excavated passage stays part of the cliff.
 
+Put Wood in **Supply** in the mine panel, or assign a worker to Haul Wood there from storage.
+A miner carries one Wood from Supply and sets the timber upright before digging resumes. The starter passage can be worked up to the first support at 5 m with an empty Supply.
+To fit a support yourself, choose **Timber support** in **Building plans** while inside an open mine. Aim near an exposed support point to see the frame snap across the passage. Confirm it and your character walks up to the post and pushes it upright. Fitting spends one Wood from your backpack when the frame seats. Walking away before then cancels the fitting.
+The **Ignore safety** control in the mine panel has three settings.
+
+- **Work safely** is the default. The crew stops when a timber support is missing at 5, 10 or 15 m. At 20 m it stops for steel and reveals the **Steel supports** goal and the **Metalworking book**.
+- **Dig past the timber limit** keeps fitting timber supports beyond 20 m. Each new section there carries a 5% collapse risk.
+- **Dig without supports** skips fitting supports. Each new section beyond the supported stretch carries a 30% collapse risk.
+
+Any worker who spends time inside while either unsafe setting is active earns double their full wage at the next dawn, even if the crew returns to **Work safely** before then.
+
+A cave-in blocks the new section and brings down the closest support.
+The rubble reaches halfway from that support to the next standing support or the entrance.
+If there are no supports, it reaches halfway back to the entrance from the start of the new section.
+For example, a fall at 15 m with supports at 10 m and 5 m brings down the 10 m support and leaves 7.5 m open. The 5 m support stays up.
+
+You hear loose stones clatter. The workers raise their arms as the roof gives way. Rocks knock them down and the rubble buries them.
+The roof falls in sections toward the entrance. The broken rock stays where it lands until the crew clears it.
+**Every worker caught under the rubble dies**, even someone passing through. Clear the rubble to reach their recovery boxes.
+Players in the collapse move to the open side of the rubble.
+The mine immediately returns to **Work safely**. The board beside the entrance and the mine panel count the days since the last incident.
+
+Miners switch to shovels to clear the rubble. You can also shovel the rubble by holding the right mouse button on it. The crew stops for replacement supports and waits if Supply is empty. As the passage reopens, any covered ore deposits have the same ore left as before the fall. Turning **Ignore safety** back on can cause another cave-in as a new section is cleared.
+
 ## Crossing raised and recessed surfaces
 
 Walk toward a ledge with room on the other side. A small rise takes one ordinary step, while a bigger one takes a visible
@@ -2359,10 +2436,10 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-Back up a version 67 save and change only the copy's top-level `Version` to `68`. Existing plots keep their wheat, supplies and progress.
+Back up a version 67 save and change only the copy's top-level `Version` to `73`. Existing plots keep their wheat, supplies and progress.
 Test the copy before replacing a slot.
 
-For versions 45 through 58, back up the save and set the copy's top-level `Version` to `68` as well.
+For versions 45 through 58, back up the save and set the copy's top-level `Version` to `73` as well.
 Keep exposed mine deposits and their remaining ore as saved.
 On the first two days of winter, check where everyone stands before resuming play. Ice over deep water may still be forming or too thin to stand on.
 In a save from before version 58, the lake starts with all ice holes closed. Keep any ice holes saved by version 58.

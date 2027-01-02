@@ -13,6 +13,7 @@ public partial class ControlsList : PanelContainer {
         ("LMB", "Select a resource, building, container, or worker. Put a held stack into storage, or place a building, pipe, or container."),
         ("RMB", "Pick up loose resources. On open ground, eat, drink, light a torch, or swing using the hotbar selection. On a hotbar slot, use its item."),
         ("Hold RMB", "Gather from a resource or pick up a placed crate or barrel. With a shovel selected, dig a planting hole or gather sand."),
+        ("Hold Space", "At the Industrial coke furnace, hold to pour and release in the green zone."),
         ("Space", "Pump a selected water pump or reinforced furnace once, walking to it if needed. Otherwise, swing or punch."),
         ("Shotgun selected", "You face the pointer, which becomes a red dot. RMB shoots at the spot under it, R reloads, Space hits with the butt. Sprinting lowers the gun."),
         ("Fishing rod selected", "Follow the prompts above the hotbar to cast and reel in. Press R to restring a snapped line."),

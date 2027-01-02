@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace ChopChopMeow;
@@ -111,13 +112,12 @@ internal static class MineShape {
             float across = 2f * x / cols - 1, height = y / (float)rows;
             float width = MinePassage.HalfWidth, ceiling = MinePassage.Ceiling;
             if (excavated) {
-                // The fractured sides overlap the walls and the arched ceiling at the end of the passage.
-                width += .15f + .36f * MathF.Sin(Mathf.Pi * height) + .17f * height
-                    + .10f * CaveNoise.Ground(x * .63f, y * .9f, 105);
-                ceiling += .22f + .24f * CaveNoise.Line(x * .63f, 101);
+                // The rim overlaps the walls. Only the middle recedes behind the boulders.
+                width += .14f + .26f * MathF.Sin(Mathf.Pi * height) + .10f * CaveNoise.Ground(x * .63f, y * .9f, 105);
+                ceiling += .25f * CaveNoise.Line(x * .63f, 101) - .14f;
             }
             bool edge = x is 0 or cols || y is 0 or rows;
-            float chip = edge && !excavated ? 0 : -.035f + MathF.Sin(x * 13 + y * 7) * .065f;
+            float chip = edge ? 0 : (excavated ? -.275f : -.035f) + MathF.Sin(x * 13 + y * 7) * .065f;
             return new(across * width + (edge ? 0 : MathF.Sin(x * 9 + y * 4) * .12f), height * ceiling, chip);
         }
         string[] shades = ["666057", "71655a", "776f62", "6e6658", "5f584f"];
@@ -143,10 +143,67 @@ internal static class MineShape {
                 var low = Point(x, row * rows / sideRows); var high = Point(x, (row + 1) * rows / sideRows);
                 Quad(s, low, high, Behind(high), Behind(low), x == 0 ? Vector3.Left : Vector3.Right, "61594c");
             }
-        if (!excavated)
+        if (excavated) WorkingStones(s);
+        else
             Quad(s, Behind(Point(0, 0)), Behind(Point(cols, 0)), Behind(Point(cols, rows)), Behind(Point(0, rows)),
                 Vector3.Forward, "5f584f");
         return s.Commit();
+    }
+
+    /// <summary>Interlocking stones at the working face. Their front edges leave room for a miner to swing a pick.</summary>
+    private static void WorkingStones(SurfaceTool mesh) {
+        int seed = 731;
+        void Stone(float x, float y, float front, float width, float height, float depth) {
+            var (points, triangles) = NatureShape.Shape(Vector3.Zero, Vector3.One, 0, seed, 4, .22f, .09f, -2, 1);
+            var turn = Basis.FromEuler(new Vector3(seed, seed * .4f, seed * .72f)).Scaled(new Vector3(width, height, depth));
+            seed += 7;
+            float tip = 0;
+            for (int i = 0; i < points.Length; i++) {
+                points[i] = turn * points[i];
+                points[i].Y = Math.Max(points[i].Y, -y);
+                tip = Math.Max(tip, points[i].Z);
+            }
+            AddStone(mesh, new Vector3(x, y, front - tip), points, triangles);
+        }
+
+        Stone(-1.04f, .39f, .15f, .72f, .69f, .52f);
+        Stone(-.18f, .31f, .27f, .56f, .46f, .39f);
+        Stone(.84f, .39f, .08f, .93f, .72f, .48f);
+        Stone(-.66f, .21f, .33f, .34f, .32f, .32f);
+        Stone(.38f, .18f, .32f, .36f, .28f, .29f);
+        Stone(1.26f, .19f, .26f, .46f, .36f, .38f);
+
+        Stone(-1.38f, 1.16f, .05f, .54f, .67f, .52f);
+        Stone(-.58f, 1.03f, .13f, .69f, .52f, .46f);
+        Stone(.14f, .85f, .01f, .47f, .44f, .4f);
+        Stone(.63f, 1.3f, .17f, .6f, .56f, .52f);
+        Stone(1.33f, 1.06f, -.02f, .62f, .46f, .5f);
+        Stone(-.98f, .82f, .22f, .31f, .25f, .32f);
+        Stone(.23f, 1.27f, .24f, .22f, .22f, .27f);
+
+        Stone(-1.12f, 1.86f, .21f, .7f, .68f, .51f);
+        Stone(-.18f, 1.79f, .06f, .67f, .61f, .55f);
+        Stone(.31f, 2.18f, .23f, .48f, .44f, .5f);
+        Stone(1.08f, 1.92f, .1f, .76f, .72f, .54f);
+        Stone(-.62f, 2.18f, .29f, .35f, .37f, .36f);
+        Stone(1.4f, 1.57f, .19f, .34f, .31f, .34f);
+    }
+
+    /// <summary>A broken piece of the roof with a few large fracture planes.</summary>
+    internal static (Mesh Mesh, Vector3[] Points) Rubble(int variant) {
+        using var mesh = Begin();
+        var (points, triangles) = NatureShape.Shape(Vector3.Zero, Vector3.One, 0, 217 + variant * 7, 3, .24f, .12f, -2, 2);
+        AddStone(mesh, Vector3.Zero, points, triangles);
+        return (mesh.Commit(), points);
+    }
+
+    private static void AddStone(SurfaceTool mesh, Vector3 center, Vector3[] points, List<int> triangles) {
+        for (int i = 0; i < triangles.Count; i += 3) {
+            var a = points[triangles[i]];
+            var b = points[triangles[i + 1]];
+            var c = points[triangles[i + 2]];
+            Triangle(mesh, center + a, center + b, center + c, a + b + c, "ffffff");
+        }
     }
 
     private static ArrayMesh BuildPortal() {

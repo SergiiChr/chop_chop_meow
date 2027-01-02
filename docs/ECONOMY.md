@@ -88,6 +88,7 @@ Base hires cost 60 coins up front, Motivated hires cost 120 with a wage of 25 pe
 Wages are paid at dawn from the trading posts' wage slots first, where sale coins land, and then from the backpack.
 The slot has no limit, so every sale coin lands there.
 Workers on medical leave receive their full daily wage.
+Workers who spent time inside a mine while either unsafe setting was active receive twice their full wage for that day.
 
 ### Output
 
@@ -107,6 +108,13 @@ Each good is judged by a full crate of it, making and packing the crate included
 The `Economy:` lines in `build/test.log` list each job's output per worker-day and each product's coins per worker-day for a crew sized so no one waits.
 A starter crew of one worker per job (ore, coal, wood, stone furnace, reinforced furnace, anvil and bench) is held back
 by the reinforced furnace, and still earns several times its pay.
+
+The Beehive coke oven spends four Coal per load and finishes three Coke in 24 seconds. Coke has no Town price. The Metalworking book has a base price of 60 coins and costs 75 from Town.
+
+The Industrial coke furnace holds up to 18 Steel bars. A Steel beam uses six.
+One Coke heats a cold pot in 14 seconds and burns for 60 seconds in total. Melting a load takes 2 seconds at working temperature.
+The fire takes another Coke while there is steel in the pot or a defective casting to remelt. Without fuel, the pot cools in 14 seconds.
+Remelting recovers the steel in the defective casting. An overflow also spends one bar on Steel waste. Steel beams and Steel waste have no Town price.
 
 ## 3. Demand
 

@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty, WinterFood, StairwayToHeaven, AccommodateGeologist, InsulatePipes }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty, WinterFood, StairwayToHeaven, AccommodateGeologist, Metalworking, SteelSupports, InsulatePipes }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
@@ -38,6 +38,8 @@ public sealed class Goals(World world) {
         new(GoalId.WinterFood, "Winter is coming", $"Stock up on food to last you the whole winter ({WinterFoodTargetDays} days)."),
         new(GoalId.InsulatePipes, "Insulate pipes", "Keep water flowing through winter. Grow cotton, make cloth and pipe insulation at the crafting bench, then cover every pipe with the Insulated pipe plan. The plan can also lay new pipes.", ThingKind.InsulatedPipe.Id(), "cotton_seeds", "cloth", "pipe_insulation"),
         new(GoalId.AccommodateGeologist, "Accommodate the geologist", "The geologist arrives the day after you order a survey. Open a cabin with a free place to offer it. Otherwise the geologist pitches a tent near the starting camp. Protect the geologist from wolves through the night.", ThingKind.Hut.Id()),
+        new(GoalId.Metalworking, "Metalworking", "Learn how to make Coke."),
+        new(GoalId.SteelSupports, "Steel supports", "The mine has reached the timber limit. Make Steel beams and fit a steel support to keep digging safely. Use Ignore safety in the mine panel to keep digging at a risk of collapse and double wages.", ThingKind.Mine.Id()),
     ];
     public static ReadOnlySpan<Goal> Entries => entries;
 
@@ -56,6 +58,7 @@ public sealed class Goals(World world) {
             GoalId.PrivateProperty => world.Reached(LandClaims.PrivateProperty),
             GoalId.WinterFood or GoalId.InsulatePipes => world.Day >= SeasonCalendar.FirstDayOf(Season.Autumn),
             GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending != null || world.GeologicalSurveys.HasReport,
+            GoalId.Metalworking or GoalId.SteelSupports => world.Schematics.MetalworkingRevealed,
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -79,6 +82,8 @@ public sealed class Goals(World world) {
             GoalId.InsulatePipes => world.SteelPipes.Tiles.Count > 0 && world.SteelPipes.InsulatedCount == world.SteelPipes.Tiles.Count,
             GoalId.WinterFood => CannedFoodDays >= WinterFoodTargetDays,
             GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending == null && world.GeologicalSurveys.HasReport,
+            GoalId.SteelSupports => false,
+            GoalId.Metalworking => world.Schematics.HasRead(Schematics.MetalworkingBook) && world.Reached(ThingKind.BeehiveCokeOven.Id()),
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;

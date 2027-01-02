@@ -13,6 +13,7 @@ internal static class HeavyCarryChecks {
         Test(CheckSaveKeepsTheFallenTrunkAndPartlySplitLogs, data);
         Test(CheckWorkersCarryALogCutFromATrunk, data);
         Test(CheckOneWorkerCannotLiftTheSteelBeam, data);
+        Test(CheckTheCarriersGripTheSteelBeamBeforeLiftingAndReleaseItAfterLowering, data);
         Test(CheckTwoWorkersCarryASteelBeamAroundAnObstacle, data);
         Test(CheckPlayerCanTakeOverAndTheWorkerResumes, data);
         Test(CheckAWorldReloadLeavesOneGroundedLoad, data);
@@ -132,6 +133,33 @@ internal static class HeavyCarryChecks {
         world.Fire(second);
         Require(!world.HeavyCarry.Start(load, load.Pos + Vector2.Down * 3, withPlayer: false), "one worker cannot carry a Steel beam alone");
         Require(load.HeavyOrderBy == 0 && first.HeavyCarryId == 0, "refusing an understaffed lift must leave the worker and beam available");
+    }
+
+    private static void CheckTheCarriersGripTheSteelBeamBeforeLiftingAndReleaseItAfterLowering(GameData data) {
+        var (world, beam, _, _) = HeavyCarrySteps.BeamAndWorkers(data);
+        var model = new HeavyCarryProp(beam.Kind);
+        try {
+            const float dt = 1f / 60;
+            var start = beam.Pos;
+            model.Place(world, beam, true, dt);
+            Require(world.HeavyCarry.Start(beam, start + Vector2.Down * 3, withPlayer: false), "The two workers should approach the Steel beam.");
+            bool reaching = false, lifting = false, carried = false, releasing = false;
+            for (int frame = 0; frame < 240; frame++) {
+                float before = model.Grasp;
+                world.Tick(dt);
+                model.Place(world, beam, true, dt);
+                Require(Mathf.Abs(before - model.Grasp) < .11f, "The carriers should ease into and out of their crouch.");
+                if (model.Lift > 0) Require(model.Grasp == 1, "Both carriers should stay in contact while the Steel beam is off the ground.");
+                if (beam.HeavyCarried && model.Grasp is > 0 and < 1) {
+                    reaching = true;
+                    Require(model.Center.IsEqualApprox(start), "The Steel beam must stay put until the carriers take hold.");
+                }
+                lifting |= model.Lift is > 0 and < 1;
+                carried |= model.Lift == 1;
+                releasing |= !beam.HeavyCarried && model.Grasp is > 0 and < 1;
+            }
+            Require(reaching && lifting && carried && releasing && model.Grasp == 0, "The carriers must take hold, lift, lower and let go.");
+        } finally { model.Root.Free(); }
     }
 
     private static void CheckTwoWorkersCarryASteelBeamAroundAnObstacle(GameData data) {

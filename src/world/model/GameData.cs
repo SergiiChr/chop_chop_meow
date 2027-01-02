@@ -38,6 +38,8 @@ public sealed class BuildingDef {
     public string Name { get; set; } = "";
     public Dictionary<string, int> Cost { get; set; } = new();
     public string Description { get; set; } = "";
+    /// <summary>The Town book someone must read before the settlement knows the plan.</summary>
+    public string? Schematic { get; set; }
     /// <summary>The station's tool slots, each with the tool it takes; empty for a building with none.</summary>
     public ToolSlotRule[] ToolSlots { get; set; } = [];
 }
@@ -319,7 +321,13 @@ public sealed partial class GameData {
         foreach (var tier in Enum.GetValues<WorkerTier>())
             if (!HireOffers.TryGetValue(tier, out var offer) || offer.Upfront < 0 || offer.Wage < 0)
                 throw new InvalidOperationException($"Invalid hiring terms for {tier} workers.");
+        foreach (var (id, casting) in Castings)
+            if (casting.SteelBars is <= 0 or > IndustrialCokeFurnace.Capacity
+                || (casting.HeavyPart is ThingKind part ? HeavyLoad.Of(part) == null || part.Id() != id : !Items.ContainsKey(id)))
+                throw new InvalidOperationException($"Invalid casting mold: {id}.");
         foreach (var building in Buildings) {
+            if (building.Value.Schematic is string book && (!Market.Goods.TryGetValue(book, out var listing) || listing.SchematicGoal == null))
+                throw new InvalidOperationException($"No schematic listing for {building.Key}.");
             foreach (var cost in building.Value.Cost)
                 if (!Items.ContainsKey(cost.Key) || cost.Value <= 0) throw new InvalidOperationException($"Invalid cost for {building.Key}: {cost.Key}.");
             // A station with tool slots has one for each tool its recipes need, taking the plainest tool any of them asks for.
@@ -461,7 +469,7 @@ public sealed partial class GameData {
         Recipes.Values.Where(r => r.Inputs.ContainsKey(item)).SelectMany(r => r.Products)
             .Concat(Sources.Where(p => (includeMapForms || p.Value.MapName == null) && (p.Value.From.Contains(item) || p.Value.Also.Contains(item))).Select(p => p.Key));
     /// <summary>Everything an item ends up in: its products, their products and so on down every chain.</summary>
-    public string[] EndsUpIn(string item) => endsUpIn[item];
+    public string[] EndsUpIn(string item) => endsUpIn.GetValueOrDefault(item) ?? [];
     /// <summary>
     /// Every item in the order a list of items such as the filter window's shows them: what is gathered, grown or bought, then materials, tools, containers and food.
     /// An item no recipe makes goes with the item it comes out of, and containers at every fill go with the base item.

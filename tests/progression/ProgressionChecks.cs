@@ -43,13 +43,14 @@ public static class ProgressionChecks {
     }
 
     /// <summary>
-    /// Every item and building available in normal play must be reachable from a fresh start with only gathering, recipes and berry trade, and the tools that unlock the loop must never be lost.
+    /// Every item and building available in normal play must be reachable from a fresh start with only gathering, recipes and berry trade, using schematic books once Town lists them. The tools that unlock the loop must never be lost.
     /// Trees need an axe, deposits a pickaxe and beach sand a shovel. Stone, berries, water and loose pieces need no tools.
     /// </summary>
     private static void CheckEverythingIsReachableFromFreshStart(GameData data) {
         var fresh = new World(data);
         var have = new HashSet<string>(fresh.Backpack.Items.Keys) { "stone", "berries", Water.Liquid, "raw_meat", "nettle" };
         var built = new HashSet<ThingKind>();
+        var heavyCastings = new HashSet<string>();
         bool HasTool(string tool, int tier = 0) => have.Any(id => data.Items[id].Tool == tool && data.Items[id].Tier >= tier);
         for (bool grew = true; grew;) {
             grew = false;
@@ -71,7 +72,13 @@ public static class ProgressionChecks {
                 if (have.Contains(id)) grew |= have.Add(liquid);
                 if (have.Contains(data.VesselFor(liquid)!.Empty) && have.Contains(liquid)) grew |= have.Add(id);
             }
-            foreach (var (id, b) in data.Buildings) if (b.Cost.Keys.All(have.Contains)) grew |= built.Add(id);
+            foreach (var (id, b) in data.Buildings)
+                if (b.Cost.Keys.All(have.Contains) && (b.Schematic is not string book || have.Contains(book))) grew |= built.Add(id);
+            if (built.Contains(ThingKind.IndustrialCokeFurnace) && have.Contains(IndustrialCokeFurnace.SteelBar) && have.Contains(BeehiveCokeOven.Coke))
+                foreach (var (item, mold) in data.Castings) {
+                    grew |= (mold.HeavyPart == null ? have : heavyCastings).Add(item);
+                    grew |= have.Add(IndustrialCokeFurnace.Waste);
+                }
             if (built.Contains(ThingKind.Pile) && have.Any(data.IsFood)) grew |= have.Add("fertilizer");
             // Seeds are bought with berry money to start the first plot.
             if (built.Contains(ThingKind.Farm)) {
@@ -91,7 +98,9 @@ public static class ProgressionChecks {
                 if (where && r.Inputs.Keys.All(have.Contains)) grew |= have.Add(r.Output);
             }
         }
-        var unreachable = data.Items.Keys.Where(id => id != Inventory.Coins && !data.Market.Buys.ContainsKey(id) && !have.Contains(id)).Concat(data.Buildings.Keys.Where(kind => !built.Contains(kind)).Select(kind => kind.Id())).ToList();
+        var unreachable = data.Items.Keys.Where(id => id != Inventory.Coins && !data.Market.Buys.ContainsKey(id) && !have.Contains(id))
+            .Concat(data.Buildings.Keys.Where(kind => !built.Contains(kind)).Select(kind => kind.Id()))
+            .Concat(data.Castings.Where(mold => mold.Value.HeavyPart != null && !heavyCastings.Contains(mold.Key)).Select(mold => mold.Key)).ToList();
         Require(unreachable.Count == 0, $"everything should be reachable from a fresh start: {string.Join(", ", unreachable)}");
         // Town never takes the tools that make crates, so selling cannot strand the player.
         Require(!data.Market.Sells.Keys.Any(id => id is "stone_chisel" or "wood_hammer"), "bootstrap tools must not be sellable");
@@ -138,9 +147,12 @@ public static class ProgressionChecks {
             "the route to first automation should leave the Stairway to heaven review fixture hidden");
         Require(world.Goals.Status(GoalId.AccommodateGeologist) == GoalStatus.Hidden,
             "the geologist's goal should stay hidden until the settlement pays for an optional survey");
-        // Diary finds, cave burns, Badlands exploration, build attempts on unclaimed land, autumn, and optional surveys are outside the route to first automation.
+        Require(world.Goals.Status(GoalId.Metalworking) == GoalStatus.Hidden &&
+            world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Hidden,
+            "Metalworking and Steel supports should wait for the mine's timber limit after the first automation.");
+        // These goals have triggers outside the route to first automation.
         foreach (var goal in Goals.Entries)
-            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty or GoalId.WinterFood or GoalId.InsulatePipes or GoalId.StairwayToHeaven or GoalId.AccommodateGeologist))
+            if (goal.Id is not (GoalId.Profit or GoalId.Mines or GoalId.Diary or GoalId.Lantern or GoalId.BuildTunnel or GoalId.PrivateProperty or GoalId.WinterFood or GoalId.InsulatePipes or GoalId.StairwayToHeaven or GoalId.AccommodateGeologist or GoalId.Metalworking or GoalId.SteelSupports))
                 Require(world.Goals.Status(goal.Id) == GoalStatus.Completed, $"progression to first automation should complete {goal.Title}");
         GD.Print($"Progression simulation elapsed: {world.Time - startTime:0} seconds.");
     }

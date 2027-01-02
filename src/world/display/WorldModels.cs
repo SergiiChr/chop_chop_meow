@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, int MineExcavated, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, float MineOpenLength, int MineTimberSupports, int MineIncidentDays, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -307,6 +307,13 @@ public static class WorldModels {
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
+                if (prop is IndustrialCokeFurnaceProp casting) {
+                    casting.PanBars.Show(); casting.PanCoke.Show(); casting.Defective.Show(); casting.Glow.Show();
+                    casting.FilledMold.Show(); casting.Pool.Show(); casting.TapFlow.Show(); casting.WasteOnGround.Show();
+                    casting.Flow.Steel.Show();
+                    foreach (var bar in casting.PotIngots) bar.Show();
+                }
+                if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Root.Show(); }
                 if (prop is FarmProp farm) {
                     farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
                     var fieldLooks = new Node3D();
@@ -333,7 +340,11 @@ public static class WorldModels {
             Stage(Tree(new Thing { Kind = ThingKind.Tree, Id = id }, mangrove: true).Root);
             Stage(Stump(id, 0, mangrove: true).Root);
         }
-        foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
+        foreach (var ore in Cliff.Ores) {
+            var mine = (MineProp)Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot });
+            mine.Passage.Warm();
+            Stage(mine.Root);
+        }
         Stage(new WolfModel().Root);
         Stage(RatBurrowModel.Build());
         Stage(new RatModel().Root);
@@ -449,6 +460,8 @@ public static class WorldModels {
         ThingKind.CaveAshes => [new Hit(.7f, 0, .5f)],
         ThingKind.Water => new[] { new Hit(1.2f, 0, .5f) },
         ThingKind.Furnace => new[] { new Hit(.72f, 0, 1.15f) },
+        ThingKind.IndustrialCokeFurnace => [new Hit(1.4f, 0, 1.57f), new Hit(.92f, 1.57f, IndustrialCokeFurnaceShape.Height)],
+        ThingKind.BeehiveCokeOven => [new Hit(1.75f, 0, .72f), new Hit(1.33f, .72f, 1.23f), new Hit(.86f, 1.23f, BeehiveCokeOven.HatchHeight)],
         ThingKind.Reinforced => new[] { new Hit(.95f, 0, 1.45f) },
         ThingKind.Hut => new[] { new Hit(1.6f, 0, 3.4f) },
         ThingKind.Barrel => new[] { new Hit(.34f, 0, VesselShape.BarrelHeight) },
@@ -469,7 +482,7 @@ public static class WorldModels {
         ThingKind.Pile => new[] { new Hit(1.5f, 0, .5f) },
         ThingKind.Farm => new[] { new Hit(Farms.HalfSize, 0, .5f) },
         ThingKind.Pump => [new Hit(.52f, 0, 1.15f)],
-        ThingKind.SteelPiping or ThingKind.InsulatedPipe or ThingKind.GravelPath or ThingKind.Tent => Array.Empty<Hit>(),
+        ThingKind.SteelPiping or ThingKind.InsulatedPipe or ThingKind.GravelPath or ThingKind.Tent or ThingKind.TimberSupport => Array.Empty<Hit>(),
         ThingKind.LeafSpot => [LeafSpotHit(t.TreeStage)],
         ThingKind.Grave => new[] { new Hit(.65f, 0, 1.5f) },
         ThingKind.Anvil => new[] { new Hit(.45f, 0, .85f) },
@@ -528,6 +541,8 @@ public static class WorldModels {
             // The lake is the drinking spot; this thing only provides the hit area.
             case ThingKind.Water: prop = new Prop(); break;
             case ThingKind.Furnace: prop = BlockFurnace(); break;
+            case ThingKind.IndustrialCokeFurnace: prop = new IndustrialCokeFurnaceProp(); break;
+            case ThingKind.BeehiveCokeOven: prop = new BeehiveCokeOvenProp(); break;
             case ThingKind.Reinforced: prop = DrumForge(); break;
             case ThingKind.Pump: prop = new WaterPumpProp(); break;
             case ThingKind.InsulatedPipe: prop = new Prop(); SteelPipeShape.Build(prop.Body, insulated: true); break;
@@ -562,6 +577,7 @@ public static class WorldModels {
             case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(); break;
+            case ThingKind.TimberSupport: prop = new Prop(); MinePassageView.BuildTimberFrame(prop.Body); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");
         }
@@ -636,18 +652,22 @@ public static class WorldModels {
             case "log": return Build(new Thing { Kind = ThingKind.Log }).Root;
             case "leaves": return Build(new Thing { Kind = ThingKind.LeafSpot }).Root;
             case PageShape.Icon: return PageShape.Build().Root;
+            case Schematics.MetalworkingBook: return MetalworkingBookShape.Icon();
             case "crate": return Build(new Thing { Kind = ThingKind.Crate }).Root;
             case "boat": return Build(new Thing { Kind = ThingKind.Boat }).Root;
             case MineCartShape.Icon: return new MineCartShape().Root;
             // Loose iron left the world, but its lump still makes the iron ore icon.
             case "iron_ore": { var lump = new Node3D(); LooseOre(lump, "loose_iron", 0, "a35a2e", "8b4f2b"); return lump; }
+            case IndustrialCokeFurnace.Beam: return Build(new Thing { Kind = ThingKind.SteelBeam }).Root;
+            case IndustrialCokeFurnace.Waste: return IndustrialCokeFurnaceProp.WasteIcon();
+            case BeehiveCokeOven.Coke: { var coke = new Node3D(); Add(coke, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, Vector3.Zero); return coke; }
             case "charcoal": { var heap = new Node3D(); Add(heap, CharcoalShape.Heap, CharcoalShape.Material, Vector3.Zero); return heap; }
             case "coal" or "tin_ore": return Build(new Thing { Kind = id == "coal" ? ThingKind.LooseCoal : ThingKind.Tin }).Root;
             case "mountain_stairs": return MountainStairProp.Icon();
             case "tunnel": return TunnelMarkerProp.Icon();
             case "mine": {
                     var prop = MineModel.Build();
-                    prop.Outline.Visible = prop.Supplies.Visible = prop.Fire.Visible = false;
+                    prop.Outline.Visible = prop.Supplies.Visible = prop.SupplyTimber.Visible = prop.Fire.Visible = false;
                     return prop.Root;
                 }
         }

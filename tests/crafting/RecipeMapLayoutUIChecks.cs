@@ -144,9 +144,12 @@ public partial class Game {
     private async Task CheckBuildingsBranchFromTheirMainMaterialAndShowRecipes() {
         Achieve(Hosted, "stone", "furnace"); Settle();
         await OpenRecipeMap();
-        Require(world.Data.Buildings.Keys.Where(kind => kind != ThingKind.SawingStation)
-            .All(kind => recipeMap.FindChildren($"map_{kind.Id()}", "", true, false).Count == 1),
-            "Each ordinary building must have exactly one card on the main map.");
+        foreach (var (kind, plan) in world.Data.Buildings) {
+            if (kind == ThingKind.SawingStation) continue;
+            int expected = plan.Schematic == null || world.Schematics.HasRead(plan.Schematic) ? 1 : 0;
+            Require(recipeMap.FindChildren($"map_{kind.Id()}", "", true, false).Count == expected,
+                $"The main map should have {expected} cards for the {plan.Name} plan.");
+        }
         var stone = recipeMap.NodeOf("stone")!;
         var furnace = recipeMap.NodeOf("furnace")!;
         var planks = recipeMap.NodeOf("planks")!;

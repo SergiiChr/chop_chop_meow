@@ -10,7 +10,7 @@ public partial class PlansPanel(PageTools tools) : PagePanel(tools) {
     private static readonly TooltipTemplate.Shortcut[] GridPlanShortcuts = [new("", "Pick up plan"), new("Double", "Build")];
 
     protected override void Build() {
-        RedrawOnChange(() => (world.Reached(TunnelProject.Discovery), world.Construction.PlanUnavailable(ThingKind.SawingStation)));
+        RedrawOnChange(() => (world.Reached(TunnelProject.Discovery), world.Construction.PlanUnavailable(ThingKind.SawingStation), world.Construction.PlanUnavailable(ThingKind.BeehiveCokeOven)));
         var grid = NewGrid(); AddChild(grid);
         var details = Style.Wrapped("Hover a plan to see what it needs. Pick it up and click open ground nearby, or put it on a hotbar slot.", 14, Style.Beige);
         ThingKind? selected = null;

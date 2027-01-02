@@ -42,6 +42,12 @@ public static class PierSite {
         float extent = World.Footprint(kind);
         if (Construction.IsZone(kind) || kind == ThingKind.Tent) return SquareOverlaps(anchor, rotation, Site, at, extent);
         if (Site.Grow(extent).HasPoint((at - anchor).Rotated(-rotation))) return true;
+        if (kind == ThingKind.BeehiveCokeOven) {
+            var stand = at + BeehiveCokeOven.LoadingStand.Rotated(structureRotation);
+            var window = at + CokeOvenWindow.Stand.Rotated(structureRotation);
+            var clearance = Site.Grow(CaveMap.BodyRadius);
+            return clearance.HasPoint((stand - anchor).Rotated(-rotation)) || clearance.HasPoint((window - anchor).Rotated(-rotation));
+        }
         if (kind != ThingKind.Reinforced) return false;
         var bellows = at + World.BellowsFootprintOffset.Rotated(structureRotation);
         return Site.Grow(World.BellowsFootprintRadius).HasPoint((bellows - anchor).Rotated(-rotation));

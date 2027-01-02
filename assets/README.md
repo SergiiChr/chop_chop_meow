@@ -53,6 +53,8 @@ Measurements are in metres. Work spots are measured from the station's center to
 | Station | Model at work height | Parts and working space |
 | --- | --- | --- |
 | Stone furnace | Top plate 1.14 × 1.00 m at 0.85 m high. Flue reaches 2.05 m. | The firebox opening is about 0.48 × 0.36 m. Ore and fuel go into the station, which runs on its own. Leave access for loading and hauling. |
+| Industrial coke furnace | The melting pot has a 1.31 m rim at 1.52 m above the ground. A folded steel hood leads to a flue 2.68 m high. The tap shaft sits at 1.06 m. | Refilling and pouring have separate work spots on opposite sides. The 3.2 m Steel beam mold rides low on the bed, with clearance to lift from both ends and carry straight out. |
+| Beehive coke oven | The stone footing is 3.5 m across. The brick dome rises 1.62 m to a hatch 0.94 m across. | Six stone steps rise to a landing at 1.44 m. The loader stands 2.47 m from the center. The steps and closed door fit inside the 2.24 m placement radius. The bottom window needs a clear approach for the door swing and rake. |
 | Reinforced furnace | Tank 1.06 m long and about 0.79 m across. Chamber mouth centered at 0.90 m. Flue reaches 1.95 m. | The bellows extend about 1.7 m behind center. Their walking blocker reaches 1.75 m. The bellows operator stands 2.1 m behind center and the glass blower stands 1.7 m in front with a steel pipe measuring 0.90 m loose. |
 | Sawing station | The rollers hold a 2.8 m Log at 0.91 m. | Operators stand 1.98 m from center at opposite ends. The delivery area is 2.05 m to the roller side, with the Wood planks set down on the other side. |
 | Anvil | Casting spans 0.72 m, including the horn. Work face is 0.84 m high on a 0.52 × 0.40 m stand. | An iron, steel or tin bar model is 0.72 × 0.21 × 0.20 m. The player's work spot is normally 0.95 m from center. Leave room over the face for the hammer and beside it for stock that overhangs. |
@@ -69,11 +71,18 @@ Turn the station through every allowed placement angle and compare the walking f
 Models are assembled from code-built or baked Godot meshes.
 
 - `src/world/display/WorldModels.cs` — world objects, wolf carcass and trade cart.
-- `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and steel I-beam, with the same dimensions and grips on the ground and in two carriers’ hands.
+- `src/jobs/heavy_carry/display/HeavyCarryProp.cs` — the cut-barked Log and Steel beam. Both carriers crouch to grip the underside of the top flange, lift the beam clear of the mold and release it after setting it down.
 - `src/resources/wood/display/FallenTrunkProp.cs` — the fallen trunk lying at the ground's slope, with the cut at the stump end and snapped branches toward the tip.
 - `src/resources/wood/sawing_station/display/SawingStationProp.cs` — the timber frame, sliding supports, feed rollers and joint saw. Both pairs of hands guide the Log, then follow the grips on the same moving blade through the lift after the final stroke.
 - `src/buildings/display/BenchShape.cs` — the Crafting bench's split-timber top with bark edges, trimmed legs and wooden pegs. The vise and slotted tools sit on its hewn face.
 - `src/resources/wood/display/HandheldSawShape.cs` — the handheld saw's closed wooden grip and tapered steel blade. Its full silhouette fits the icon, and the same model hangs in the tool station and follows the player's right hand. Sawn Wood planks lie lengthwise where the Log was.
+- `src/mines/display/MinePassageView.cs` — fitted timber supports along the passage, with the crossbeams hidden in the overhead cutaway.
+  The Timber support plan icon and snapped preview use the same frame.
+  Wood in Supply uses the mine’s existing pile of logs beside the entrance.
+  The first rolling stones knock down the miners. The closest support buckles as the roof falls toward the portal.
+  `MineShape.Rubble` supplies four 20-triangle fragments for the broken roof. Their rock grain turns with them.
+  A five-metre section uses up to 1,500 triangles of loose rock.
+  A board at the portal reads out the days since the last incident.
 - `src/ferry/display/FerryModel.cs` — the ferry to Town: a welded steel workboat with a plank deck, a plywood cabin under
   a corrugated roof, an outboard motor, tyres for fenders and a ramp at the bow that drops onto the landing.
   The shared water mask spans its sides so no wave shows on the deck.
@@ -262,6 +271,16 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
 
 
 - `src/buildings/sleep/cabins/display/CabinShape.cs` and `src/buildings/sleep/cabins/display/CabinModel.cs` — the cabin's shared sloped wall shell with door and window openings, its continuous corrugated roof, and a simple interior. The interior has contrasting wall lining, a wooden floor and a sleeping platform, visible through the open doorway.
+- `src/buildings/industrial_coke_furnace/display/` — the Industrial coke furnace has a steel frame around staggered brickwork, a folded hood, a banded flue and a lined melting pot on a shared bed with the mold.
+  The loading pan holds six 0.50 m ingots side by side on three rails above the bin. A separate chute feeds Coke to the firebox below.
+  The operator raises the grip with both hands. Each whole ingot slides off the pan, clears the lining and falls onto the layer below.
+  The pan returns to the bin before the next lift. Up to three layers glow, soften and sink at different rates as liquid rises between them.
+  `CastingMotion` lowers the surface in the pot as the operator lifts the gate with a crank. Steel travels along the channel and falls from its lip.
+  `MoldFlow` follows the stream into the mold. The beam fills from the center to both ends. Excess steel runs across the full top flange and over the rim beside the crank.
+  Droplets scatter at each impact. The pool spreads and cools into Steel waste at the burn site.
+  After cooling, the operator takes the mold lever. A rigid link raises the back of the mold while the front wall folds down.
+  The casting slides onto the tray. Carriers lift the beam from there. For a short casting, the operator lifts each piece from the tray with both hands, walks it around the mold and sets it on the loading pan. The two pieces slide down the rails together as the operator tips the pan.
+- `src/buildings/coke_oven/display/` — short staggered courses of firebrick on a stone footing. The blackened throat widens into the chamber, where embers glow through a broken crust during a batch. A stone arch frames the bottom window. Its strapped iron door swings on two hinges. A wooden shaft carries a broad iron blade that draws loose pieces of Coke over the sill. Both hands grip a folded iron pan 32 cm wide. Four pieces of Coal share the same mesh and turn independently as they fall through the hatch. Coke uses a small cluster of faceted pieces in the icon and in piles.
 - `src/buildings/display/FurnaceShape.cs` — shared bevelled block faces, a recessed firebox, a shaped steel coping plate and a coal pile of irregular broken slabs with broad fracture faces. The furnace's outdoor `StockPile` shows its selected stocked fuel, a piece for each one up to a small heap, and disappears when that slot is empty.
 - `src/buildings/display/ForgeShape.cs` — the reinforced forge's continuous rounded tank shell, fitted steel bands, recessed refractory chamber and continuous teardrop bellows boards. Its shared meshes keep separate animated bellows pivots and heat glow.
 - `src/buildings/display/AnvilShape.cs` — the anvil's shared cast body with a curved waist, bevelled working face and swept horn.
@@ -301,6 +320,7 @@ Show resources piled on or beside a model with a `StockPile`, never with meshes 
   The four quarters of [cotton.svg](models/cotton.svg) supply a veined leaf, a leafy twig, a white tuft and a pointed husk.
   The leaves fold along their midribs and four cupped tufts form each boll.
 - `MineShape` builds a portal frame, a tapered entrance, the recessed rock walls and floor, and the fractured rock face.
+  Interlocking boulders and smaller stones jut out from the working face.
   The mine uses the cave rock scan and an uneven rim. `MinePassageView` reveals rock in place as the face advances.
   Crossing the mouth switches to the underground view and lights the opening with `CaveMouthLight`, shared with the utility tunnel.
 - `MineRockShape` — a continuous single-mesh outcrop at the cave mouth. Its rear is embedded beneath the mountain triangles sampled by `MountainShape`. The middle cliff columns are removed, and the mountain triangles are clipped around the tunnel to leave its interior clear.
@@ -485,9 +505,16 @@ Both are normalised to -18 LUFS integrated loudness.
 
 ### Sound effects
 
-`sounds/` holds the sound effects as 320 kbps MP3, apart from the WAV of `sting_groan`, converted from the supplied files
+`sounds/` holds the sound effects as 320 kbps MP3, apart from the loops `sting_groan` and `steel_pour` in WAV, converted from the supplied files
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
+
+The Industrial coke furnace uses effects generated with OpenAI Sound and mixed with bottles'
+[Sizzle / Acid Burn](https://freesound.org/people/bottles/sounds/382313/) (Freesound, CC0 1.0), recorded on a hot frying pan.
+The `steel_pour` loop layers slow folds of wet clay and bubbling mud over the low rumble of moving lava.
+The ends overlap in a crossfade so the flow can continue through the loop.
+At the mold rim, `steel_overflow` uses a shorter, heavier surge from separate parts of those sounds.
+At ground impact, `steel_splash` layers two heavy clay splats with smaller blobs and lets the sizzle die away last.
 
 The anvil and weapon station play three `anvil_work` variants.
 The strikes at 0, 6 and 9 seconds come from ldezem's [recording of forging hot steel on a Lokomo anvil](https://freesound.org/people/ldezem/sounds/386121/) (CC0 1.0).
@@ -568,6 +595,8 @@ Each cut is faded at both ends and peak-normalised.
 
 `door_lock` (a key turning in a lock, with the silence cut from both ends) and `door_scratch` (four scratches on a door) were recorded for this project by its author, faded at the ends and peak-normalised.
 
+`beehive_coke_oven_fall` remixes the existing `wood_rocks_inventory`, `takedown_scream`, `bucket_hit` and `rock_blast` clips into a Coal slip, short cry and hollow impact. The main impact lands 0.35 s into the cue.
+
 `tug_scream` is the first second and a half of "Male horror scream" (Pixabay 123080), and `takedown_scream` is "Man pain scream 02" (Pixabay 567205) with the silence cut from both ends: recordings supplied for this project, faded at the ends and brought to one mean level.
 
 `footsteps_default` is cut with ffmpeg from "Footsteps_Grass_1" by freesound_community (Pixabay 6810, artist SilentStrikeZ on Freesound), a recording supplied for this project: six single steps, each 0.34 seconds from just before the foot lands, faded in over 15 ms and out over its last 120 ms.
@@ -621,6 +650,10 @@ The shotgun's sounds are cut with ffmpeg from four recordings supplied for this 
 Spent casings reaching the ground play `rail_clink`.
 
 Credits: Kenney ([www.kenney.nl](https://www.kenney.nl)) and Little Robot Sound Factory ([www.littlerobotsoundfactory.com](https://www.littlerobotsoundfactory.com)).
+
+`mine_cave_in` uses iwanPlays' [Bricks/Stones/Rocks/Gravel Falling](https://freesound.org/people/iwanPlays/sounds/567249/) (CC0 1.0).
+The mono mix starts with a few settling pebbles. The main fall starts 0.42 seconds later, slowed to 90% with a lower layer at 60% for the heavy impacts.
+It fades as the last stones settle and measures about −16 LUFS.
 
 `explosion`, an explosive charge going off, is [Explosion](https://pixabay.com/sound-effects/film-special-effects-explosion-80108/),
 and `rock_blast`, laid over it when the blast brings down a wolf den, is

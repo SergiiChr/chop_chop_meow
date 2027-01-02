@@ -102,14 +102,14 @@ public partial class WorldView {
 
     private Node3D effects = null!;
     private readonly List<Particle> particles = new();
-    private static readonly StandardMaterial3D ImpactBlood = Flat(new Color(.55f, .055f, .043f), true);
+    internal static readonly StandardMaterial3D ImpactBlood = Flat(new Color(.55f, .055f, .043f), true);
     private static readonly SphereMesh Mote = new() { Radius = .5f, Height = 1, RadialSegments = 6, Rings = 3 };
 
     private const int MaxParticles = 400;
     private void BuildEffects(Node3D parent) {
         effects = new Node3D { Name = "Effects" }; parent.AddChild(effects);
         // The whole pool and the dust's faded copies are made while loading, so a burst instantiates nothing mid-game.
-        WarmFades(plopDust); WarmFades(ImpactBlood);
+        WarmFades(plopDust); WarmFades(ImpactBlood); WarmFades(MineCaveInView.Dust);
         for (int i = 0; i < MaxParticles; i++) {
             var particle = new Particle { Node = new MeshInstance3D { Mesh = Mote, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false } };
             effects.AddChild(particle.Node); particles.Add(particle);

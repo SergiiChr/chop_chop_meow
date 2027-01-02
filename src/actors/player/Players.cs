@@ -232,12 +232,16 @@ public sealed partial class World {
             case Verb.LeavePage: Diary.Leave(); break;
             case Verb.CaveKick: CaveDens.Kick(); break;
             case Verb.ReadDiary: Diary.Read(c.Count); break;
+            case Verb.ReadSchematic: Schematics.Read(c.Item); break;
         }
         if (t == null) return;
         switch (c.Verb) {
             case Verb.PickUp: if (t.TakenWhole) Gather(t, 0); break;
             case Verb.BoardBoat: Boats.Board(t); break;
             case Verb.Pump: Pump(t); break;
+            case Verb.LoadCokeOven: CokeOven.Load(t); break;
+            case Verb.OperateCokeFurnace: CokeFurnace.Operate(t, (CastingAction)c.Count); break;
+            case Verb.SelectCastingMold: CokeFurnace.SelectMold(t, c.Item); break;
             case Verb.FuelFire: FuelFire(t); break;
             case Verb.SetRecipe: SetRecipe(t, c.Item); break;
             case Verb.Unqueue: Unqueue(t, c.Item, c.Count); break;
@@ -255,10 +259,11 @@ public sealed partial class World {
             case Verb.SupplyMountainStairs: MountainStairs.Supply(t, c.Item, c.Count); break;
             case Verb.BuildBoat: Piers.StartBoat(t); break;
             case Verb.SupplyMine: Mines.Supply(t, c.Item, c.Count); break;
+            case Verb.SetMineSafety: Mines.SetSafety(t, (MineSafety)c.Count); break;
             case Verb.LoadBatch: LoadBatch(t, Math.Clamp(c.Count, 1, 5)); break;
             case Verb.LoadInput: LoadInput(t, c.Item, c.Count); break;
             case Verb.LoadFuel: LoadFuel(t, c.Item, c.Count); break;
-            case Verb.Collect: Collect(t); break;
+            case Verb.Collect: Collect(t, c.Count); break;
             case Verb.Enter: Doorways.Enter(t, c.Count == 1); break;
             case Verb.Sleep: Sleep.Start(t); break;
             case Verb.Sell: Sell(t); break;
@@ -331,10 +336,15 @@ public sealed partial class World {
 
     internal bool FitsWorkerToolSlot(string item) => ToolKind(item) != "";
 
+    // Finished Coke leaves through the bottom window, including when the request comes from a guest.
+    private bool NeedsRake(int code, string item) =>
+        item == BeehiveCokeOven.Coke && code > 0 && Find(code / BoxCodes)?.Kind == ThingKind.BeehiveCokeOven;
+
     /// <summary>A manual move between the backpack and a building, or two buildings, all within reach; automation filters do not apply.</summary>
     public int Transfer(Inventory from, Inventory to, string item, int quantity) {
         int a = Locate(from), b = Locate(to);
         if (a < 0 || b < 0 || Busy() || Forwarded(Verb.Transfer, a, b, item, quantity, new Vector2(from.PreferredSlot, -1))) return 0;
+        if (NeedsRake(a, item)) return 0;
         if (!InReach(a) || !InReach(b)) { Say("Walk closer first."); return 0; }
         if (BoxBlock(b, to, item) is string refused) { Say(refused); return 0; }
         var into = b > 0 ? Find(b / BoxCodes) : null;
@@ -376,6 +386,7 @@ public sealed partial class World {
         if (a < 0 || b < 0 || Downed) return 0;
         if ((uint)sourceSlot >= (uint)from.Slots || (uint)targetSlot >= (uint)to.Slots) return 0;
         if (Busy() || Forwarded(Verb.TransferSlot, a, b, item, quantity, new Vector2(sourceSlot, targetSlot))) return 0;
+        if (NeedsRake(a, item)) return 0;
         if (!InReach(a) || !InReach(b)) { Say("Walk closer first."); return 0; }
         // Reject a stale move rather than moving a different item.
         if ((uint)sourceSlot >= (uint)from.Layout.Count || from.Layout[sourceSlot].Item != item) return 0;
@@ -483,6 +494,7 @@ public sealed partial class World {
         GroundHoles.Clear(p); BucketPouring.Clear(p);
         p.FishingCast = null; p.FishingCatch = null; p.FishNetHandling = null;
         S.Players.Add(p);
+        CokeOven.ResumePlayerLoad(p);
         // A packed crate's own name is no item, so it leaves no mark.
         foreach (var pair in p.Backpack.Items) if (Data.Items.ContainsKey(pair.Key)) Got(pair.Key);
         if (S.Players.Count == 1) S.Actor = p;
@@ -499,10 +511,12 @@ public sealed partial class World {
     /// <summary>Server: a player has gone; they stay in the world's save, with everything they carry, until they come back.</summary>
     public void Depart(int id) {
         if (PlayerById(id) is not PlayerState p) return;
+        CokeOven.PausePlayerLoad(p);
         ReleaseFor(p);
         HeavyCarry.Release(p);
         SawingStation.Leave(p);
         Rescue.Release(p);
+        CokeFurnace.ReleasePlayer(id);
         Piers.Release(p);
         p.SleepingAt = 0;
         GroundHoles.Clear(p); BucketPouring.Clear(p);
@@ -517,7 +531,11 @@ public sealed partial class World {
     /// <summary>Server: everyone leaves a world it has just made or loaded, to come back as each one joins.</summary>
     public void Vacate() {
         LocalId = 0;
-        foreach (var p in S.Players) S.Absent[p.Key] = p;
+        foreach (var p in S.Players) {
+            CokeOven.PausePlayerLoad(p);
+            CokeFurnace.ReleasePlayer(p.Id);
+            S.Absent[p.Key] = p;
+        }
         S.Players.Clear(); S.Actor = new PlayerState();
     }
 

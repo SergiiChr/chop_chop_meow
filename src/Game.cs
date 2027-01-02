@@ -231,7 +231,7 @@ public partial class Game : Node, IGameFlow {
         startMenu = new StartMenu(kit, saves, net, panel, () => menu.Close(), this);
         var tunnelGps = new TunnelGps(world, view);
         ui.AddChild(tunnelGps);
-        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary), tunnelGps.PointToSite, landOwnership.Open);
+        menu = new PauseMenu(kit, net, startMenu, this, recipeMap, () => panel.Open(Page.Diary), tunnelGps.PointToSite, landOwnership.Open, panel.ShowSchematics);
         // Over the side panel's diary, and under the menus, which cover a find's pop-up while they are open.
         ui.AddChild(sheet); ui.AddChild(findPrompt);
         // Under the pause menu, which a goal popup's click opens over it.
@@ -457,6 +457,10 @@ public partial class Game : Node, IGameFlow {
 
     public override void _Input(InputEvent ev) {
         if (view == null) return;
+        if (ev is InputEventKey { PhysicalKeycode: Key.Space, Echo: false } key && world != null
+            && (!key.Pressed || !kit.Paused && !EditingText && !menu.Visible && !startMenu.Visible && !recipeMap.Visible
+                && !landOwnership.Visible && !sheet.Visible && !blackHole.Showing && !ending.Visible)
+            && player.HoldTap(key.Pressed)) { GetViewport().SetInputAsHandled(); return; }
         if (ev is InputEventMouseButton press && player.WalkIntoClickedCabin(press)) { GetViewport().SetInputAsHandled(); return; }
         if (!view.MouseLook || !Looking) return;
         // Captured input belongs to the world even if a HUD control lies under the centre point.
@@ -584,6 +588,7 @@ public partial class Game : Node, IGameFlow {
         GD.Print($"Screenshot: {path} ({error})"); Quit(error == Error.Ok ? 0 : 1);
     }
     public override void _Notification(int what) {
+        if (what == NotificationApplicationFocusOut) player?.HoldTap(false);
         if (what == NotificationWMCloseRequest && !GetTree().AutoAcceptQuit) Quit();
     }
     private async void Quit(int code = 0) {

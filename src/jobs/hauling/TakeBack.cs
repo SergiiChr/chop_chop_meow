@@ -25,7 +25,8 @@ internal sealed class TakeBack(World world) {
             return false;
         }
         w.Destination = place.Id; w.Status = world.Phrase("Putting back ", world.Data.Name(item), " → ", world.Data.Name(place.Kind));
-        if (!world.Walk(w, place.Pos, dt)) return true;
+        if (place.Kind == ThingKind.BeehiveCokeOven && item == BeehiveCokeOven.Coke
+            ? !world.CokeOven.Window.WalkToWindow(w, place, dt) : !world.WalkToCarrySlot(w, place, dt)) return true;
         w.Bag.TransferTo(box, item, Math.Min(w.Bag[item], room));
         w.Destination = 0;
         if (w.Bag.Count == 0) World.Emptied(w);

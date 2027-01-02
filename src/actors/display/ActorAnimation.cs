@@ -679,6 +679,9 @@ public static class ActorAnimation {
         }, .10f, -.10f);
     }
 
+    internal static Pose FitTimber(float press) => OnFeet(
+        new Pose(Lean: 4 + 9 * press, Head: 4 - 10 * press, Hips: .75f - .06f * press), .11f, -.10f);
+
     /// <summary>Swings that play out in full on the move: the arms and body keep swinging while the legs keep walking.</summary>
     public static bool SwingsOnTheMove(ActorAction action) => Contact(action) > 0;
 
@@ -1051,8 +1054,8 @@ public static class ActorAnimation {
     /// <summary>Plants a seated rider's boots ahead of the boat bench on its floor boards.</summary>
     internal static Pose OnBoatSeat(Pose pose) => OnFeet(pose, new Footing(.43f, .45f));
 
-    /// <summary>Places the two boots at different heights as one crosses the gunwale and the other bears the weight.</summary>
-    internal static Pose AcrossBoatSide(Pose pose, Vector2 leading, Vector2 trailing) =>
+    /// <summary>Plants the two boots on separate levels, such as the ground and the side of a boat.</summary>
+    internal static Pose OnUnevenGround(Pose pose, Vector2 leading, Vector2 trailing) =>
         pose.WithLegs(Stood(leading.X, pose.HipHeight - leading.Y), Stood(trailing.X, pose.HipHeight - trailing.Y));
 
     /// <summary>Plants a boat builder's boots beneath the work, one boot a little in front of the other.</summary>
@@ -1629,7 +1632,8 @@ public static class ActorAnimation {
         bool sprinting = false,
         RecipeDef? crafting = null,
         bool fitting = false,
-        string? selected = null) {
+        string? selected = null,
+        bool clearingMine = false) {
         if (moving && Barrel.FilledIn(backpack) != null) return ActorAction.Walk;
         if (moving) return sprinting ? ActorAction.Run : ActorAction.Jog;
         if (!gathering || resourceKind == null) return crafting == null ? ActorAction.Idle : crafting.Tool == "mortar" ? ActorAction.Grind : ActorAction.Craft;
@@ -1642,8 +1646,7 @@ public static class ActorAnimation {
             ThingKind.LeafSpot when backpack["rake"] > 0 => ActorAction.Rake,
             ThingKind.Berries or ThingKind.Water or ThingKind.WolfCorpse or ThingKind.LeafSpot or ThingKind.Nettle or ThingKind.SulfurDeposit => ActorAction.Gather,
             ThingKind.Stump or ThingKind.Bush or ThingKind.Hole => backpack["steel_shovel"] > 0 ? ActorAction.Dig : ActorAction.Idle,
-            // A hammer fits the portal frame and a pickaxe excavates the mine face.
-            ThingKind.Mine => fitting ? ActorAction.Hammer : ActorAction.SteelMine,
+            ThingKind.Mine => fitting ? ActorAction.Hammer : clearingMine ? ActorAction.Dig : ActorAction.SteelMine,
             ThingKind.MountainStairs when fitting => ActorAction.Hammer,
             ThingKind.Tunnel or ThingKind.MountainStairs when backpack["steel_pick"] > 0 => ActorAction.SteelMine,
             ThingKind.Pier => fitting ? ActorAction.Hammer : ActorAction.Idle,
@@ -1718,7 +1721,7 @@ public static class ActorAnimation {
             WorkerWorkState.Hammering when assignment != null && (World.Worked(assignment.Kind) || assignment.Kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs) => StationAction(assignment, data),
             WorkerWorkState.Digging when assignment?.Kind == ThingKind.MountainStairs => ActorAction.SteelMine,
             WorkerWorkState.Digging when assignment?.Kind == ThingKind.Tunnel && worker.Tool == "steel_shovel" => ActorAction.Dig,
-            WorkerWorkState.Digging when assignment?.Kind == ThingKind.Mine => ActorAction.SteelMine,
+            WorkerWorkState.Digging when assignment?.Kind == ThingKind.Mine => worker.Tool == "steel_shovel" ? ActorAction.Dig : ActorAction.SteelMine,
             WorkerWorkState.Digging => ActorAction.Mine,
             _ => ActorAction.Idle
         };

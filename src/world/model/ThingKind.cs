@@ -83,6 +83,9 @@ public enum ThingKind {
     LoosePlanks,
     SulfurQuarry,
     SawingStation,
+    BeehiveCokeOven,
+    TimberSupport,
+    IndustrialCokeFurnace,
     InsulatedPipe,
 }
 
