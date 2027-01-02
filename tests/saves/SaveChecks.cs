@@ -65,9 +65,9 @@ public static class SaveChecks {
     /// <summary>A save from another version of the game is refused with a clear reason, never converted.</summary>
     private static void CheckSaveFromAnotherVersionIsRefused(GameData data) {
         var save = JsonNode.Parse(EmptyWorld(data).Serialize())!;
-        Require(save["Version"]!.GetValue<int>() >= 76, "writes must carry a version newer than the earlier Steam engine builds");
+        Require(save["Version"]!.GetValue<int>() >= 78, "writes must carry a version that protects the fitted Water pump engine");
         int future = save["Version"]!.GetValue<int>() + 1;
-        foreach (int version in new[] { 5, 74, 75, future }) {
+        foreach (int version in new[] { 5, 74, 75, 76, 77, future }) {
             save["Version"] = version;
             bool refused = false;
             try { EmptyWorld(data).Deserialize(save.ToJsonString()); } catch (InvalidOperationException error) { refused = error.Message.Contains("another version"); }

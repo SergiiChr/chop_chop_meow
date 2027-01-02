@@ -51,8 +51,10 @@ public partial class WaterPumpPanel(PageTools tools, Thing subject) : ThingPage(
         };
         live.Watch(() => thing.PumpEngine is { Installed: true }, installed => {
             engine.AddThemeColorOverride(ItemSlot.IconNormal, installed ? Colors.White : Style.Ghost);
-            ItemTooltip.SetPreview(engine, world.Data, item, installed ? "Fitted" : "Empty",
-                (installed ? "LMB: return engine to backpack" : "LMB: fit a Steam engine from the backpack") + $" · {RecipeMap.AltClickHint}");
+            ItemTooltip.Set(engine, world, item, status: installed ? "Fitted" : "Empty", shortcuts: [
+                new("", installed ? "Return the Steam engine to the backpack" : "Fit a Steam engine from the backpack"),
+                ItemTooltip.RecipeMapShortcut
+            ]);
         });
 
         var coal = stationSlots.Slot(thing.Inventory, SteamEngineSlot.Coal, true, 44,

@@ -50,10 +50,10 @@ public partial class Game {
         int engines = world.Backpack[SteamEngines.Item];
         await ClickOn(pump);
         await ShowBackpack();
-        await PickUpHalf(await ShownBagCellOf(SteamEngines.Item));
+        Require(cursor.Empty, "The empty slot should fit the engine directly from the backpack.");
         await Click("steam_engine_slot");
         await Until(() => cursor.Empty && pump.PumpEngine is { Installed: true } && HasLabel(panel, "Steam engine needs Coal")
-            && view.PropOf(pump.Id) is WaterPumpProp { EngineMount.Visible: true }, "the guest fitting an engine and seeing its model beside the pump", 15);
+            && view.PropOf(pump.Id) is WaterPumpProp { EngineMount.Visible: true }, "the guest fitting an engine directly from the backpack and seeing its model beside the pump", 15);
         await PickUp(await ShownBagCellOf(SteamEngineSlot.Coal));
         await Click("input_coal");
         await Until(() => cursor.Empty && pump.PumpEngine is { Installed: true, CoalLeft: > 0 and < 1 } && world.Backpack[SteamEngines.Item] == engines - 1
@@ -72,6 +72,11 @@ public partial class Game {
         await Click("steam_engine_slot");
         await Until(() => world.Backpack[SteamEngines.Item] == engines
             && view.PropOf(pump.Id) is WaterPumpProp { EngineMount.Visible: false }, "the engine leaving its platform and returning to the guest", 15);
+        await PickUpHalf(await ShownBagCellOf(SteamEngines.Item));
+        await Click("steam_engine_slot");
+        await Until(() => cursor.Empty && pump.PumpEngine is { Installed: true, CoalLeft: > 0 }, "the guest refitting their held engine and resuming on its remaining Coal", 15);
+        await Click("steam_engine_slot");
+        await Until(() => world.Backpack[SteamEngines.Item] == engines, "the refitted engine returning to the guest", 15);
         Signal("water-pump-engine-returned");
         await Until(() => world.Find(id) == null, "the host clearing the test pump before the next scene", 15);
         await CloseWithEsc();
