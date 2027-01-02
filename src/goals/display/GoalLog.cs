@@ -138,7 +138,6 @@ public partial class GoalLog : VBoxContainer {
     }
 
     private void SetDescription(Goal goal) {
-        if (goal.Schematic is { } schematic) { ShowSchematic(schematic); return; }
         if (goal.Id == GoalId.Mines) {
             foreach (var ore in Cliff.Ores) {
                 string oreName = ore.Id();
@@ -157,7 +156,9 @@ public partial class GoalLog : VBoxContainer {
             }
             return;
         }
-        detailBody.AddChild(Style.Text(world.Goals.Description(goal), 16, Style.Ink, wrap: true));
+        var description = world.Goals.Description(goal);
+        if (goal.Schematic is { } schematic) { ShowSchematic(schematic, description); return; }
+        detailBody.AddChild(Style.Text(description, 16, Style.Ink, wrap: true));
         if (goal.Id == GoalId.BuildTunnel) {
             var gps = kit.Button("GPS · Show tunnel site", () => { CloseDetails(); leaveMenu(); showTunnelGps(); });
             gps.Name = "goal_gps";
@@ -193,31 +194,27 @@ public partial class GoalLog : VBoxContainer {
         });
     }
 
-    private void ShowSchematic(SchematicGoal schematic) {
+    private void ShowSchematic(SchematicGoal schematic, string description) {
         const string buyStep = "Buy the book", readStep = "Read the book";
         string book = schematic.Book;
+        var intro = description.Length == 0 ? null : Style.Text(description, 16, Style.Ink, wrap: true);
+        if (intro != null) detailBody.AddChild(intro);
         var buy = Step(buyStep, "schematic_buy");
         var read = Step(readStep, "schematic_read");
         var first = Step(schematic.FirstStep, "schematic_first_step");
         var listing = kit.Button("Show in Schematics", () => { leaveMenu(); showSchematics(book); });
         detailBody.AddChild(listing);
-        var readBook = kit.Button($"Read {world.Data.Name(book)}", () => {
-            leaveMenu();
-            world.Schematics.Read(book);
-        });
-        readBook.Name = "read_schematic";
-        detailBody.AddChild(readBook);
         var waiting = Style.Text("", 14, Style.Tan, wrap: true);
         detailBody.AddChild(waiting);
         progress.Watch(() => (Ordered: world.Schematics.HasOrdered(book), Delivered: world.Schematics.HasDelivered(book),
                 Read: world.Schematics.HasRead(book), FirstStepDone: world.Reached(schematic.FirstStepMilestone), CanRead: world.Schematics.CanRead(book)), state => {
+                    if (intro != null) intro.Visible = !state.Read;
                     buy.Text = Mark(state.Ordered, buyStep);
                     read.Visible = state.Delivered;
                     read.Text = Mark(state.Read, readStep);
                     first.Visible = state.Read;
                     first.Text = Mark(state.FirstStepDone, schematic.FirstStep);
                     listing.Visible = !state.Read;
-                    readBook.Visible = state.CanRead;
                     waiting.Text = state.Ordered && !state.Delivered ? "The cart is bringing the book from Town."
                         : state.Delivered && !state.CanRead && !state.Read ? "Carry the delivered book to read it." : "";
                     waiting.Visible = waiting.Text.Length > 0;

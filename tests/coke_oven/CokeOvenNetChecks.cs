@@ -86,13 +86,11 @@ public partial class Game {
         try {
             Signal("coke-oven-guest-ready");
             await Until(() => world.Schematics.CanRead(Schematics.MetalworkingBook), "the guest receiving a readable book");
-            await KeyStroke(Key.Escape);
-            await Click(FindButton(menu, "Metalworking")!);
-            var read = await Until(() => FindButton(menu.GoalDetails, "Read Metalworking book"),
-                button => button?.IsVisibleInTree() == true, "the guest's Goal Log offering to read the book");
-            await Click(read!);
+            await KeyStroke(Key.Tab);
+            await DoubleClick(await ShownBagCellOf(Schematics.MetalworkingBook));
             await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
                 && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "the guest receiving both learned plans");
+            await CloseWithEsc();
             var manual = await Until(() => world.ThingsOf(ThingKind.BeehiveCokeOven).FirstOrDefault(),
                 t => t != null && world.Player.DistanceTo(BeehiveCokeOven.Stand(t) + Vector2.Down * 1.2f) < .1f,
                 "the guest standing beyond the loading steps");

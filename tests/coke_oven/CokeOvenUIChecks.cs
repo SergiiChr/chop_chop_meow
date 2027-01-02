@@ -62,9 +62,10 @@ public partial class Game {
             "The Steel supports goal should explain the locked furnace plan before the book is read.");
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "Metalworking")!);
-        Require(HasLabel(details, "○  Buy the book") && details.FindChild("schematic_read", true, false) is Label { Visible: false }
+        Require(HasLabel(details, "Advanced metalworking knowledge is required to assemble more complex machinery. Unfortunately your general knowledge does not cover that.")
+            && HasLabel(details, "○  Buy the book") && details.FindChild("schematic_read", true, false) is Label { Visible: false }
             && details.FindChild("schematic_first_step", true, false) is Label { Visible: false },
-            "The new Metalworking goal should start with Buy the book.");
+            "The new Metalworking goal should explain why the plans are needed and start with Buy the book.");
         await Click(FindButton(details, "Show in Schematics")!);
         await Until(() => panel.Selection.Thing == post.Id && Named("buy_metalworking_book")?.IsVisibleInTree() == true,
             "the goal opening the Trading post and expanding Schematics", 3);
@@ -86,15 +87,23 @@ public partial class Game {
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "Metalworking")!);
         Require(details.FindChild("schematic_read", true, false) is Label { Visible: true, Text: "○  Read the book" }
-            && HasLabel(details, "Carry the delivered book to read it.")
-            && details.FindChild("read_schematic", true, false) is Button { Visible: false },
+            && HasLabel(details, "Carry the delivered book to read it."),
             "Delivery must reveal Read the book and direct the player to collect it.");
         Require(Hosted.Transfer(post.Output!, Hosted.Backpack, book, 1) == 1, "The ordered book must be in the mailbox.");
         Settle();
-        await Until(() => FindButton(details, "Read Metalworking book") is { Visible: true }, "the carried book becoming readable", 2);
-        await Click(FindButton(details, "Read Metalworking book")!);
+        await Until(() => world.Schematics.CanRead(book) && !HasLabel(details, "Carry the delivered book to read it."),
+            "the delivered book in the backpack and the Goal Log updating", 2);
+        Require(HasLabel(details, "○  Read the book") && FindButton(details, "Read Metalworking book") == null,
+            "The Goal Log should track reading without putting a read button on the goal.");
+        await KeyStroke(Key.Escape);
+        await KeyStroke(Key.Escape);
+        await KeyStroke(Key.Tab);
+        var carriedBook = await ShownBagCellOf(book);
+        Require(carriedBook.GetTooltip().Contains("Double click: Read"), "The backpack tooltip should show how to read the book.");
+        await DoubleClick(carriedBook);
         await Until(() => world.Construction.PlanKnown(ThingKind.BeehiveCokeOven)
             && world.Construction.PlanKnown(ThingKind.IndustrialCokeFurnace), "one read unlocking both building plans", 4);
+        await CloseWithEsc();
         await KeyStroke(Key.Escape);
         await Click(FindButton(menu, "Metalworking")!);
         Require(HasLabel(details, "✓  Read the book")

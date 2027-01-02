@@ -1049,7 +1049,7 @@ Reaching a mine’s 20 m timber limit reveals **Steel supports** and starts **Me
 The furnace badge in **Steel supports** shows which book unlocks it, then opens the furnace’s Recipe map entry once the plan is learned.
 **Show in Schematics** opens the closest Trading post and scrolls its price sheet to the Metalworking book.
 Order it from Town. **Read the book** appears when the cart returns with it in the mailbox.
-Take the book, then choose **Read Metalworking book** in the Goal Log. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans and reveals **Build a Beehive coke oven**.
+Take the book and use its **Read** shortcut in the backpack. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans and reveals **Build a Beehive coke oven**.
 A schematic building’s name and build cost appear in the Recipe map after the settlement learns its plan.
 
 ### Industrial coke furnace

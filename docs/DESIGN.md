@@ -2225,7 +2225,7 @@ Both coke buildings use the Metalworking book as their schematic. `Mines` calls 
 `SchematicGoal` supplies the book, its reveal milestone and the first build or recipe to show after reading. That first step's milestone completes the goal.
 `TradeDef.SchematicGoal` ties the Town listing to the same goal. Show in Schematics opens the closest Trading post and scrolls to that book's listing.
 Buy the book tracks the Town order, Read the book appears on delivery, and Build a Beehive coke oven appears after a player reads the carried copy.
-Reading records a settlement milestone used by both building plans.
+Use a schematic book from the backpack or hotbar to read it and record a settlement milestone used by its plans.
 
 The stone furnace smelts ore over coal or charcoal, and cooks and makes charcoal over wood, coal or charcoal.
 The reinforced furnace (`reinforced`) burns coal only.

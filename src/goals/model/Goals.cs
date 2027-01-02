@@ -40,7 +40,7 @@ public sealed class Goals(World world) {
         new(GoalId.PrivateProperty, "Private property", "Can't just build stuff wherever you please. Buy new land to expand your build area."),
         new(GoalId.WinterFood, "Winter is coming", $"Stock up on food to last you the whole winter ({WinterFoodTargetDays} days)."),
         new(GoalId.AccommodateGeologist, "Accommodate the geologist", "The geologist arrives the day after you order a survey. Open a cabin with a free place to offer it. Otherwise the geologist pitches a tent near the starting camp. Protect the geologist from wolves through the night.", ThingKind.Hut.Id()),
-        new(GoalId.Metalworking, "Metalworking", "Learn how to make Coke.") {
+        new(GoalId.Metalworking, "Metalworking", "Advanced metalworking knowledge is required to assemble more complex machinery. Unfortunately your general knowledge does not cover that.") {
             Schematic = new(Schematics.MetalworkingBook, Schematics.TimberLimitMilestone, "Build a Beehive coke oven", ThingKind.BeehiveCokeOven.Id()),
         },
         new(GoalId.SteelSupports, "Steel supports", "The mine has reached the timber limit. Cast a Steel beam at the Industrial coke furnace. Carry it to Supply. Choose the Steel support plan to fit it with a helper, or assign a miner. Use Ignore safety in the mine panel to keep digging at a risk of collapse and double wages.", ThingKind.Mine.Id(), ThingKind.SteelSupport.Id(), ThingKind.IndustrialCokeFurnace.Id(), IndustrialCokeFurnace.Beam),

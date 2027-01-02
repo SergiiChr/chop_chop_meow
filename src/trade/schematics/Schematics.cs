@@ -23,8 +23,8 @@ internal sealed class Schematics(World world) {
 
     private string ReadMilestone(string item) => world.Phrase("read:", item);
     internal bool HasRead(string item) => world.Reached(ReadMilestone(item));
-    internal bool CanRead(string item) => world.Data.Market.Goods.TryGetValue(item, out var trade) && trade.SchematicGoal.HasValue
-        && HasDelivered(item) && world.Backpack[item] > 0 && !HasRead(item);
+    internal bool IsBook(string item) => world.Data.Market.Goods.TryGetValue(item, out var trade) && trade.SchematicGoal.HasValue;
+    internal bool CanRead(string item) => IsBook(item) && HasDelivered(item) && world.Backpack[item] > 0 && !HasRead(item);
 
     internal void Read(string item) {
         if (!CanRead(item) || world.Busy() || world.Forwarded(Verb.ReadSchematic, item: item)) return;
