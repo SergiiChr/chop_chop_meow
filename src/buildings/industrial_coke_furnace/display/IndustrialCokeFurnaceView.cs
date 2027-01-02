@@ -9,7 +9,9 @@ internal sealed class IndustrialCokeFurnaceView(WorldView view) {
     internal void Update(Thing furnace, IndustrialCokeFurnaceProp prop, (ActorRig? Rig, ActorState? State) person, float dt, bool watched) {
         bool inMold = prop.Flow.HitMold, overRim = prop.Flow.OverRim;
         int full = view.World.CokeFurnace.Pattern(furnace).SteelBars;
+        int landed = prop.Motion.Landed;
         prop.Motion.Show(prop, furnace, full, dt, watched);
+        if (watched && !view.Paused && prop.Motion.Landed > landed) view.Sounds?.Play(IngotClink, furnace.ToWorld(BodyCenter));
         if (!view.Paused && furnace.Casting is { Phase: CastingPhase.Pouring } pour) {
             float time = furnace.Progress * PourSeconds;
             if (time >= OpenTap * PourSeconds && time < SteelFlow.Settled(full, pour.StopAt))

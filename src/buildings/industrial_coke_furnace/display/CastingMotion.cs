@@ -9,6 +9,7 @@ namespace ChopChopMeow;
 internal sealed class CastingMotion {
     private readonly float[] barTravel = new float[PanSize];
     private float cokeTravel;
+    internal int Landed { get; private set; }
     private static readonly Color Ingot = new("657c86"), ColdSteel = new("453e3d"), HotSteel = new("ff661f"), LiquidSteel = new("ffca69");
     private CastingPhase? lastPhase;
     private float progress, release, spillHeat;
@@ -31,7 +32,7 @@ internal sealed class CastingMotion {
         bool returning = phase is CastingPhase.Remelting or CastingPhase.Defective;
         if (returning) refill = CastingReturn.PanStroke(progress);
         float pour = phase == CastingPhase.Pouring ? progress * held : 0;
-        int landed = Load(prop, furnace, refill, dt, watched);
+        Landed = Load(prop, furnace, refill, dt, watched);
 
         float stop = furnace.Casting?.StopAt ?? 0;
         bool spill = Outcome(stop) == CastingOutcome.Spill;
@@ -52,7 +53,7 @@ internal sealed class CastingMotion {
         float height = Cast(prop, spread, fraction, heat, split, tip);
         float bars = Remaining(furnace, full);
         if (returning) bars += CastingReturnView.RestingPieces(prop, furnace, Level(bars));
-        Pot(prop, furnace, bars, landed, dt, watched);
+        Pot(prop, furnace, bars, Landed, dt, watched);
         float pool = prop.Flow.Update(time, close, height, spill);
         bool waste = furnace.Inventory[Waste] > 0;
         if (spill) spillHeat = Mathf.SmoothStep(0, .09f, pool);

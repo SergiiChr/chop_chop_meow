@@ -510,6 +510,10 @@ Both are normalised to -18 LUFS integrated loudness.
 and peak-normalised.
 Variants of one sound are matched in loudness, and a numbered suffix marks them.
 
+Each ingot landing inside the Industrial coke furnace plays one of three `ingot_clink` variants.
+Each pairs one of the forging strikes below with a Kenney metal clink and the hollow attack of freefire66’s Bucket Hit.
+The three layers play at lower pitches and the hollow ring fades before the next ingot lands.
+
 The Industrial coke furnace uses effects generated with OpenAI Sound and mixed with bottles'
 [Sizzle / Acid Burn](https://freesound.org/people/bottles/sounds/382313/) (Freesound, CC0 1.0), recorded on a hot frying pan.
 The `steel_pour` loop layers slow folds of wet clay and bubbling mud over the low rumble of moving lava.

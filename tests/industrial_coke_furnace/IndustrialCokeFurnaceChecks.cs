@@ -529,6 +529,7 @@ internal static class IndustrialCokeFurnaceChecks {
             for (int frame = 0; frame < 500 && furnace.Casting?.Phase is (CastingPhase.Refilling or CastingPhase.Dropping); frame++) {
                 prop.Motion.Show(prop, furnace, 6, 1f / 60, true);
                 int landed = prop.PotIngots.Count(bar => bar.Visible);
+                Require(prop.Motion.Landed + furnace.UnmeltedBars == landed, "Each clink should coincide with an ingot settling in the pot.");
                 Require(landed >= entered && landed <= entered + 1, "Whole bars should land in the pot one by one.");
                 if (landed > entered) {
                     var top = prop.PotIngots[entered].Position;

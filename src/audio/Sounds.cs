@@ -33,6 +33,7 @@ public partial class Sounds : Node {
         ["bench_work"] = -3.5f,
         ["rail_clink"] = -13,
         ["anvil_work"] = -2,
+        [IndustrialCokeFurnace.IngotClink] = -8,
         [IndustrialCokeFurnace.PourSound] = -6,
         [IndustrialCokeFurnace.OverflowSound] = -4,
         [IndustrialCokeFurnace.SplashSound] = -2,

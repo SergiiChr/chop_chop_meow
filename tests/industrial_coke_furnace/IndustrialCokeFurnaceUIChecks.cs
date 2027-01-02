@@ -114,9 +114,11 @@ public partial class Game {
         Require(warning!.GetGlobalRect().End.Y <= Named("job_operate_coke_furnace")!.GetGlobalRect().Position.Y
             && warning.GetGlobalRect().End.Y <= Named("job_haul")!.GetGlobalRect().Position.Y, "The warning should be above Work and Haul.");
         await Click("workers");
+        int before = sounds.Played;
         await Click("refill_furnace");
         await Until(() => world.Find(furnace.Id) is { Casting: { Phase: CastingPhase.Refilling or CastingPhase.Dropping, Worker: false }, Progress: > 0 },
             "the window receiving the player's refill progress", 4);
+        await Until(() => sounds.Heard(IndustrialCokeFurnace.IngotClink, before), "the ingots clinking as they land in the pot", 4);
         await Until(() => world.Find(furnace.Id)?.Casting is { Phase: CastingPhase.Heating },
             "the window showing the pot has started heating", 5);
         await CloseWithEsc();
