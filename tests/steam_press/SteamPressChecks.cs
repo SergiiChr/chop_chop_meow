@@ -147,7 +147,7 @@ internal static class SteamPressChecks {
         var front = press.ToWorld(Vector2.Down * 2.5f);
         var back = press.ToWorld(Vector2.Up * 2.5f);
         var stand = SteamPresses.Stand(press);
-        var ledges = SurfaceCrossing.LedgesFor(world.Backpack);
+        var ledges = SurfaceCrossing.LedgesFor(world.S.Backpack);
         Require(world.CanStand(stand) && search.DirectlyOpen(front, stand, ledges),
             "The route to the handles should end outside the rotated foundation.");
         Require(!search.DirectlyOpen(back, stand, ledges), "A straight leg from behind the press should hit the foundation.");
