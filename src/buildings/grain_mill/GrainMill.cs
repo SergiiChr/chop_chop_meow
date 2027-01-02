@@ -6,7 +6,7 @@ namespace ChopChopMeow;
 internal sealed class GrainMill(World world) {
     internal const string Recipe = "grain_mill_flour", Wheat = "wheat", Flour = "flour";
     internal const int BatchSize = 16, Slots = 4;
-    internal const float BatchSeconds = 32, Footprint = 1.32f;
+    internal const float BatchSeconds = 32, Footprint = 1.40f;
     internal const float CoalPerSecond = .125f, WaterPerSecond = .25f;
     // A trace of power from double arithmetic cannot start another load or keep a finished batch waiting.
     private const double PowerTolerance = .000001;
@@ -47,7 +47,7 @@ internal sealed class GrainMill(World world) {
             if (!engine.Installed || !HasCoal(mill) || !HasWater(mill)) return;
             if (!mill.Processing) {
                 if (mill.Inventory.Free(Wheat) < BatchSize || !batch.OutputFits(mill.Inventory)) return;
-                world.StartStationBatch(mill, batch, wasBurning: false);
+                world.StartStationBatch(mill);
             }
             double powered = engine.Run(mill.Inventory, Math.Min(seconds, batch.Seconds - mill.GrainMillPoweredSeconds), CoalPerSecond, WaterPerSecond);
             double elapsed = mill.GrainMillPoweredSeconds + powered;

@@ -3216,8 +3216,7 @@ public partial class WorldView : Node3D {
             case GrainMillProp mill:
                 float grain = live ? t.Inventory[GrainMill.Wheat] : 0;
                 if (live && t.Processing) grain += GrainMill.BatchSize * (1 - t.Progress / GrainMill.BatchSeconds);
-                float millTurns = live && GrainMill.Running(t) ? Clocked(mill.GrindClock, t.Progress, true, dt) : mill.GrindClock.Set(t.Progress, World.Time);
-                mill.SetContents(live && t.GrainMillEngine is { Installed: true }, grain, live ? t.Inventory[GrainMill.Flour] : 0, millTurns);
+                mill.SetContents(live && t.GrainMillEngine is { Installed: true }, grain, live ? t.Inventory[GrainMill.Flour] : 0, live ? t.Progress : 0);
                 break;
             case BeehiveCokeOvenProp oven:
                 float coking = oven.Burning(live && t.Processing, dt);

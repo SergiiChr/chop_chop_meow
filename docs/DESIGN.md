@@ -251,7 +251,7 @@ Simulation and data:
 | `src/buildings/workshop/model/WorkshopSite.cs` | Workshop footprint, standing positions and checkout route |
 | `src/buildings/workshop/model/WorkshopRoute.cs`, `src/buildings/workshop/display/WorkshopWorkView.cs` | Builder's path, grips, hammer blows and push through the exit |
 | `src/buildings/workshop/display/WorkshopShape.cs`, `src/buildings/workshop/display/WorkshopProp.cs`, `src/buildings/workshop/display/WorkshopPanel.cs` | Workshop model, receiving shelf and stage progress |
-| `src/buildings/grain_mill/` | Grain mill batches, fitted engine controls and the moving hopper and flywheel model |
+| `src/buildings/grain_mill/` | Grain mill batches, fitted engine controls and the hopper and flywheel model |
 | `src/items/steam_engine/` | Steam engine assembly, part models and Coal and water supply to installed engines |
 | `src/buildings/steam_press/` | Steam press production, engine supply slots and operator model |
 | `src/buildings/workshop/display/WorkshopReview.cs`, `src/buildings/workshop/display/MineCartShape.cs` | Workshop showcase and its mine cart chassis and hopper |
@@ -3077,6 +3077,14 @@ The player or a Skilled worker assembles the engine after the settlement reads t
 The final engine is a pickup at the end of the apron. A machine with a `SteamEngineSlot` installs or removes the engine from an inventory. When the machine calls `SteamEngineSlot.Run` on the host, the powered time is limited by its Coal and the water available from its inventory or intake. The slot retains fractional stored charges across ticks and saves.
 The Workshop showcase uses the original mine cart to demonstrate the chassis, hopper and checkout. Its example order and materials are available only in the showcase.
 
+### Grain mill
+
+The Grain mill plan shares the Workshop's Steam technology read milestone. The Grain mill showcase starts with that milestone recorded. The progression task connects the book's reveal.
+The fixed recipe `grain_mill_flour` is an alternate Flour route on the Recipe map and points to the nearest built Grain mill once the plan is known. The Cooking table or hand recipe remains the primary route.
+The mill uses the ordinary batch start and finish methods, stock transfers and wheat and Flour hauling. Coal and water are operating supplies in the station inventory.
+The host starts a batch with a fitted engine, 16 free wheat, room for Flour, and both supplies. It spends the wheat once and calls `SteamEngineSlot.Run` to move the batch forward.
+The mill keeps its powered seconds at the same precision as the engine's Coal and water charges and shows them on the usual progress bar. The batch and fitted engine save and travel with the world. Refilling the missing supply resumes the same batch automatically.
+
 ### Sea net fishing
 
 A crafting bench weaves 20 Nettle fish line into one Nettle fish net. The tool rack accepts the net and makes it available as a tool.
@@ -3132,14 +3140,6 @@ A batch already made has to fit in the output slots before the host records its 
 Add press-only products under `GameData.Recipes` with `ThingKind.SteamPress` as their station. Their recipe board, input slots, queue, operator, and output use the standard station controls.
 The first successful output records `SteamPresses.FirstBatch` once for the settlement. It can be read through `World.Reached` as a saved milestone.
 The host records the operator for the view. A load restores material, engine supply and progress, and resolves the next operator on its first work tick.
-
-### Grain mill
-
-The Steam technology book unlocks the Grain mill plan. The fixed recipe `grain_mill_flour` is an alternate route on the recipe map and uses the same wheat and Flour as the primary, manual recipe.
-The station uses the ordinary batch start and finish methods, stock transfers and Wheat and Flour hauling. Coal and water are operating supplies in the station inventory.
-The host begins a batch only with a fitted engine, 16 free wheat, room for Flour, and both supplies. It reserves the wheat once and calls `SteamEngineSlot.Run` only to move the batch forward.
-The station keeps its powered seconds at the same precision as the engine's Coal and water charges and shows them on the usual progress bar. Saves and updates carry both the batch and the fitted engine. Refilling the missing supply starts the same batch again without an operator.
-The unmodified Cooking table or hand recipe stays the primary Flour recipe on the map. The Grain mill route points to the nearest built Grain mill once the plan is known.
 
 ### Pier and dry dock
 

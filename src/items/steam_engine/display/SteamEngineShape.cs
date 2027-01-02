@@ -16,6 +16,7 @@ internal sealed class SteamEngineShape {
     private int shown = 4;
 
     internal Node3D Root { get; }
+    internal static Vector3 FlywheelCenter => SteamEngines.FlywheelAt + Vector3.Up * WheelRadius;
 
     internal SteamEngineShape(Node3D? mount = null, bool lightFlywheel = false) {
         Root = new Node3D();
@@ -125,7 +126,8 @@ internal sealed class SteamEngineShape {
 
     internal static Node3D BuildFlywheel(bool light = false) {
         var root = new Node3D();
-        Add(root, light ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Up * WheelRadius, across);
+        var axle = Pivot(root, Vector3.Up * WheelRadius);
+        Add(axle, light ? shelfWheel ??= Wheel(true) : WheelMesh, metal, Vector3.Zero, across);
         return root;
     }
 

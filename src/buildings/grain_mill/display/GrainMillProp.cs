@@ -7,7 +7,7 @@ namespace ChopChopMeow;
 /// <summary>An open hopper feeds the millstones, with a discharge spout on one side and the Steam engine driving them from the other.</summary>
 internal sealed class GrainMillProp : Prop {
     private static readonly StandardMaterial3D Oak = Wood("9a704a", .88f), DarkOak = Wood("614d38", .88f);
-    private static readonly StandardMaterial3D Cast = Metal("435b57", .72f, .32f), Brass = Metal("b39661", .58f, .38f), Soot = Metal("3c3936", .83f, .24f);
+    private static readonly StandardMaterial3D Cast = Metal("435b57", .72f, .32f), Brass = Metal("b39661", .58f, .38f);
     private static readonly StandardMaterial3D Stonework = Stone("9c9385", .91f);
     private static readonly StandardMaterial3D Grain = Mat("d9b253", .98f);
     private static ArrayMesh? hopper;
@@ -15,13 +15,11 @@ internal sealed class GrainMillProp : Prop {
     private readonly SteamEngineShape engine;
     private readonly Node3D shaft;
     private readonly MeshInstance3D wheat, flour;
-    private const float MillX = -.56f, ShaftY = .68f, ShaftZ = -.27f;
-    internal const float Height = 1.52f;
-
-    internal readonly LocalClock GrindClock = new(.5f);
+    private const float MillX = -.56f;
+    internal const float Height = 1.59f;
 
     internal GrainMillProp() {
-        Box(Body, new(2.24f, .12f, 1.33f), new(0, .06f, 0), Stonework);
+        Box(Body, new(2.24f, .12f, 1.64f), new(0, .06f, 0), Stonework);
         foreach (float x in (ReadOnlySpan<float>)[-.95f, -.19f])
             foreach (float z in (ReadOnlySpan<float>)[-.37f, .37f])
                 Box(Body, new(.13f, .38f, .14f), new(x, .31f, z), DarkOak);
@@ -43,23 +41,17 @@ internal sealed class GrainMillProp : Prop {
         var sack = PileShape.HeapOf(GrainMill.Flour, PileShape.Fallback);
         flour = Add(Body, sack.Mesh, sack.Material!, new(MillX, .12f, .56f), scale: Vector3.One * .83f);
 
-        Box(Body, new(.83f, .10f, 1.36f), new(.59f, .17f, .005f), DarkOak);
+        Box(Body, new(.83f, .10f, 1.58f), new(.52f, .17f, .02f), DarkOak);
         engine = new SteamEngineShape(Body);
         engine.Root.Position = new(.52f, .22f, .02f);
-        engine.Root.RotationDegrees = new(0, 180, 0);
-        // The steam feed rises behind the engine, leaving the flywheel and its coupling open to view.
-        Post(Body, .236f, .236f, .76f, new(.85f, .12f, -.36f), Soot, 10);
-        Post(Body, .237f, .138f, .115f, new(.85f, .88f, -.36f), Cast, 10);
-        Post(Body, .065f, .065f, .33f, new(.85f, .995f, -.36f), Soot, 8);
-        Post(Body, .105f, .094f, .052f, new(.85f, 1.31f, -.36f), Cast, 8);
-        Post(Body, .244f, .244f, .047f, new(.85f, .53f, -.36f), Brass, 10);
-        Box(Body, new(.21f, .16f, .047f), new(.85f, .30f, -.113f), Cast);
-        Box(Body, new(.13f, .028f, .035f), new(.85f, .33f, -.082f), Brass);
 
-        // A keyed coupling carries the rotation into the enclosed gears below the millstones.
-        shaft = Pivot(Body, new(.02f, ShaftY, ShaftZ));
-        Cylinder(shaft, .047f, .047f, .47f, Vector3.Zero, Cast, Across, 8);
-        Box(shaft, new(.105f, .11f, .11f), Vector3.Right * .13f, Brass);
+        // A keyed coupling drives the gears beside the millstones from the center of the flywheel.
+        var axle = engine.Root.Position + SteamEngineShape.FlywheelCenter;
+        var gear = new Vector3(-.25f, axle.Y, axle.Z);
+        Box(Body, new(.32f, .42f, .22f), gear + new Vector3(-.10f, -.16f, 0), Cast);
+        shaft = Pivot(Body, (axle + gear) / 2);
+        Cylinder(shaft, .047f, .047f, axle.X - gear.X, Vector3.Zero, Cast, Across, 8);
+        Box(shaft, new(.105f, .11f, .11f), Vector3.Right * .06f, Brass);
         SetContents(installed: false, 0, 0, 0);
     }
 
@@ -105,7 +97,7 @@ internal sealed class GrainMillProp : Prop {
         if (!installed) return;
         // One turn per second under power, with a whole number of turns at the end of a batch.
         float turn = poweredSeconds * Mathf.Tau;
-        engine.TurnFlywheel(-turn);
+        engine.TurnFlywheel(turn);
         shaft.Rotation = new(turn, 0, 0);
     }
 

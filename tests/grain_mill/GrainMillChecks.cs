@@ -31,7 +31,7 @@ internal static class GrainMillChecks {
             "The Grain mill should need its Steam technology plan.");
         SteamEngineSteps.LearnSteamTechnology(world);
         Require(world.Construction.Build(ThingKind.GrainMill, at) is { GrainMillEngine.Installed: false },
-            "Reading the delivered book should unlock building the Grain mill with an empty engine slot.");
+            "The Steam technology read milestone should unlock building the Grain mill with an empty engine slot.");
     }
 
     /// <summary>One load survives both supply stops and a save, then finishes for the player who left it.</summary>

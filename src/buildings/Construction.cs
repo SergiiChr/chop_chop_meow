@@ -80,7 +80,12 @@ public sealed class Construction(World world) {
     }
 
     /// <summary>Whether the settlement has read any schematic required for the building.</summary>
-    internal bool PlanKnown(ThingKind kind) => kind == ThingKind.SteamPress ? world.SteamPresses.Known : kind == ThingKind.SteelSupport ? world.Schematics.MetalworkingRevealed : world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book);
+    internal bool PlanKnown(ThingKind kind) => kind switch {
+        ThingKind.SteelSupport => world.Schematics.MetalworkingRevealed,
+        ThingKind.SteamPress => world.SteamPresses.Known,
+        ThingKind.GrainMill => world.SteamEngines.Known,
+        _ => world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book),
+    };
 
     /// <summary>
     /// Why a building, a container, or a hole cannot go here.
