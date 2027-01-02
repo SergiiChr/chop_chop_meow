@@ -16,6 +16,47 @@ public partial class Game {
         await TestClean(CheckTheTimberSupportPreviewSnapsAndThePlayerCanPlaceIt);
         await TestClean(CheckFallingRocksKillAndBuryTheMiner);
         await TestClean(CheckMinePageFollowsTheMineThroughItsStages);
+        await TestClean(CheckSteelSupportsRiseAndStayVisibleInTheCutaway);
+    }
+
+    private async Task CheckSteelSupportsRiseAndStayVisibleInTheCutaway() {
+        var home = Hosted.Player;
+        WorldSteps.RunUntilOnDutyFor(Hosted, 45);
+        var mine = MineOreSteps.OpenIronMine(Hosted);
+        mine.MineExcavated = 67;
+        mine.MineTimberSupports = 7;
+        int picks = Give(Hosted, "steel_pick");
+        MineOreSteps.ExcavateLayer(Hosted, mine);
+        Hosted.ResetGather();
+        var passage = new MinePassage(mine);
+        var helper = AddWorker(Hosted, passage.At(13));
+        var beam = Hosted.Add(ThingKind.SteelBeam, passage.At(15), 1, passage.Inward.Angle());
+        await WarpAndWait(passage.At(18.9f, .35f));
+        await KeyStroke(Key.B);
+        await DoubleClick("build_steel_support");
+        var aim = view.Screen(passage.At(19.55f, .35f));
+        await Hover(aim);
+        await Until(() => view.PlacementGhost is { Visible: true } ghost && ghost.Position.DistanceTo(WorldView.To3(passage.At(19.57f))) < .02f,
+            "the steel preview snapping to the exposed point", 3);
+        await Click(aim);
+        await Until(() => world.Find(beam.Id) is { HeavyCarried: true, Progress: > .4f } &&
+            view.PropOf(beam.Id) is { Shown: true } load && load.Root.GlobalPosition.Y > 1.4f,
+            "the window receiving the fitting progress and lifting the steel beam", 8);
+        var tunnel = ((MineProp)view.PropOf(mine.Id)!).Passage;
+        var left = tunnel.GetNode<Node3D>("SteelSupport20/LeftPost");
+        var right = tunnel.GetNode<Node3D>("SteelSupport20/RightPost");
+        await Until(() => left.IsVisibleInTree() && right.IsVisibleInTree() && left.Rotation.X > .04f,
+            "the crew tipping both posts upright", 3);
+        int heard = sounds.Played;
+        await Until(() => view.PlayerRig.ToolShown == "steel_hammer" && view.WorkerRig(helper.Id).ToolShown == "steel_hammer" &&
+            sounds.Heard("anvil_work", heard), "both carriers hammering the pins", 3);
+        await Until(() => world.Find(beam.Id) == null && world.Find(mine.Id)?.MineSteelSupports == 8, "the frame seating", 3);
+        Require(left.IsVisibleInTree() && right.IsVisibleInTree() && left.Rotation.IsZeroApprox() && right.Rotation.IsZeroApprox() &&
+            left.GlobalPosition.DistanceTo(right.GlobalPosition) > 2.4f, "the installed frame must remain upright on both sides of the cutaway");
+        Hosted.Fire(helper);
+        Drop(Hosted, "steel_pick", picks);
+        RemoveThings(Hosted, t => t == mine || t.MineDepositOf == mine.Id);
+        await WarpAndWait(home);
     }
 
     private async Task CheckTheTimberSupportPreviewSnapsAndThePlayerCanPlaceIt() {

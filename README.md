@@ -1890,7 +1890,8 @@ To fit a support yourself, choose **Timber support** in **Building plans** while
 At 20 m the **Steel supports** goal opens with the steel support plan and the **Metalworking book**.
 Cast a Steel beam at the Industrial coke furnace. From the beam, start a carry and choose the mine to put it down in Supply.
 The mine keeps its Supply approach clear of new buildings. If a building already stands in the way, carriers can use another reachable spot in Supply.
-A miner and a second available worker carry the beam into the passage and fit it across the roof.
+A miner and a second available worker carry the beam into the passage and lift it across the roof.
+They push the steel posts upright and hammer the pins into place.
 You can also choose **Steel support** in **Building plans** and aim near the support point. Confirm the plan to meet a worker at the beam, carry it in together and fit it. Press Esc to set the beam down.
 One beam fits one steel support. Safe work needs steel at 20 and 25 m. The first fitting completes the **Steel supports** goal.
 The **Ignore safety** control in the mine panel has three settings.

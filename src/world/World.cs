@@ -4074,7 +4074,7 @@ public sealed partial class World {
         }
         foreach (var player in loaded.Absent.Values) player.HeavyCarryId = player.RescueCarrier = 0;
         foreach (var load in loaded.Things.Of(ThingKind.Log)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
-        foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; }
+        foreach (var load in loaded.Things.Of(ThingKind.SteelBeam)) { load.HeavyCarried = false; load.HeavyOrderBy = 0; load.Progress = 0; }
         foreach (var station in loaded.Things.Of(ThingKind.SawingStation)) SawingStation.ResetCrew(station);
         Tunnel.ClearEmbeddedActors();
         CokeOven.ClearEmbeddedActors();

@@ -12,6 +12,7 @@ internal sealed class HeavyCarryProp : Prop {
     private readonly Aabb hitBox;
     private float lift;
     private bool placed;
+    private SteelSupportFitting? fitting;
     internal float Grasp => Kind == ThingKind.SteelBeam ? Mathf.SmoothStep(0, HandsOnBeam, lift) : 1;
     internal float Lift => Kind == ThingKind.SteelBeam ? Mathf.SmoothStep(HandsOnBeam, 1, lift) : lift;
     internal Vector2 Center { get; private set; }
@@ -50,6 +51,18 @@ internal sealed class HeavyCarryProp : Prop {
     }
 
     internal void Place(World world, Thing thing, bool live, float dt) {
+        bool wasFitting = fitting != null;
+        fitting = live && Kind == ThingKind.SteelBeam ? world.Mines.Steel.Fitting(thing) : null;
+        if (fitting is { } fit) {
+            Center = fit.Center;
+            Angle = fit.Axis.Angle();
+            float heightAboveFloor = Mathf.Lerp(HandHeight + load.Height * .22f, MinePassage.Ceiling - load.Height / 2, fit.Raise);
+            Root.Position = WorldView.To3(Center, world.WalkingHeight(Center) + heightAboveFloor);
+            Root.Rotation = Vector3.Down * Angle;
+            Body.Position = Vector3.Zero;
+            return;
+        }
+        if (wasFitting) placed = false;
         float wanted = thing.HeavyCarried && live ? 1 : 0;
         bool smooth = world.Remote && placed && live && (wanted > 0 || lift > 0);
         bool beam = Kind == ThingKind.SteelBeam;
@@ -89,7 +102,16 @@ internal sealed class HeavyCarryProp : Prop {
         var ahead = Vector2.FromAngle(Angle);
         var foot = load.End(Center, Angle, far);
         float yaw = ActorAnimation.Yaw(far ? -ahead : ahead, state.Yaw);
-        float grasp = Grasp;
+        int side = 0;
+        if (fitting is { } fit) {
+            side = (state.Position - fit.Center).Dot(fit.Axis) > 0 ? 1 : -1;
+            foot = fit.Stand(side);
+            var target = fit.Grip(side).Lerp(fit.Post(side), fit.Brace);
+            yaw = ActorAnimation.Yaw(target - foot, state.Yaw);
+            state.Yaw = yaw;
+            state.Turning.Hold(yaw);
+        }
+        float grasp = fitting != null ? 1 : Grasp;
         var stand = new Transform3D(new Basis(Vector3.Up, yaw), WorldView.To3(foot, world.WalkingHeight(foot)));
         rig.Root.Transform = grasp == 1 ? stand : rig.Root.Transform.InterpolateWith(stand, grasp);
         float plant = grasp;
@@ -109,7 +131,10 @@ internal sealed class HeavyCarryProp : Prop {
         }
         var gait = state.HeavyCarryFeet ??= new AimGait();
         gait.Advance(foot, yaw, dt);
-        if (state.CarriedBeam != 0) {
+        if (fitting is { } work) {
+            state.CarriedBeam = 0;
+            SteelSupportFrame.Fit(rig, state, work, side, Root.Position.Y, gait.Dip);
+        } else if (state.CarriedBeam != 0) {
             if (grasp > 0) HoldBeam(rig, far, gait.Dip);
         } else {
             var pose = state.Pose;

@@ -8,7 +8,6 @@ public static class Icons {
     private static readonly Dictionary<string, Texture2D> cache = new();
 
     public static Texture2D? Of(string id) {
-        if (id == ThingKind.SteelSupport.Id()) id = IndustrialCokeFurnace.Beam;
         if (World.IsCrate(id)) id = "crate";
         else id = ChopChopMeow.Item.KindOf(id == ThingKind.Barrel.Id() ? Barrel.Item : id);
         if (cache.TryGetValue(id, out var cached)) return cached;

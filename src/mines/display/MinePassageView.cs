@@ -26,11 +26,11 @@ internal sealed partial class MinePassageView : Node3D {
     private float dugTo, builtTo, shownOpen;
     private bool falling;
     private readonly MeshInstance3D passage, faceRock;
-    private readonly OmniLight3D light;
+    private readonly OmniLight3D light, leftFill, rightFill;
     private readonly (Node3D Frame, MeshInstance3D Header)[] timber = new (Node3D, MeshInstance3D)[MineSupports.LastSupport / MineSupports.Interval];
-    private readonly Node3D[] steel = new Node3D[(MineSupports.LastSupport - MineSupports.TimberLimit) / MineSupports.Interval + 1];
+    private readonly SteelSupportFrame[] steel = new SteelSupportFrame[(MineSupports.LastSupport - MineSupports.TimberLimit) / MineSupports.Interval + 1];
     private int shownTimber = -1, shownSteel = -1;
-    private bool cut;
+    private bool cut, fittingSteel;
 
     public MinePassageView() {
         passage = Add(this, MineShape.Passage, Rock, Vector3.Zero);
@@ -40,6 +40,9 @@ internal sealed partial class MinePassageView : Node3D {
         rubble.Name = "MineRubble";
         light = WorldModels.Light(this, new Vector3(0, 1.7f, 1.45f), 4.6f);
         light.LightColor = new Color("d2bda0");
+        leftFill = WorldModels.Light(this, Vector3.Zero, 2.8f);
+        rightFill = WorldModels.Light(this, Vector3.Zero, 2.8f);
+        leftFill.LightColor = rightFill.LightColor = new Color("cde4ff");
         for (int i = 0; i < timber.Length; i++) {
             int depth = (i + 1) * MineSupports.Interval;
             var frame = Pivot(this, new Vector3(0, 0, MineSupports.FrameSetback - depth));
@@ -47,8 +50,9 @@ internal sealed partial class MinePassageView : Node3D {
         }
         for (int i = 0; i < steel.Length; i++) {
             int depth = MineSupports.TimberLimit + i * MineSupports.Interval;
-            steel[i] = Pivot(this, new Vector3(0, 0, MineSupports.FrameSetback - depth));
-            BuildSteelSupport(steel[i]);
+            var frame = Pivot(this, new Vector3(0, 0, MineSupports.SteelSetback - depth));
+            frame.Name = $"SteelSupport{depth}";
+            steel[i] = new SteelSupportFrame(frame);
         }
         Update(MinePassage.StarterLength, false, false, 0, 0, MinePassage.StarterLength);
     }
@@ -101,12 +105,6 @@ internal sealed partial class MinePassageView : Node3D {
         }
     }
 
-    internal static void BuildSteelSupport(Node3D frame) {
-        var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
-        var beam = Pivot(frame, Vector3.Up * (MinePassage.Ceiling - load.Height / 2));
-        HeavyCarryProp.BuildBeam(beam, load, HeavyCarryProp.BeamSteel);
-    }
-
     internal static MeshInstance3D Post(Node3D parent, Vector3 center) =>
         Box(parent, new Vector3(PostWidth, PostHeight, PostWidth), center, Timber);
 
@@ -152,13 +150,13 @@ internal sealed partial class MinePassageView : Node3D {
 
     public void Warm() {
         timber[0].Frame.Visible = true;
-        steel[0].Visible = true;
+        steel[0].Show(true, null, 0);
         shownTimber = shownSteel = -1;
         BuildRubble(dugTo - 1);
         rubble.Visible = true;
     }
 
-    public void Update(float openLength, bool cutaway, bool occupied, int installed, int installedSteel, float excavated, MineCaveInView? fall = null) {
+    public void Update(float openLength, bool cutaway, bool occupied, int installed, int installedSteel, float excavated, MineCaveInView? fall = null, SteelSupportFitting? fitting = null) {
         if (dugTo != excavated) {
             dugTo = builtTo = excavated;
             shownOpen = 0;
@@ -170,6 +168,7 @@ internal sealed partial class MinePassageView : Node3D {
         }
         light.Position = new Vector3(0, 1.7f, 1.45f - (fall?.LightDepth ?? openLength));
         ShowRubble(openLength, fall);
+        if (fitting is { Seconds: >= SteelSupportFitting.Seated } replacing) installed &= ~MineSupports.Bit(replacing.Depth);
         if (fall != null || falling || shownTimber != installed || cut != cutaway) {
             shownTimber = installed;
             for (int i = 0; i < timber.Length; i++) {
@@ -182,15 +181,21 @@ internal sealed partial class MinePassageView : Node3D {
                 header.Visible = !cutaway || tilt > 0;
             }
         }
-        if (fall != null || falling || shownSteel != installedSteel) {
+        if (fall != null || falling || shownSteel != installedSteel || fitting != null || fittingSteel) {
+            fittingSteel = fitting != null;
+            // Reflected light on the outside of the carriers, where the central light leaves them in silhouette.
+            if (fitting is { } work) {
+                leftFill.Position = new(-2.1f, 1.65f, .52f - work.Depth);
+                rightFill.Position = new(2.1f, 1.65f, .52f - work.Depth);
+                leftFill.LightEnergy = rightFill.LightEnergy = .55f * work.Raise * (1 - Mathf.SmoothStep(2.8f, MineSteelSupports.FitSeconds, work.Seconds));
+            } else leftFill.LightEnergy = rightFill.LightEnergy = 0;
             shownSteel = installedSteel;
             for (int i = 0; i < steel.Length; i++) {
                 int depth = MineSupports.TimberLimit + i * MineSupports.Interval;
                 int bit = MineSupports.Bit(depth);
                 bool breaking = fall != null && depth > fall.Passage.OpenLength && (fall.SteelSupports & bit) != 0;
                 float tilt = breaking ? Mathf.SmoothStep(.49f, -.04f, fall!.TimeUntilBuried(depth)) : 0;
-                steel[i].Visible = breaking ? tilt < 1 : (installedSteel & bit) != 0;
-                steel[i].Rotation = Vector3.Right * (tilt * 1.38f);
+                steel[i].Show(breaking ? tilt < 1 : (installedSteel & bit) != 0, fitting?.Depth == depth ? fitting : null, tilt);
             }
         }
         falling = fall != null;

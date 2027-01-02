@@ -26,7 +26,6 @@ public sealed class HeavyCarry(World world) {
         internal readonly Thing? Mine = mine;
         internal readonly Thing? SupplyMine = supplyMine;
         internal readonly int SupportDepth = supportDepth;
-        internal float Fitting;
         internal readonly List<Vector2> PlayerWalk = [];
         internal readonly List<CarryPose> Route = [];
         internal HeavyCarryRoute? Search;
@@ -260,7 +259,7 @@ public sealed class HeavyCarry(World world) {
     }
 
     private bool Move(Carry carry, float dt) {
-        if (carry.Mine != null && (carry.Fitting > 0 || carry.Route.Count > 0 && carry.Waypoint == carry.Route.Count))
+        if (carry.Mine != null && (carry.Thing.Progress > 0 || carry.Route.Count > 0 && carry.Waypoint == carry.Route.Count))
             return FitSupport(carry, dt);
         var from = carry.Pose;
         carry.IntentLeft -= dt;
@@ -309,9 +308,17 @@ public sealed class HeavyCarry(World world) {
     private bool FitSupport(Carry carry, float dt) {
         carry.Second.Status = "Fitting a steel support";
         if (carry.First != null) carry.First.Status = carry.Second.Status;
-        carry.Fitting += dt;
-        if (carry.Fitting < MineSteelSupports.FitSeconds) return false;
-        world.Mines.Steel.Fit(carry.Mine!, carry.SupportDepth, carry.Thing);
+        var mine = carry.Mine!;
+        var beam = carry.Thing;
+        var before = new SteelSupportFitting(new(mine), carry.SupportDepth, beam.Progress);
+        beam.Progress += dt;
+        var fitting = before with { Seconds = beam.Progress };
+        int firstSide = carry.PlayerAtFarEnd == (Vector2.FromAngle(beam.Rotation).Dot(fitting.Passage.Inward) > 0) ? 1 : -1;
+        PlaceCarriers(carry, fitting.Stand(firstSide), fitting.Stand(-firstSide));
+        for (int side = -1; side <= 1; side += 2)
+            if (before.Strikes(side) < fitting.Strikes(side)) world.Play("anvil_work", fitting.Post(side));
+        if (beam.Progress < MineSteelSupports.FitSeconds) return false;
+        world.Mines.Steel.Fit(mine, carry.SupportDepth, beam);
         return true;
     }
 
@@ -325,16 +332,23 @@ public sealed class HeavyCarry(World world) {
     private static void Place(Carry carry, CarryPose pose) {
         carry.Thing.Pos = pose.At;
         carry.Thing.Rotation = pose.Angle;
-        var near = carry.Load.End(pose.At, pose.Angle, carry.PlayerAtFarEnd);
-        if (carry.Player is PlayerState player) player.Pos = near;
-        else carry.First!.Pos = near;
-        carry.Second.Pos = carry.Load.End(pose.At, pose.Angle, !carry.PlayerAtFarEnd);
+        PlaceCarriers(carry, carry.Load.End(pose.At, pose.Angle, carry.PlayerAtFarEnd),
+            carry.Load.End(pose.At, pose.Angle, !carry.PlayerAtFarEnd));
+    }
+
+    private static void PlaceCarriers(Carry carry, Vector2 first, Vector2 second) {
+        if (carry.Player is PlayerState player) player.Pos = first;
+        else carry.First!.Pos = first;
+        carry.Second.Pos = second;
     }
 
     private void Finish(int index, bool delivered = false) {
         var carry = active[index];
         active.RemoveAt(index);
-        if (carry.Mine != null) carry.Mine.MineFittingBeam = 0;
+        if (carry.Mine != null) {
+            carry.Mine.MineFittingBeam = 0;
+            carry.Thing.Progress = 0;
+        }
         carry.Thing.HeavyCarried = false;
         carry.Thing.HeavyOrderBy = 0;
         Reserve(carry.First, 0);

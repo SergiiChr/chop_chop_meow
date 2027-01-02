@@ -575,7 +575,7 @@ public static class WorldModels {
             case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(); break;
-            case ThingKind.SteelSupport: prop = new Prop(); MinePassageView.BuildSteelSupport(prop.Body); break;
+            case ThingKind.SteelSupport: prop = new Prop(); _ = new SteelSupportFrame(prop.Body); break;
             case ThingKind.TimberSupport: prop = new Prop(); MinePassageView.BuildTimberFrame(prop.Body); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");

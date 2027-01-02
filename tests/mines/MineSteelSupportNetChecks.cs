@@ -77,7 +77,9 @@ public partial class Game {
         guest = ConnectedGuest;
         await Until(() => guest.HeavyCarryId == beam.Id && mine.MineFittingBeam == beam.Id,
             "the returning guest claiming the same beam again", 12);
-        Work(Hosted, 75, () => Hosted.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed);
+        Work(Hosted, 75, () => beam.Progress > 0);
+        await Until(() => Hosted.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed,
+            "the guest and helper finishing the support in real time", 8);
         RunUntilOnDutyFor(Hosted, 30);
         miner.Pos = passage.At(18.8f);
         Hosted.SetDuty(miner, mine, JobKind.Mine, true);
@@ -129,6 +131,8 @@ public partial class Game {
             && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Active,
             "the returning guest must see the original beam on the floor and the steel goal still active");
         world.Construction.Build(ThingKind.SteelSupport, passage.At(19.8f, .4f));
+        await Until(() => world.Find(beamId) is { HeavyCarried: true, Progress: > 0 } && view.PlayerRig.ToolShown == "steel_hammer",
+            "the returning guest seeing their hammer before the support is complete", 10);
         await Until(() => mine!.MineSteelSupports == 8 && MinePassage.Length(mine) > 20 && world.Find(beam!.Id) == null
             && world.Goals.Status(GoalId.SteelSupports) == GoalStatus.Completed, "the guest seeing the fitted support and the completed goal", 10);
         world.Construction.Build(ThingKind.SteelSupport, passage.At(19.8f, .4f));

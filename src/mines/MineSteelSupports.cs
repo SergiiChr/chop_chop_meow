@@ -9,7 +9,7 @@ internal sealed class MineSteelSupports(World world) {
     internal const string FirstFitted = "first_steel_support_fitted";
     internal const float FitSeconds = 3;
     private const float SupplyDepth = -3.7f, OuterDrop = -4.85f, OuterSide = 2.7f, SupplyReach = .55f;
-    private static readonly HeavyLoad Load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
+    private static HeavyLoad Load => SteelSupportFitting.Load;
     // Depth and offset across the approach. The usual drop is centred. Older sites can have something built there.
     private static readonly Vector2[] SupplySpots = [
         new(SupplyDepth, 0), new(SupplyDepth, -1.6f), new(SupplyDepth, 1.6f),
@@ -103,7 +103,7 @@ internal sealed class MineSteelSupports(World world) {
         var beam = Available(site.Passage);
         if (beam == null) return false;
         // The leading carrier can stand entirely in the open passage while the crew seats the beam.
-        float stagingDepth = site.Depth - Load.CarrierDistance - .46f;
+        float stagingDepth = SteelSupportFitting.StagingDepth(site.Depth);
         var staging = new CarryPose(site.Passage.At(stagingDepth), Along(site.Passage, beam.Rotation));
         return world.HeavyCarry.StartMineSupport(beam, miner, site.Mine, site.Depth, staging);
     }
@@ -146,6 +146,13 @@ internal sealed class MineSteelSupports(World world) {
     internal static bool CanFit(Thing mine, int depth) =>
         MineSupports.NeedsSteelAt(mine, depth) && MineSupports.NeededAt(mine) == depth;
 
+    internal SteelSupportFitting? Fitting(Thing beam) {
+        if (!beam.HeavyCarried || beam.Progress <= 0) return null;
+        foreach (var mine in world.ThingsOf(ThingKind.Mine))
+            if (mine.MineFittingBeam == beam.Id) return new(new(mine), MineSupports.NeededAt(mine), beam.Progress);
+        return null;
+    }
+
     internal void Fit(Thing mine, int depth, Thing beam) {
         int bit = MineSupports.Bit(depth);
         mine.MineTimberSupports &= ~bit;
@@ -153,7 +160,7 @@ internal sealed class MineSteelSupports(World world) {
         mine.Rounds++;
         world.S.Things.Remove(beam);
         world.S.Remembered.Remove(beam.Id);
-        world.Play("place_building", new MinePassage(mine).At(depth - MineSupports.FrameSetback));
+        world.Play("place_building", new MinePassage(mine).At(depth - MineSupports.SteelSetback));
         if (world.S.Milestones.Add(FirstFitted)) FirstSupportFitted?.Invoke(mine, depth);
     }
 }

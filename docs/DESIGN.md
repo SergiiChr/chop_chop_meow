@@ -255,6 +255,7 @@ Simulation and data:
 | `src/mines/model/MinePassage.cs` | `MinePassage`, mine coordinates, width and walkable length |
 | `src/mines/model/MineSupports.cs`, `src/mines/model/MineSafety.cs`, `src/mines/model/MineSection.cs` | Support points, safety settings and the collapse chance for a new section |
 | `src/mines/MineSteelSupports.cs` | Stages a cast Steel beam in Supply, sets the fitting task and records the first steel support |
+| `src/mines/model/SteelSupportFitting.cs`, `src/mines/display/SteelSupportFrame.cs` | The two carriers turn and raise the beam, brace the posts and hammer the pins |
 | `src/mines/MineCaveIns.cs` | Cave-in rolls, closed passage, worker deaths and the incident date |
 | `src/resources/GatherRules.cs` | One table of how each resource is gathered: its item, the tool it needs or that helps, the by-hand factor, its chip, whether it is dug up whole, plucked whole or caught, its job, its sting and the tool that spares it |
 | `src/resources/wood/model/FallenTrunk.cs` | Where a felled tree's trunk lies and how the axe cuts it into separate Logs |
@@ -2881,6 +2882,9 @@ A miner and a second available worker lift the beam, carry it through the portal
 The Steel support plan snaps to that point and lets the player take the miner’s end of the beam. The same heavy carry handles lifting, movement and fitting.
 A save during a carry leaves the beam at the saved position. A miner can resume the carry or the player can choose the plan again.
 The 3.2 m cast beam crosses the 2.86 m passage, with both ends embedded in the rock.
+During fitting the host advances the beam’s `Progress` in seconds and moves the carriers to opposite walls.
+Both windows draw the lift, the press against the posts and the hammer blows from that time.
+Cancelling or loading clears the fitting time and leaves the beam where both carriers can pick it up.
 `MineSteelSupports.FirstSupportFitted` fires once on the host and the saved milestone completes Steel supports.
 
 Dig past the timber limit still requires supports, and permits timber at 20 and 25 m. Dig without supports skips fitting timber.

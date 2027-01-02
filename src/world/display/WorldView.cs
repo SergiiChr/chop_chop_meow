@@ -3408,7 +3408,9 @@ public partial class WorldView : Node3D {
                 bool inside = IsShownMine(t);
                 var passage = new MinePassage(t);
                 mine.Passage.Update(passage.OpenLength, inside && !FirstPerson, inside, t.MineTimberSupports, t.MineSteelSupports, MinePassage.ExcavatedLength(t),
-                    inside ? mineCaveIn : null);
+                    inside ? mineCaveIn : null,
+                    t.MineFittingBeam != 0 && World.Find(t.MineFittingBeam) is { Progress: > 0 } beam
+                        ? new SteelSupportFitting(passage, MineSupports.NeededAt(t), beam.Progress) : null);
                 int days = MineCaveIns.DaysSinceIncident(t, World.Day);
                 if (mine.ShownIncidentDays != days) {
                     mine.ShownIncidentDays = days;
