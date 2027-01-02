@@ -26,6 +26,12 @@ public sealed class Construction(World world) {
         [ThingKind.Hut] = [(BarrelHaul.LadderApproach, "Leave dry, open ground at the cabin's ladder.")],
         [ThingKind.Reinforced] = [(World.BellowsStand, "Leave dry, open ground at the furnace's bellows."), (GlassBlowing.BlowStand, "Leave dry, open ground in front of the furnace for the glass blower.")],
         [ThingKind.Packer] = [(World.PackStand, "Leave dry, open ground where the packer stands.")],
+        [ThingKind.IndustrialCokeFurnace] = [(IndustrialCokeFurnace.RefillStand, "Leave dry, open ground at the loading pan."),
+            (IndustrialCokeFurnace.PourStand, "Leave dry, open ground at the tap.")],
+        [ThingKind.BeehiveCokeOven] = [
+            (BeehiveCokeOven.LoadingStand, "Leave dry, open ground at the oven’s loading steps."),
+            (CokeOvenWindow.Stand, "Leave dry, open ground at the oven’s bottom window.")
+        ],
     };
 
     /// <summary>Square yards laid out on the ground, walkable and snapping edge to edge.</summary>
@@ -34,16 +40,17 @@ public sealed class Construction(World world) {
     public const float ZoneSize = 3;
     internal static bool IsQuarterTurn(float rotation) => rotation is 0 or Mathf.Pi / 2 or Mathf.Pi or 3 * Mathf.Pi / 2;
     internal static bool ValidRotation(ThingKind kind, float rotation) => rotation == 0 ||
-        (kind == ThingKind.MountainStairs ? MountainStairSegment.ValidRotation(rotation) : kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel) && IsQuarterTurn(rotation));
+        (kind == ThingKind.MountainStairs ? MountainStairSegment.ValidRotation(rotation) : kind == ThingKind.Pier ? rotation is >= -Mathf.Pi / 2 and < 0 : kind is not (ThingKind.Mine or ThingKind.Tunnel) && !MineSupports.IsPlan(kind) && IsQuarterTurn(rotation));
     /// <summary>
     /// Snaps a mine to its cliff, a yard to a neighboring yard's grid, and gravel paths and pipes to tile centers.
     /// </summary>
     public Vector2 Snap(ThingKind kind, Vector2 p) {
+        if (MineSupports.IsPlan(kind)) return world.Mines.SupportAt(p)?.Position ?? p;
         if (kind == ThingKind.MountainStairs) return world.MountainStairs.Snap(p);
         if (kind == ThingKind.Tunnel) return p.DistanceSquaredTo(TunnelProject.Marker) <= 1.5f * 1.5f ? TunnelProject.Marker : p;
         if (kind == ThingKind.Mine) return Mines.Snap(p);
         if (kind == ThingKind.Pier) return PierSite.Snap(p);
-        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping) return Terrain.TileAt(p);
+        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping or ThingKind.InsulatedPipe) return Terrain.TileAt(p);
         if (!IsZone(kind) || world.Nearest(Zones, p) is not Thing near) return p;
         float half = World.Footprint(kind), other = World.Footprint(near.Kind);
         float touch = half + other;
@@ -64,8 +71,14 @@ public sealed class Construction(World world) {
     internal const float ResourceRoom = .65f, YardResourceRoom = .3f;
 
     /// <summary>Why the plan is unavailable before checking its site and materials.</summary>
-    internal string? PlanUnavailable(ThingKind kind) => kind == ThingKind.SawingStation && !world.SawingStation.Preview
-        ? "The Sawing station plan is unavailable." : null;
+    internal string? PlanUnavailable(ThingKind kind) {
+        if (kind == ThingKind.SawingStation && !world.SawingStation.Preview) return "The Sawing station plan is unavailable.";
+        return PlanKnown(kind) ? null : kind == ThingKind.SteelSupport ? "Excavate a mine to 20 m to learn the Steel support plan." : "This building needs its schematic.";
+    }
+
+    /// <summary>Whether the settlement has read any schematic required for the building.</summary>
+    internal bool PlanKnown(ThingKind kind) => kind == ThingKind.SteelSupport ? world.Schematics.MetalworkingRevealed : world.Data.Buildings.GetValueOrDefault(kind)?.Schematic is not string book || world.Schematics.HasRead(book);
+
     /// <summary>
     /// Why a building, a container, or a hole cannot go here.
     /// </summary>
@@ -77,16 +90,24 @@ public sealed class Construction(World world) {
         if (!ValidRotation(kind, rotation)) return "That building cannot go up at this angle.";
         if (world.Occupied) return "You are busy.";
         if (world.S.Sheltered != 0) return "Leave the cabin first.";
+        if (MineSupports.IsPlan(kind)) {
+            if (world.Mines.SupportAt(p) is not MineSupports.Site site) return "Aim near a support point inside an open mine.";
+            return kind == ThingKind.TimberSupport ? world.Mines.TimberPlacementBlock(site) : world.Mines.Steel.PlacementBlock(site);
+        }
         bool below = world.Caves.Underground;
         if (below && !Caves.BuildsBelow(kind)) return Caves.NotBelow;
         if (!below && !portable && !digging && LandBlocks(kind, p, rotation)) return LandClaims.OutsideOwnedLand;
         if (!below && OverlapsGeologistTent(kind, p, rotation)) return "Leave the geologist's tent clear.";
-        if (kind == ThingKind.SteelPiping) {
+        if (SteelPipes.IsPlan(kind)) {
             if (!Enum.IsDefined(pipeShape)) return "Choose a pipe shape.";
             var tile = Terrain.TileAt(p);
             if (!Terrain.OnMap(tile)) return "Choose a tile on the map.";
             if (TooFar(tile) is string pipeFar) return pipeFar;
-            if (world.SteelPipes.Laid(tile)) return "A steel pipe is already laid here.";
+            if (world.SteelPipes.Laid(tile)) {
+                if (kind != ThingKind.InsulatedPipe) return "A steel pipe is already laid here.";
+                if (world.SteelPipes.Insulated(tile)) return "This pipe is already insulated.";
+                return world.S.Backpack.Has(world.Data.PipeUpgrade) ? null : "Missing pipe insulation in your backpack.";
+            }
             if (world.PipesWouldMix(tile, world.SteelPipes.PreviewMask(tile, rotation, pipeShape)))
                 return "Different liquids cannot share connected pipes.";
             return Unaffordable(kind);
@@ -94,7 +115,10 @@ public sealed class Construction(World world) {
         // A charge may go by a den's mouth: its blast brings the den down.
         if (!below && kind != ThingKind.ExplosiveCharge && world.WolfPatrols.NearStandingDen(p, Den.Clearance)) return "Leave the wolf den's mouth clear.";
         if (kind == ThingKind.MountainStairs) return world.MountainStairs.PlacementBlock(p, rotation);
-        if (!below && world.MountainStairs.Reserved(p, tent ? Tent.HalfSize * Mathf.Sqrt2 : World.Footprint(kind))) return "Leave the mountain stairs clear.";
+        if (!below && (world.MountainStairs.Reserved(p, tent ? Tent.HalfSize * Mathf.Sqrt2 : World.Footprint(kind)) || kind == ThingKind.BeehiveCokeOven
+            && (world.MountainStairs.Reserved(p + BeehiveCokeOven.LoadingStand.Rotated(rotation), CaveMap.BodyRadius)
+                || world.MountainStairs.Reserved(p + CokeOvenWindow.Stand.Rotated(rotation), CaveMap.BodyRadius))))
+            return "Leave the mountain stairs clear.";
         if (kind == ThingKind.Tunnel) return world.Tunnel.PlacementBlock(p);
         if (kind == ThingKind.Mine) return world.Mines.Block(p);
         if (kind == ThingKind.Pier) return world.Piers.PlacementBlock(p)
@@ -102,6 +126,7 @@ public sealed class Construction(World world) {
         if (!below && !world.SulfurQuarry.ClearsWork(kind, p)) return "Leave the quarry crew room to work.";
         if (kind == ThingKind.SulfurQuarry && world.SulfurQuarry.PlacementBlock(p, rotation) is string quarryBlock) return quarryBlock;
         if (!below && !world.Mines.ClearsEntrance(kind, p)) return "Leave the mine entrance clear.";
+        if (!below && !portable && !world.Mines.Steel.ClearsSupply(kind, p, rotation)) return "Leave the mine’s Supply approach clear.";
         if (kind == ThingKind.GravelPath) return world.GravelPaths.Block(Terrain.TileAt(p));
         if (!digging)
             foreach (var pier in world.ThingsOf(ThingKind.Pier))
@@ -110,6 +135,15 @@ public sealed class Construction(World world) {
         if (!digging && TooFar(p) is string far) return far;
         if (!tent && (Terrain.Spawn.DistanceTo(p) < 1.2f || !digging && world.Player.DistanceTo(p) < 1.2f))
             return "Leave your feet and the arrival point clear.";
+        if (kind == ThingKind.BeehiveCokeOven) {
+            const float keep = BeehiveCokeOven.Footprint + CaveMap.BodyRadius;
+            if (Terrain.Spawn.DistanceTo(p) < keep) return "Leave the arrival point clear.";
+            foreach (var person in world.S.Players)
+                if (person.CaveFloor == null && person.Pos.DistanceTo(p) < keep) return "Leave room for everyone to step clear of the oven.";
+            foreach (var worker in world.Workers)
+                if (worker.Passage is Passage.None or Passage.ToLanding && worker.Pos.DistanceTo(p) < keep)
+                    return "Leave room for everyone to step clear of the oven.";
+        }
         if (kind == ThingKind.Reinforced) {
             var bellows = p + World.BellowsFootprintOffset.Rotated(rotation);
             float keep = World.BellowsFootprintRadius + CaveMap.BodyRadius;
@@ -150,7 +184,9 @@ public sealed class Construction(World world) {
         }
         if (WorkSpots.TryGetValue(kind, out var spots))
             foreach (var (spot, block) in spots) if (below ? !world.Caves.Open(p + spot.Rotated(rotation)) : !world.CanStandDry(p + spot.Rotated(rotation))) return block;
-        if (!below && kind == ThingKind.Reinforced && !FurnaceBellowsFit(p + World.BellowsFootprintOffset.Rotated(rotation)))
+        if (kind == ThingKind.IndustrialCokeFurnace && !DryCastingGround(p, rotation)) return "Leave dry, open ground under the furnace and around the mold for the carriers.";
+        if (kind == ThingKind.BeehiveCokeOven && !DryFootprint(p, BeehiveCokeOven.Footprint)) return "Leave dry, open ground for the whole oven.";
+        if (!below && kind == ThingKind.Reinforced && !DryFootprint(p + World.BellowsFootprintOffset.Rotated(rotation), World.BellowsFootprintRadius))
             return "Leave dry, open ground under the furnace's bellows.";
         foreach (var hut in world.S.Things.Of(ThingKind.Hut)) {
             if (NearApproach(kind, p, rotation, Doorways.DoorPoint(hut))) return "Leave the cabin's door clear.";
@@ -183,7 +219,7 @@ public sealed class Construction(World world) {
             return !world.LandClaims.OwnsFootprint(WorkshopSite.OnMap(at, rotation, WorkshopSite.Floor))
                 || !world.LandClaims.OwnsFootprint(WorkshopSite.OnMap(at, rotation, WorkshopSite.Apron));
         var half = kind switch {
-            ThingKind.GravelPath or ThingKind.SteelPiping => Vector2.One * .5f,
+            ThingKind.GravelPath or ThingKind.SteelPiping or ThingKind.InsulatedPipe => Vector2.One * .5f,
             ThingKind.StrawBed => new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength).Rotated(rotation).Abs(),
             _ => Vector2.One * World.Footprint(kind),
         };
@@ -251,7 +287,7 @@ public sealed class Construction(World world) {
             var bed = new Vector2(StrawBed.HalfWidth, StrawBed.HalfLength);
             return WorkshopSite.OnMap(at, rotation, new Rect2(-bed, bed * 2)).Intersects(area);
         }
-        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping || IsZone(kind)) {
+        if (kind is ThingKind.GravelPath or ThingKind.SteelPiping or ThingKind.InsulatedPipe || IsZone(kind)) {
             float extent = IsZone(kind) ? World.Footprint(kind) : .5f;
             return new Rect2(at - Vector2.One * extent, Vector2.One * (extent * 2)).Intersects(area);
         }
@@ -275,6 +311,12 @@ public sealed class Construction(World world) {
         var delta = t.Pos - at;
         if (t.Kind == ThingKind.Farm ? Math.Abs(delta.X) < margin && Math.Abs(delta.Y) < margin : delta.LengthSquared() < margin * margin)
             return true;
+        if (kind == ThingKind.BeehiveCokeOven && !IsZone(t.Kind))
+            foreach (var (spot, _) in WorkSpots[kind])
+                if (NearApproach(t.Kind, t.Pos, t.Rotation, at + spot.Rotated(rotation))) return true;
+        if (t.Kind == ThingKind.BeehiveCokeOven && !IsZone(kind))
+            foreach (var (spot, _) in WorkSpots[t.Kind])
+                if (NearApproach(kind, at, rotation, t.ToWorld(spot))) return true;
         if (kind == ThingKind.Reinforced && t.Kind == ThingKind.StrawBed) return BellowsOverlapBed(at, rotation, t.Pos, t.Rotation);
         if (kind == ThingKind.StrawBed && t.Kind == ThingKind.Reinforced) return BellowsOverlapBed(t.Pos, t.Rotation, at, rotation);
         if (kind == ThingKind.Reinforced && FurnaceNeedsRoom(at, rotation, t.Pos,
@@ -334,10 +376,20 @@ public sealed class Construction(World world) {
         return (bellows.Abs() - half).Max(Vector2.Zero).LengthSquared() < World.BellowsFootprintRadius * World.BellowsFootprintRadius;
     }
 
-    private bool FurnaceBellowsFit(Vector2 bellows) {
-        if (!DryOpen(bellows)) return false;
+    private bool DryCastingGround(Vector2 center, float rotation) {
+        if (!DryFootprint(center, IndustrialCokeFurnace.Footprint)) return false;
+        var load = HeavyLoad.Of(ThingKind.SteelBeam)!.Value;
+        var output = center + IndustrialCokeFurnace.OutputCenter.Rotated(rotation);
+        var end = Vector2.Right.Rotated(rotation) * load.CarrierDistance;
+        var outOfMold = Vector2.Down.Rotated(rotation) * IndustrialCokeFurnace.CarryOutDistance;
+        return DryOpen(output - end) && DryOpen(output + end)
+            && DryOpen(output - end + outOfMold) && DryOpen(output + end + outOfMold);
+    }
+
+    private bool DryFootprint(Vector2 center, float radius) {
+        if (!DryOpen(center)) return false;
         for (int i = 0; i < 8; i++)
-            if (!DryOpen(bellows + Vector2.FromAngle(i * Mathf.Tau / 8) * World.BellowsFootprintRadius)) return false;
+            if (!DryOpen(center + Vector2.FromAngle(i * Mathf.Tau / 8) * radius)) return false;
         return true;
     }
 
@@ -399,7 +451,7 @@ public sealed class Construction(World world) {
         if (!world.Data.Buildings.ContainsKey(kind) || !p.IsFinite()) return null;
         var snapped = Snap(kind, p);
         var blocked = PlacementBlock(kind, kind == ThingKind.Pier ? p : snapped, rotation: rotation, pipeShape: pipeShape);
-        bool badlands = !world.Caves.Underground && BadlandsTerrain.Contains(p);
+        bool badlands = !MineSupports.IsPlan(kind) && !world.Caves.Underground && BadlandsTerrain.Contains(p);
         if (badlands || blocked == LandClaims.OutsideOwnedLand) {
             if (!ValidRotation(kind, rotation) || world.Busy()) return null;
             // A refused build changes the settlement's goals, so even this attempt must reach its server.
@@ -411,10 +463,24 @@ public sealed class Construction(World world) {
         if (kind == ThingKind.Pier) rotation = PierSite.RotationAt(p);
         if (blocked != null) { world.Say(blocked); return null; }
         if (world.Busy() || world.Forwarded(Verb.Build, item: kind.Id(), at: p, rotation: rotation, pipeShape: pipeShape)) return null;
-        world.S.Backpack.Spend(world.Data.Buildings[kind].Cost);
+        if (MineSupports.IsPlan(kind)) {
+            if (world.Mines.SupportAt(p) is MineSupports.Site site) {
+                if (kind == ThingKind.TimberSupport) world.Mines.BeginTimberFitting(site);
+                else world.Mines.Steel.BeginPlayerFitting(site);
+            }
+            return null;
+        }
+        bool upgrade = kind == ThingKind.InsulatedPipe && world.SteelPipes.Laid(Terrain.TileAt(p));
+        world.S.Backpack.Spend(upgrade ? world.Data.PipeUpgrade : world.Data.Buildings[kind].Cost);
         world.S.Milestones.Add(kind.Id());
         if (kind == ThingKind.GravelPath) { world.GravelPaths.Lay(Terrain.TileAt(p)); world.Play("place_building", p); return null; }
-        if (kind == ThingKind.SteelPiping) { world.SteelPipes.Lay(Terrain.TileAt(p), rotation, pipeShape); world.Play("place_building", p); return null; }
+        if (SteelPipes.IsPlan(kind)) {
+            var tile = Terrain.TileAt(p);
+            if (upgrade) world.SteelPipes.Insulate(tile);
+            else world.SteelPipes.Lay(tile, rotation, pipeShape, kind == ThingKind.InsulatedPipe);
+            world.Play("place_building", p);
+            return null;
+        }
         var t = world.Add(kind, p, rotation: rotation); world.Settle(t); world.Play("place_building", p);
         if (kind == ThingKind.MountainStairs) {
             world.MountainStairs.SetStart(t);
@@ -437,6 +503,9 @@ public sealed class Construction(World world) {
         if (t.Kind == ThingKind.Tunnel) return "The tunnel is part of the cliff.";
         if (t.Kind == ThingKind.MountainStairs && t.MountainStairStage != MountainStairStage.Marked) return "The mountain stairs are part of the rock face.";
         if (t.Kind == ThingKind.Mine && world.Mines.DismantleBlock(t) is string mineBlock) return mineBlock;
+        if (t.CokeOvenRaking is { OperatorId: > 0 }) return "Wait until the bottom window is clear.";
+        if (t.CokeOvenLoading is { OperatorId: > 0 }) return "Wait until the hatch is clear.";
+        if (t.Casting != null) return "Finish the casting before taking down the furnace.";
         if (t.Kind == ThingKind.Pier && world.Piers.DismantleBlock(t) is string pierBlock) return pierBlock;
         if (t.WorkshopWork != null) return "Finish the assembly in the Workshop first.";
         if (world.GeologicalSurveys.Visit.Cabin == t.Id) return "The geologist is staying here until morning.";
@@ -518,6 +587,8 @@ public sealed class Construction(World world) {
         world.Sleep.WakeIn(t, "Your sleeping place was blown up.");
         foreach (var box in World.Boxes(t)) if (box != null) world.ReleaseIn(box);
         world.S.Orders.RemoveAll(order => order.Signpost == t.Id);
+        world.CokeOven.CancelLoad(t);
+        world.CokeOven.Window.Cancel(t);
         world.S.Things.Remove(t);
         if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.CabinRemoved(t.Id);
         if (t.Kind == ThingKind.Toolstation) world.ToolsChanged();
@@ -525,6 +596,8 @@ public sealed class Construction(World world) {
 
     private void RemoveBuilding(Thing t) {
         if (t.Kind == ThingKind.SawingStation) world.SawingStation.Salvage(t);
+        world.CokeOven.CancelLoad(t);
+        world.CokeOven.Window.Cancel(t);
         world.S.Things.Remove(t);
         if (t.Kind == ThingKind.Hut) world.GeologicalSurveys.CabinRemoved(t.Id);
         world.Play("take_down_building", t.Pos);

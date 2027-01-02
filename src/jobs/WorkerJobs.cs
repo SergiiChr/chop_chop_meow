@@ -12,6 +12,7 @@ public sealed partial class World {
     private void WorkJobs(Worker w, float dt) {
         if (w.CanningHaulTarget != 0 && w.Bag.Count == 0) Emptied(w);
         if (tunnelJobs.DeliverStone(w, dt)) return;
+        if (w.MineSupportFor != 0 && Mines.CarrySupport(w, dt)) return;
         // A load nothing takes stays in hand, its status kept as what holds the worker up, while they do the jobs that need no hands.
         if (w.Bag.Count > 0 && !w.Loading && Deliver(w, dt)) return;
         string? held = w.Bag.Count > 0 && !w.Loading ? w.Status : null;
@@ -125,19 +126,18 @@ public sealed partial class World {
         }
         if (dest == null || intake is not (Inventory into, int room)) return takeBack.Bring(w, dest, item, dt);
         w.Destination = dest.Id; w.Status = Phrase("Carrying ", NameIn(w.Bag, item), " → ", Data.Name(dest.Kind));
-        var stand = dest.Kind switch {
-            ThingKind.Pier => PierSite.Approach(dest),
-            ThingKind.Workshop => dest.ToWorld(WorkshopSite.IntakeStand),
-            ThingKind.TunnelSpot => dest.Pos - TunnelTerrain.Side * .65f,
-            _ => dest.Pos
+        bool arrived = dest.Kind switch {
+            ThingKind.Mine => Walk(w, Mines.Door(dest), dt),
+            ThingKind.Pier => Walk(w, PierSite.Approach(dest), dt),
+            ThingKind.Workshop => Walk(w, dest.ToWorld(WorkshopSite.IntakeStand), dt, .45f, exact: true),
+            ThingKind.TunnelSpot => Walk(w, dest.Pos - TunnelTerrain.Side * .65f, dt, .45f, exact: true),
+            ThingKind.MountainStairs => MountainStairs.WalkToWork(w, dest, dt),
+            _ => WalkToCarrySlot(w, dest, dt),
         };
-        bool wallSpot = dest.Kind == ThingKind.TunnelSpot;
-        bool preciseIntake = wallSpot || dest.Kind == ThingKind.Workshop;
-        if (dest.Kind == ThingKind.MountainStairs ? !MountainStairs.WalkToWork(w, dest, dt)
-            : !Walk(w, stand, dt, preciseIntake ? .45f : WalkReach, exact: preciseIntake)) return true;
+        if (!arrived) return true;
         // Every vessel carried pours, whatever it holds; the vessels stay in hand, emptier.
         if (PoursInto(dest, into, item, unit) is VesselDef pours) PourLiters(w.Bag, into, pours, room);
-        else if (wallSpot) Tunnel.PlantCharge(dest, w.Bag);
+        else if (dest.Kind == ThingKind.TunnelSpot) Tunnel.PlantCharge(dest, w.Bag);
         else if (dest.Kind == ThingKind.Tunnel) Tunnel.Deliver(dest, w.Bag, item, Math.Min(w.Bag[item], room));
         else if (FuelSplit(dest, item, w.Bag[item], unit) is (int fuel, int input)) {
             w.Bag.TransferTo(dest.Burner!, item, fuel, true);
@@ -153,6 +153,10 @@ public sealed partial class World {
         var store = dest != null && takeBack.Box(dest, Bucket.Item) != null ? dest : takeBack.Nearest(Bucket.Item, w.Pos);
         return store != null && takeBack.Bring(w, store, Bucket.Item, dt);
     }
+
+    /// <summary>Brings the worker within transfer reach, using the loading steps at an oven.</summary>
+    internal bool WalkToCarrySlot(Worker worker, Thing place, float dt) => place.Kind == ThingKind.BeehiveCokeOven
+        ? CokeOven.WalkToCarrySlot(worker, place, dt) : Walk(worker, place.Pos, dt);
 
     /// <summary>Empty hands end the round.</summary>
     internal static void Emptied(Worker w) { w.Fueling = false; w.InHand = null; w.DrainingLiquid = null; w.CanningHaulTarget = 0; }
@@ -202,8 +206,9 @@ public sealed partial class World {
     private (int Fuel, int Input)? FuelSplit(Thing t, string item, int load, Item? unit) {
         if (!IsStation(t.Kind) || t.Burner is not Inventory burner || !BatchCost(t).TryGetValue(item, out int batch) || !FuelTakes(t, item)) return null;
         int fuelRoom = burner.Room(item);
-        // A batch burns one fuel, so of every batch's worth one unit is fuel.
-        int input = Math.Min(load - Math.Min((load + batch) / (batch + 1), fuelRoom), InputRoom(t, item, unit));
+        int units = StationFuel.Units(Data.Recipes[t.Recipe], item);
+        int forFire = (load * units + batch + units - 1) / (batch + units);
+        int input = Math.Min(load - Math.Min(forFire, fuelRoom), InputRoom(t, item, unit));
         return (Math.Min(load - input, fuelRoom), input);
     }
 
@@ -213,7 +218,7 @@ public sealed partial class World {
     /// </summary>
     private int InputRoom(Thing t, string item, Item? unit) {
         string lands = PoursInto(t, t.Inventory, item, unit)?.Liquid ?? item;
-        if (Data.VesselFor(lands) != null && lands == item || !BatchCost(t).ContainsKey(lands)) return 0;
+        if (Data.VesselFor(lands) != null && lands == item || !(t.Kind == ThingKind.IndustrialCokeFurnace ? IndustrialCokeFurnace.Takes(lands) : BatchCost(t).ContainsKey(lands))) return 0;
         return Math.Max(0, t.Inventory.SlotRoom(lands));
     }
 
@@ -259,7 +264,7 @@ public sealed partial class World {
         }
         bool cleanup = Farms.Damaged(farm.FarmStage);
         if (farm.FarmStage != FarmStage.Ripe && !cleanup) {
-            w.Status = farm.FarmStage == FarmStage.Growing && Farms.Dry(farm) ? "Waiting for water" : "Waiting for the wheat to grow";
+            w.Status = farm.FarmStage == FarmStage.Growing && Farms.Dry(farm) ? "Waiting for water" : Phrase("Waiting for the ", Farms.Crop(farm).Item, " to grow");
             return false;
         }
         if (farm.Progress >= Farms.HarvestSeconds && !(cleanup ? Farms.WasteFits(farm) : Farms.YieldFits(farm))) {
@@ -267,7 +272,7 @@ public sealed partial class World {
             return false;
         }
         if (!HandsFree(w, dt)) return true;
-        w.Status = Phrase(cleanup ? "Clearing damaged crops · " : "Harvesting wheat · ", Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
+        w.Status = Phrase(cleanup ? "Clearing damaged crops · " : Phrase("Harvesting ", Farms.Crop(farm).Item, " · "), Number(farm.Progress / Farms.HarvestSeconds * 100), "%");
         if (Farms.WorkerCropSpot(farm, w) is not Vector2 spot) {
             w.Status = BlockedPath; w.WorkState = WorkerWorkState.Blocked;
             return true;

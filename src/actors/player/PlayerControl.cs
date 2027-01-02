@@ -51,6 +51,7 @@ public sealed class PlayerControl {
     private int digPress, digAttempt, pourPress, pourAttempt;
     /// <summary>The farm plot or sapling this hold pours into, or null for open ground.</summary>
     private Thing? pourInto;
+    private (int Furnace, Button? Craft) heldTap;
     /// <summary>The ground spot this hold pours onto, or the place of what it pours into, locked until it ends.</summary>
     private Vector2? pouringAt;
     private bool digDismissed;
@@ -80,7 +81,7 @@ public sealed class PlayerControl {
     /// <summary>The layer the player selected, unless a world action needs a particular layer.</summary>
     public Layer Layer => Mode switch {
         ClickMode.Remove remove => remove.Layer,
-        ClickMode.Build { Kind: ThingKind.SteelPiping } => Layer.Underground,
+        ClickMode.Build { Kind: ThingKind.SteelPiping or ThingKind.InsulatedPipe } => Layer.Underground,
         ClickMode.Normal => selectedLayer,
         _ => Layer.Surface
     };
@@ -108,7 +109,8 @@ public sealed class PlayerControl {
         panel.Close();
         Mode = new ClickMode.CarryDestination(load.Id, withPlayer);
         bool hasSawingStation = load.Kind == ThingKind.Log && world.ThingsOf(ThingKind.SawingStation).Count > 0;
-        kit.Notify(hasSawingStation ? "Choose open ground or a Sawing station for the Log." : "Choose where to set the load down.");
+        kit.Notify(load.Kind == ThingKind.SteelBeam && world.Schematics.MetalworkingRevealed
+            ? "Choose the mine entrance to deliver the beam to Supply, or choose open ground." : hasSawingStation ? "Choose open ground or a Sawing station for the Log." : "Choose where to set the load down.");
     }
 
     internal void JoinSawingStation(Thing station) {
@@ -134,6 +136,81 @@ public sealed class PlayerControl {
         bool ready = !water && (world.Selected(station) == GlassBlowing.Item ? GlassBlowing.AtPump(world, station) : world.AtStation(station));
         interactionApproach.Start(station, station.ToWorld(World.BellowsStand), ready, world.Pump,
             water ? "No clear path to the pump handle on the bank." : "No clear path to the furnace bellows.");
+    }
+
+    /// <summary>Walks to the oven’s loading steps, then tips in a batch.</summary>
+    internal void LoadCokeOven(Thing oven) {
+        if (kit.Paused) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(oven, BeehiveCokeOven.Stand(oven), world.CokeOven.PlayerAtStand(oven),
+            world.CokeOven.Load, "No clear path to the oven’s loading steps.");
+    }
+
+    internal bool HoldingTap(Thing furnace) => heldTap.Furnace == furnace.Id;
+
+    /// <summary>Only the control that started a cast can end it by releasing, even while walking to the tap.</summary>
+    internal bool HoldTap(bool down, Button? craft = null) {
+        if (!down) {
+            if (heldTap.Furnace == 0 || heldTap.Craft != craft) return false;
+            ReleaseTap();
+            return true;
+        }
+        if (panel.Page != Page.Inspect || world.Find(panel.Selection.Thing) is not { Kind: ThingKind.IndustrialCokeFurnace } selected) return false;
+        if (!kit.Paused && heldTap.Furnace == 0 && world.CokeFurnace.NextAction(selected) == CastingAction.Pour && world.CokeFurnace.Blocked(selected, CastingAction.Pour) == null) {
+            heldTap = (selected.Id, craft);
+            OperateCokeFurnace(selected, CastingAction.Pour);
+        }
+        return true;
+    }
+
+    /// <summary>Closes the tap on release, leaving the page or losing focus.</summary>
+    internal void ReleaseTap() {
+        int id = heldTap.Furnace;
+        heldTap = default;
+        if (id != 0 && world.Find(id) is Thing furnace) world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+    }
+
+    /// <summary>Walks to the loading pan or tap and only starts pouring if the control is still held.</summary>
+    internal void OperateCokeFurnace(Thing furnace, CastingAction action) {
+        if (kit.Paused || action == CastingAction.None) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(furnace, world.CokeFurnace.WorkSpot(furnace, action), world.CokeFurnace.AtStand(furnace, action),
+            station => {
+                if (action != CastingAction.Pour || HoldingTap(station)) world.CokeFurnace.Operate(station, action);
+            }, "No clear path to the furnace work spot.");
+    }
+
+    private bool ReturnCasting(bool busy) {
+        foreach (var furnace in world.ThingsOf(ThingKind.IndustrialCokeFurnace)) {
+            if (furnace.Casting is not { Phase: CastingPhase.Remelting, Worker: false } run || run.OperatorId != world.Me.Id
+                || !busy && !CastingReturn.Walking(furnace.Progress)) continue;
+            var spot = world.CokeFurnace.WorkSpot(furnace, CastingAction.Remelt);
+            if (busy || interactionApproach.Unreached == spot) {
+                interactionApproach.Cancel();
+                interactionApproach.ForgetUnreached();
+                world.CokeFurnace.Operate(furnace, CastingAction.Stop);
+            } else {
+                interactionApproach.Start(furnace, spot, false, static _ => { }, "No clear path to return the casting.", anySelection: true, slow: true);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Walks around the dome before opening the bottom window.</summary>
+    internal void RakeCoke(Thing oven, int count) {
+        if (kit.Paused || count == 0) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(oven, CokeOvenWindow.At(oven), world.CokeOven.Window.PlayerAtWindow(oven),
+            t => world.Collect(t, count), "No clear path to the oven’s bottom window.");
+    }
+
+    /// <summary>Walks to the place where the Workshop builder can take up the assembly.</summary>
+    internal void ApproachAssembly(Thing workshop, Vector2 stand, System.Action<Thing> use) {
+        if (kit.Paused) return;
+        cabinApproach.Cancel();
+        interactionApproach.Start(workshop, stand, world.Player.DistanceSquaredTo(stand) <= .25f * .25f,
+            use, "No clear path to the Workshop work spot.");
     }
 
     /// <summary>Walks to the spot for working a recipe at a station, even from within reach; a recipe that needs nobody there leaves the player where they are.</summary>
@@ -198,6 +275,8 @@ public sealed class PlayerControl {
 
     /// <summary>Moves the player for this frame from held keys and buttons, and carries on what a click started; <paramref name="overPanel"/> tells that the mouse is on the interface.</summary>
     public void Update(float dt, bool overPanel, bool editingText) {
+        if (heldTap.Furnace != 0 && (kit.Paused || panel.Map.Visible || panel.Page != Page.Inspect || panel.Selection.Thing != heldTap.Furnace))
+            ReleaseTap();
         followingTunnelFace = false;
         world.Me.Selected = hotbar.ActiveItem() ?? "";
         world.Me.CarryDirection = Vector2.Zero;
@@ -246,8 +325,10 @@ public sealed class PlayerControl {
         bool right = Input.IsMouseButtonPressed(MouseButton.Right);
         var heldDirection = editingText ? Vector2.Zero : HeldDirection();
         bool busy = right || cabinApproach.Active || Mode is not (ClickMode.Normal or ClickMode.Dig) || !cursor.Empty || world.Door != Doorway.None || heldDirection != Vector2.Zero;
-        StepOntoBlowStand(busy, dt);
-        workSpotPull.Tick(busy, dt);
+        if (!ReturnCasting(busy)) {
+            StepOntoBlowStand(busy, dt);
+            workSpotPull.Tick(busy, dt);
+        }
         var own = world.Door == Doorway.None ? heldDirection : Vector2.Zero;
         var direction = cabinApproach.Active ? cabinApproach.Direction() : interactionApproach.Direction(own, panel.Selection.Thing);
         direction = Gather(direction, right, dt, out var sawStand);
@@ -304,7 +385,7 @@ public sealed class PlayerControl {
         PlaceHeld(overPanel);
         var placement = heldPlacement ?? Mode;
         if (placement.Placing is not ThingKind kind || kind == ThingKind.Hole) return false;
-        if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel) return true;
+        if (kind is ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel || MineSupports.IsPlan(kind)) return true;
         int fullTurn = kind == ThingKind.MountainStairs ? MountainStairSegment.HeadingCount : 4;
         var turned = placement with { Turns = (placement.Turns + quarters + fullTurn) % fullTurn };
         if (heldPlacement != null) heldPlacement = turned;
@@ -313,11 +394,11 @@ public sealed class PlayerControl {
     }
 
     /// <summary>Whether the current placement or the plan held over a panel is steel piping.</summary>
-    internal bool PlacingPipe => cursor.Plan is string plan ? plan == ThingKind.SteelPiping.Id() : Mode.Placing == ThingKind.SteelPiping;
+    internal bool PlacingPipe => SteelPipes.IsPlan(cursor.Plan is string plan ? Kinds.Parse(plan) : Mode.Placing);
 
     public void CyclePipeShape(bool overPanel) {
         PlaceHeld(overPanel);
-        if ((heldPlacement ?? Mode) is not ClickMode.Build { Kind: ThingKind.SteelPiping } build) return;
+        if ((heldPlacement ?? Mode) is not ClickMode.Build { Kind: ThingKind.SteelPiping or ThingKind.InsulatedPipe } build) return;
         var next = build with {
             Shape = build.Shape switch {
                 PipeShape.Straight => PipeShape.Tee,
@@ -804,11 +885,15 @@ public sealed class PlayerControl {
         }
         if (Mode is ClickMode.CarryDestination carry) {
             if (world.Find(carry.Load) is not Thing load) { Mode = new ClickMode.Normal(); return; }
-            var station = load.Kind == ThingKind.Log && view.Pick(at, out _) is { Kind: ThingKind.SawingStation } saw ? saw : null;
-            var ground = station?.Pos ?? Vector2.Zero;
-            if (station == null && !view.TryGroundPoint(at, out ground, raisedSand: true)) return;
+            var target = load.Kind switch {
+                ThingKind.Log when view.Pick(at) is { Kind: ThingKind.SawingStation } saw => saw,
+                ThingKind.SteelBeam when world.Schematics.MetalworkingRevealed => view.PickMineEntrance(at),
+                _ => null
+            };
+            var ground = target?.Pos ?? Vector2.Zero;
+            if (target == null && !view.TryGroundPoint(at, out ground, raisedSand: true)) return;
             Mode = new ClickMode.Normal();
-            world.HeavyCarry.Start(load, ground, carry.WithPlayer, station);
+            world.HeavyCarry.Start(load, ground, carry.WithPlayer, target);
             return;
         }
         PlaceHeld(false);
@@ -886,18 +971,29 @@ public sealed class PlayerControl {
     /// The backpack still holds what a placement just sent will cost, and the mine's panel opens when the server names it.
     /// </summary>
     private void Place(Vector2 screen) {
-        if (!view.TryGroundPoint(screen, out var ground, Mode.Placing == ThingKind.SteelPiping ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
+        if (!view.TryGroundPoint(screen, out var ground, SteelPipes.IsPlan(Mode.Placing) ? PipeGround.FloorY : null, raisedSand: Mode.Placing == ThingKind.GravelPath,
                 tunnelPlan: Mode.Placing == ThingKind.Tunnel, mountainStairPlan: Mode.Placing == ThingKind.MountainStairs)) return;
-        var at = Mode.Placing == ThingKind.MountainStairs ? ground : ground.Round();
+        var at = Mode.Placing is ThingKind kind && (kind == ThingKind.MountainStairs || MineSupports.IsPlan(kind)) ? ground : ground.Round();
         if (Mode is ClickMode.Container { BackpackSlot: >= 0 } selected && ContainerCount(selected) == 0) {
             Mode = new ClickMode.Normal();
             return;
         }
         bool fits = Fits(at);
-        if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
+        if (fits && Mode.Placing == ThingKind.TimberSupport && world.Mines.SupportAt(at) is MineSupports.Site site) {
+            Stop();
+            world.ResetGather();
+            interactionApproach.Start(site.Mine, world.Mines.TimberStand(site), ready: false,
+                _ => world.Construction.Build(ThingKind.TimberSupport, site.Position), "No clear path to the timber support point.", anySelection: true);
+        } else if (fits && Mode.Placing == ThingKind.SteelSupport) {
+            Stop();
+            world.Construction.Build(ThingKind.SteelSupport, at);
+            Mode = new ClickMode.Normal();
+            if (placingHeld && cursor.Plan != null) cursor.Release();
+            return;
+        } else if (Mode is ClickMode.Container container) PlaceContainerAt(container, at);
         else if (Mode is ClickMode.Build build) world.Construction.Build(build.Kind, at, build.Rotation, build.Shape);
         // Pipe placement also takes up laid pipes, even with no materials left in the backpack.
-        if (!fits || Mode.Placing == ThingKind.SteelPiping || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs or ThingKind.SulfurQuarry) && CanPlaceAgain()) return;
+        if (!fits || SteelPipes.IsPlan(Mode.Placing) || Mode.Placing is not (ThingKind.Mine or ThingKind.Pier or ThingKind.Tunnel or ThingKind.MountainStairs or ThingKind.SulfurQuarry) && CanPlaceAgain()) return;
         Mode = new ClickMode.Normal();
         // A plan on the cursor goes once nothing more can be paid for; a held container stack runs out by itself.
         if (placingHeld && cursor.Plan != null) cursor.Release();

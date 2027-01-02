@@ -12,6 +12,7 @@ using static WorkerSteps;
 /// <summary>Checks of hauling: what a worker on Haul carries between places, in what order, where a hauler's load is delivered, and what a chest or placed crate offers a hauler.</summary>
 public static class HaulingChecks {
     public static void Run(GameData data) {
+        Test(CheckHaulersBringFuelOnlyToAStationWithWork, data);
         Test(CheckHaulerFillsInputsToAFullStack, data);
         Test(CheckHaulerBringsAnInputShortOfABatchBeforeTakingAFullOutput, data);
         Test(CheckHaulerTakesAFullOutputBeforeToppingUpInputs, data);
@@ -60,6 +61,20 @@ public static class HaulingChecks {
         Test(() => CheckCanningHaulerReusesBucketAfterFetchingPrices(data, CanningBucketLeg.ToCookingTable), name: "Canning hauler resumes after fetching prices before filling the bucket");
         Test(() => CheckCanningHaulerReusesBucketAfterFetchingPrices(data, CanningBucketLeg.ToCanningStation), name: "Canning hauler resumes after fetching prices with a filled bucket");
         Test(() => CheckCanningHaulerReusesBucketAfterFetchingPrices(data, CanningBucketLeg.ToStorage), name: "Canning hauler puts the empty bucket away after fetching prices");
+    }
+
+    private static void CheckHaulersBringFuelOnlyToAStationWithWork(GameData data) {
+        var world = EmptyWorld(data);
+        var chest = TakeEverything(world, world.Add(ThingKind.Chest, new Vector2(10, 10)));
+        chest.Inventory.Add("coal", 40);
+        var furnace = world.Add(ThingKind.Furnace, new Vector2(13, 10));
+        world.SetRecipe(furnace, "iron_bar");
+        Staff(world, furnace, JobKind.Haul);
+        Work(world, 90);
+        Require(chest.Inventory["coal"] == 40, $"with no ore the coal should stay in the chest instead of burning for nothing: {chest.Inventory["coal"]} of 40 left");
+        chest.Inventory.Add("iron_ore", 4);
+        Work(world, 180, () => furnace.Inventory["iron_bar"] + chest.Inventory["iron_bar"] == 2);
+        Require(furnace.Inventory["iron_bar"] + chest.Inventory["iron_bar"] == 2, "once there is ore the hauler should bring coal too and the furnace should smelt it");
     }
 
     private static void CheckHaulerFillsInputsToAFullStack(GameData data) {

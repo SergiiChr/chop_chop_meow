@@ -2,8 +2,9 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Small cast-metal ingots used by item icons.</summary>
+/// <summary>Cast-metal ingots for item icons, stockpiles and the Industrial coke furnace.</summary>
 internal static class IngotShape {
+    internal const float Length = .5f;
     private static ArrayMesh? casting;
     public static Godot.Mesh Mesh => casting ??= Build();
 

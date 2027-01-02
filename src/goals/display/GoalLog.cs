@@ -8,6 +8,7 @@ public partial class GoalLog : VBoxContainer {
     private readonly UiKit kit;
     private readonly RecipeMap map;
     private readonly Action leaveMenu, openDiary, showTunnelGps, openLandOwnership;
+    private readonly Action<string> showSchematics;
     private readonly World world;
     private readonly VBoxContainer active = new(), completed = new();
     private readonly Label explore;
@@ -20,8 +21,8 @@ public partial class GoalLog : VBoxContainer {
 
     public Control Details { get; }
 
-    public GoalLog(UiKit kit, RecipeMap map, Action leaveMenu, Action openDiary, Action showTunnelGps, Action openLandOwnership) {
-        this.kit = kit; this.map = map; this.leaveMenu = leaveMenu; this.openDiary = openDiary; this.showTunnelGps = showTunnelGps; this.openLandOwnership = openLandOwnership; world = kit.World;
+    public GoalLog(UiKit kit, RecipeMap map, Action leaveMenu, Action openDiary, Action showTunnelGps, Action openLandOwnership, Action<string> showSchematics) {
+        this.kit = kit; this.map = map; this.leaveMenu = leaveMenu; this.openDiary = openDiary; this.showTunnelGps = showTunnelGps; this.openLandOwnership = openLandOwnership; this.showSchematics = showSchematics; world = kit.World;
         AddThemeConstantOverride("separation", 10);
         AddChild(Style.WellLabel("Goal Log"));
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -86,12 +87,9 @@ public partial class GoalLog : VBoxContainer {
     public void ShowDetails(Goal goal) {
         detailTitle.Text = goal.Title;
         Clear(detailItems);
-        foreach (string item in goal.Items) {
-            var icon = Badge(Icons.Of(item), world.Data.Name(item), () => map.OpenAt(item, leaveMenu));
-            icon.Name = $"goal_item_{item}";
-            if (world.Data.HasItem(item)) ItemTooltip.SetPreview(icon, world.Data, item);
-            detailItems.AddChild(icon);
-        }
+        Clear(detailBody);
+        progress.Clear();
+        foreach (string item in goal.Items) AddItemBadge(item);
         // The diary's goal shows the diary, which opens as its badge in the bottom bar does.
         if (goal.Id == GoalId.Diary) {
             var diary = Badge(DiaryPanel.Glyph, "Diary", () => { CloseDetails(); leaveMenu(); openDiary(); });
@@ -104,6 +102,25 @@ public partial class GoalLog : VBoxContainer {
         SetDescription(goal);
         progress.Run();
         Details.Show();
+    }
+
+    private void AddItemBadge(string item) {
+        string name = world.Data.Name(item);
+        var icon = Badge(Icons.Of(item), name, () => map.OpenAt(item, leaveMenu));
+        icon.Name = $"goal_item_{item}";
+        if (world.Data.HasItem(item)) ItemTooltip.SetPreview(icon, world.Data, item);
+        detailItems.AddChild(icon);
+        if (!world.Data.TryBuilding(item, out var kind) || world.Data.Buildings[kind].Schematic is not string book) return;
+
+        var requirement = Style.Text($"Read the {world.Data.Name(book)} to unlock the {name}.", 15, Style.Ink, wrap: true);
+        requirement.Name = $"goal_requirement_{item}";
+        detailBody.AddChild(requirement);
+        icon.AddThemeColorOverride("icon_disabled_color", Style.Unready);
+        progress.Watch(() => world.Construction.PlanKnown(kind), known => {
+            icon.Disabled = !known;
+            icon.MouseDefaultCursorShape = known ? CursorShape.PointingHand : CursorShape.Arrow;
+            requirement.Visible = !known;
+        });
     }
 
     /// <summary>A slot-like button with a picture, which names it when hovered.</summary>
@@ -121,8 +138,6 @@ public partial class GoalLog : VBoxContainer {
     }
 
     private void SetDescription(Goal goal) {
-        Clear(detailBody);
-        progress.Clear();
         if (goal.Id == GoalId.Mines) {
             foreach (var ore in Cliff.Ores) {
                 string oreName = ore.Id();
@@ -141,7 +156,9 @@ public partial class GoalLog : VBoxContainer {
             }
             return;
         }
-        detailBody.AddChild(Style.Text(world.Goals.Description(goal), 16, Style.Ink, wrap: true));
+        var description = world.Goals.Description(goal);
+        if (goal.Schematic is { } schematic) { ShowSchematic(schematic, description); return; }
+        detailBody.AddChild(Style.Text(description, 16, Style.Ink, wrap: true));
         if (goal.Id == GoalId.BuildTunnel) {
             var gps = kit.Button("GPS · Show tunnel site", () => { CloseDetails(); leaveMenu(); showTunnelGps(); });
             gps.Name = "goal_gps";
@@ -157,6 +174,13 @@ public partial class GoalLog : VBoxContainer {
             found.Name = "goal_diary_found";
             detailBody.AddChild(found);
             progress.Watch(() => Diary.FoundDays(world.Me), days => found.Text = $"{days} of {DiaryDay.All.Length} pages found");
+            return;
+        }
+        if (goal.Id == GoalId.InsulatePipes) {
+            var count = Style.Text("", 14, Style.Tan, wrap: true);
+            detailBody.AddChild(count);
+            progress.Watch(() => (world.SteelPipes.InsulatedCount, world.SteelPipes.Tiles.Count), pipes =>
+                count.Text = pipes.Count == 0 ? "No pipes laid" : $"{pipes.InsulatedCount} of {pipes.Count} sections insulated");
             return;
         }
         if (goal.Id == GoalId.WinterFood) {
@@ -175,6 +199,41 @@ public partial class GoalLog : VBoxContainer {
             string yesterday = current.Count > 0 ? $"Yesterday's profit {world.Profits[^1]}" : "No day finished yet";
             figures.Text = $"{streak} of {days} days in a row\n{yesterday} · Today's sales {current.DayRevenue}";
         });
+    }
+
+    private void ShowSchematic(SchematicGoal schematic, string description) {
+        const string buyStep = "Buy the book", readStep = "Read the book";
+        string book = schematic.Book;
+        var intro = description.Length == 0 ? null : Style.Text(description, 16, Style.Ink, wrap: true);
+        if (intro != null) detailBody.AddChild(intro);
+        var buy = Step(buyStep, "schematic_buy");
+        var read = Step(readStep, "schematic_read");
+        var first = Step(schematic.FirstStep, "schematic_first_step");
+        var listing = kit.Button("Show in Schematics", () => { leaveMenu(); showSchematics(book); });
+        detailBody.AddChild(listing);
+        var waiting = Style.Text("", 14, Style.Tan, wrap: true);
+        detailBody.AddChild(waiting);
+        progress.Watch(() => (Ordered: world.Schematics.HasOrdered(book), Delivered: world.Schematics.HasDelivered(book),
+                Read: world.Schematics.HasRead(book), FirstStepDone: world.Reached(schematic.FirstStepMilestone), CanRead: world.Schematics.CanRead(book)), state => {
+                    if (intro != null) intro.Visible = !state.Read;
+                    buy.Text = Mark(state.Ordered, buyStep);
+                    read.Visible = state.Delivered;
+                    read.Text = Mark(state.Read, readStep);
+                    first.Visible = state.Read;
+                    first.Text = Mark(state.FirstStepDone, schematic.FirstStep);
+                    listing.Visible = !state.Read;
+                    waiting.Text = state.Ordered && !state.Delivered ? "The cart is bringing the book from Town."
+                        : state.Delivered && !state.CanRead && !state.Read ? "Carry the delivered book to read it." : "";
+                    waiting.Visible = waiting.Text.Length > 0;
+                });
+
+        Label Step(string text, string name) {
+            var label = Style.Text(text, 16, Style.Ink, wrap: true);
+            label.Name = name;
+            detailBody.AddChild(label);
+            return label;
+        }
+        static string Mark(bool done, string text) => $"{(done ? "✓" : "○")}  {text}";
     }
 
     public void CloseDetails() => Details.Hide();

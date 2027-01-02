@@ -7,7 +7,7 @@ internal sealed class FarmHaul : PlaceHaul {
     public FarmHaul(World world) : base(world) { }
 
     public override void Carries(Worker w, Thing farm, ref Carry best) {
-        var plot = world.Data.Farm;
+        var plot = world.Farms.Crop(farm);
         foreach (var (item, sowing) in plot.Sow) {
             int room = world.Farms.SowRoom(farm, item);
             if (room <= 0) continue;
@@ -30,5 +30,5 @@ internal sealed class FarmHaul : PlaceHaul {
     }
 
     public override string Wait(Thing farm) =>
-        farm.Inventory.Short(world.Data.Farm.Sow) is string seed ? world.Phrase("Needs ", world.Data.Name(seed), " in output-enabled storage") : base.Wait(farm);
+        farm.Inventory.Short(world.Farms.Crop(farm).Sow) is string seed ? world.Phrase("Needs ", world.Data.Name(seed), " in output-enabled storage") : base.Wait(farm);
 }

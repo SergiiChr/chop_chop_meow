@@ -64,12 +64,15 @@ public static class SaveChecks {
 
     /// <summary>A save from another version of the game is refused with a clear reason, never converted.</summary>
     private static void CheckSaveFromAnotherVersionIsRefused(GameData data) {
-        var old = EmptyWorld(data);
-        var older = JsonNode.Parse(old.Serialize())!;
-        older["Version"] = 5;
-        bool refused = false;
-        try { EmptyWorld(data).Deserialize(older.ToJsonString()); } catch (InvalidOperationException error) { refused = error.Message.Contains("another version"); }
-        Require(refused, "a save from another version should be refused with a clear reason");
+        var save = JsonNode.Parse(EmptyWorld(data).Serialize())!;
+        Require(save["Version"]!.GetValue<int>() >= 76, "writes must carry a version newer than the earlier Steam engine builds");
+        int future = save["Version"]!.GetValue<int>() + 1;
+        foreach (int version in new[] { 5, 74, 75, future }) {
+            save["Version"] = version;
+            bool refused = false;
+            try { EmptyWorld(data).Deserialize(save.ToJsonString()); } catch (InvalidOperationException error) { refused = error.Message.Contains("another version"); }
+            Require(refused, $"version {version} should be refused with a clear reason");
+        }
     }
 
     private static void CheckSaveWithInvalidCombatMovementRefused(GameData data) {

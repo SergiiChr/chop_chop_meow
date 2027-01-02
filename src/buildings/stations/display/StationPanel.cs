@@ -15,7 +15,7 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
     // The work of the recipe the station is on, as drawn now.
     private ProcessRow work = null!;
     private Control? serviceWork;
-    private bool servicing, shakeRecipeSlots;
+    private bool servicing, shakeRecipeSlots, shakeFuel;
 
     public override void _Ready() {
         base._Ready();
@@ -47,13 +47,13 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         if (shakeRecipeSlots) {
             shakeRecipeSlots = false;
             // Shake the new row after the redraws that bring back the server's recipe.
-            Callable.From(() => { if (panel.Shows(this)) work.Shake(); }).CallDeferred();
+            Callable.From(() => { if (panel.Shows(this)) ShakeSlots(shakeFuel); }).CallDeferred();
         }
         RedrawOnChange(() => shakeRecipeSlots);
         // The side slots are the leftovers the station held when the page was drawn.
         RedrawOnChange(stationSlots.SideCode);
         RedrawOnChange(stationSlots.ShowsFuel);
-        // The batch time and how long the fuel lasts follow the tool the station is worked with.
+        // The batch time follows the tool the station is worked with.
         RedrawOnChange(stationSlots.RateCode);
         if (thing.Kind == ThingKind.Reinforced) {
             Bellows();
@@ -72,15 +72,22 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         JobButtons();
     }
 
-    private void RecipePickRefused(int station) {
-        if (station == thing.Id && panel.Shows(this)) shakeRecipeSlots = true;
+    private void RecipePickRefused(int station, bool fuel) {
+        if (station != thing.Id || !panel.Shows(this)) return;
+        shakeRecipeSlots = true;
+        shakeFuel = fuel;
+    }
+
+    private void ShakeSlots(bool fuel) {
+        if (fuel && stationSlots.ShowsFuel() && stationSlots.FuelCell is ItemSlot cell) cell.Shake();
+        else work.Shake();
     }
 
     /// <summary>Opens the clicked recipe, or shakes the slots if the station is still using them.</summary>
     private void SelectRecipe(string recipe) {
         SelectService(false);
-        if (!world.Remote && world.PickRecipeBlocked(thing, recipe)) { work.Shake(); return; }
         kit.Run(() => world.PickRecipe(thing, recipe));
+        if (!world.Remote && world.PickRecipeBlocked(thing, recipe)) ShakeSlots(World.FuelBlocksPick(thing, world.Data.Recipes[recipe]));
     }
 
     /// <summary>Shows one work area below the cards, without interrupting work in either.</summary>
@@ -170,13 +177,10 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
 
     /// <summary>The reinforced furnace's heat dial in degrees Celsius, with the bellows' pump and its key.</summary>
     private void Bellows() {
-        var row = Row(); row.AddThemeConstantOverride("separation", 18);
         bool glass = world.Selected(thing) == GlassBlowing.Item;
         string heatRange = glass ? "Glass requires 1,300–1,600 °C" : $"Steel requires {World.Celsius(World.SteelHeat)}+ °C";
-        var dial = new HeatDial { Glass = glass, Level = () => thing.Heat, CustomMinimumSize = new Vector2(132, 132), Name = "heat", TooltipText = heatRange };
-        row.AddChild(dial);
-        var column = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ShrinkCenter }; column.AddThemeConstantOverride("separation", 8); row.AddChild(column);
-        var degrees = Style.Heading("", 30); column.AddChild(degrees);
+        var dial = new HeatDial { Glass = glass, Level = () => thing.Heat, TooltipText = heatRange };
+        var column = dial.AddTo(Row(), live, () => glass ? GlassBlowing.Celsius(thing.Heat) : World.Celsius(thing.Heat));
         column.AddChild(Style.Text(heatRange, 14, Style.Beige));
         if (glass) {
             var hint = Style.Text("Stand behind the furnace to pump.", 14, Style.Beige, wrap: true); hint.Name = "bellows_hint"; column.AddChild(hint);
@@ -188,7 +192,5 @@ public partial class StationPanel(PageTools tools, Thing subject) : ThingPage(to
         pump.Name = "pump"; pump.TooltipText = "Pump the bellows · Space"; pump.CustomMinimumSize = new Vector2(84, 38);
         Style.SkinPill(pump, Style.Sage);
         pumpRow.AddChild(pump); pumpRow.AddChild(Style.Pill("Space", Style.KeyPill, Style.Line, 12));
-        // Redrawn only when the shown degrees change.
-        live.Watch(() => glass ? GlassBlowing.Celsius(thing.Heat) : World.Celsius(thing.Heat), celsius => { dial.QueueRedraw(); degrees.Text = $"{celsius} °C"; });
     }
 }

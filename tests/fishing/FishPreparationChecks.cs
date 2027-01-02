@@ -35,7 +35,7 @@ internal static class FishPreparationChecks {
         SkipClock(world, 60 * data.DaySeconds);
         var table = world.Add(ThingKind.Cooktable, Terrain.Spawn);
         world.Player = table.Pos + Vector2.One;
-        Give(world, "wood", 2);
+        Give(world, "wood", 3);
         world.QueueBatch(table, CookedFish);
         SafeTick(world, 30, until: () => table.Inventory[CookedFish] == 2);
         world.Collect(table);
@@ -45,7 +45,7 @@ internal static class FishPreparationChecks {
 
         var cannery = world.Add(ThingKind.Cannery, Terrain.Spawn + Vector2.Right * 4);
         world.Player = cannery.Pos + Vector2.One;
-        Give(world, "tin_can", 2);
+        Give(world, "tin_can", 2); Give(world, "wood", 2);
         world.QueueBatch(cannery, CannedFish);
         SafeTick(world, 30, until: () => cannery.Inventory[CannedFish] == 2);
         Require(cannery.Inventory[CannedFish] == 2 && cannery.Inventory.Count == 2 && cannery.Burner!.Count == 0
@@ -81,7 +81,7 @@ internal static class FishPreparationChecks {
 
         var table = world.Add(ThingKind.Cooktable, Terrain.Spawn);
         world.Player = table.Pos + Vector2.One;
-        Give(world, "wood");
+        Give(world, "wood", 3);
         world.QueueBatch(table, CookedFish);
         SafeTick(world, 30, until: () => table.Inventory[CookedFish] == 2);
         world.Collect(table);

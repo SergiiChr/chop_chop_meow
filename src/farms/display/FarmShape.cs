@@ -9,15 +9,19 @@ internal static class FarmShape {
     private const float FirstHoofprint = 2.73f, HoofprintHeel = .122f;
     internal const float HoofprintTrailLength = FirstHoofprint + HoofprintHeel;
     private const int Rows = 10, PlantsPerRow = 8;
-    private static float RowZ(int row) => (row - (Rows - 1) / 2f) * .54f;
+    internal static float RowZ(int row) => (row - (Rows - 1) / 2f) * .54f;
 
     private static ArrayMesh? soil, churnedSoil, hoofprints;
-    private static readonly ArrayMesh?[,] fields = new ArrayMesh?[Farms.UprootedLook - 1, 3];
+    private static readonly ArrayMesh?[,] fields = new ArrayMesh?[Farms.RipeCotton - 1, 3];
     public static Mesh Soil => soil ??= BuildSoil();
     public static Mesh ChurnedSoil => churnedSoil ??= BuildChurnedSoil();
     public static Mesh Hoofprints => hoofprints ??= BuildHoofprints();
-    public static Mesh Field(int look, int variant) => fields[look - 2, variant] ??= look < Farms.FirstRemainsLook
-        ? BuildField(look - 2, variant) : BuildRemains((FarmStage)((int)FarmStage.Dead + look - Farms.FirstRemainsLook), variant);
+    public static Mesh Field(int look, int variant) => fields[look - 2, variant] ??= look switch {
+        >= Farms.CottonShoot => CottonShape.Field(look, variant),
+        >= Farms.FirstRemainsLook => BuildRemains((FarmStage)((int)FarmStage.Dead + look - Farms.FirstRemainsLook), variant),
+        _ => BuildField(look - 2, variant)
+    };
+    public static StandardMaterial3D FieldMaterial(int look) => look >= Farms.CottonShoot ? CottonShape.Foliage : Foliage;
     public static readonly StandardMaterial3D Earth = ModelKit.Scanned(Scan.Soil, 1);
     // Thin plant leaves are deliberately two-sided; solid stems and grain heads share the same cached material.
     public static readonly StandardMaterial3D Foliage = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .9f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };

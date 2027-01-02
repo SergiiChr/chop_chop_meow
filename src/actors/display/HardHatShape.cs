@@ -8,6 +8,7 @@ namespace ChopChopMeow;
 internal static class HardHatShape {
     private const int Sides = 24;
     private const float Seat = .184f, HalfWidth = .135f, HalfDepth = .15f, Rise = .139f;
+    internal const float RidgeHeight = Seat + Rise + .01f;
     private static ArrayMesh? crown, brim;
 
     public static void Wear(Node3D head) {

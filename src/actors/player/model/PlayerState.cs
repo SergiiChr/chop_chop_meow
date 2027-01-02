@@ -22,6 +22,11 @@ public sealed class PlayerState {
     internal Vector2 RescueDirection;
     internal float RescueIntentFor, RescueRetry;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Id { get; set; } = 1;
+    /// <summary>The oven this saved player is loading, independent of their current network peer ID.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int LoadingCokeOvenId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TimberSupportFitting? TimberFitting { get; set; }
+    /// <summary>The oven this saved player is raking, even while disconnected.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int RakingCokeOvenId { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerX { get; set; } = Terrain.Spawn.X;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float PlayerY { get; set; } = Terrain.Spawn.Y;
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public float Health { get; set; } = 100;

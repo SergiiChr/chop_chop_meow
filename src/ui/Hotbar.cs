@@ -214,6 +214,7 @@ public partial class Hotbar : PanelContainer {
         }
         if (id == World.TorchItem) return "Light or stow";
         if (Lanterns.IsItem(id)) return "Hold the lantern";
+        if (world.Schematics.IsBook(id)) return "Read";
         return World.IsCrate(id) || Barrel.Is(id) ? "Open" : null;
     }
 
@@ -253,7 +254,7 @@ public partial class Hotbar : PanelContainer {
     }
 
     /// <summary>
-    /// Uses a carried item as a double click does, here or in the backpack: eats or drinks it, lights or stows a torch, or opens a container.
+    /// Uses a carried item as a double click does, here or in the backpack.
     /// The item comes from backpack cell <paramref name="stack"/>, or with -1 from the cell already first in line.
     /// </summary>
     public bool UseItem(string id, int stack = -1) {
@@ -267,6 +268,7 @@ public partial class Hotbar : PanelContainer {
             world.Lanterns.ToggleInHand(Lanterns.Id(id)); panel.Close(); kit.Refresh();
         } else if (World.IsCrate(id)) panel.OpenCrate(World.PackedId(id));
         else if (Barrel.Is(id)) panel.OpenBarrel(stack >= 0 ? stack : world.S.Backpack.PreferredSlot);
+        else if (world.Schematics.IsBook(id)) kit.Run(() => world.Schematics.Read(id));
         else return false;
         return true;
     }

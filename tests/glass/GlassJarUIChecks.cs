@@ -161,8 +161,8 @@ public partial class Game {
         await SelectStationRecipe(furnace, GlassBlowing.Item);
         await Click("craft_button");
         await Until(() => Named("input_sand") != null && Named("output_glass_jar") != null && Named("fuel") != null
-            && Shown(furnace).Inventory[Beach.Sand] == 5 && Shown(furnace).Burner?["coal"] == 1,
-            "Craft for glass jars loading sand and coal in separate slots", 2);
+            && Shown(furnace).Inventory[Beach.Sand] == 5 && Shown(furnace).BurningFuel == "coal",
+            "Craft for glass jars loading sand and lighting the coal", 2);
         Require(panel.FindChild("heat", true, false) is Control { TooltipText: "Glass requires 1,300–1,600 °C" },
             "The glass heat dial should show its lower and upper heat limits.");
         await OpenWorkers();

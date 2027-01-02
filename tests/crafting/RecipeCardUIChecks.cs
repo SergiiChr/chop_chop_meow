@@ -10,7 +10,7 @@ public partial class Game {
     /// <summary>The recipe cards' contents fit both with and without the tools to make them.</summary>
     private async Task RunRecipeCardUIChecks() {
         await TestClean(CheckHandRecipeCardsFit);
-        foreach (var kind in StationRecipes.Select(pair => pair.Recipe.Station!.Value).Distinct())
+        foreach (var kind in RecipeBoardRecipes.Select(pair => pair.Recipe.Station!.Value).Distinct())
             await TestClean(() => CheckStationRecipeCardsFit(kind), name: $"{nameof(CheckStationRecipeCardsFit)}({kind})");
     }
 
@@ -33,7 +33,7 @@ public partial class Game {
         await ClickOn(station);
         await Until(() => Shows(station), $"the {kind} recipe page opening", 2);
         Require(Shows(station), $"Clicking the {kind} must open its recipe cards.");
-        var recipes = StationRecipes.Where(pair => pair.Recipe.Station == kind).ToArray();
+        var recipes = RecipeBoardRecipes.Where(pair => pair.Recipe.Station == kind).ToArray();
         var ids = recipes.Select(pair => pair.Id);
         await WaitForRecipeCardLayout(ids);
         RequireRecipeCardsFit(ids);

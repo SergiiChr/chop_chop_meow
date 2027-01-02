@@ -3,7 +3,7 @@ using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>The Workshop showcase assembles a mine cart without registering an order in normal play.</summary>
+/// <summary>The Workshop showcase follows a Steam engine order or demonstrates assembly with a mine cart.</summary>
 internal sealed partial class WorkshopReview(World world, WorldView view, Thing workshop, string scene) : Node {
     private const float StepSeconds = 6;
     internal static readonly WorkshopProject Cart = new("Mine cart", MineCartShape.Icon, [
@@ -26,6 +26,17 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
         world.S.Backpack.Add("steel_parts", 4);
         view.Zoom = Launch.Number("--zoom", 1.45f);
         view.CameraPitch = Launch.Number("--workshop-pitch", 35);
+        if (scene == "engine-outside") {
+            world.Add(ThingKind.SteamEngine, at, 1, rotation);
+            world.Player = at + Vector2.Left * 4;
+            view.CameraOn = at;
+            view.ReviewCameraLift = .62f;
+            view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
+            panel.Close();
+            if (Launch.Has("--hide-ui")) ui.Hide();
+            world.Tick(0);
+            return;
+        }
         if (scene == "site") { panel.Open(Page.Build); return; }
         var built = world.Construction.Build(ThingKind.Workshop, at, rotation)
             ?? throw new InvalidOperationException("The Workshop review clearing should fit the rotated building.");
@@ -39,8 +50,17 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
             stock = chest.Inventory;
         }
         world.Transfer(world.Backpack, stock, "steel_sheet", 2);
-        world.Transfer(world.Backpack, stock, "steel_parts", 4);
-        if (scene == "worker") {
+        world.Transfer(world.Backpack, stock, "steel_parts", scene == "steam-engine" ? 2 : 4);
+        if (scene == "steam-engine") {
+            world.S.Milestones.Add(Schematics.SteamTechnologyRead);
+            stock.Add(SteamEngines.Cylinder, 1);
+            stock.Add(SteamEngines.Flywheel, 1);
+            world.Player = world.SteamEngines.Stand(built);
+            world.SteamEngines.Toggle(built);
+            view.CameraTurn = Launch.Number("--camera-turn", -79 - Mathf.RadToDeg(rotation));
+            view.CameraPitch = Launch.Number("--workshop-pitch", 47);
+            view.AddChild(new WorkshopReview(world, view, built, scene));
+        } else if (scene == "worker") {
             var builder = new Worker { Id = world.S.NextId++, Name = "Morgan", Pos = world.Player, Tier = WorkerTier.Skilled };
             world.S.Workers.Add(builder);
             world.Player = built.ToWorld(new Vector2(2.5f, 1.9f));
@@ -53,6 +73,12 @@ internal sealed partial class WorkshopReview(World world, WorldView view, Thing 
     }
 
     public override void _Process(double delta) {
+        if (scene == "steam-engine") {
+            var offset = workshop.WorkshopWork is { } work ? Workshops.AssemblyOffset(work, SteamEngines.Project) : WorkshopSite.Checkout;
+            view.CameraOn = workshop.ToWorld(offset);
+            if (workshop.WorkshopWork == null) SetProcess(false);
+            return;
+        }
         if (!prepared) {
             if (view.PropOf(workshop.Id) is not WorkshopProp prop) return;
             Prepare(prop);

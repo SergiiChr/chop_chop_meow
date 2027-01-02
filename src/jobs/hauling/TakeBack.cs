@@ -25,7 +25,8 @@ internal sealed class TakeBack(World world) {
             return false;
         }
         w.Destination = place.Id; w.Status = world.Phrase("Putting back ", world.Data.Name(item), " → ", world.Data.Name(place.Kind));
-        if (!world.Walk(w, place.Pos, dt)) return true;
+        if (place.Kind == ThingKind.BeehiveCokeOven && item == BeehiveCokeOven.Coke
+            ? !world.CokeOven.Window.WalkToWindow(w, place, dt) : !world.WalkToCarrySlot(w, place, dt)) return true;
         w.Bag.TransferTo(box, item, Math.Min(w.Bag[item], room));
         w.Destination = 0;
         if (w.Bag.Count == 0) World.Emptied(w);
@@ -59,7 +60,7 @@ internal sealed class TakeBack(World world) {
     /// <summary>A building's output filter: the one set on storage, which also has to hold the item, or for a building with output slots what it outputs.</summary>
     private Inventory? Outbox(Thing t, string item) => t.Kind switch {
         _ when world.IsStation(t.Kind) => world.SelectedRecipe(t)?.Makes(item) == true ? t.Inventory : null,
-        ThingKind.Farm => item == Farms.OrganicWaste || world.Data.Farm.Yield.ContainsKey(item) ? t.Output : null,
+        ThingKind.Farm => item == Farms.OrganicWaste || world.Farms.Crop(t).Yield.ContainsKey(item) ? t.Output : null,
         ThingKind.Packer => t.Packs != "" && World.PackedGood(t.Output!.Object(item)) == t.Packs ? t.Output : null,
         ThingKind.Chest or ThingKind.Pile or ThingKind.Crate or ThingKind.Toolstation
             => t.Inventory.Object(item) is var unit && t.Inventory.AllowsWithdrawal(item, unit) && world.Holds(t, item, unit) && !World.Nests(t, item) ? t.Inventory : null,

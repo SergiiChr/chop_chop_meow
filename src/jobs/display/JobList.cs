@@ -56,7 +56,7 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
         ThingKind.Mine => "stone",
         ThingKind.SulfurQuarry => SulfurDeposit.Item,
         ThingKind.Packer => at.Packs == "" ? null : at.Packs,
-        ThingKind.Farm => world.Farms.Crop,
+        ThingKind.Farm => world.Farms.Crop(at).Item,
         _ => world.Data.Recipes.TryGetValue(at.Recipe, out var recipe) ? recipe.Output : null
     };
     public override void _Ready() {
@@ -145,8 +145,8 @@ public partial class JobList(UiKit kit, LiveUpdates live, Worker w) : VBoxContai
     /// <summary>Fills a row, or the copy of it that follows the mouse, with what the entry is: a job's place, what the place makes and the job's name, or a haul group.</summary>
     private void Summary(HBoxContainer row, Duty? duty, Thing? at, bool member, int hauls) {
         if (duty?.PipeIndex is int index) {
-            row.AddChild(Style.Icon(Icons.Of("steel_pipe"), 32));
-            var name = Style.Text(PipePanel.PipeName(index), 15, Style.Ink); name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(Style.Icon(Icons.Of(world.SteelPipes.SectionId(index)), 32));
+            var name = Style.Text(PipePanel.PipeName(world, index), 15, Style.Ink); name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(name);
             var repair = Style.Pill(World.Def(JobKind.Repair).Title, Style.Tag(Style.JobColors[0]), Style.Rim, 13);
             repair.SizeFlagsVertical = SizeFlags.ShrinkCenter;

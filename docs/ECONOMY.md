@@ -53,7 +53,11 @@ A crate's chain cost is:
 
 The estimate leaves out deliveries between stations, watering trips to farm plots and hauling to market.
 
-A farm plot's work comes from its data: a harvest takes 1 worker-day (`FarmDef.HarvestWorkdays`) and gives 4 wheat after 3 days of watered growth (`GrowDays`).
+A farm plot's work comes from its data: a harvest takes 1 worker-day (`FarmDef.HarvestWorkdays`) and gives 4 Wheat or 4 Cotton after 3 days of watered growth (`GrowDays`).
+Town sells Cotton seeds like Wheat seeds, four per crate at 1 coin per seed plus the crate.
+At the crafting bench 2 Cotton make 1 Cloth. The remaining 2 Cotton, that Cloth and 1 Nettle rope make 4 Pipe insulation.
+Each recipe takes 10 seconds before work speed modifiers. One insulation covers one existing pipe. A new section also costs 1 Steel pipe.
+
 The table shows the growth wait and the days one worker needs to make a crate from nothing, including a quarter of a harvest for a crate of bread.
 One wheat grinds into 1 flour, kneads into 3 dough and bakes into 12 bread, a crate.
 Meat comes from wolves the player kills at night, which no worker's day accounts for, so goods made from it are not costed.
@@ -84,6 +88,7 @@ Base hires cost 60 coins up front, Motivated hires cost 120 with a wage of 25 pe
 Wages are paid at dawn from the trading posts' wage slots first, where sale coins land, and then from the backpack.
 The slot has no limit, so every sale coin lands there.
 Workers on medical leave receive their full daily wage.
+Workers who spent time inside a mine while either unsafe setting was active receive twice their full wage for that day.
 
 ### Output
 
@@ -103,6 +108,20 @@ Each good is judged by a full crate of it, making and packing the crate included
 The `Economy:` lines in `build/test.log` list each job's output per worker-day and each product's coins per worker-day for a crew sized so no one waits.
 A starter crew of one worker per job (ore, coal, wood, stone furnace, reinforced furnace, anvil and bench) is held back
 by the reinforced furnace, and still earns several times its pay.
+
+Wood burns for 5 seconds, Charcoal for 10 and Coal for 15 at crafting stations.
+Craft loads whole pieces for each full batch. A 12-second stew loads three Wood, two Charcoal or one Coal.
+Leftover fire time can carry into the next batch. A stocked station also burns fuel while idle.
+
+The Beehive coke oven spends four Coal per load and finishes three Coke in 24 seconds. Coke has no Town price. The Metalworking book has a base price of 60 coins and costs 75 from Town.
+
+The Industrial coke furnace holds up to 18 Steel bars. A Steel beam uses six.
+One Coke heats a cold pot in 14 seconds and burns for 60 seconds in total. Melting a load takes 2 seconds at working temperature.
+The fire takes another Coke while there is steel in the pot or a defective casting to remelt. Without fuel, the pot cools in 14 seconds.
+Remelting recovers the steel in the defective casting. An overflow also spends one bar on Steel waste. Steel beams and Steel waste have no Town price.
+
+A Steam cylinder or Steam flywheel takes two Steel bars from the Industrial coke furnace’s pot. The furnace burns Coke as it heats and melts steel.
+A Steam engine takes one Steam cylinder, one Steam flywheel, two Steel parts and two Steel sheets. The Workshop uses 18 base seconds of fitting and 5.5 seconds of checkout.
 
 ## 3. Demand
 

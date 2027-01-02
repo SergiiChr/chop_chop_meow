@@ -89,7 +89,7 @@ public static class WolfChecks {
 
         var hunt = NightWorld(data);
         Give(hunt, "steel_axe", 1);
-        Give(hunt, "wood", 1);
+        Give(hunt, "wood", 2);
         var prey = new Wolf { Pos = hunt.Player + new Vector2(1.5f, 0), Health = 1 };
         PlaceWolf(hunt, prey);
         ActorAction swung = ActorAction.Idle;
@@ -121,7 +121,7 @@ public static class WolfChecks {
         hunt.Collect(furnace);
         Require(hunt.Backpack["burnt_steak"] == 2, "the stone furnace should cook two steaks");
         Require(hunt.Backpack["raw_meat"] == 2, "the stone furnace should use two raw meat");
-        Require(hunt.Backpack["wood"] == 0, "the stone furnace should use one fuel for two raw meat");
+        Require(hunt.Backpack["wood"] == 0, "the stone furnace should load two logs to cook two raw meat");
         SetNeeds(hunt, hunger: 40);
         hunt.Consume("burnt_steak");
         Require(hunt.Backpack["burnt_steak"] == 1 && hunt.Hunger == 80, "cooked meat should be edible and filling");

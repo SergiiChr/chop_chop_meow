@@ -28,7 +28,7 @@ public sealed class Deaths(World world) {
         bool throughIce = S.Actor.IceFall.HasValue;
         S.Actor.IceFall = null;
         bool blown = cause == DeathCause.Blast;
-        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer or DeathCause.FallingTree;
+        bool combat = cause is DeathCause.FriendlyFire or DeathCause.BoarCharge or DeathCause.Deer or DeathCause.Burn or DeathCause.FallingTree;
         bool overheated = cause == DeathCause.Temperature && S.Actor.TemperatureCollapse == TemperatureCollapseCause.Heat;
         bool prone = S.Actor.Prone || S.Actor.FatalWolfBlow?.Prone == true
             || S.Actor.Shove is { Knockdown: true, Age: >= Shove.Land and < Shove.GetUp };
@@ -92,8 +92,14 @@ public sealed class Deaths(World world) {
         }
         if (overheated) { world.Say("You died from overheating."); return; }
         string location = throughIce ? "on safe ground" : aboard ? "where you boarded the boat" : "where you fell";
-        string causeText = throughIce ? "You fell through the ice and drowned." : cause == DeathCause.Drowning ? "The boat overturned and you drowned."
-            : cause == DeathCause.FallingTree ? wound == Wound.Crushed ? "A falling tree crushed you." : "A falling tree struck you down." : "You collapsed.";
+        string causeText = cause switch {
+            _ when throughIce => "You fell through the ice and drowned.",
+            DeathCause.Drowning => "The boat overturned and you drowned.",
+            DeathCause.Burn => "You died from burns.",
+            DeathCause.FallingTree when wound == Wound.Crushed => "A falling tree crushed you.",
+            DeathCause.FallingTree => "A falling tree struck you down.",
+            _ => "You collapsed."
+        };
         world.Say(wolfKill ? ate : $"{causeText} Your belongings are in a recovery box {location}. Respawning in {world.Data.RespawnSeconds:0} seconds.");
     }
 

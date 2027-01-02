@@ -23,7 +23,7 @@ public class Prop {
     public bool? Tint;
     public bool Seen;
     /// <summary>What the model was last drawn from: where its thing stood, what of it shows, and whether it was in sight.</summary>
-    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, int MineExcavated, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
+    public (Vector2 Pos, int Remaining, float Progress, MineStage Mine, float MineOpenLength, int MineTimberSupports, int MineSteelSupports, int MineIncidentDays, PierStage Pier, int Crop, bool Compost, bool Night, bool Live) Look;
     /// <summary>Whether the model is drawn, kept here so it is set in Godot only when it changes.</summary>
     public bool Shown = true;
     /// <summary>Seconds since a rock or ore deposit mined of its last piece broke apart, or below zero while it has some left.</summary>
@@ -243,6 +243,7 @@ public sealed class FarmProp(int variant) : Prop {
             Rows.Mesh = look == Farms.UprootedLook ? FarmShape.ChurnedSoil : FarmShape.Soil;
         cropLook = look;
         Rows.Visible = look > 0;
+        Crop.MaterialOverride = FarmShape.FieldMaterial(look);
         Crop.Mesh = look > 1 ? FarmShape.Field(look, variant) : null;
     }
 
@@ -298,7 +299,7 @@ public static class WorldModels {
         foreach (var kind in Kinds.All) {
             if (kind == ThingKind.Mine) continue;
             // Natural things and farm plots look different by id; buildings, crates and backpacks look the same.
-            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage ? 1
+            int looks = ShotgunParts.Is(kind) || kind is ThingKind.Acorn or ThingKind.Firebug or ThingKind.FloatingPage or ThingKind.FallenPage or ThingKind.SteamEngine ? 1
                 : kind == ThingKind.Tree ? TreeLooks : kind == ThingKind.FallenTrunk ? 2 : new Thing { Kind = kind }.IsResource || kind == ThingKind.Farm ? NatureShape.Variants : 1;
             for (int id = 0; id < looks; id++) {
                 var prop = Build(new Thing { Id = id, Kind = kind, Remaining = kind == ThingKind.FallenTrunk && id == 1 ? World.TreeWood : 0 });
@@ -308,10 +309,20 @@ public static class WorldModels {
                 if (prop is HutProp hut) hut.RoofBarrel.Visible = true;
                 if (prop is LanternProp lantern) lantern.Model.Sync(Lanterns.Capacity, 0);
                 if (prop is ForgeProp forge) forge.Blowing.Warm();
+                if (prop is IndustrialCokeFurnaceProp casting) {
+                    casting.PanBars.Show(); casting.PanCoke.Show(); casting.Defective.Show(); casting.Glow.Show();
+                    casting.FilledMold.Show(); casting.Pool.Show(); casting.TapFlow.Show(); casting.WasteOnGround.Show();
+                    casting.Flow.Steel.Show();
+                    Add(casting.Body, SteamMold.Cylinder, IndustrialCokeFurnaceShape.Steel, Vector3.Zero);
+                    Add(casting.Body, SteamMold.Flywheel, IndustrialCokeFurnaceShape.Steel, Vector3.Zero);
+                    Add(casting.Body, SteamMold.Tray, casting.CastingSteel, Vector3.Zero);
+                    foreach (var bar in casting.PotIngots) bar.Show();
+                }
+                if (prop is BeehiveCokeOvenProp oven) { oven.Glow.Show(); oven.Pan.Root.Show(); }
                 if (prop is FarmProp farm) {
                     farm.ShowCrop(id == 0 ? 0 : 1, Farms.WaterCapacity);
                     var fieldLooks = new Node3D();
-                    for (int look = 2; look <= Farms.UprootedLook; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.Foliage, Vector3.Zero);
+                    for (int look = 2; look <= Farms.RipeCotton; look++) Add(fieldLooks, FarmShape.Field(look, id), FarmShape.FieldMaterial(look), Vector3.Zero);
                     if (id == 0) {
                         Add(fieldLooks, FarmShape.ChurnedSoil, FarmShape.Earth, Vector3.Zero);
                         Add(fieldLooks, FarmShape.Hoofprints, FarmShape.Foliage, Vector3.Zero);
@@ -334,7 +345,11 @@ public static class WorldModels {
             Stage(Tree(new Thing { Kind = ThingKind.Tree, Id = id }, mangrove: true).Root);
             Stage(Stump(id, 0, mangrove: true).Root);
         }
-        foreach (var ore in Cliff.Ores) Stage(Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot }).Root);
+        foreach (var ore in Cliff.Ores) {
+            var mine = (MineProp)Build(new Thing { Kind = ThingKind.Mine, Pos = Cliff.Of(ore).MineSpot });
+            mine.Passage.Warm();
+            Stage(mine.Root);
+        }
         Stage(new WolfModel().Root);
         Stage(RatBurrowModel.Build());
         Stage(new RatModel().Root);
@@ -450,6 +465,8 @@ public static class WorldModels {
         ThingKind.CaveAshes => [new Hit(.7f, 0, .5f)],
         ThingKind.Water => new[] { new Hit(1.2f, 0, .5f) },
         ThingKind.Furnace => new[] { new Hit(.72f, 0, 1.15f) },
+        ThingKind.IndustrialCokeFurnace => [new Hit(1.4f, 0, 1.57f), new Hit(.92f, 1.57f, IndustrialCokeFurnaceShape.Height)],
+        ThingKind.BeehiveCokeOven => [new Hit(1.75f, 0, .72f), new Hit(1.33f, .72f, 1.23f), new Hit(.86f, 1.23f, BeehiveCokeOven.HatchHeight)],
         ThingKind.Reinforced => new[] { new Hit(.95f, 0, 1.45f) },
         ThingKind.Hut => new[] { new Hit(1.6f, 0, 3.4f) },
         ThingKind.Barrel => new[] { new Hit(.34f, 0, VesselShape.BarrelHeight) },
@@ -459,6 +476,7 @@ public static class WorldModels {
         ThingKind.Bench => new[] { new Hit(.6f, 0, .95f) },
         ThingKind.WeaponStation => [new Hit(.6f, 0, 1.25f)],
         ThingKind.SpentCasing => [new Hit(.3f, 0, .2f)],
+        ThingKind.SteamEngine => [new Hit(.68f, 0, 1.34f)],
         ThingKind.LooseSteelPipe => [new Hit(.45f, 0, .2f)],
         ThingKind.LoosePlanks => [new Hit(.68f, 0, .26f)],
         _ when ShotgunParts.Is(t.Kind) => [new Hit(.28f, 0, .23f)],
@@ -470,7 +488,7 @@ public static class WorldModels {
         ThingKind.Pile => new[] { new Hit(1.5f, 0, .5f) },
         ThingKind.Farm => new[] { new Hit(Farms.HalfSize, 0, .5f) },
         ThingKind.Pump => [new Hit(.52f, 0, 1.15f)],
-        ThingKind.SteelPiping or ThingKind.GravelPath or ThingKind.Tent => Array.Empty<Hit>(),
+        ThingKind.SteelPiping or ThingKind.InsulatedPipe or ThingKind.GravelPath or ThingKind.Tent or ThingKind.TimberSupport or ThingKind.SteelSupport => Array.Empty<Hit>(),
         ThingKind.LeafSpot => [LeafSpotHit(t.TreeStage)],
         ThingKind.Grave => new[] { new Hit(.65f, 0, 1.5f) },
         ThingKind.Anvil => new[] { new Hit(.45f, 0, .85f) },
@@ -530,8 +548,11 @@ public static class WorldModels {
             // The lake is the drinking spot; this thing only provides the hit area.
             case ThingKind.Water: prop = new Prop(); break;
             case ThingKind.Furnace: prop = BlockFurnace(); break;
+            case ThingKind.IndustrialCokeFurnace: prop = new IndustrialCokeFurnaceProp(); break;
+            case ThingKind.BeehiveCokeOven: prop = new BeehiveCokeOvenProp(); break;
             case ThingKind.Reinforced: prop = DrumForge(); break;
             case ThingKind.Pump: prop = new WaterPumpProp(); break;
+            case ThingKind.InsulatedPipe: prop = new Prop(); SteelPipeShape.Build(prop.Body, insulated: true); break;
             case ThingKind.SteelPiping: prop = new Prop(); SteelPipeShape.Build(prop.Body); break;
             case ThingKind.Hut: prop = CabinModel.Build(); break;
             case ThingKind.Barrel: prop = new BarrelProp(); break;
@@ -544,6 +565,7 @@ public static class WorldModels {
             case ThingKind.SawingStation: prop = new SawingStationProp(); break;
             case ThingKind.WeaponStation: prop = new WeaponStationProp(); break;
             case ThingKind.SpentCasing: { var casings = new CasingsProp(t.Id); casings.Show(Math.Max(1, t.Remaining)); prop = casings; break; }
+            case ThingKind.SteamEngine: prop = new Prop(); _ = new SteamEngineShape(prop.Body); break;
             case var kind when ShotgunParts.Is(kind):
                 prop = new LooseProp();
                 var part = PileShape.HeapOf(World.ResourceItem(kind), "");
@@ -563,6 +585,8 @@ public static class WorldModels {
             case ThingKind.Workshop: prop = new WorkshopProp(); break;
             case ThingKind.Boat: prop = new BoatProp(); break;
             case ThingKind.Mine: prop = MineModel.Build(); break;
+            case ThingKind.SteelSupport: prop = new Prop(); _ = new SteelSupportFrame(prop.Body); break;
+            case ThingKind.TimberSupport: prop = new Prop(); MinePassageView.BuildTimberFrame(prop.Body); break;
             case ThingKind.GravelPath: prop = new Prop(); Add(prop.Body, GravelPathShape.Tile, Scanned(Scan.Gravel, 1), Vector3.Zero); break;
             default: throw new ArgumentOutOfRangeException(nameof(t), t.Kind, "No model for this kind.");
         }
@@ -573,7 +597,7 @@ public static class WorldModels {
         prop.Plumbing = InstalledPlumbingShape.Build(t.Kind, body);
         prop.Plumbing?.Show(t.ShowsPlumbing);
         int turnId = mangrove && t.Kind == ThingKind.Stump && t.OfTree != 0 ? t.OfTree : t.Id;
-        if (t.Kind is not (ThingKind.Water or ThingKind.SulfurDeposit) && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind is not (ThingKind.FallenTrunk or ThingKind.Log or ThingKind.LoosePlanks) ? Turn(turnId) : 0, 0);
+        if (t.Kind is not (ThingKind.Water or ThingKind.SulfurDeposit) && prop is not TunnelMarkerProp) body.RotationDegrees = new Vector3(0, CaveBlockage.Is(t) ? Mathf.RadToDeg(Mathf.Atan2(ValleyCaves.FarSideBack.X, ValleyCaves.FarSideBack.Y)) : t.Kind == ThingKind.Tree || t.IsResource && t.Kind is not (ThingKind.FallenTrunk or ThingKind.Log or ThingKind.LoosePlanks or ThingKind.SteamEngine) ? Turn(turnId) : 0, 0);
         if (t.Kind == ThingKind.Mine) body.Rotation = MineModel.Yaw(Cliff.Nearest(t.Pos).Face);
         if (prop is DugProp dug) { dug.Yaw = body.RotationDegrees.Y; dug.Middle = Bounds(body).GetCenter(); }
         if (prop is LooseProp loose) (loose.Rest, loose.Middle) = (body.Basis, body.Basis * Bounds(body).GetCenter() with { Y = 0 });
@@ -637,18 +661,28 @@ public static class WorldModels {
             case "log": return Build(new Thing { Kind = ThingKind.Log }).Root;
             case "leaves": return Build(new Thing { Kind = ThingKind.LeafSpot }).Root;
             case PageShape.Icon: return PageShape.Build().Root;
+            case SteamEngines.Cylinder: return SteamEngineShape.BuildCylinder();
+            case SteamEngines.Flywheel: return SteamEngineShape.BuildFlywheel();
+            case SteamEngines.Item:
+                var engine = new SteamEngineShape().Root;
+                engine.Rotation = Vector3.Up * Mathf.Pi;
+                return engine;
+            case Schematics.MetalworkingBook: return MetalworkingBookShape.Icon();
             case "crate": return Build(new Thing { Kind = ThingKind.Crate }).Root;
             case "boat": return Build(new Thing { Kind = ThingKind.Boat }).Root;
             case MineCartShape.Icon: return new MineCartShape().Root;
             // Loose iron left the world, but its lump still makes the iron ore icon.
             case "iron_ore": { var lump = new Node3D(); LooseOre(lump, "loose_iron", 0, "a35a2e", "8b4f2b"); return lump; }
+            case IndustrialCokeFurnace.Beam: return Build(new Thing { Kind = ThingKind.SteelBeam }).Root;
+            case IndustrialCokeFurnace.Waste: return IndustrialCokeFurnaceProp.WasteIcon();
+            case BeehiveCokeOven.Coke: { var coke = new Node3D(); Add(coke, BeehiveCokeOvenShape.CokePieces, BeehiveCokeOvenShape.Coke, Vector3.Zero); return coke; }
             case "charcoal": { var heap = new Node3D(); Add(heap, CharcoalShape.Heap, CharcoalShape.Material, Vector3.Zero); return heap; }
             case "coal" or "tin_ore": return Build(new Thing { Kind = id == "coal" ? ThingKind.LooseCoal : ThingKind.Tin }).Root;
             case "mountain_stairs": return MountainStairProp.Icon();
             case "tunnel": return TunnelMarkerProp.Icon();
             case "mine": {
                     var prop = MineModel.Build();
-                    prop.Outline.Visible = prop.Supplies.Visible = prop.Fire.Visible = false;
+                    prop.Outline.Visible = prop.Supplies.Visible = prop.SupplyTimber.Visible = prop.Fire.Visible = false;
                     return prop.Root;
                 }
         }

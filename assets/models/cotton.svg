@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="blade" x2="18%" y2="100%">
+      <stop stop-color="#c2cb61"/>
+      <stop offset=".43" stop-color="#80a843"/>
+      <stop offset=".79" stop-color="#508243"/>
+      <stop offset="1" stop-color="#365e37"/>
+    </linearGradient>
+    <radialGradient id="lint" cx="49%" cy="35%" r="62%">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".57" stop-color="#fffbee"/>
+      <stop offset=".82" stop-color="#efe2c9"/>
+      <stop offset="1" stop-color="#b49577"/>
+    </radialGradient>
+    <linearGradient id="husk" x2="7%" y2="100%">
+      <stop stop-color="#e6a95b"/>
+      <stop offset=".46" stop-color="#aa6132"/>
+      <stop offset="1" stop-color="#582b1c"/>
+    </linearGradient>
+    <g id="leaf">
+      <path fill="url(#blade)" d="M128 211 Q106 228 87 219 L89 213 Q49 210 33 183 L15 168 Q36 171 59 148 L50 149 L58 141 Q28 123 21 94 L4 65 Q41 81 65 76 L61 71 Q85 72 95 97 Q98 80 87 64 L98 68 Q98 48 112 34 L124 4 Q152 37 155 62 L163 55 Q158 84 166 98 Q184 73 205 77 L198 81 L248 61 Q239 79 237 96 Q232 118 207 133 L217 134 L197 147 Q216 163 243 167 Q226 182 218 193 L217 187 Q192 217 162 211 L170 219 Q148 221 128 211Z"/>
+      <path fill="#305b34" opacity=".36" d="M129 202 Q131 112 124 4 Q154 51 146 106 L166 98 L138 160 L219 89 Q175 146 144 167 L191 152 L156 184 L225 175 Q174 211 129 202Z"/>
+      <path fill="#d7d475" opacity=".65" d="M127 251 Q126 220 124 196 L118 188 Q76 163 30 173 Q76 157 117 182 L24 81 L123 179 L125 132 L104 105 L125 125 L124 36 L131 148 L156 112 L131 156 L132 179 L225 83 L138 184 Q166 167 222 172 Q173 171 132 194 L132 251Z"/>
+      <path fill="none" stroke="#d9d97c" stroke-linecap="round" opacity=".52" stroke-width="2.2" d="M126 103L144 76 M124 87L110 66 M100 159L60 144 M84 139L77 108 M68 124L43 111 M161 152L171 108 M173 143L209 127 M195 119L196 98 M93 172L77 191 M160 178L180 193"/>
+      <path fill="#e3df7b" opacity=".42" d="M17 75 Q48 85 69 80 L81 90 L61 85Z M116 39 L124 13 L131 39 L125 24Z M33 175 L61 166 L48 176Z M193 98 L237 70 L222 88Z"/>
+    </g>
+    <g id="tuft">
+      <path fill="url(#lint)" d="M2 67 Q-42 65 -49 45 Q-66 40 -68 17 Q-78 -8 -62 -26 Q-57 -53 -30 -53 Q-17 -73 8 -65 Q35 -71 40 -55 Q64 -53 66 -32 Q79 -17 70 6 Q77 35 50 45 Q37 64 20 58Z"/>
+      <path fill="#fffef5" d="M-55 -27 Q-50 -50 -29 -48 Q-18 -67 7 -59 Q35 -65 42 -43 Q20 -50 19 -39 Q-6 -56 -17 -40 Q-39 -46 -55 -27Z"/>
+      <path fill="#d7c1a0" opacity=".36" d="M-67 9 Q-51 31 -28 21 Q-37 27 -47 28 Q-15 55 10 34 Q-4 50 -18 49 Q9 65 32 38 Q33 43 28 48 Q58 42 70 6 Q61 46 48 44 Q25 70 6 61 Q-27 65 -43 49 Q-68 37 -67 9Z"/>
+      <path fill="none" stroke="#c4ac8a" stroke-width="2.7" opacity=".6" stroke-linecap="round" d="M-47 1 Q-38 30 -19 35 M22 -49 Q42 -46 46 -27 M50 -12 Q58 17 40 25 M-33 -32 Q-24 -47 -6 -43 M-43 -10 Q-42 0 -39 6 M18 39 Q28 37 34 32"/>
+    </g>
+  </defs>
+  <use xlink:href="#leaf"/>
+  <g transform="translate(256)">
+    <path fill="none" stroke="#956238" stroke-width="6" d="M123 254Q129 168 119 74 M126 208L58 156 M124 179L192 118"/>
+    <use xlink:href="#leaf" transform="translate(50 -3) scale(.57)"/>
+    <use xlink:href="#leaf" transform="translate(117 197) rotate(-51) scale(.5) translate(-128 -250)"/>
+    <use xlink:href="#leaf" transform="translate(121 181) rotate(51) scale(.54) translate(-128 -250)"/>
+    <use xlink:href="#leaf" transform="translate(127 223) rotate(108) scale(.29) translate(-128 -250)"/>
+  </g>
+  <g transform="translate(0 256)">
+    <path fill="#b99a75" d="M28 179 Q2 157 18 112 Q9 83 33 64 Q39 29 76 31 Q101 4 128 17 Q161 5 178 29 Q208 32 213 56 Q248 76 237 110 Q260 142 227 172 Q224 197 203 204 Q176 234 141 225 L118 246 Q92 221 70 223 Q32 214 28 179Z"/>
+    <use xlink:href="#tuft" transform="translate(127 121) scale(1.5 1.55)"/>
+    <use xlink:href="#tuft" transform="translate(59 125) rotate(-24) scale(.59)"/>
+    <use xlink:href="#tuft" transform="translate(172 80) rotate(18) scale(.72)"/>
+    <use xlink:href="#tuft" transform="translate(123 162) rotate(-13) scale(.84 .69)"/>
+    <g fill="none" stroke-linecap="round" stroke="#fffdeb">
+      <path stroke-width="5" d="M29 78 Q39 64 44 67 M69 38 Q83 33 89 43 M100 32 Q117 20 136 29 M186 46 Q204 46 207 65 M222 79 Q235 98 226 112"/>
+      <path stroke-width="2" d="M57 112 Q49 84 79 72 M133 56 Q150 51 170 64 M92 96 Q108 79 125 81 M169 146 Q178 128 189 124"/>
+    </g>
+  </g>
+  <g transform="translate(256 256)">
+    <path fill="url(#husk)" d="M126 250 Q108 210 43 186 L60 180 Q24 134 22 86 L63 100 Q107 70 122 7 Q135 56 198 99 L231 83 Q224 151 176 189 L203 180 Q140 217 126 250Z"/>
+    <path fill="#723a25" d="M126 250 Q114 179 120 131 L114 131 Q126 82 122 7 Q143 99 132 153 L149 140 Q128 170 126 250Z"/>
+    <path fill="#e6ad66" d="M125 215 Q98 156 48 120 Q111 149 125 215 M140 179 Q162 120 199 111Z"/>
+  </g>
+</svg>

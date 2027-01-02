@@ -34,6 +34,10 @@ public partial class Sounds : Node {
         ["bench_work"] = -3.5f,
         ["rail_clink"] = -13,
         ["anvil_work"] = -2,
+        [IndustrialCokeFurnace.IngotClink] = -8,
+        [IndustrialCokeFurnace.PourSound] = -6,
+        [IndustrialCokeFurnace.OverflowSound] = -4,
+        [IndustrialCokeFurnace.SplashSound] = -2,
         ["flint_strike"] = -2,
         ["mine_ore"] = -8,
         ["dig_earth"] = -8,
@@ -85,6 +89,8 @@ public partial class Sounds : Node {
         ["bucket_hit"] = -6,
         ["explosion"] = 0,
         ["rock_blast"] = 0,
+        [MineCaveIns.Cue] = 0,
+        [BeehiveCokeOven.FallSound] = -2,
         [GoalPopup.NewSound] = -3,
         [GoalPopup.CompletedSound] = -10.5f,
     };
@@ -214,7 +220,7 @@ public partial class Sounds : Node {
     public static string ForItem(string item) => item switch {
         Inventory.Coins => "move_coins_inventory",
         "raw_meat" or "burnt_steak" or "meat_stew" => "meat_inventory",
-        "wood" or "stone" or "stone_brick" or "gravel" or "iron_ore" or "coal" or "charcoal" or "tin_ore" or "leaves" or "planks" or "wood_parts" or "wood_hammer" or "stone_chisel" or "torch" => "wood_rocks_inventory",
+        "wood" or "stone" or "stone_brick" or "gravel" or "iron_ore" or "coal" or "charcoal" or BeehiveCokeOven.Coke or "tin_ore" or "leaves" or "planks" or "wood_parts" or "wood_hammer" or "stone_chisel" or "torch" => "wood_rocks_inventory",
         _ when World.IsCrate(item) => "wood_rocks_inventory",
         _ when item.StartsWith("iron_") || item.StartsWith("steel_") || item.StartsWith("tin_") || item.StartsWith("canned_") || item == "rake" => "pickup_gold",
         _ => "moving_leather_in_inventory"
@@ -229,8 +235,8 @@ public partial class Sounds : Node {
     /// </summary>
     private float ReachOf(string name) => IsHowl(name) ? World.Data.HowlRadius : name switch {
         "wolf_growl_distance" => 2 * World.Data.WolfSightRange,
-        // A blast is heard across the valley.
-        "explosion" or "rock_blast" => World.Data.HowlRadius,
+        // A blast or a mine cave-in is heard across the valley.
+        "explosion" or "rock_blast" or MineCaveIns.Cue => World.Data.HowlRadius,
         // So is a shot.
         "shotgun_shot" => World.Data.HowlRadius,
         _ => Reach
@@ -238,7 +244,7 @@ public partial class Sounds : Node {
     // A howl keeps its pitch, so it lasts exactly as long as the wolf holds its howl, and the mortar's, so its tap lands as the pestle comes down.
     // The goal popups' chimes keep theirs, since they are short tunes.
     // Anvil strikes play at their recorded pitch.
-    private static bool KeepsPitch(string name) => IsHowl(name) || name is "anvil_work" or "grind_mortar" or GoalPopup.NewSound or GoalPopup.CompletedSound;
+    private static bool KeepsPitch(string name) => IsHowl(name) || name is "anvil_work" or "grind_mortar" or MineCaveIns.Cue or GoalPopup.NewSound or GoalPopup.CompletedSound;
     /// <summary>The volume scale of the last sound started, from one at full volume.</summary>
     public float LastFade { get; private set; }
     /// <summary>Whether the last sound started plays from a place in the world, panning with it.</summary>

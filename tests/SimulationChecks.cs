@@ -5,6 +5,7 @@ using static Checks;
 /// <summary>Deterministic checks for the playable simulation, independent of the rendered scene.</summary>
 public static class SimulationChecks {
     public static void Run(GameData data) {
+        SteamEngineChecks.Run(data);
         WolfDeerChecks.Run(data);
         VolcanoCraterChecks.Run(data);
         SulfurQuarryChecks.Run(data);
@@ -102,6 +103,8 @@ public static class SimulationChecks {
         HiringChecks.Run(data);
         MedicalLeaveChecks.Run(data);
         WorkerSafetyChecks.Run(data);
+        CokeOvenChecks.Run(data);
+        IndustrialCokeFurnaceChecks.Run(data);
         WageChecks.Run(data);
         DeathChecks.Run(data);
         MapChecks.Run(data);
@@ -141,6 +144,8 @@ public static class SimulationChecks {
         PileChecks.Run(data);
         DebugChestChecks.Run(data);
         FarmChecks.Run(data);
+        CottonChecks.Run(data);
+        InsulatedPipeChecks.Run(data);
         TradeChecks.Run(data);
         GoalChecks.Run(data);
         TorchChecks.Run(data);

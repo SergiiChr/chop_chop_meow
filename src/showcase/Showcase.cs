@@ -37,32 +37,181 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
     }
 
     /// <summary>Review a mine with a real crew excavating and carrying stone to accepting storage.</summary>
-    private void MineReview(Thing sign) {
+    private void MineReview() {
+        bool caveIn = Launch.Has("--mine-cave-in");
+        string? scene = Launch.Value("--mine-cave-in");
+        string? steel = Launch.Value("--mine-steel-support");
         var stage = int.TryParse(Launch.Value("--mine-stage"), out int n) && Enum.IsDefined((MineStage)n) ? (MineStage)n : MineStage.Open;
         var cliff = Cliff.Of(Kinds.Parse(Launch.Value("--mine-ore")) ?? ThingKind.Iron);
         world.Player = cliff.MineSpot + cliff.Face * 3;
         var mine = world.Construction.Build(ThingKind.Mine, cliff.MineSpot)!;
         mine.MineStage = stage;
         if (stage == MineStage.Supplied) mine.Progress = world.Mines.StageSeconds / 2;
+        int supply = steel != null ? 3 : caveIn ? 2 : (int)Math.Clamp(Launch.Number("--mine-supply", 0), 0, MineSupports.LastSupport / MineSupports.Interval);
+        if (stage == MineStage.Open && supply > 0) {
+            world.S.Backpack.Add(MineSupports.Timber, supply);
+            world.Mines.Supply(mine, MineSupports.Timber, supply);
+        }
         world.SetFilter(world.Add(ThingKind.Chest, mine.Pos + cliff.Face * 3 + cliff.Along * 2), Inventory.Everything, false, true);
+        if (caveIn) {
+            // Seed only this review. Its first two unsupported sections both collapse if the player opens them.
+            world.Mines.CaveIns.Rolls = new Random(1);
+            var rack = world.Add(ThingKind.Toolstation, mine.Pos + cliff.Face * 4 - cliff.Along * 2);
+            world.SetFilter(rack, Inventory.Everything, false, true);
+            rack.Inventory.Add("steel_shovel", 3);
+            world.S.Backpack.Add(MineSupports.Timber, 3);
+            world.S.Backpack.Add("steel_shovel", 1);
+        }
+        var entrance = new MinePassage(mine);
+        if (Launch.Has("--mine-trade")) {
+            world.Add(ThingKind.Signpost, entrance.At(-7.7f, -1.2f));
+            world.S.Backpack.Add(Inventory.Coins, 500);
+        }
         foreach (var w in world.Workers) world.Assign(w, null);
         if (!Launch.Has("--idle")) foreach (var w in world.Workers.Take(3)) {
             w.Passage = Passage.None;
             w.Ferry = 0;
-            w.Pos = world.Player + cliff.Along * (w.Id % 3 - 1);
-            if (stage == MineStage.Open) w.Tool = "steel_pick";
-            world.Assign(w, mine);
+            w.Pos = stage == MineStage.Open ? entrance.At(.6f, (w.Id % 3 - 1) * .38f) : entrance.Door;
+            if (stage == MineStage.Open) {
+                w.Tool = "steel_pick";
+                world.SetDuty(w, mine, JobKind.Mine, true);
+            } else world.Assign(w, mine);
         }
-        world.S.Time = world.Data.DaySeconds * (Launch.Has("--night") ? .55f : .2f);
-        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", 20), 0, 75));
-        for (int i = 0; i < steps; i++) world.Tick(.25f);
-        if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
+        world.S.Time = world.Data.DaySeconds * (steel != null ? .06f : caveIn ? .12f : Launch.Has("--night") ? .55f : .2f);
+        int steps = (int)(4 * Math.Clamp(Launch.Number("--mine-seconds", steel != null ? 340 : caveIn ? 180 : 20), 0, steel != null ? 340 : 180));
+        float stop = steel != null ? MineSupports.TimberLimit : caveIn ? 15 : float.PositiveInfinity;
+        for (int i = 0; i < steps && MinePassage.Length(mine) < stop; i++) world.Tick(.25f, steel != null);
+        if (scene is "waiting" or "resupply" or "repeat") {
+            // Hire the relief crew before the fall so they have different names from the miners killed inside.
+            var post = world.ThingsOf(ThingKind.Signpost).First();
+            world.S.Backpack.Add(Inventory.Coins, 3 * world.Data.HireOffers[WorkerTier.Base].Upfront);
+            world.Player = post.Pos + Vector2.One;
+            var relief = new[] { world.Hire(post)!, world.Hire(post)!, world.Hire(post)! };
+            world.Player = entrance.Door;
+            world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+            for (int i = 0; i < 80 && mine.MineLastIncidentDay == 0; i++) world.Tick(.25f);
+            foreach (var worker in relief) {
+                worker.Passage = Passage.None;
+                worker.Ferry = 0;
+                worker.Pos = entrance.Door;
+                world.SetDuty(worker, mine, JobKind.Mine, true);
+            }
+            for (int i = 0; i < 320 && world.Mines.SupportBlock(mine) != MineSupports.NeedsTimber; i++) world.Tick(.25f);
+        }
         var passage = new MinePassage(mine);
         world.Player = Launch.Has("--mine-exterior") ? passage.At(-5.3f) : passage.At(passage.OpenLength - 2.2f);
+        if (Launch.Has("--panel")) panel.Select(mine); else panel.Close();
+        if (scene is "impact" or "repeat") view.GetTree().CreateTimer(.8).Timeout += () => world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+        if (scene == "resupply") view.GetTree().CreateTimer(.8).Timeout += () => world.Mines.Supply(mine, MineSupports.Timber, 3);
+        if (steel != null) MineSteelReview(mine, steel);
         view.Zoom = Launch.Number("--zoom", 1.25f);
         view.CameraTurn = Launch.Number("--camera-turn", view.CameraTurn);
         if (Launch.Value("--camera-pitch") != null) view.CameraPitch = Launch.Number("--camera-pitch", 30);
     }
+    private void MineSteelReview(Thing mine, string stage) {
+        if (MinePassage.Length(mine) != MineSupports.TimberLimit)
+            throw new InvalidOperationException($"The steel support review stopped at {MinePassage.Length(mine):0.##} m. {world.Mines.SupportBlock(mine)} {string.Join(" / ", world.Workers.Select(worker => worker.Status))}");
+        var passage = new MinePassage(mine);
+        var crew = world.Workers.Take(2).ToArray();
+        var apron = passage.At(-4.5f);
+        world.S.Things.RemoveAll(ThingKind.Tree, tree => tree.Pos.DistanceSquaredTo(apron) < 25);
+        world.S.Health = world.S.Hunger = world.S.Thirst = 100;
+        world.S.Time = world.Data.DaySeconds * .11f;
+        crew[0].Pos = passage.At(-5.3f, -.4f);
+        crew[1].Pos = passage.At(-5.3f, .4f);
+        if (stage is "supply-placement" or "legacy-supply") {
+            MineSupplyReview(mine, passage, crew, stage);
+            return;
+        }
+        var beam = world.Add(ThingKind.SteelBeam, passage.At(-6.35f), 1, passage.Inward.Angle());
+        world.Player = passage.At(-5.5f, -2.4f);
+        if (stage == "delivery") {
+            world.Add(ThingKind.Signpost, passage.At(-7.8f, -3.5f));
+            foreach (var w in world.Workers) world.SetDuty(w, mine, JobKind.Mine, false);
+            view.CameraOn = passage.At(-4.5f);
+            panel.Select(beam);
+            view.GetTree().CreateTimer(1.3).Timeout += () => world.HeavyCarry.Start(beam, default, false, mine);
+            return;
+        }
+        if (stage == "recipe-map") {
+            panel.Map.OpenAt(ThingKind.SteelSupport.Id());
+            return;
+        }
+        if (stage is "goal" or "metalworking" or "schematics") {
+            var post = world.Add(ThingKind.Signpost, passage.At(-7.8f, -3.5f));
+            world.Player = post.Pos + passage.Inward;
+            if (stage == "schematics") panel.ShowSchematics(Schematics.MetalworkingBook);
+            else {
+                var wanted = stage == "goal" ? GoalId.SteelSupports : GoalId.Metalworking;
+                foreach (var goal in Goals.Entries) if (goal.Id == wanted) menu.OpenGoal(goal);
+            }
+            return;
+        }
+        bool manual = stage is "manual" or "manual-fitting";
+        if (stage == "supply" || manual) foreach (var w in world.Workers) world.SetDuty(w, mine, JobKind.Mine, false);
+        if (!world.HeavyCarry.Start(beam, default, false, mine))
+            throw new InvalidOperationException("The review crew could not start its delivery.");
+        for (int i = 0; i < 360; i++) {
+            world.Tick(.25f, true);
+            if (manual && world.Mines.Steel.Supplied(mine) == 1 && world.Me.HeavyCarryId == 0 && beam.HeavyOrderBy == 0) {
+                world.Player = passage.At(18.9f, .35f);
+                view.CameraOn = passage.At(19.6f);
+                if (stage == "manual") { panel.Open(Page.Build); return; }
+                world.Construction.Build(ThingKind.SteelSupport, passage.At(19.8f));
+                if (world.Me.HeavyCarryId != beam.Id) throw new InvalidOperationException("The review player could not start fitting the beam.");
+                manual = false;
+            }
+            if (stage == "supply" && world.Mines.Steel.Supplied(mine) == 1) {
+                view.CameraOn = passage.At(-3.4f);
+                panel.Select(mine);
+                return;
+            }
+            if (stage is "fitting" or "manual-fitting" && beam.HeavyCarried && passage.Depth(beam.Pos) > 14) {
+                if (stage == "fitting") world.Player = passage.At(passage.Depth(beam.Pos) - 2);
+                view.CameraOn = beam.Pos + passage.Inward * 2.2f;
+                panel.Select(mine);
+                return;
+            }
+            if (stage == "recovery" && MinePassage.Length(mine) == 25) {
+                world.Player = passage.At(23.8f);
+                view.CameraOn = passage.At(19.5f);
+                panel.Select(mine);
+                world.Mines.CaveIns.Rolls = new Random(1);
+                view.GetTree().CreateTimer(.8).Timeout += () => world.Mines.SetSafety(mine, MineSafety.DigWithoutSupports);
+                return;
+            }
+            if (stage == "fitted" && MinePassage.Length(mine) > MineSupports.TimberLimit + 1) {
+                world.Player = passage.At(MineSupports.TimberLimit - 3.75f);
+                view.CameraOn = passage.At(MineSupports.TimberLimit - .8f);
+                panel.Select(mine);
+                return;
+            }
+        }
+        throw new InvalidOperationException($"The steel support review did not reach {stage}.");
+    }
+
+    /// <summary>Shows the clear approach or a delivery past a building already occupying the usual Supply spot.</summary>
+    private void MineSupplyReview(Thing mine, MinePassage passage, Worker[] crew, string stage) {
+        foreach (var worker in world.Workers) world.SetDuty(worker, mine, JobKind.Mine, false);
+        view.CameraOn = passage.At(-3.7f, .5f);
+        world.Player = passage.At(-5.7f, 1.8f);
+        if (stage == "supply-placement") {
+            foreach (var (item, count) in world.Data.Buildings[ThingKind.Furnace].Cost) world.S.Backpack.Add(item, count);
+            panel.Open(Page.Build);
+            return;
+        }
+
+        world.Add(ThingKind.Furnace, passage.At(-3.7f).Round());
+        var beam = world.Add(ThingKind.SteelBeam, passage.At(-6.6f, 1), 1, passage.Inward.Angle());
+        crew[0].Pos = passage.At(-6f, -.4f);
+        crew[1].Pos = passage.At(-6f, .4f);
+        panel.Select(mine);
+        view.GetTree().CreateTimer(1).Timeout += () => {
+            if (!world.HeavyCarry.Start(beam, default, false, mine))
+                throw new InvalidOperationException("The review crew could not deliver the beam past the existing building.");
+        };
+    }
+
     private void Press(string button) => panel.FindChild(button, true, false).EmitSignal(BaseButton.SignalName.Pressed);
 
     /// <summary>Sets up the scene the flags ask for, which pops up no goals it sets by hand.</summary>
@@ -87,6 +236,8 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             if (Launch.Has("--hide-ui")) ui.Visible = false;
             return;
         }
+        if (Launch.Value("--coke-oven") is string oven) { CokeOvenReview.Stage(world, view, panel, ui, oven); return; }
+        if (Launch.Value("--industrial-coke-furnace") is string furnace) { view.AddChild(new IndustrialCokeFurnaceReview(world, view, panel, ui, furnace)); return; }
         if (Launch.Has("--worker-safety")) { new WorkerSafetyReview().Stage(world, view, panel); return; }
         if (Launch.Value("--den-down") is string down) world.S.DensDestroyed |= 1 << int.Parse(down) - 1;
         if (Launch.Value("--berry-planting") is string berries) {
@@ -113,6 +264,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         if (Launch.Value("--rain-review") is string rain) { RainReview(rain); return; }
         if (Launch.Value("--tent-review") is string tent) { new TentReview(world, view, panel, ui).Show(tent); return; }
+        if (Launch.Has("--cotton")) { CottonReview(); return; }
         if (Launch.Value("--winter-pipes-review") is string pipes) { new WinterPipeReview(world, view, panel).Show(pipes); return; }
         if (Launch.Has("--cave-blockage")) { CaveBlockageReview(); return; }
         if (Launch.Has("--badlands-entrance")) { BadlandsEntrance(); return; }
@@ -948,6 +1100,46 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = down });
     }
 
+    /// <summary>Autumn at a cotton plot with a harvest to finish, a bench and two unprotected pipe tiles.</summary>
+    private void CottonReview() {
+        var at = Terrain.TileAt(Terrain.Spawn) + Vector2I.Down * 9;
+        world.S.Things.RemoveAll(t => t.CaveFloor == null && t.Pos.DistanceTo(at) < 20);
+        world.S.Remembered.Clear();
+        world.S.Time = (SeasonCalendar.FirstDayOf(Season.Autumn) - 1 + .22f) * world.Data.DaySeconds;
+        world.Player = at;
+        var farm = world.Add(ThingKind.Farm, at + Vector2I.Left * 4);
+        world.Farms.SetCrop(farm, FarmCrop.Cotton);
+        farm.FarmStage = FarmStage.Ripe;
+        farm.Progress = world.Farms.HarvestSeconds - 2;
+        var bench = world.Add(ThingKind.Bench, at + Vector2I.Right * 2);
+        var post = world.Add(ThingKind.Signpost, at + Vector2I.Up * 3);
+        world.S.Backpack.Add(Inventory.Coins, 100);
+        world.S.Backpack.Add("nettle_rope", 1);
+        world.S.Backpack.Add("steel_pipe", 4);
+        var line = at + Vector2I.Down * 2;
+        for (int i = 0; i < 2; i++) world.Construction.Build(ThingKind.SteelPiping, line + Vector2I.Right * i);
+        bool underground = Launch.Has("--cave-map");
+        if (underground) {
+            world.S.Backpack.Add("steel_pipe", 6);
+            world.S.Backpack.Add("pipe_insulation", 9);
+            for (int i = 0; i < 3; i++) world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Right * i);
+            world.Construction.Build(ThingKind.SteelPiping, line + Vector2I.Right * 3);
+            world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left, pipeShape: PipeShape.Tee);
+            world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left * 2, pipeShape: PipeShape.Elbow);
+            for (int i = 1; i <= 3; i++) world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left + Vector2I.Down * i, Mathf.Pi / 2);
+            world.Construction.Build(ThingKind.InsulatedPipe, line + Vector2I.Left * 2 + Vector2I.Down, Mathf.Pi / 2);
+        }
+        world.Tick(.02f);
+        view.Zoom = Launch.Number("--zoom", underground ? 3 : 1.35f);
+        view.CameraPitch = Launch.Number("--camera-pitch", 43);
+        view.CameraTurn = Launch.Number("--camera-turn", 0);
+        view.CameraOn = underground ? (Vector2)line + new Vector2(.35f, 1.65f) : view.Zoom > 1.5f ? farm.Pos : at;
+        if (Launch.Has("--panel")) panel.Select(farm);
+        else if (Launch.Has("--bench")) panel.Select(bench);
+        else if (Launch.Has("--trade")) panel.Select(post);
+        else panel.Close();
+    }
+
     private void Place() {
         if (Launch.Has("--lantern")) { LanternReview(); return; }
         if (Launch.Value("--glassblowing") is string glass) { GlassReview(glass); return; }
@@ -1057,7 +1249,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
         }
         foreach (var t in world.Things.Where(t => t.Pos.DistanceTo(Terrain.Spawn) < 8).ToArray()) world.S.Things.Remove(t);
         var hut = world.Add(ThingKind.Hut, Terrain.Spawn + new Vector2(-2, -2)); var fire = world.Add(ThingKind.Campfire, Terrain.Spawn + new Vector2(1, -3)); fire.Burn = 200;
-        var f = world.Add(ThingKind.Furnace, Terrain.Spawn + new Vector2(4, -2)); f.Inventory.Add("iron_ore", 12); f.Inventory.Add("wood", 6); world.SetRecipe(f, "iron_bar");
+        var f = world.Add(ThingKind.Furnace, Terrain.Spawn + new Vector2(4, -2)); f.Inventory.Add("iron_ore", 12); f.Burner!.Add("charcoal", 6); world.SetRecipe(f, "iron_bar");
         var bellows = world.Add(ThingKind.Reinforced, Terrain.Spawn + new Vector2(6, 1)); bellows.Inventory.Add("iron_bar", 12); bellows.Inventory.Add("coal", 20); bellows.Burner!.Add("coal", 10); bellows.Heat = 100; world.SetRecipe(bellows, "steel_bar");
         var chest = world.Add(ThingKind.Chest, Terrain.Spawn + new Vector2(2, 3)); world.SetFilter(chest, Inventory.Everything, false, true); chest.Inventory.Add("wood", 35); chest.Inventory.Add("coal", 30); chest.Inventory.Add("iron_bar", 15);
         var anvil = world.Add(ThingKind.Anvil, Terrain.Spawn + new Vector2(4, 4)); anvil.Tools!.Add("steel_hammer", 1); world.SetRecipe(anvil, "steel_parts"); var sign = world.Add(ThingKind.Signpost, Terrain.Spawn + new Vector2(-1, 4));
@@ -1267,7 +1459,7 @@ public sealed class Showcase(World world, WorldView view, SidePanel panel, Contr
             foreach (var w in world.Workers) w.WageDebt = w.Wage;
             world.Player = sign.Pos + new Vector2(2.5f, 1.5f); world.Tick(.25f); panel.Close(); view.Zoom = 2.2f;
         }
-        if (Launch.Has("--mine")) MineReview(sign);
+        if (Launch.Has("--mine")) MineReview();
         if (!Launch.Has("--wolves")) return;
         // Night ambush review: a wounded player, one wolf in leaping range, the pack further out and a fresh carcass.
         var spot = Terrain.Spawn + new Vector2(11, 8);

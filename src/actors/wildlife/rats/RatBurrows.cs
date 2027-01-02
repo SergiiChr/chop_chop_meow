@@ -211,7 +211,7 @@ public sealed class RatBurrows(World world) {
     }
 
     private Meal MealAt(Thing source) {
-        if (source.Kind == ThingKind.Farm && source.FarmStage == FarmStage.Ripe) return new Meal(null, null, true);
+        if (source.Kind == ThingKind.Farm && source.FarmStage == FarmStage.Ripe && world.Data.IsFood(world.Farms.Crop(source).Item)) return new Meal(null, null, true);
         if (LooseFood(source.Inventory) is string input) return new Meal(source.Inventory, input, false);
         if (source.Output is { } output && LooseFood(output) is string ready) return new Meal(output, ready, false);
         return default;

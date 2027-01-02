@@ -38,6 +38,14 @@ internal sealed class Workshops(World world) {
         work.Builder = 0;
     }
 
+    internal void Stop(Thing workshop, PlayerState player) {
+        if (workshop.WorkshopWork is { } work && work.Builder == player.Id) LetGo(work);
+    }
+
+    internal void Stop(PlayerState player) {
+        foreach (var workshop in world.ThingsOf(ThingKind.Workshop)) Stop(workshop, player);
+    }
+
     /// <summary>Free a stopped builder's hands. Loading a save also releases the old peer id.</summary>
     internal void BeginTick() {
         foreach (var workshop in world.ThingsOf(ThingKind.Workshop)) {
@@ -56,6 +64,7 @@ internal sealed class Workshops(World world) {
 
     internal bool Work(Thing workshop, PlayerState player, float seconds) {
         if (player.Id <= 0 || world.PlayerById(player.Id) != player || player.Health <= 0 || player.RespawnIn > 0 || player.Shove.HasValue || player.Mauled || player.CaveFloor != null
+            || player.TemperatureCollapsed || player.IceFall.HasValue
             || player.Sheltered != 0 || player.SleepingAt != 0 || player.BoatId != 0 || player.PierShed != 0 || player.HeavyCarryId != 0
             || !Advance(workshop, player.Id, player.Pos, seconds)) return false;
         player.Pos = BuilderStand(workshop);

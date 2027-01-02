@@ -45,6 +45,7 @@ public partial class IconRender : Node {
         ids.Add((MineCartShape.Icon, false));
         ids.Add((ThingKind.FallenTrunk.Id(), false));
         ids.Add((ThingKind.Log.Id(), false));
+        ids.Add((IndustrialCokeFurnace.Beam, false));
         // The workers' hard hat marks them in the panels.
         ids.Add(("hardhat", false));
         // The Diary's cells show a loose page.

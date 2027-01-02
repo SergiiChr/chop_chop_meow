@@ -15,7 +15,8 @@ public partial class Game {
     private async Task GuestStaysPutAtTheHostsAnvil() {
         var anvil = world.Things.Single(t => t.Kind == ThingKind.Anvil && t.Pos == NetAnvil);
         var home = world.Player;
-        Require(anvil.Processing, "The host must still be hammering a batch when the guest opens the anvil.");
+        // Nothing is in process for the instant between one batch and the next, and an update can show the guest that instant.
+        await Until(() => anvil.Processing, "the host hammering a batch when the guest opens the anvil", 5);
         await ClickOn(anvil);
         // Give an unwanted walk time to start.
         await Seconds(.8f);
@@ -40,7 +41,14 @@ public partial class Game {
             "The host must keep Charcoal selected and leave its wood in the input.");
         Require(Hosted.Transfer(furnace.Inventory, Hosted.Backpack, "wood", 1) == 1, "The host must clear the Charcoal input.");
         Drop(Hosted, "wood", 1);
+        int wood = guest.Backpack["wood"];
+        Give(Hosted, "wood", 3);
+        Require(Hosted.LoadFuel(furnace, "wood", 3) == 3, "The host should stock three logs.");
         Signal("crafting-input-cleared");
+        await Signaled("crafting-fuel-returned");
+        Require(Hosted.Selected(furnace) == "charcoal" && furnace.Burner!.Count == 0 && guest.Backpack["wood"] == wood + 2,
+            "The host should return only the two spare logs to the guest and keep Charcoal selected.");
+        guest.Backpack.Remove("wood", 2);
 
         await Until(() => Hosted.Waiting(furnace, "iron_bar") == 1, "the guest queueing one Iron bar on the host", 15);
         Require(furnace.Inventory["iron_ore"] == 2 && furnace.Inventory.Count == 2 && guest.Backpack["iron_ore"] == 0
@@ -68,7 +76,14 @@ public partial class Game {
             "the guest seeing the Iron bar details and shake while the Charcoal slots show their wood", 15);
         Signal("crafting-blocked-seen");
         await Signaled("crafting-input-cleared");
-        await Until(() => furnace.Inventory.Count == 0, "the guest seeing the host's furnace empty again", 15);
+        int wood = world.Backpack["wood"];
+        await Until(() => furnace.Inventory.Count == 0 && furnace.BurningFuel == "wood" && furnace.Burner!.Count == 2
+            && OnPage("fuel_remaining") is ProgressBar { Value: > 0 }, "the guest seeing one log burning and two waiting", 15);
+        await Click("craft_iron_bar");
+        await Until(() => Named("fuel") is ItemSlot { Shakes: > 0 } && world.Backpack["wood"] == wood + 2,
+            "the guest seeing the fuel slot shake and getting the spare wood", 15);
+        Signal("crafting-fuel-returned");
+        await Until(() => furnace.BurningFuel == null && furnace.Burn == 0, "the guest seeing the last log burn out", 15);
 
         await Click("craft_iron_bar");
         Require(world.Selected(furnace) == "iron_bar" && Named("output_iron_bar") != null && panel.Details.Visible,

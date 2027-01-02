@@ -38,6 +38,8 @@ public sealed class BuildingDef {
     public string Name { get; set; } = "";
     public Dictionary<string, int> Cost { get; set; } = new();
     public string Description { get; set; } = "";
+    /// <summary>The Town book someone must read before the settlement knows the plan.</summary>
+    public string? Schematic { get; set; }
     /// <summary>The station's tool slots, each with the tool it takes; empty for a building with none.</summary>
     public ToolSlotRule[] ToolSlots { get; set; } = [];
 }
@@ -90,7 +92,7 @@ public sealed class RecipeDef {
     /// the first of <see cref="Inputs"/> has to show first.
     /// </summary>
     public bool Hidden { get; set; }
-    /// <summary>The fuels a batch can burn, one unit per batch from the station's fuel slot, in the order workers look for them; empty for a recipe that burns none.</summary>
+    /// <summary>The fuels the recipe accepts, in the order workers look for them.</summary>
     public List<string> Fuels { get; set; } = new();
     public bool Burns => Fuels.Count > 0;
     /// <summary>Made by beating fibres and twisting them by hand: whoever works it strikes blows and twists in turn.</summary>
@@ -188,14 +190,21 @@ public sealed class MineDef {
     public float Seconds { get; set; } = 2;
     public int Workers { get; set; } = 3;
 }
-/// <summary>A farm plot's season: what sows it, how long the wheat grows and how much work its harvest takes.</summary>
+/// <summary>Planting stock and one harvest of the crop selected on a plot.</summary>
+public sealed class CropDef(string item, string seeds) {
+    public string Item { get; } = item;
+    public string Seeds { get; } = seeds;
+    public Dictionary<string, int> Sow { get; } = new() { [seeds] = 1, ["fertilizer"] = 1 };
+    public Dictionary<string, int> Yield { get; } = new() { [item] = 4, [seeds] = 2, ["grass"] = 1 };
+}
+
+/// <summary>Farm plots share watering and harvest times across crops.</summary>
 public sealed class FarmDef {
-    public Dictionary<string, int> Sow { get; set; } = new();
+    public Dictionary<FarmCrop, CropDef> Crops { get; init; } = new();
     /// <summary>Days of watered growth, with nights included.</summary>
     public float GrowDays { get; set; } = 3;
     /// <summary>Working days of one worker that a harvest takes; several workers share it.</summary>
     public float HarvestWorkdays { get; set; } = 2;
-    public Dictionary<string, int> Yield { get; set; } = new();
 }
 /// <summary>The end goals: a mine on every ore and a week of steady profit.</summary>
 public sealed class GoalsDef {
@@ -205,7 +214,9 @@ public sealed class GoalsDef {
     public int ProfitDays { get; set; }
 }
 public sealed partial class GameData {
-    internal Dictionary<string, WorkshopProject> WorkshopProjects { get; } = new(StringComparer.Ordinal);
+    internal Dictionary<string, WorkshopProject> WorkshopProjects { get; } = new(StringComparer.Ordinal) {
+        [SteamEngines.Item] = SteamEngines.Project
+    };
 
     public const int MinutesPerDay = 1440;
     private const float NormalDaySeconds = 840;
@@ -312,7 +323,13 @@ public sealed partial class GameData {
         foreach (var tier in Enum.GetValues<WorkerTier>())
             if (!HireOffers.TryGetValue(tier, out var offer) || offer.Upfront < 0 || offer.Wage < 0)
                 throw new InvalidOperationException($"Invalid hiring terms for {tier} workers.");
+        foreach (var (id, casting) in Castings)
+            if (casting.SteelBars is <= 0 or > IndustrialCokeFurnace.Capacity
+                || (casting.HeavyPart is ThingKind part ? HeavyLoad.Of(part) == null || part.Id() != id : !Items.ContainsKey(id)))
+                throw new InvalidOperationException($"Invalid casting mold: {id}.");
         foreach (var building in Buildings) {
+            if (building.Value.Schematic is string book && (!Market.Goods.TryGetValue(book, out var listing) || listing.SchematicGoal == null))
+                throw new InvalidOperationException($"No schematic listing for {building.Key}.");
             foreach (var cost in building.Value.Cost)
                 if (!Items.ContainsKey(cost.Key) || cost.Value <= 0) throw new InvalidOperationException($"Invalid cost for {building.Key}: {cost.Key}.");
             // A station with tool slots has one for each tool its recipes need, taking the plainest tool any of them asks for.
@@ -336,7 +353,7 @@ public sealed partial class GameData {
                 throw new InvalidOperationException($"Invalid byproduct for {recipe.Key}: {extra.Item}.");
             foreach (var input in recipe.Value.Inputs)
                 if (!Items.ContainsKey(input.Key) || input.Value <= 0) throw new InvalidOperationException($"Invalid input for {recipe.Key}: {input.Key}.");
-            if (recipe.Value.Fuels.Any(fuel => !Items.ContainsKey(fuel)) || recipe.Value.Burns && recipe.Value.Station == null)
+            if (recipe.Value.Fuels.Any(fuel => !Items.ContainsKey(fuel) || StationFuel.Seconds(fuel) == 0) || recipe.Value.Burns && recipe.Value.Station == null)
                 throw new InvalidOperationException($"Invalid fuel for {recipe.Key}.");
         }
         if (!ShotgunParts.ValidRecipe(Recipes[Shotguns.Item])) throw new InvalidOperationException("Every ingredient of the makeshift shotgun needs loose parts.");
@@ -347,6 +364,9 @@ public sealed partial class GameData {
             if (trade.Buys is int lot) Market.Buys.Add(id, lot);
             if (trade.Buys is > 1 && Item.IsObject(id)) throw new InvalidOperationException($"Town sells {id} individually.");
         }
+        foreach (var goal in ChopChopMeow.Goals.Entries)
+            if (goal.Schematic is { } schematic && (!Market.Goods.TryGetValue(schematic.Book, out var listing) || listing.SchematicGoal != goal.Id))
+                throw new InvalidOperationException($"The {goal.Title} goal needs a Town listing for {schematic.Book} linked to that goal.");
         if (Market.CratePrice <= 0 || Market.Goods.Any(p => p.Value.Price <= 0 || p.Value.Sells == null && p.Value.Buys == null))
             throw new InvalidOperationException("Invalid market in GameData: every good it lists has a price and is taken or sold, and the crate has a price.");
         if (Items.Values.Any(i => i.Speed <= 0 || i.LifeDays < 0 || i.Hunger < 0 || i.Thirst < 0 || i.Hunger > 0 && !i.Food || i.Canned && !i.Food) || Market.Goods.Keys.Any(id => !Items.ContainsKey(id) || id == "coins" || id == World.Crate) || Market.Sells.Values.Any(d => d.Daily <= 0 || d.Steady < 0 || d.Steady > d.Daily || d.Drop <= 0 || d.Drop >= .75f) || Market.Buys.Values.Any(n => n <= 0 || n > CrateCapacity))
@@ -366,7 +386,8 @@ public sealed partial class GameData {
                 throw new InvalidOperationException($"Invalid Workshop project: {id}.");
         if (Mine.Materials.Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Mine.StageWorkdays <= 0 || Mine.Seconds <= 0 || Mine.Workers <= 0 || Goals.DailyProfit <= 0 || Goals.ProfitDays <= 0)
             throw new InvalidOperationException("Invalid mine or goals in GameData.");
-        if (Farm.Sow.Count == 0 || Farm.Yield.Count == 0 || Farm.Sow.Concat(Farm.Yield).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0) || Farm.GrowDays <= 0 || Farm.HarvestWorkdays <= 0)
+        if (Farm.GrowDays <= 0 || Farm.HarvestWorkdays <= 0 || Enum.GetValues<FarmCrop>().Any(c => !Farm.Crops.ContainsKey(c))
+            || Farm.Crops.Values.Any(c => c.Sow.Concat(c.Yield).Any(p => !Items.ContainsKey(p.Key) || p.Value <= 0)))
             throw new InvalidOperationException("Invalid farm in GameData.");
         if (Recipes.FirstOrDefault(p => p.Value.Worked && p.Value.Station != ThingKind.Cooktable).Key is string misplaced)
             throw new InvalidOperationException($"{misplaced}: only cooking table recipes choose whether they are worked.");
@@ -453,7 +474,7 @@ public sealed partial class GameData {
         Recipes.Values.Where(r => r.Inputs.ContainsKey(item)).SelectMany(r => r.Products)
             .Concat(Sources.Where(p => (includeMapForms || p.Value.MapName == null) && (p.Value.From.Contains(item) || p.Value.Also.Contains(item))).Select(p => p.Key));
     /// <summary>Everything an item ends up in: its products, their products and so on down every chain.</summary>
-    public string[] EndsUpIn(string item) => endsUpIn[item];
+    public string[] EndsUpIn(string item) => endsUpIn.GetValueOrDefault(item) ?? [];
     /// <summary>
     /// Every item in the order a list of items such as the filter window's shows them: what is gathered, grown or bought, then materials, tools, containers and food.
     /// An item no recipe makes goes with the item it comes out of, and containers at every fill go with the base item.

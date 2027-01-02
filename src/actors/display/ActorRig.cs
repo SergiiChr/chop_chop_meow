@@ -847,10 +847,40 @@ public sealed class ActorRig {
     internal bool TorchShown => torch.Visible;
     internal Node3D? BottleShown => bottle is { Visible: true } ? bottle : null;
 
+    private Node3D? parkedTool;
+    private Transform3D heldTransform;
+
+    /// <summary>Moves the equipped tool to the pack while the hands reach for a station, then back to the hand.</summary>
+    internal void WorkAtGrips(Pose pose, float stow, Vector3 left, Vector3 right, float reach) {
+        var tool = weaponShown;
+        if (tool == null && ToolShown != null)
+            foreach (var entry in tools)
+                if (entry.Node.Visible) { tool = entry.Node; break; }
+        var into = Root.GlobalTransform.AffineInverse();
+        var from = tool == null ? Transform3D.Identity : into * tool.GlobalTransform;
+        bool lit = TorchShown;
+        var flame = lit ? into * torch.GlobalTransform : Transform3D.Identity;
+        Show(pose, null, false);
+        if (reach > 0) ReachGrips(left, right, reach);
+        if (tool != null) {
+            parkedTool = tool;
+            heldTransform = tool.Transform;
+            var hook = hips.Transform * torso.Transform * new Transform3D(Basis.Identity, new Vector3(-.146f, .41f, -.19f));
+            tool.GlobalTransform = Root.GlobalTransform * from.InterpolateWith(hook, stow);
+            tool.Show();
+        }
+        if (lit) PlaceTorch(flame.InterpolateWith(new Transform3D(new Basis(Vector3.Right, -Mathf.Pi / 2), new Vector3(.38f, .74f, -.08f)), stow));
+    }
+
     /// <summary>The last body pose drawn, including work, carried items and flinches.</summary>
     internal Pose ShownPose { get; private set; }
 
     public void Show(Pose pose, string? tool, bool carrying, bool onRock = false, bool lit = false, bool closeEyes = false) {
+        if (parkedTool != null) {
+            parkedTool.Transform = heldTransform;
+            parkedTool.Hide();
+            parkedTool = null;
+        }
         ShownPose = pose;
         ShowTorso(pose);
         if (eyesClosed != closeEyes) {
@@ -1025,7 +1055,8 @@ public sealed class ActorRig {
         handheldSaw.Quaternion = SawAtSide.Slerp(cutting, blend);
     }
 
-    private void ReachGrips(Vector3 leftGrip, Vector3 rightGrip, float weight) {
+    /// <summary>Fits both fists to grips measured from the root of the posed rig.</summary>
+    internal void ReachGrips(Vector3 leftGrip, Vector3 rightGrip, float weight = 1) {
         var fromBody = (hips.Transform * torso.Transform * chest.Transform).AffineInverse();
         Reach(true, leftGrip, shoulderL, elbowL);
         Reach(false, rightGrip, shoulderR, elbowR);

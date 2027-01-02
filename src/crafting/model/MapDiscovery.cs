@@ -9,12 +9,12 @@ public enum MapState { Undiscovered, NotMade, Made }
 /// <summary>
 /// Which recipe map entries the settlement knows: what it has made or built, and what the player can see elsewhere,
 /// along with everything needed to make it.
-/// The player sees every building in the build menu, everything made by hand in the crafting menu, what built stations
+/// The player sees the building plans they know, everything made by hand in the crafting menu, what built stations
 /// make, what they hold, the resources the settlement has seen and what the goals in the Goal Log name.
 /// </summary>
 public sealed class MapDiscovery {
     private readonly World world;
-    /// <summary>The chains of every building and of everything made by hand that is not hidden, which show from a new game.</summary>
+    /// <summary>The chains of plans available from the start, of visible hand recipes and of the tunnel once found.</summary>
     private readonly HashSet<string> alwaysShown = new(), tunnelMaterials = new();
     /// <summary>For each entry, the items whose chain holds it, so it shows once any of them shows.</summary>
     private readonly Dictionary<string, List<string>> shownWith = new();
@@ -27,16 +27,11 @@ public sealed class MapDiscovery {
     public MapDiscovery(World world) {
         this.world = world;
         var data = world.Data;
-        foreach (var kind in data.Buildings.Keys) AddChain(kind.Id(), kind == ThingKind.Tunnel ? tunnelMaterials : alwaysShown);
+        foreach (var (kind, building) in data.Buildings)
+            if (building.Schematic != null || kind == ThingKind.SteelSupport) TrackChain(kind.Id());
+            else AddChain(kind.Id(), kind == ThingKind.Tunnel ? tunnelMaterials : alwaysShown);
         foreach (var recipe in data.Recipes.Values) if ((recipe.Station == null || recipe.Hand) && !recipe.Hidden) AddChain(recipe.Output, alwaysShown);
-        foreach (string item in data.MapItems) {
-            var chain = new HashSet<string>();
-            AddChain(item, chain);
-            foreach (string entry in chain) {
-                if (!shownWith.TryGetValue(entry, out var roots)) shownWith[entry] = roots = new();
-                roots.Add(item);
-            }
-        }
+        foreach (string item in data.MapItems) TrackChain(item);
         foreach (var goal in Goals.Entries)
             foreach (string item in goal.Items) {
                 if (!namedBy.TryGetValue(item, out var goals)) namedBy[item] = goals = new();
@@ -57,6 +52,7 @@ public sealed class MapDiscovery {
             _ => MapState.NotMade
         };
         if (Made(item)) return MapState.Made;
+        if (world.Data.Castings.ContainsKey(item)) return Shown(item) ? MapState.NotMade : MapState.Undiscovered;
         if (alwaysShown.Contains(item) || tunnelMaterials.Contains(item) && world.Reached(TunnelProject.Discovery)) return MapState.NotMade;
         if (!shownWith.TryGetValue(item, out var roots)) return MapState.Undiscovered;
         foreach (string root in roots) if (Shown(root)) return MapState.NotMade;
@@ -65,7 +61,8 @@ public sealed class MapDiscovery {
 
     /// <summary>Building plans count as made once built, and items once had.</summary>
     private bool Made(string item) => item == Lanterns.FirebugLantern ? firebugLanternSeen || world.Reached(item)
-        : world.Data.IsBuilding(item) ? world.Reached(item) : world.Data.Items.ContainsKey(item) && world.Had(item);
+        : item == ThingKind.SteelSupport.Id() ? world.Reached(MineSteelSupports.FirstFitted)
+        : world.Data.IsBuilding(item) ? world.Reached(item) : (world.Data.Items.ContainsKey(item) || world.Data.Castings.ContainsKey(item)) && world.Had(item);
 
     /// <summary>
     /// Whether the player sees an item: a built station makes it, they hold it, the settlement has seen where it is
@@ -74,6 +71,8 @@ public sealed class MapDiscovery {
     /// </summary>
     private bool Shown(string item) {
         var data = world.Data;
+        if (data.TryBuilding(item, out var kind) && data.Buildings[kind].Schematic != null) return world.Construction.PlanKnown(kind);
+        if (data.Castings.ContainsKey(item)) return world.Reached(ThingKind.IndustrialCokeFurnace.Id());
         if (data.Sources.TryGetValue(item, out var source) && source.MapName != null) {
             string baseItem = source.From[0];
             return Made(baseItem) || Shown(baseItem);
@@ -115,6 +114,16 @@ public sealed class MapDiscovery {
 
     private void AddSeen(ThingKind kind) {
         if (GatherRules.Of(kind) is GatherRule rule) seen.Add(world.Data.MapEntryOf(rule.Item));
+    }
+
+    /// <summary>Shows an entry's requirements when the entry itself is discovered.</summary>
+    private void TrackChain(string item) {
+        var chain = new HashSet<string>();
+        AddChain(item, chain);
+        foreach (string entry in chain) {
+            if (!shownWith.TryGetValue(entry, out var roots)) shownWith[entry] = roots = new();
+            roots.Add(item);
+        }
     }
 
     /// <summary>

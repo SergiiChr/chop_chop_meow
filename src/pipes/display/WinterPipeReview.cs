@@ -21,6 +21,7 @@ internal sealed class WinterPipeReview(World world, WorldView view, SidePanel pa
         world.Player = fork + Vector2I.Up * 3;
 
         world.S.Backpack.Add("steel_pipe", valve ? 45 : 30);
+        world.S.Backpack.Add("pipe_insulation", 5);
         var materials = world.Data.Buildings[ThingKind.Pump].Cost;
         foreach (var (item, count) in materials) world.S.Backpack.Add(item, count);
         var pump = world.Construction.Build(ThingKind.Pump, shore)
@@ -81,9 +82,9 @@ internal sealed class WinterPipeReview(World world, WorldView view, SidePanel pa
         }
 
         void Lay(Vector2I at, float rotation, bool insulated, PipeShape shape = PipeShape.Straight) {
-            world.Construction.Build(ThingKind.SteelPiping, at, rotation, shape);
+            world.Construction.Build(insulated ? ThingKind.InsulatedPipe : ThingKind.SteelPiping, at, rotation, shape);
             if (!world.SteelPipes.Laid(at)) throw new InvalidOperationException($"Could not lay the pipe at {at}.");
-            if (insulated) world.SteelPipes.Insulate(at);
+            if (world.SteelPipes.Insulated(at) != insulated) throw new InvalidOperationException($"Unexpected insulation at {at}.");
         }
     }
 }

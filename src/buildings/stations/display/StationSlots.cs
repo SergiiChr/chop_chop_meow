@@ -7,6 +7,7 @@ namespace ChopChopMeow;
 /// <summary>A building's item slots and its station's process row; each slot holds a single stack and shows a faint picture of what goes in it while empty.</summary>
 public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, Thing t) {
     private readonly World world = kit.World;
+    internal ItemSlot? FuelCell { get; private set; }
 
     /// <summary>
     /// A slot bound to one item of an inventory: a click picks it up, and <paramref name="status"/> names what its amount means here.
@@ -59,7 +60,7 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
         if (recipe.Byproduct is { } extra) side = side.Prepend(StationSlot(extra.Item, false, PerBatch(extra.Item, extra.Count), 44));
         var craft = CraftButton.Create(live, () => world.Waiting(t, selected));
         var work = new ProcessRow(live, inputs, LiveText.Of(text => PageText.AppendDuration(text, seconds)), () => t.Making == selected ? t.Progress / recipe.Seconds : 0,
-            ShowsFuel() ? FuelSlot(recipe, seconds) : null,
+            ShowsFuel() ? FuelSlot(recipe) : null,
             StationSlot(recipe.Output, false, PerBatch(recipe.Output, recipe.Amount), 64), side.ToArray(), CancelButton(selected), craft);
         craft.Pressed += () => {
             if (world.Selected(t) != selected) return;
@@ -113,23 +114,24 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
     }
 
     /// <summary>Shows a fuel slot for a recipe that burns fuel, or so the player can take out fuel still in it.</summary>
-    public bool ShowsFuel() => t.Burner is Inventory burner && (burner.Count > 0 || world.SelectedRecipe(t)?.Burns == true);
+    public bool ShowsFuel() => t.Burner is Inventory burner && (burner.Count > 0 || t.BurningFuel != null || world.SelectedRecipe(t)?.Burns == true);
 
-    /// <summary>The fuel slot under the bar: a flame, its slot, how long the fuel in it lasts at one per batch, and the fuels the recipe burns.</summary>
-    private FuelRow FuelSlot(RecipeDef recipe, float batchSeconds) {
+    /// <summary>The fuel slot and accepted fuels beside the time left on the unit already burning.</summary>
+    private FuelRow FuelSlot(RecipeDef recipe) {
         var burner = t.Burner!;
         var (cell, count) = ItemSlot.Create("fuel");
+        FuelCell = cell;
         cell.AddThemeStyleboxOverride("normal", Style.SlotFuel);
-        string ShownFuel() => burner.First() ?? (recipe.Burns ? recipe.Fuels[0] : World.ShownFuel(t, world.Data));
+        string ShownFuel() => burner.First() ?? t.BurningFuel ?? (recipe.Burns ? recipe.Fuels[0] : World.ShownFuel(t, world.Data));
         moves.TakeCell(cell, burner, burner.First, t, held => held.Stack is { Box: 0 } stack && world.FuelFits(t, stack.Item),
             (item, units) => world.LoadFuel(t, item, units), shown: ShownFuel);
-        var lasts = Style.Text("", 14, Style.Ink);
+        var lasts = FuelRow.BurnTime(live, () => StationFuel.Seconds(t.BurningFuel), () => t.Burn);
         string burns = world.FuelWords(recipe.Fuels);
         var accepted = new HBoxContainer { Name = "burns", TooltipText = $"The {recipe.Name} recipe burns {burns}", MouseFilter = Control.MouseFilterEnum.Stop, Visible = recipe.Burns };
         accepted.AddThemeConstantOverride("separation", 2);
         foreach (string fuel in recipe.Fuels) {
             var icon = new ItemTooltipIcon(Icons.Of(fuel), 22);
-            ItemTooltip.SetPreview(icon, world.Data, fuel, status: $"Fuel for {recipe.Name}");
+            ItemTooltip.SetPreview(icon, world.Data, fuel, status: $"Burns for {StationFuel.Seconds(fuel)} s");
             accepted.AddChild(icon);
         }
         live.Watch(() => { string fuel = ShownFuel(); return (fuel, burner[fuel]); }, now => {
@@ -139,12 +141,11 @@ public sealed class StationSlots(UiKit kit, ItemMoves moves, LiveUpdates live, T
             cell.AddThemeColorOverride(ItemSlot.IconNormal, held > 0 && burnable ? Colors.White : held > 0 ? Style.Brick : Style.Ghost);
             count.SetStack(held, -1);
             if (held > 0) {
-                string status = burnable ? $"{held}/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch" : $"The {recipe.Name} recipe cannot use it as fuel";
+                string status = burnable ? $"{held}/{burner.StackOf(fuel)} fuel capacity\nBurns for {StationFuel.Seconds(fuel)} s" : $"The {recipe.Name} recipe cannot use it as fuel";
                 string load = burnable ? $"Put {burns} here" : recipe.Burns ? $"Take it out and load {burns}" : "Take it out";
                 ItemTooltip.Set(cell, world, fuel, status: status, controls: $"{SlotHint} · {load} · {RecipeMap.AltClickHint}");
-            } else ItemTooltip.SetPreview(cell, world.Data, fuel, $"0/{burner.StackOf(fuel)} fuel capacity\nOne burns per batch",
+            } else ItemTooltip.SetPreview(cell, world.Data, fuel, $"0/{burner.StackOf(fuel)} fuel capacity\nBurns for {StationFuel.Seconds(fuel)} s",
                 $"Put {burns} here · {RecipeMap.AltClickHint}");
-            lasts.Text = burnable ? LiveText.Of(text => PageText.AppendDuration(text, held * batchSeconds)) : "";
         });
         return new FuelRow("line_flame", Style.Ember, cell, lasts, accepted);
     }

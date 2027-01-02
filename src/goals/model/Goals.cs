@@ -1,16 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace ChopChopMeow;
 
-public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty, WinterFood, StairwayToHeaven, AccommodateGeologist }
+public enum GoalId { Campfire, Cabin, Bench, Furnace, Worker, Profit, Trade, SteelBar, SteelTools, SteelParts, Mines, Diary, Lantern, BuildTunnel, PrivateProperty, WinterFood, StairwayToHeaven, AccommodateGeologist, Metalworking, SteelSupports, InsulatePipes }
 
 public enum GoalStatus { Hidden, Active, Completed }
 
 /// <summary>
 /// A goal and the buildings and items its text names, buildings first, shown as icons that open the recipe map.
 /// </summary>
-public sealed record Goal(GoalId Id, string Title, string Description, params string[] Items);
+public sealed record Goal(GoalId Id, string Title, string Description, params string[] Items) {
+    internal SchematicGoal? Schematic { get; init; }
+}
 
 /// <summary>The log of settlement goals and the goals each player pursues on their own.</summary>
 public sealed class Goals(World world) {
@@ -36,12 +39,24 @@ public sealed class Goals(World world) {
         new(GoalId.BuildTunnel, "Build a tunnel", "Establish presence in a new area and connect it to your base via a tunnel.", ThingKind.Tunnel.Id()),
         new(GoalId.PrivateProperty, "Private property", "Can't just build stuff wherever you please. Buy new land to expand your build area."),
         new(GoalId.WinterFood, "Winter is coming", $"Stock up on food to last you the whole winter ({WinterFoodTargetDays} days)."),
+        new(GoalId.InsulatePipes, "Insulate pipes", "Keep water flowing through winter. Grow cotton, make cloth and pipe insulation at the crafting bench, then cover every pipe with the Insulated pipe plan. The plan can also lay new pipes.", ThingKind.InsulatedPipe.Id(), "cotton_seeds", "cloth", "pipe_insulation"),
         new(GoalId.AccommodateGeologist, "Accommodate the geologist", "The geologist arrives the day after you order a survey. Open a cabin with a free place to offer it. Otherwise the geologist pitches a tent near the starting camp. Protect the geologist from wolves through the night.", ThingKind.Hut.Id()),
+        new(GoalId.Metalworking, "Metalworking", "Advanced metalworking knowledge is required to assemble more complex machinery. Unfortunately your general knowledge does not cover that.") {
+            Schematic = new(Schematics.MetalworkingBook, Schematics.TimberLimitMilestone, "Build a Beehive coke oven", ThingKind.BeehiveCokeOven.Id()),
+        },
+        new(GoalId.SteelSupports, "Steel supports", "Miners warn you that mining further without steel supports is too dangerous. \nProvide them with steel supports to continue.", ThingKind.Mine.Id(), ThingKind.SteelSupport.Id(), ThingKind.IndustrialCokeFurnace.Id(), IndustrialCokeFurnace.Beam),
     ];
+    private static readonly Dictionary<GoalId, SchematicGoal> schematicGoals = entries
+        .Where(goal => goal.Schematic != null).ToDictionary(goal => goal.Id, goal => goal.Schematic!);
     public static ReadOnlySpan<Goal> Entries => entries;
 
     /// <summary>A hidden goal stays out of the log until its trigger has been reached.</summary>
     public GoalStatus Status(GoalId id) {
+        if (schematicGoals.TryGetValue(id, out var schematic)) {
+            if (!world.Reached(schematic.RevealMilestone)) return GoalStatus.Hidden;
+            return world.Reached(schematic.FirstStepMilestone) && world.Schematics.HasRead(schematic.Book)
+                ? GoalStatus.Completed : GoalStatus.Active;
+        }
         bool unlocked = id switch {
             GoalId.Trade => world.Reached("bench"),
             GoalId.SteelBar => world.Reached("furnace"),
@@ -53,8 +68,9 @@ public sealed class Goals(World world) {
             GoalId.StairwayToHeaven => world.Reached(StairwayToHeavenReview),
             GoalId.BuildTunnel => world.Reached(TunnelProject.Discovery),
             GoalId.PrivateProperty => world.Reached(LandClaims.PrivateProperty),
-            GoalId.WinterFood => world.Day >= SeasonCalendar.FirstDayOf(Season.Autumn),
+            GoalId.WinterFood or GoalId.InsulatePipes => world.Day >= SeasonCalendar.FirstDayOf(Season.Autumn),
             GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending != null || world.GeologicalSurveys.HasReport,
+            GoalId.SteelSupports => world.Schematics.MetalworkingRevealed,
             _ => true,
         };
         if (!unlocked) return GoalStatus.Hidden;
@@ -75,8 +91,10 @@ public sealed class Goals(World world) {
             GoalId.StairwayToHeaven => world.HadItself(SulfurDeposit.Item),
             GoalId.BuildTunnel => world.Tunnel.Stage == TunnelStage.Complete,
             GoalId.PrivateProperty => false,
+            GoalId.InsulatePipes => world.SteelPipes.Tiles.Count > 0 && world.SteelPipes.InsulatedCount == world.SteelPipes.Tiles.Count,
             GoalId.WinterFood => CannedFoodDays >= WinterFoodTargetDays,
             GoalId.AccommodateGeologist => world.GeologicalSurveys.Pending == null && world.GeologicalSurveys.HasReport,
+            GoalId.SteelSupports => world.Reached(MineSteelSupports.FirstFitted),
             _ => throw new ArgumentOutOfRangeException(nameof(id)),
         };
         return completed ? GoalStatus.Completed : GoalStatus.Active;

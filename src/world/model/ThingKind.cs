@@ -83,6 +83,12 @@ public enum ThingKind {
     LoosePlanks,
     SulfurQuarry,
     SawingStation,
+    BeehiveCokeOven,
+    TimberSupport,
+    IndustrialCokeFurnace,
+    InsulatedPipe,
+    SteelSupport,
+    SteamEngine,
 }
 
 /// <summary>Converts kinds to and from the ids that hotbar slots, icons and sounds use.</summary>

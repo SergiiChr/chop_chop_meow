@@ -74,7 +74,8 @@ Play accepts Godot arguments after `--`:
 | `--showcase --owls forest` | Watch owls hunt rats beside an exposed berry pile, or use `clearing` to see the same starting burrows and food with the trees cleared. `--owl-nights 4` runs four nights and logs the rat and berry counts. `--owl-seconds` starts the camera partway into the first night. |
 | `--showcase --trees`, `--bushes` | Show an oak, spruce and birch, or the berry bushes in their five stages with plain bushes, stumps, a tree about to fall and a shovel to dig with |
 | `--showcase --berry-planting growing` | Show a controlled planting fixture. Use `hole`, `first-fruit`, `harvest`, `regrown`, `worker`, `delivery`, `deer`, `hoofprints`, `winter` or `winter-first-fruit` to see the other stages |
-| `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, or an exterior view with `--mine-exterior` |
+| `--showcase --mine` | Open mine with an excavating crew. Choose the cliff with `--mine-ore`, elapsed work with `--mine-seconds`, Wood in Supply with `--mine-supply`, an exterior view with `--mine-exterior`, or a nearby Trading post with `--mine-trade`. Add `--mine-cave-in --panel` to start with two supports fitted and the crew waiting at 15 m. The first two unsupported sections opened in this fixture collapse. Use `--mine-cave-in impact` to start the first fall, `waiting` to show the relief crew waiting for Wood at 10 m, `resupply` to deliver three Wood, or `repeat` to trigger a second fall during clearing. |
+| `--showcase --mine --mine-steel-support delivery` | At the timber limit with two available workers and a staged Steel beam. Choose `supply`, `fitting` or `fitted` for the crew, `manual` or `manual-fitting` for the player, `goal`, `metalworking` or `schematics` for the unlock screens, and `recovery` for a cave-in taking a fitted beam. Use `supply-placement` to try building beside the approach or `legacy-supply` to see a delivery past a Stone furnace. |
 | `--showcase --environment-review coast` | Fixed daylight view of `coast`, `lake`, `forest`, `terrain`, `den`, `mine` (with `--mine-ore iron`) or `cave`, the cave's mouth with nothing standing in front of it; add `--review-fog` for fog, `--day-phase 0.5` for another time of day, and `--zoom`, `--camera-turn` and `--camera-pitch` for another view |
 | `--showcase --environment-review map` | Overhead render of the whole valley with the caves, the cave's mouth and the wolf den mouths |
 | `--showcase --cave-play entrance` | Start in front of X1 with a lit torch. In place of `entrance`: `room` for the campfire room, `diary`, `far`, `dead1`, `dead2`, `den1` to `den5` for the low passage before a den's crawl, `crawl1` to `crawl5` for a spot in the crawl two and a half metres from the den, `salt` for the largest saltpeter deposit or `salt5` for the sixth largest, the number of a place on the cave's map, or `t6:22` for 22 metres along passage 6. `--unlit` puts the torch out, `--cave-lantern` gives a full lantern in hand in place of the torch, `--day-phase 0.3` sets the time of day as a share of the day after 6:00, `--cave-build` adds wood, stone and planks to build with, `--cave-walk` walks the player on along their passage, `--zoom`, `--camera-turn` and `--camera-pitch` set the valley camera's view of them, `--cave-survey <folder>` stands the player every two metres along every passage and lists how brightly their light shows the floor, with a picture of each stand, `--cave-tour <folder>` walks every passage end to end both ways, down its middle and near each wall, by holding the movement keys and lists every place the player stops, with a picture of each (`--cave-tour-only 11:1:0.5` walks only passage 11 backward near one wall, `--cave-tour-hitch 120` holds up every frame by 120 ms), `--cave-lit` lights the whole cave evenly, `--cave-facing 90` turns the player |
@@ -90,7 +91,7 @@ Play accepts Godot arguments after `--`:
 | `--showcase --neighbor` | Show a second player working at the bench |
 | `--showcase --brickwork` | Make stone bricks beside a brick pile. Add `--panel` for both bench output slots or `--brickwork-worker` for a worker cutting. `--bench-recipe black_powder` or `--bench-recipe explosive_charge` has the worker make that at the bench instead, with a mortar slotted. |
 | `--showcase --pier open` | Show the finished Pier with three boats. Use `dock` to start beside one boat, `marked`, `delivering` or `supplied` for Pier construction, `keel`, `planking` or `launch` to watch the hull take shape, and `row`, `reverse`, `turn` or `passenger` to see the crew afloat. Add `--pier-low-tide` to expose the footings. |
-| `--showcase --workshop open` | Show the Workshop and its receiving shelf. Use `site` for the building plans, or `frame`, `fitting`, `checkout`, `blocked` or `outside` for the mine cart demo at that step. Use `run` to watch the player assemble the chassis, fit the hopper and push out the cart, `worker` for a Skilled worker doing the same, or `haul` for a worker supplying the player from a chest. Add `--panel` to show the Workshop page, `--workshop-turn 0` through `3` to turn the site and `--workshop-pitch` to look from above or from the side. |
+| `--showcase --workshop open` | Show the Workshop and its receiving shelf. Use `steam-engine` for a player assembling a Steam engine with the book read and shelf stocked, or `engine-outside` for a close look at the finished engine. Use `site` for the building plans, or `frame`, `fitting`, `checkout`, `blocked` or `outside` for the mine cart demo at that step. Use `run` to watch the player assemble the chassis, fit the hopper and push out the cart, `worker` for a Skilled worker doing the same, or `haul` for a worker supplying the player from a chest. Add `--panel` to show the Workshop page, `--workshop-turn 0` through `3` to turn the site and `--workshop-pitch` to look from above or from the side. |
 | `--showcase --ferry shore` | Bring a crew in on the ferry off the open shore. Use `pier` for the same at a Pier's end, `shore-dusk` or `pier-dusk` to send a crew home, `shore-cart` or `pier-cart` for a trade cart's trip, and `wade` to walk the player along the flooded beach. Add `--ferry-crew 12` to set the crew and `--ferry-low-tide` to uncover the beach. |
 | `--showcase --surface-crossing 0.67` | Cross a ledge of the given height in metres. Use a negative height to go down, `--surface-angle 30` to cross it diagonally, `--surface-stop` to let go on commitment, or `--surface-manual` to control the walker. Add `--surface-wolf` for a wolf at dusk hunting the player on the far side. Set its distance from the ledge in metres with `--surface-wolf-start`. |
 | `--showcase --mountain-stairs marked\|carved\|supplied\|built` | Show the stages of a stair segment, or two completed segments. Add `--panel` to show the first segment’s page |
@@ -103,9 +104,11 @@ Play accepts Godot arguments after `--`:
 | `--showcase --shotgun-scene shoot` | Play a player with a loaded makeshift shotgun on open ground at dusk through the game's own keys and rules: `aim` (the aim swept round), `step` (steps each way under a steady aim), `shoot` (both barrels, the reload and a shot on the move), `empty` (both barrels with no shells left, then R throwing the casings out), `sprint` (the gun lowered in a sprint), `kill` (four wolves shot from 3 m), `people` (a worker and another player shot from 3 m), `butt` (the butt driven at a wolf), `torch` (steps, both barrels, the reload and a sprint with a lit torch in the left hand), `look` (from the player's eyes: a shot at the ground, at a wolf and over the trees), `misfire` (a fatal misfire and the parts it scatters), `service` (a Damaged shotgun serviced, with `--panel` to open the station page) or `press` (three shells pressed at a weapon station); takes `--zoom`, and `--shotgun-first-person` to see it from the player's eyes |
 | `--showcase --wolf-scene patrol` | Play wolves by a cabin at dusk under the game's rules, with the camera on them: `patrol` (one turns four times on its patrol), `howl` (two turn to a player who steps out and howl), `feast` (four bring a hurt player down and feed, or patrol on once no room is left), `body` (two smell a worker's body and eat it), `follow` (three a torch scared off spread round the player and circle), `campfire` (four circle the fire until a fifth closes in), `rout` (one following alone runs when the player walks at it), `stand` (one of two growls, and both turn on the player who walks at it), `fight` (two snap at a player who swings an axe at them), `weave` (two chase a player who sprints swapping diagonals), `dodge` (a player steps aside from each bite and chops the wolf that missed), `flee` (two bite a player who sprints straight), `meet` (two come at a player with an axe, left to the keys), `practice` (in daylight two come at a player with an axe and a pickaxe on the hotbar, whose health stays full, left to the keys), `circle` (in daylight one walks round in a circle and never attacks, for trying swings on, and `--wolf-track /absolute/file.csv` writes down every frame of it: where the player and the wolf are and face, where the wolf is drawn, the keys held and the buttons pressed, the pointer, the swing and how near its tool is to the wolf) or `hits` (one stands in one place after another while the player chops, sweeps and swings a pickaxe at it, each verdict said and logged); every scene but `patrol`, `howl` and `body` keeps its player alive; takes `--zoom`, `--camera-turn` and `--camera-pitch` as `--doorway` does |
 | `--showcase --straw-bed sleep` | Inspect a straw bed in the clearing: `model`, `sleep`, `wake` or `wake-walk` (hold a movement key as the sleeper wakes). Add `--panel` for its controls, or `--night --torch` for the sleeper by torchlight. |
+| `--showcase --industrial-coke-furnace success` | Watch an operator load the pot, pour and tip the cooled beam onto the tray. Add `--mold steam_cylinder` or `--mold steam_flywheel` to cast an engine part. Add `--molten` to start with hot steel in the pot. Choose `production` to follow Coke from the oven to a Steel beam, `player` to work the furnace yourself, or `carry-player` to lift the cast beam with a worker. Choose `defect`, `remelt`, `spill`, `refill-burn`, `skilled` or `carry` to see the other outcomes. Add `--panel` for the furnace page or set `--camera-turn` and `--camera-pitch` for another view. |
 | `--showcase --rain-review heavy` | Watch heavy rain set in and put out an exposed campfire. Use `light` or `clear` for the same campfire in light rain or clear skies. |
 | `--showcase --tent-review roof` | Watch two campfires in heavy rain. The one under the Tent stays lit beside a Crafting bench and an Anvil. Use `build` to place the Tent from Building plans before the rain begins, `inside` to start under the roof, or `repair` to assign Repair duty at an Anvil with a fixture repair. |
 | `--showcase --worker-safety` | Review the warning and worker outcomes at a staged Anvil. F8 triggers the incident. F7 moves the clock close to dusk. |
+| `--showcase --cotton --panel` | Finish an autumn cotton harvest beside a crafting bench, a trading post and two bare pipes. The backpack contains Nettle rope and spare Steel pipes. Add `--cave-map` for a comparison of insulated and bare pipe sections or use `--zoom 3` to inspect the cotton plants. |
 | `--showcase --winter-pipes-review winter --cave-map` | Inspect a lake pump and two barrel runs underground after winter bursts two wet, uninsulated sections. Use `spring` to give the worker Repair duty and pump through the restored run, or `valve` to inspect a farm with a closed irrigation valve at the end of the burst run. The fixture fits insulation on one run. |
 | `--showcase --day-phase 0.3` | Set the time of day, from 0 at dawn |
 | `--showcase --zoom 2` | Set the camera zoom, for a close look at a model |
@@ -247,6 +250,7 @@ Shrubs cast real shadows; grass and small objects darken the ground under them t
 | Pick up a plan or backpack item and click a hotbar slot | Assign it to that slot |
 | Layer button below the status bar | Switch between the surface and underground. Underground, click a pipe to see its contents and flow rate |
 | Space with a reinforced furnace or water pump selected | Walk into position if needed and pump once |
+| Hold Craft or Space with the Industrial coke furnace selected | Pour molten steel and release in the green zone |
 | Space otherwise | Swing an axe or fist along the held movement keys, the way your character faces with none held, or where you look in first person |
 | Shotgun selected | You face the pointer, which becomes a red dot, with the barrels on the spot under it, and walk any way with the movement keys. Right mouse button anywhere in the world shoots at that spot, R reloads, Space hits with the butt toward the pointer, and sprinting lowers the gun |
 | Fishing rod selected | Right mouse button casts the loaded lure or reels in. R restrings a rod with a snapped line. |
@@ -274,7 +278,7 @@ The hotbar starts with an axe, pickaxe, chest, campfire, furnace, anvil, craftin
 Open **Options** from the start or pause menu and switch on **First-person preview**. Each launch starts overhead.
 Move with WASD or the arrow keys relative to where you look. Move the mouse to look around.
 Left and right click act on nearby things under the centre dot.
-Space swings where you look, or walks into position and pumps once if a furnace or water pump is selected.
+Space swings where you look, or walks into position and pumps once if a reinforced furnace or water pump is selected. With an Industrial coke furnace selected, hold Craft or Space to pour and release in green.
 Opening a panel or menu frees the pointer so you can click its controls. Close it to look around again.
 On a worker's page, **Gather…** opens the resource list with the pointer free. Its **Pick manually** closes the page so you can aim at a resource with the centre dot.
 The valley is visible out to the horizon. Look down to see your body, and swing to see your arms and weapon move.
@@ -411,7 +415,8 @@ A click selects the recipe, outlines its card, updates the slots below the list 
 The details include the Recipe map shortcut.
 They close with their X, with Esc or with a click anywhere else. A click on another card opens that one's details instead.
 If a station is working a batch or still has something in an input or output slot, choosing a different recipe opens its details and shakes those slots. The current recipe stays in place.
-A station can keep fuel the selected recipe burns. Clear the fuel slot to choose a recipe that cannot burn what it holds. The fuel slot stays visible until you empty it.
+A station keeps fuel the selected recipe can burn. Choosing an incompatible recipe returns the spare fuel to your backpack.
+If the current piece is still burning, the fuel slot shakes. Choose the recipe again once the fire goes out.
 
 | Tool line | Means |
 | --- | --- |
@@ -477,7 +482,13 @@ Press Space with the furnace selected, or click Pump, to walk to the bellows and
 Stations show one slot per recipe input, the batch time above a progress bar and the output slot, with what one batch takes or makes under each slot.
 The output slot takes back what the recipe makes from your backpack, up to a stack.
 By hand a station takes only what its recipe uses, the fuel it burns in its fuel slot, and what it makes; anything else is refused, such as "Stone is not used by what this station makes."
-A station that burns fuel has its own fuel slot under the bar, marked by a flame, with how long the fuel in it lasts and the fuels the recipe burns beside it.
+A flame marks the fuel slot below the progress bar. Beside it, a smaller bar counts down the burning unit with the remaining time above it.
+The slot shows how much fuel is waiting. The small icons show which fuels the recipe accepts.
+At the Stone furnace, Reinforced furnace, Cooking table and Canning station, fuel lights as soon as you stock it.
+Wood burns for 5 seconds, Charcoal for 10 and Coal for 15. The fire keeps burning while idle and between batches, even without pumping.
+Haulers bring fuel only once the station has the ingredients for a batch.
+If the fire goes out, the batch keeps its materials and progress until you add fuel.
+Craft loads enough whole pieces for each batch from a cold start. For example, a 12-second stew loads three Wood, two Charcoal or one Coal, even if the fire is already lit.
 Fuel the recipe cannot burn shows in brick; workers carry it back to storage and bring a fuel it burns.
 Side outputs and leftovers sit in a second row under the output.
 Each slot holds a single stack of 64.
@@ -501,6 +512,7 @@ Under these controls is a job button for each kind of work there, with how many 
 | --- | --- |
 | Crafting bench, anvil, cooking table, packing station | Produce, Haul |
 | Stone furnace, canning station | Haul |
+| Beehive coke oven, Industrial coke furnace | Work, Haul |
 | Reinforced furnace | Bellows, Glass blower, Haul |
 | Water pump | Pump |
 | Mine | Build (before opening), Haul, Mine |
@@ -820,6 +832,8 @@ The overhead camera lifts the roof while you stand under it so you can see and s
 | Tool station | 8 planks, 4 stone |
 | Packing station | 8 planks, 4 wood |
 | Stone furnace | 16 stone, 6 wood |
+| Beehive coke oven | 24 stone bricks, 4 iron bars |
+| Industrial coke furnace | 36 stone bricks, 8 steel bars, 4 steel sheets |
 | Anvil | 4 iron bars, 6 stone |
 | Reinforced furnace | 20 stone, 5 iron bars, 8 wood |
 | Cooking table | 2 steel bars, 6 stone, 8 planks |
@@ -844,7 +858,10 @@ Completing it reveals **Infinite power**.
 Reaching the Badlands reveals **Build a tunnel** for the settlement. Open the goal and click **GPS · Show tunnel site**
 to point to the exact marking spot in the valley. Finishing the stone lining completes the goal.
 
-The first autumn dawn reveals **Winter is coming**. Each player sees how many of the 30 days their own canned food covers at the normal hunger rate.
+The first autumn dawn reveals **Insulate pipes**. The Goal Log counts insulated sections across the settlement.
+The goal is complete while at least one section is laid and every section is insulated.
+
+The same dawn reveals **Winter is coming**. Each player sees how many of the 30 days their own canned food covers at the normal hunger rate.
 Cans in your backpack count, including those in crates you carry.
 The goal moves to **Completed** once you have enough and returns to the active list if your supply drops below 30 days.
 
@@ -927,7 +944,7 @@ Movement controls are disabled while the map is open.
 An item discovered while the map is open reveals its name and icon without reopening the map.
 
 - The map groups items by category. Coal and the iron, steel and tin chains are in **Metals**. The wheat chain is in
-  **Food**. Follow the arrows from a material to what it makes. A building branches from the material it costs most.
+  **Food**. Cotton seeds, Cotton, Cloth, Pipe insulation and the Insulated pipe plan are under **Farm**. Follow the arrows from a material to what it makes. A building branches from the material it costs most.
   Discovered cards can show where an item is made or found. Marking a mine site reveals its plan.
 - Items the settlement has made, gathered, bought or started with have a filled icon slot, as do their materials.
   Anything you can see elsewhere in the game shows too: every building in the build menu, everything made by hand,
@@ -991,6 +1008,9 @@ Nettles can still be put into the bench's slots by hand, where they wait for a m
 A worker needs the mallet in the slot, so a bench with one hammer slot makes either rope or what a steel hammer makes.
 One Nettle rope makes five Nettle fish line at the bench. Separating the line takes no tool.
 
+At the same bench, weave 2 Cotton into 1 Cloth. Combine 1 Cloth, 2 Cotton and 1 Nettle rope to make 4 Pipe insulation.
+Neither recipe needs a tool. One cotton harvest supplies the cloth and padding for four sections.
+
 A better tool always does a plainer tool's work; the steel chisel works twice as fast as the stone one.
 The stone chisel itself is only knapped by hand.
 
@@ -1026,6 +1046,60 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 
 ## Furnaces, steel and glass
 
+### Beehive coke oven
+
+The brick dome is 3.5 m across. Leave dry, open ground at the foot of the steps and in front of the bottom window.
+Bring four Coal to the input slot and use **Load hatch**. The player walks to the steps if needed.
+Climbing the six steps, tipping the pan and coming back down takes about six seconds. Walking away before the pour leaves the Coal at the steps.
+Once the Coal is in the hatch, the oven makes three Coke on its own in 24 seconds.
+
+Select the Coke output slot to walk to the bottom window, open the iron door and rake the Coke into your backpack.
+The stroke takes about three seconds. Walking away before the door closes leaves the Coke in the oven.
+Give a worker **Work** to load the hatch or **Haul** to bring Coal to the steps, rake out finished Coke and take it to storage.
+If you leave the game before tipping the Coal, your progress waits for you at the hatch. Another player can choose **Start new load** to begin from the start.
+The Worker assignment window warns that an ordinary worker can slip into the hatch and die.
+Skilled workers eliminate that risk. Their tier shows on the hiring offer and on their worker page.
+
+Reaching a mine’s 20 m timber limit reveals **Steel supports** and starts **Metalworking** with **Buy the book**.
+The furnace badge in **Steel supports** shows which book unlocks it, then opens the furnace’s Recipe map entry once the plan is learned.
+**Show in Schematics** opens the closest Trading post and scrolls its price sheet to the Metalworking book.
+Order it from Town. **Read the book** appears when the cart returns with it in the mailbox.
+Take the book and use its **Read** shortcut in the backpack. One read teaches the settlement both the Beehive coke oven and Industrial coke furnace plans and reveals **Build a Beehive coke oven**.
+A schematic building’s name and build cost appear in the Recipe map after the settlement learns its plan.
+
+### Industrial coke furnace
+
+The Industrial coke furnace holds up to 18 Steel bars in one melting pot.
+Choose a mold on the recipe board. The bucket above the recipe shows how full the pot is out of 18 bars.
+The number below the Steel bars shows how many one casting takes.
+Stock Steel bars in the input slot and Coke in the fuel row below the progress bar.
+Use the **Refill furnace** icon above the Steel bars. The operator tips up to six whole ingots at a time straight into the open pot until it is full or the supplied bars run out.
+Each ingot clinks as it lands in the pot. If you walk away once the bars start falling, that lift finishes and the remaining stock waits.
+A cold pot takes 14 seconds to heat. At working temperature the ingots soften and sink into the rising steel over 2 seconds.
+
+The dial marks the pot temperature in °C. The bar under Craft shows melting progress. The smaller bar beside the Coke counts down the current fire.
+Each Coke burns for 60 seconds. The fire takes another Coke while there is steel in the pot or a defective casting to remelt.
+Once empty, the furnace finishes the burning Coke and cools. Without fuel the pot cools over 14 seconds. Add Coke to heat the steel again.
+
+The long Steel beam mold holds six bars. The Steam cylinder and Steam flywheel molds each hold two.
+The mold on the bed changes with the recipe. Steel fills the cylinder’s wider ends or the rim, spokes and hub of the wheel.
+Select the furnace and hold **Craft** or **Space** to walk to the tap and pour.
+Release when the marker on the casting bar beside the dial reaches the green zone. Releasing before steel flows cancels the pour.
+Once the casting cools, the operator takes the mold lever and tips the casting onto the tray as part of the same job.
+If the operator leaves before the casting slides out, choose **Resume tipping** or let a worker finish.
+Take a finished Steam cylinder or Steam flywheel from the output slot. When you switch molds, earlier castings stay available in the smaller slots below.
+Two ordinary carriers can lift the finished Steel beam. Leave both ends clear and move it off the tray before the next pour.
+
+- Release early and a short casting remains. The unused steel stays in the pot.
+- Hold too long with spare steel and the full mold overflows. The casting stays intact. The spill turns one extra bar into Steel waste and can burn the operator and bystanders. With just enough steel for the selected mold there is no surplus to spill.
+- Choose **Remelt casting** after a short pour. The operator lifts each piece with both hands, carries it around the mold and sets it on the loading pan. The pan tips both pieces back into the pot. If interrupted, the next operator picks up where the last one stopped.
+
+Assign **Work** to refill, pour and remelt, or **Haul** to stock the furnace and collect Steel waste.
+Players and ordinary workers risk burns while refilling. Ordinary workers can also close the tap too early or too late.
+A Skilled worker times the pour correctly and avoids these incidents.
+
+### Other furnaces
+
 - The stone furnace smelts 2 iron ore into an iron bar and 2 tin ore into a tin bar over coal or charcoal.
 - It also burns 2 wood into 1 charcoal, sears meat and bakes bread (see Cooking) over wood, coal or charcoal.
 - The reinforced furnace smelts 2 iron bars and 2 coal into 2 steel bars, burns only coal from its fuel slot, and needs heat from manual or worker-operated bellows. Steel forms from 1450 °C; below that it keeps burning coal without making steel.
@@ -1035,7 +1109,7 @@ Servicing resets a shotgun's condition without changing the shells or casings in
 
 Choose Glass jar at the reinforced furnace and fit one Steel pipe in the Glass blowing pipe slot.
 The pipe stays in the slot at the end of the batch.
-Each attempt uses 5 Sand and 1 coal from the fuel slot.
+Each attempt uses 5 Sand and needs a coal fire.
 
 Work in pairs.
 The glass blower stands in front, faces the furnace and aims the pipe at the glowing center of the chamber.
@@ -1053,11 +1127,11 @@ A jar takes 10 seconds between 1,300 and 1,600 °C.
 If the furnace cools, progress waits.
 Stop pumping above 1,600 °C.
 If it stays that hot for more than half a second, the glass melts off the pipe and falls to the ground.
-That attempt's sand and fuel are lost, and the furnace starts a fresh batch once it is in range again and supplied.
+That attempt's sand is lost. The furnace starts a fresh batch once it is in range again and supplied.
 
 ## Cooking and canning
 
-The Burnt steak recipe takes 2 raw meat and one fuel at the stone furnace to make 2 burnt steaks.
+The Burnt steak recipe cooks 2 raw meat over the fire at the stone furnace to make 2 burnt steaks.
 Each dough bakes into 4 bread at the stone furnace.
 
 The cooking table (2 steel bars, 6 stone, 8 planks) is a steel grill over a stone firebox with a plank counter and a mortar slot.
@@ -1404,6 +1478,11 @@ A passage that crosses over another without joining it is drawn across it.
 Click a laid pipe underground to see what it holds and its available flow rate in L/s.
 The remove tool still switches layers with right-click and takes up a pipe or a surface object with left-click.
 
+Choose **Insulated pipe** in **Building plans** (B) to lay a wrapped section for 1 Steel pipe and 1 Pipe insulation.
+Use the same plan on an existing section to spend just 1 Pipe insulation. Its shape, direction, contents and connections stay in place.
+Connected insulated sections share one continuous wrap through bends and branches. Green rope ties mark the ends of the wrap.
+Taking it up returns the Steel pipe. The insulation is used up.
+
 In winter, water in an uninsulated steel pipe freezes and bursts that section.
 It spills its water and stops flow through that tile until repaired. Empty pipes, insulated pipes and pipes holding jam stay intact.
 Burst sections show in orange underground and carry a broken-pipe marker. Their markers also show above ground within sight. Insulated sections carrying water show in teal.
@@ -1412,7 +1491,7 @@ The worker brings a hammer, digs to expose the pipe, crouches to repair it and f
 The opening shows adjoining pipes where the run continues into the soil.
 Once every burst in a run is repaired, the run can carry water again.
 A bare section bursts again if it takes on water in winter.
-Only the winter pipe showcase has a protected run. Players cannot install insulation yet.
+You can insulate a burst section before the worker finishes. It still needs the repair, then it can refill safely.
 A closed irrigation valve stops the sprinklers. Water can still fill and burst a bare pipe below that plot.
 
 ## Caves
@@ -1512,7 +1591,7 @@ Its trees, rocks and bushes are like the valley's: chop the trees for wood, mine
 bushes with a shovel.
 Some birches away from the water and some bushes have dry, straw-coloured leaves.
 Deer and boars roam the grassland. Boars root through leaf spots for acorns, leaving the leaves.
-Boars also raid nearby Badlands farm plots. They pick a spot among the crops and dig with their snouts for several seconds, scattering soil as they root up growing or ripe wheat.
+Boars also raid nearby Badlands farm plots. They pick a spot among the crops and dig with their snouts for several seconds, scattering soil as they root up growing or ripe crops.
 Torn plants remain in the churned soil until a Farm worker clears them.
 The split hoofprints last through the following morning, even if the plot has been cleared.
 When you get close, a boar turns, lowers its head, and charges straight ahead. Step aside to avoid its tusks.
@@ -1644,14 +1723,15 @@ Take tiles up with the remove selector, which gives the 4 gravel back ([Taking b
 ## Farming
 
 A farm plot (8 wood) is 6×6 tiles and snaps edge to edge with piles and other plots.
-Put 1 wheat seeds and 1 fertilizer in it and it sows.
-The soil darkens, and over 3 days of watered growth small green straws come up, grow into tall green plants and turn into yellow wheat.
-Wheat uses 10 liters of water per day of growth and pauses when the plot runs dry.
+Choose **Wheat** or **Cotton** on a fallow plot. New plots start on Wheat. To change crops, remove the old seeds and harvested crop from the plot first.
+Each sowing takes one seed of the selected crop and 1 fertilizer. The plot keeps the selection for the next sowing.
+After 3 days of watered growth, wheat turns yellow and cotton plants open white bolls.
+Either crop uses 10 liters of water per day of growth and pauses when the plot runs dry.
 Pour from a filled bucket or bottle into the water droplet slot, just like at the cooking table, or water the plot with a selected bucket. A hand watering fills the soil reserve up to 10 L.
 Light rain waters exposed plots. Heavy rain and open sprinklers can push the same reserve past the healthy range of 5–10 L.
 The bar under fertilizer shows how much water is left and marks the healthy range. Damp patches darken the soil. When the panel says **Soaked**, shallow puddles collect in low spots and spread as the reserve rises.
-The crop still grows and uses water while soaked. A full in-game day of continuous soaking kills growing wheat or spoils ripe wheat.
-When the wheat ripens, the water slot hides and the water bar stays visible.
+The crop still grows and uses water while soaked. A full in-game day of continuous soaking kills growing plants or spoils a ripe crop.
+When the crop ripens, the water slot hides and the water bar stays visible.
 
 On a plot fitted with sprinklers, turn the **Irrigation valve** in the Farm panel to close or open it.
 The handle lies along the pipe while open and turns a quarter turn when closed.
@@ -1659,23 +1739,23 @@ A worker on Farm closes it at 10 L and opens it below 5 L when they reach the pl
 
 Hold right mouse on a ripe plot to harvest it by hand, no tool needed.
 Assigned workers spread out across the plot to harvest or clear it. Everyone adds to one shared progress, so you can stop and come back.
-A harvest takes one worker about 1 working day and gives 4 wheat, 2 wheat seeds and 1 grass into the plot's output.
+A harvest takes one worker about 1 working day and leaves 4 Wheat or 4 Cotton, 2 seeds of the same crop and 1 Grass in the plot's output.
 At the first dawn of winter, growing and ripe crops die and leave remains to clear.
 Seeds and fertilizer can wait in a fallow plot until spring, when it sows again.
 
 Seeds do not sow themselves: move them from the output into the input slot by hand, or let a hauler do it.
-The farm panel stacks seeds, fertilizer and water on the left, with wheat, seeds and grass in a row on the right.
-While the wheat grows, the panel shows how much growing time is left and says when it needs water.
+The farm panel stacks seeds, fertilizer and water on the left, with the harvest, seeds and grass in a row on the right.
+While the crop grows, the panel shows how much growing time is left and says when it needs water.
 
 - Dead, spoiled or uprooted crops stay on the plot until cleared, and the next sowing waits even if seeds and fertilizer are ready.
 - While a plot is damaged, its panel shows the damage, cleanup progress, Organic waste and worker assignment. If cleanup needs room, any harvest left in the output is shown so it can be taken out. The growing controls return after cleanup.
 - Clearing a plot leaves 4 Organic waste in its output, enough for one batch of compost. The worker waits if the output is full. Move the waste to a compost pile by hand or let a worker on Haul carry it there.
-- A worker on Haul keeps the plot's input slots at one sowing, also while the wheat grows: seed from the plot's own harvest first, then seed and fertilizer from storage.
+- A worker on Haul keeps the plot's input slots at one sowing, also while the crop grows: seed from the plot's own harvest first, then seed and fertilizer from storage.
   The rest of the harvest goes to storage; spare seed that no storage takes stacks up in the plot's seed slot.
   When a growing plot runs dry, the hauler takes a steel bucket from a tool station, fills it at the lake or a full
   barrel, and walks around the plot, pouring at four spots.
 
-Wheat seeds and fertilizer can also be bought from Town.
+Town sells Wheat seeds, Cotton seeds and Fertilizer through the trading post.
 
 ## Trading post
 
@@ -1728,7 +1808,7 @@ Buy buttons show what Town sells. A schematic appears when its goal opens in the
 | Handheld saw | One |
 | Canned meat stew | Crate of 12 |
 | Filled bottle, empty bottle | One bottle |
-| Wheat seeds, fertilizer | Crate of 4 |
+| Wheat seeds, cotton seeds, fertilizer | Crate of 4 |
 
 The sheet only shows sale prices as last heard from Town and says how many days old they are.
 It updates when a cart returns, or when a worker on Manage deliveries is sent to fetch fresh prices (a one-time errand to Town and back on the ferry).
@@ -1847,6 +1927,37 @@ When the stone output fills, or the miners reach the end, they carry loads out t
 The mine reports when they have nowhere to put it. You can take stone from the mine panel.
 An excavated passage stays part of the cliff.
 
+Put Wood in **Supply** in the mine panel, or assign a worker to Haul Wood there from storage.
+A miner carries one Wood from Supply and sets the timber upright before digging resumes. The starter passage can be worked up to the first support at 5 m with an empty Supply.
+To fit a support yourself, choose **Timber support** in **Building plans** while inside an open mine. Aim near an exposed support point to see the frame snap across the passage. Confirm it and your character walks up to the post and pushes it upright. Fitting spends one Wood from your backpack when the frame seats. Walking away before then cancels the fitting.
+At 20 m the **Steel supports** goal opens with the steel support plan and the **Metalworking book**.
+Cast a Steel beam at the Industrial coke furnace. From the beam, start a carry and choose the mine to put it down in Supply.
+The mine keeps its Supply approach clear of new buildings. If a building already stands in the way, carriers can use another reachable spot in Supply.
+A miner and a second available worker carry the beam into the passage and lift it across the roof.
+They push the steel posts upright and hammer the pins into place.
+You can also choose **Steel support** in **Building plans** and aim near the support point. Confirm the plan to meet a worker at the beam, carry it in together and fit it. Press Esc to set the beam down.
+One beam fits one steel support. Safe work needs steel at 20 and 25 m. The first fitting completes the **Steel supports** goal.
+The **Ignore safety** control in the mine panel has three settings.
+
+- **Work safely** is the default. The crew stops when a timber support is missing at 5, 10 or 15 m. From 20 m it waits for steel supports.
+- **Dig past the timber limit** keeps fitting timber supports beyond 20 m. Each new section there carries a 5% collapse risk.
+- **Dig without supports** skips fitting supports. Each new section beyond the supported stretch carries a 30% collapse risk.
+
+Any worker who spends time inside while either unsafe setting is active earns double their full wage at the next dawn, even if the crew returns to **Work safely** before then.
+
+A cave-in blocks the new section and brings down the closest support.
+The rubble reaches halfway from that support to the next standing support or the entrance.
+If there are no supports, it reaches halfway back to the entrance from the start of the new section.
+For example, a fall at 15 m with supports at 10 m and 5 m brings down the 10 m support and leaves 7.5 m open. The 5 m support stays up.
+
+You hear loose stones clatter. The workers raise their arms as the roof gives way. Rocks knock them down and the rubble buries them.
+The roof falls in sections toward the entrance. The broken rock stays where it lands until the crew clears it.
+**Every worker caught under the rubble dies**, even someone passing through. Clear the rubble to reach their recovery boxes.
+Players in the collapse move to the open side of the rubble.
+The mine immediately returns to **Work safely**. The board beside the entrance and the mine panel count the days since the last incident.
+
+Miners switch to shovels to clear the rubble. You can also shovel the rubble by holding the right mouse button on it. The crew stops for replacement supports and waits if Supply is empty. A lost steel support needs another Steel beam for safe work. As the passage reopens, any covered ore deposits have the same ore left as before the fall. Turning **Ignore safety** back on can cause another cave-in as a new section is cleared.
+
 ## Crossing raised and recessed surfaces
 
 Walk toward a ledge with room on the other side. A small rise takes one ordinary step, while a bigger one takes a visible
@@ -1902,7 +2013,15 @@ The assembly bay uses the same layout as the Pier dry dock. The recipe card list
 One progress bar covers every stage, including moving the assembly outside. The line underneath shows the current stage or a blocked exit.
 A hauler assigned to a Workshop brings the components the current assembly step still needs.
 Every project needs a builder in the bay. You can see the player or worker take parts from the shelf, fit them to the frame and push the finished assembly outside.
-If the builder stops, the project waits at the same stage with the materials already spent.
+If the builder stops or collapses, the project waits in place with its progress and fitted materials. An eligible builder can resume it.
+
+### Steam engine
+
+Once the settlement has read the **Steam technology book**, the Workshop shows the Steam engine recipe.
+The manual Anvil makes two Steel parts and two Steel sheets for it. Select the Steam cylinder and Steam flywheel molds at the Industrial coke furnace. Each needs two Steel bars. Pour and tip each mold to collect its casting.
+Put the four kinds of parts on the Workshop receiving shelf. Start the order from the recipe card or **Build Steam engine**. The player or a Skilled worker fits the parts and pushes the engine outside for pickup.
+Pausing preserves the current stage and its spent materials. Base and Motivated workers can haul its materials.
+A compatible machine fits the engine in a slot and uses Coal and water while it runs.
 
 ## Pier
 
@@ -2360,7 +2479,9 @@ Thirty times a second the server sends each player only what changed since the l
 There are three save slots and a separate autosave the server writes every 5 minutes.
 A save is written beside the one it replaces and takes its place only once it is whole, so a save that fails leaves the earlier one.
 A save from another version of the game is refused, never converted.
-To bring a save from versions 45 through 58 forward, back it up and set the copy's top-level `Version` to `67`. Test the copy before replacing a slot.
+To bring a save from versions 45 through 58, 67, 74 or 75 forward, back it up and set the copy's top-level `Version` to `76`. Existing plots keep their wheat, supplies and progress.
+If `Obtained` lists `steam_engine` and `Milestones` does not, add `steam_engine` to `Milestones` to carry over the first completed engine.
+Keep the oven and mine fields in the copy, and test the copy before replacing the slot.
 Keep exposed mine deposits and their remaining ore as saved.
 On the first two days of winter, check where everyone stands before resuming play. Ice over deep water may still be forming or too thin to stand on.
 In a save from before version 58, the lake starts with all ice holes closed. Keep any ice holes saved by version 58.

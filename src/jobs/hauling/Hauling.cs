@@ -10,6 +10,7 @@ namespace ChopChopMeow;
 /// </summary>
 internal sealed class Hauling(World world, BarrelHaul barrels) {
     private readonly StationHaul stations = new(world);
+    private readonly CokeFurnaceHaul casting = new(world);
     private readonly FarmHaul farms = new(world);
     private readonly MineHaul mines = new(world);
     private readonly SulfurQuarryHaul quarry = new(world);
@@ -34,8 +35,10 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         var c = w.Plan;
         w.Status = CarryStatus(c, place);
         var from = c.From!;
-        if (from.Kind == ThingKind.SulfurQuarry ? !world.SulfurQuarry.WalkTo(w, SulfurQuarry.Pickup(from), dt, SulfurQuarry.PickupReach)
-            : !world.Walk(w, from.Pos, dt)) return true;
+        if (from.Kind == ThingKind.BeehiveCokeOven && c.Item == BeehiveCokeOven.Coke) {
+            if (!world.CokeOven.Window.Rake(w, from, c.Count, dt)) return true;
+        } else if (from.Kind == ThingKind.SulfurQuarry ? !world.SulfurQuarry.WalkTo(w, SulfurQuarry.Pickup(from), dt, SulfurQuarry.PickupReach)
+            : !world.WalkToCarrySlot(w, from, dt)) return true;
         w.Plan = default;
         int canningHaulTarget = 0;
         if (c.Fill is var (source, liquid) && source != place) {
@@ -74,6 +77,7 @@ internal sealed class Hauling(World world, BarrelHaul barrels) {
         ThingKind.Workshop => workshops,
         ThingKind.Tunnel => tunnel,
         ThingKind.Farm => farms,
+        ThingKind.IndustrialCokeFurnace => casting,
         ThingKind.Packer => packers,
         ThingKind.Chest or ThingKind.Crate => stores,
         _ => stations

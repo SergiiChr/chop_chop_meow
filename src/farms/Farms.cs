@@ -1,10 +1,9 @@
 using System;
-using System.Linq;
 using Godot;
 
 namespace ChopChopMeow;
 
-/// <summary>Sowing, watering, harvesting and clearing wheat on a farm plot.</summary>
+/// <summary>Sowing, watering, harvesting and clearing crops on a farm plot.</summary>
 public sealed class Farms(World world) {
     public const float HalfSize = 3;
     public const int LitersPerDay = 10;
@@ -15,13 +14,30 @@ public sealed class Farms(World world) {
     private const int CropSpotsPerSide = 4;
     internal const int CropSpotCount = CropSpotsPerSide * CropSpotsPerSide;
     internal const int RipeLook = 4, FirstRemainsLook = 5, UprootedLook = 7;
+    internal const int CottonShoot = 8, CottonPlant = 9, RipeCotton = 10;
     private GameData Data => world.Data;
     private const int LightLitersPerHour = 1, HeavyLitersPerHour = 10;
     private const double WaterEpsilon = .0000001;
     private double WaterUse => LitersPerDay / (double)Data.DaySeconds;
 
-    public string Crop => crop ??= Data.Farm.Yield.Keys.First();
-    private string? crop;
+    public CropDef Crop(Thing farm) => Data.Farm.Crops[farm.FarmCrop];
+
+    /// <summary>A switch must leave the old crop's seed and harvest slots accessible until emptied.</summary>
+    public string? CropBlock(Thing farm) {
+        if (farm.FarmStage != FarmStage.Fallow) return "Finish harvesting or clearing this plot first.";
+        var crop = Crop(farm);
+        return farm.Inventory[crop.Seeds] > 0 || farm.Output![crop.Seeds] > 0 || farm.Output[crop.Item] > 0
+            ? "Take out the seeds and harvested crop first." : null;
+    }
+
+    public void SetCrop(Thing farm, FarmCrop crop) {
+        if (farm.Kind != ThingKind.Farm || world.Find(farm.Id) != farm || !Data.Farm.Crops.ContainsKey(crop)
+            || farm.FarmCrop == crop || !world.Reaches(farm) || world.Busy()) return;
+        if (CropBlock(farm) is string block) { world.Say(block); return; }
+        if (world.Forwarded(Verb.SetFarmCrop, farm.Id, count: (int)crop)) return;
+        farm.FarmCrop = crop;
+    }
+
     public float GrowSeconds => Data.Farm.GrowDays * Data.DaySeconds;
     public float HarvestSeconds => Data.Farm.HarvestWorkdays * Data.WorkdaySeconds;
 
@@ -81,7 +97,7 @@ public sealed class Farms(World world) {
     /// <summary>Hoofprints from a raid remain on the plot through the following morning, even after cleanup.</summary>
     public bool HasHoofprints(Thing farm) => world.Time < farm.BoarHoofprintsUntil;
 
-    /// <summary>Leaves a growing or ripe crop on the plot as remains. Only ripe wheat can spoil.</summary>
+    /// <summary>Leaves a growing or ripe crop on the plot as remains. Only ripe crops can spoil.</summary>
     public bool Damage(Thing farm, FarmStage damage) {
         if (world.Remote || farm.Kind != ThingKind.Farm || world.Find(farm.Id) != farm || !Damaged(damage)
             || !HasStandingCrop(farm.FarmStage) || damage == FarmStage.Spoiled && farm.FarmStage != FarmStage.Ripe) return false;
@@ -97,10 +113,14 @@ public sealed class Farms(World world) {
         foreach (var farm in world.ThingsOf(ThingKind.Farm)) Damage(farm, FarmStage.Dead);
     }
 
-    /// <summary>What the plot shows, from bare soil through ripe wheat and the three kinds of remains.</summary>
+    /// <summary>What the plot shows, from bare soil through ripe crops and the three kinds of remains.</summary>
     public int CropLook(Thing farm) => farm.FarmStage switch {
-        FarmStage.Ripe => RipeLook,
-        FarmStage.Growing => 1 + Math.Min(2, (int)(Growth(farm) / GrowSeconds * 3)),
+        FarmStage.Ripe => farm.FarmCrop == FarmCrop.Cotton ? RipeCotton : RipeLook,
+        FarmStage.Growing => (int)(Growth(farm) / GrowSeconds * 3) switch {
+            0 => 1,
+            1 => farm.FarmCrop == FarmCrop.Cotton ? CottonShoot : 2,
+            _ => farm.FarmCrop == FarmCrop.Cotton ? CottonPlant : 3
+        },
         FarmStage.Dead => FirstRemainsLook,
         FarmStage.Spoiled => FirstRemainsLook + 1,
         FarmStage.Uprooted => UprootedLook,
@@ -108,8 +128,8 @@ public sealed class Farms(World world) {
     };
 
     internal void Tick(Thing farm, float dt) {
-        if (farm.FarmStage == FarmStage.Fallow && world.Season != Season.Winter && farm.Inventory.Has(Data.Farm.Sow)) {
-            farm.Inventory.Spend(Data.Farm.Sow);
+        if (farm.FarmStage == FarmStage.Fallow && world.Season != Season.Winter && farm.Inventory.Has(Crop(farm).Sow)) {
+            farm.Inventory.Spend(Crop(farm).Sow);
             farm.FarmStage = FarmStage.Growing;
             farm.Progress = 0;
         }
@@ -183,18 +203,18 @@ public sealed class Farms(World world) {
         farm.FarmWaterFraction = liters - whole;
     }
 
-    internal bool ValidWater(Thing farm) => farm.Inventory.Slots == Data.Farm.Sow.Count + 1 &&
+    internal bool ValidWater(Thing farm) => farm.Inventory.Slots == Crop(farm).Sow.Count + 1 &&
         farm.FarmWaterFraction is >= 0 and < 1 && WaterLevel(farm) <= WaterCapacity &&
         farm.FarmGrowthFraction is >= 0 and < 1 && (farm.FarmStage == FarmStage.Growing || farm.FarmGrowthFraction == 0) &&
         farm.FarmSoakedSeconds >= 0 && farm.FarmSoakedSeconds < Data.DaySeconds &&
         (farm.FarmSoakedSeconds == 0 || Soaked(farm) && farm.FarmStage is FarmStage.Growing or FarmStage.Ripe);
 
-    internal bool ValidStage(Thing farm) => Enum.IsDefined(farm.FarmStage) &&
+    internal bool ValidStage(Thing farm) => Enum.IsDefined(farm.FarmStage) && Enum.IsDefined(farm.FarmCrop) &&
         (farm.BoarHoofprintsUntil == 0 ? farm.BoarHoofprintsFacing == 0 && farm.BoarHoofprintsSpot == null : float.IsFinite(farm.BoarHoofprintsUntil)
             && farm.BoarHoofprintsUntil > 0 && farm.Kind == ThingKind.Farm && farm.CaveFloor == null && BadlandsTerrain.Contains(farm.Pos)
             && farm.BoarHoofprintsFacing is >= -Mathf.Pi and <= Mathf.Pi && farm.BoarHoofprintsSpot is null or >= 0 and < CropSpotCount) &&
         (farm.Kind == ThingKind.Farm ? !Damaged(farm.FarmStage) || farm.Progress >= 0 && farm.Progress <= HarvestSeconds
-        : farm.FarmStage == FarmStage.Fallow && farm.FarmWaterFraction == 0 && farm.FarmGrowthFraction == 0 && farm.FarmSoakedSeconds == 0 && !farm.FarmValveClosed);
+        : farm.FarmCrop == FarmCrop.Wheat && farm.FarmStage == FarmStage.Fallow && farm.FarmWaterFraction == 0 && farm.FarmGrowthFraction == 0 && farm.FarmSoakedSeconds == 0 && !farm.FarmValveClosed);
 
     /// <summary>
     /// Adds harvest work, from the player or any number of workers, to the plot's one shared progress.
@@ -206,7 +226,7 @@ public sealed class Farms(World world) {
         if (farm.Progress < HarvestSeconds) return;
         if (!YieldFits(farm)) return;
         var yield = farm.Output ?? farm.Inventory;
-        foreach (var (item, amount) in Data.Farm.Yield) { yield.Add(item, amount); world.Got(item); }
+        foreach (var (item, amount) in Crop(farm).Yield) { yield.Add(item, amount); world.Got(item); }
         farm.FarmStage = FarmStage.Fallow; farm.Progress = 0; farm.FarmSoakedSeconds = 0; farm.Rounds++;
     }
 
@@ -233,8 +253,8 @@ public sealed class Farms(World world) {
     internal static bool WasteFits(Thing farm) => farm.Output!.Room(OrganicWaste) >= WastePerCleanup;
 
     /// <summary>How many more of an item a plot's input slots take: what one sowing still lacks.</summary>
-    internal int SowRoom(Thing farm, string item) => Data.Farm.Sow.TryGetValue(item, out int sowing) ? Math.Max(0, sowing - farm.Inventory[item]) : 0;
+    internal int SowRoom(Thing farm, string item) => Crop(farm).Sow.TryGetValue(item, out int sowing) ? Math.Max(0, sowing - farm.Inventory[item]) : 0;
 
     /// <summary>Whether a plot has room for a whole harvest.</summary>
-    internal bool YieldFits(Thing farm) => (farm.Output ?? farm.Inventory).Fits(Data.Farm.Yield);
+    internal bool YieldFits(Thing farm) => (farm.Output ?? farm.Inventory).Fits(Crop(farm).Yield);
 }

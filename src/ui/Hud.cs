@@ -75,6 +75,7 @@ public partial class ModeLabel : VBoxContainer {
     private readonly PlayerControl player;
     private readonly Label title = Style.Outlined(new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore });
     private readonly GridContainer pipeKeys = new() { Columns = 2, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+    private readonly HBoxContainer supportShortcut = TooltipTemplate.ShortcutRow(new("", "Fit at the snapped support point"), fontSize: 15);
     private ClickMode shown = new ClickMode.Normal();
     private (bool Hover, bool Carrying) rescueShown;
     private readonly HBoxContainer rescueShortcut = new() {
@@ -91,11 +92,20 @@ public partial class ModeLabel : VBoxContainer {
         title.AddThemeFontSizeOverride("font_size", 17); AddChild(title);
         pipeKeys.AddThemeConstantOverride("h_separation", 5);
         pipeKeys.AddThemeConstantOverride("v_separation", 2);
-        foreach (var (key, action) in new[] { ("LMB", "- build"), ("RMB", "- remove"), ("R", "- rotate"), ("T", "- change type") }) {
+        foreach (var (button, action) in new[] { (MouseButton.Left, "- build"), (MouseButton.Right, "- remove") }) {
+            var glyph = Style.Glyph("line_mouse", 22, Style.Rim);
+            glyph.FlipH = button == MouseButton.Left;
+            pipeKeys.AddChild(glyph);
+            pipeKeys.AddChild(Style.Outlined(Style.Text(action, 15, Style.Rim)));
+        }
+        foreach (var (key, action) in new[] { ("R", "- rotate"), ("T", "- change type") }) {
             pipeKeys.AddChild(Style.Pill(key, Style.KeyPill, Style.Line, 13));
             pipeKeys.AddChild(Style.Outlined(Style.Text(action, 15, Style.Rim)));
         }
         AddChild(pipeKeys);
+        supportShortcut.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        supportShortcut.Visible = false;
+        AddChild(supportShortcut);
         var mouse = Style.Glyph("line_mouse", 24, Style.Rim);
         mouse.FlipH = true;
         rescueShortcut.AddChild(mouse);
@@ -110,8 +120,10 @@ public partial class ModeLabel : VBoxContainer {
         rescueShown = rescue;
         rescueShortcut.Visible = rescue.Hover || rescue.Carrying;
         rescueAction.Text = rescue.Carrying ? "Bring them inside an unlocked cabin" : "Carry the collapsed player";
-        pipeKeys.Visible = shown.Placing == ThingKind.SteelPiping;
+        pipeKeys.Visible = SteelPipes.IsPlan(shown.Placing);
+        supportShortcut.Visible = shown.Placing is ThingKind support && MineSupports.IsPlan(support);
         title.Text = rescue.Carrying ? "Carrying the collapsed player · Esc to set down" : shown switch {
+            { Placing: ThingKind.InsulatedPipe } => "Build or upgrade an insulated pipe",
             { Placing: ThingKind.SteelPiping } => "Place steel piping",
             ClickMode.Assign => "Click on a resource for a worker to gather. Or choose one from the list.",
             ClickMode.Remove { Layer: Layer.Underground } => "REMOVE · Underground · Right click for surface · Esc to finish",
@@ -120,6 +132,8 @@ public partial class ModeLabel : VBoxContainer {
             { Placing: ThingKind.Tunnel } => "MARK TUNNEL · Left click the cliff outline or GPS site · Esc to cancel",
             { Placing: ThingKind.MountainStairs } => "MARK MOUNTAIN STAIRS · C / V to turn uphill · Esc to cancel",
             { Placing: ThingKind.Mine } => "PLACE MINE · Left click ground · Esc to cancel",
+            { Placing: ThingKind.SteelSupport } => "PLACE STEEL SUPPORT · Aim near an open support point · Esc to cancel",
+            { Placing: ThingKind.TimberSupport } => "PLACE TIMBER SUPPORT · Aim near an open support point · Esc to cancel",
             ClickMode.Dig => "DIG · Hold right mouse on open ground",
             { Placing: ThingKind kind } => $"PLACE {world.Data.Name(kind).ToUpperInvariant()} · Left click ground · C / V to turn · Esc to cancel",
             _ => ""

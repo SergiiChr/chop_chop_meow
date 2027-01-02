@@ -16,9 +16,12 @@ namespace ChopChopMeow;
 /// <param name="selected">The recipe shown in the process row.</param>
 /// <param name="select">Opens the clicked recipe in the process row when possible.</param>
 /// <param name="service">The Weapon station’s service selection.</param>
+/// <param name="patterns">A choice of molds with their own recipes and supply of metal.</param>
 public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory, SidePanel panel, Action redraw, Thing? station,
-        string? openOn, Func<string> selected, Action<string> select, (Func<bool> Selected, Action<bool> Select)? service = null) : VBoxContainer {
+        string? openOn, Func<string> selected, Action<string> select, (Func<bool> Selected, Action<bool> Select)? service = null,
+        (IReadOnlyDictionary<string, RecipeDef> Recipes, Func<string, int> Available, Control Pot)? patterns = null) : VBoxContainer {
     private readonly World world = kit.World;
+    private IReadOnlyDictionary<string, RecipeDef> Recipes => patterns?.Recipes ?? world.Data.Recipes;
 
     /// <summary>How far the hard hat on the recipe workers keep producing stands out over the top of a card.</summary>
     private const int HatRise = 18;
@@ -43,8 +46,8 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
 
     /// <summary>The groups' headings and cards in a list that scrolls once it outgrows the room the page leaves it.</summary>
     public override void _Ready() {
-        var recipes = world.RecipesAt(station).ToList();
-        if (openOn != null) memory.ClosedGroups.Remove(world.Data.Recipes[openOn].Group);
+        var recipes = (patterns?.Recipes.Keys ?? world.RecipesAt(station)).ToList();
+        if (openOn != null) memory.ClosedGroups.Remove(Recipes[openOn].Group);
         var list = new ScrollContainer { Name = "recipe_list", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         // Room at the right for the scroll bar and the pills on the cards' corners.
         var room = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; room.AddThemeConstantOverride("margin_right", 12);
@@ -53,10 +56,17 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         panel.ShowPageRows(list, room);
         if (service is { } choice) groups.AddChild(CardRow(ServiceCard(choice.Selected, choice.Select)));
         foreach (var group in GameData.RecipeGroups) {
-            var ids = recipes.Where(id => world.Data.Recipes[id].Group == group).ToList();
+            var ids = recipes.Where(id => Recipes[id].Group == group).ToList();
             if (ids.Count == 0) continue;
             bool open = !memory.ClosedGroups.Contains(group);
-            groups.AddChild(Heading(group, ids, open));
+            var heading = Heading(group, ids, open);
+            if (patterns is { } molds && group == RecipeGroup.Materials) {
+                var row = new HBoxContainer();
+                heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                row.AddChild(heading);
+                row.AddChild(molds.Pot);
+                groups.AddChild(row);
+            } else groups.AddChild(heading);
             if (!open) continue;
             // Two cards a row; an odd last card keeps its half beside an empty one.
             var cards = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; cards.AddThemeConstantOverride("separation", station != null ? 12 : 8);
@@ -124,7 +134,7 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
 
     /// <summary>A recipe card with what it makes and a rim when selected.</summary>
     private ItemSlot Card(string id) {
-        var r = world.Data.Recipes[id];
+        var r = Recipes[id];
         var (cell, product, face) = CardFace($"craft_{id}", Title(world, r), Icons.Of(r.Output), r.Amount);
         kit.LinkRecipeMap(cell, () => r.Output);
         if (r.Byproduct is { } extra) {
@@ -134,9 +144,14 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
             byproduct.AddChild(Style.Corner(Style.Pill($"×{extra.Count}", Style.BeigePill, Style.Ink, 10), 1, 1, 2));
             face.AddChild(byproduct);
         }
-        // What a batch takes and the tool it lacks are in the popup; the picture fades while the recipe cannot be made from the backpack now.
-        live.Watch(() => world.HasToolFor(station, r) && (station != null ? world.CarriesBatch(r.Inputs) : world.CanCraft(id)),
-            ready => product.Modulate = ready ? Colors.White : Style.Faded);
+        bool Supplied() {
+            if (patterns is not { } molds)
+                return world.HasToolFor(station, r) && (station != null ? world.CarriesBatch(r.Inputs) : world.CanCraft(id));
+            foreach (var (item, amount) in r.Inputs)
+                if (molds.Available(item) < amount) return false;
+            return true;
+        }
+        live.Watch(Supplied, ready => product.Modulate = ready ? Colors.White : Style.Faded);
         TextureRect? hat = null;
         if (station != null) {
             hat = Style.Corner(Style.Icon(Icons.Of("hardhat"), 34), .5f, 0, HatRise);
@@ -149,15 +164,15 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
         });
         cell.Pressed += () => {
             select(id);
-            panel.Details.Open(new RecipePopup(world, station, r, Seconds(r), RecipeDetails.Zoom, showSelectShortcut: false));
+            panel.Details.Open(new RecipePopup(world, station, r, Seconds(r), RecipeDetails.Zoom, showSelectShortcut: false, available: patterns?.Available));
         };
         string description = world.Data.DescriptionOf(r.Output);
-        cell.Popup = () => new RecipePopup(world, station, r, Seconds(r));
+        cell.Popup = () => new RecipePopup(world, station, r, Seconds(r), available: patterns?.Available);
         cell.CurrentTooltip = () => TooltipTemplate.PlainText(r.Name, RecipePopup.Quantity(r), description,
             DetailText(), shortcuts: CardShortcuts);
         cell.TooltipText = r.Name;
         string DetailText() => LiveText.Of(text => {
-            text.Append("Requires: "); PageText.AppendNeeds(world, text, r.Inputs);
+            text.Append("Requires: "); PageText.AppendNeeds(world, text, r.Inputs, patterns?.Available);
             if (r.Byproduct is { } extra) text.Append($"\nMakes: {r.Amount} {world.Data.Name(r.Output)}, {extra.Count} {world.Data.Name(extra.Item)}");
             if (r.Tool != "") {
                 var tool = RecipePopup.Tool(world, station, r);
@@ -177,7 +192,8 @@ public partial class RecipeBoard(UiKit kit, LiveUpdates live, PageMemory memory,
 /// and what its product is used for.
 /// A click on a recipe card shows the same details bigger, by <paramref name="zoom"/>.
 /// </summary>
-public partial class RecipePopup(World world, Thing? station, RecipeDef r, float seconds, float zoom = 1, bool showSelectShortcut = true) : VBoxContainer {
+public partial class RecipePopup(World world, Thing? station, RecipeDef r, float seconds, float zoom = 1, bool showSelectShortcut = true,
+        Func<string, int>? available = null) : VBoxContainer {
     /// <summary>Most uses the popup pictures before it counts the rest.</summary>
     private const int MaxUses = 5;
     private const int ValueWidth = 250;
@@ -189,7 +205,7 @@ public partial class RecipePopup(World world, Thing? station, RecipeDef r, float
     public override void _Ready() {
         details = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         details.AddThemeConstantOverride("separation", Px(6));
-        details.AddChild(TooltipTemplate.Requirements(world, r.Inputs, zoom: zoom));
+        details.AddChild(TooltipTemplate.Requirements(world, r.Inputs, zoom: zoom, available: available));
         if (r.Byproduct is { } extra) {
             var makes = Line("Makes");
             makes.AddChild(Style.Icon(Icons.Of(r.Output), Px(26)));

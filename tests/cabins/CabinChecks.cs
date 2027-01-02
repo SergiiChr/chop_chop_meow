@@ -434,7 +434,7 @@ public static class CabinChecks {
         var sign = world.Add(ThingKind.Signpost, world.Player + new Vector2(1, 2));
         var furnace = world.Add(ThingKind.Furnace, world.Player + new Vector2(-2, 1));
         world.SetRecipe(furnace, "iron_bar");
-        furnace.Processing = true;
+        furnace.Inventory.Add("iron_ore", 2); furnace.Burner!.Add("coal", 1);
         var order = new TradeOrder { Goods = new() { ["wood"] = 1 }, Buying = false, Value = 12, Signpost = sign.Id };
         PlaceOrder(world, order);
         var worker = AddWorker(world, sign.Pos);
